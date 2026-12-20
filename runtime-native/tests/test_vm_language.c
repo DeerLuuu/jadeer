@@ -8,6 +8,7 @@
  * (run in child processes). */
 #include "runtime_internal.h"
 
+#include <float.h>
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -986,11 +987,14 @@ static void test_value_eq_strings(void) {
                false);
     check_bool(run_args2(s, eqfn, j_value_float(0.0), j_value_float(-0.0)),
                true);
-    /* Cross-tag is always false. */
+    /* Non-numeric cross-tag is false. BIGINT/FLOAT is the numeric cross-tag
+     * exception (oracle value_equal); its full matrix is covered by
+     * test_value_eq_numeric below. */
     check_bool(run_args2(s, eqfn, j_value_null(), j_value_bool(false)),
                false);
-    check_bool(run_args2(s, eqfn, b1a, j_value_float(1.0)), false);
+    check_bool(run_args2(s, eqfn, b1a, j_value_float(1.0)), true);
     check_bool(run_args2(s, eqfn, sa, b1a), false);
+    check_bool(run_args2(s, eqfn, j_value_bool(true), b1a), false);
 
     /* Arrays / tuples compare structurally (independent objects). */
     JValue inner = keep(s, j_array_new(s));
@@ -1144,6 +1148,233 @@ static void test_value_eq_strings(void) {
     }
     j_rt_free(s);
     printf("value_eq_strings: OK\n");
+}
+
+/* ---- F2: numeric BIGINT/FLOAT cross-tag equality + membership ---- */
+
+static void test_value_eq_numeric(void) {
+    g_keep_n = 0;
+    JState* s = j_rt_new();
+    CHECK(s != NULL);
+
+    JValue eqfn = keep(s, binary_fn(s, "numeric_value_eq", JO_VALUE_EQ));
+    JValue seqfn =
+        keep(s, binary_fn(s, "numeric_seq_contains", JO_SEQ_CONTAINS));
+
+    volatile double one = 1.0;
+    double nan_v = (one - one) / (one - one);
+
+    /* Scalar BIGINT/FLOAT cross-tag compares numerically (both directions). */
+    check_bool(run_args2(s, eqfn, B(s, 1), j_value_float(1.0)), true);
+    check_bool(run_args2(s, eqfn, j_value_float(1.0), B(s, 1)), true);
+    check_bool(run_args2(s, eqfn, B(s, 1), j_value_float(1.5)), false);
+    check_bool(run_args2(s, eqfn, j_value_float(1.5), B(s, 1)), false);
+    check_bool(run_args2(s, eqfn, B(s, -1), j_value_float(-1.0)), true);
+    check_bool(run_args2(s, eqfn, B(s, -1), j_value_float(1.0)), false);
+    check_bool(run_args2(s, eqfn, j_value_float(0.0), B(s, 0)), true);
+    check_bool(run_args2(s, eqfn, j_value_float(-0.0), B(s, 0)), true);
+    check_bool(run_args2(s, eqfn, B(s, 0), j_value_float(nan_v)), false);
+    check_bool(run_args2(s, eqfn, j_value_float(nan_v), B(s, 0)), false);
+    /* Same-tag behavior is unchanged. */
+    check_bool(run_args2(s, eqfn, B(s, 5), B(s, 5)), true);
+    check_bool(run_args2(s, eqfn, B(s, 5), B(s, 6)), false);
+    check_bool(run_args2(s, eqfn, j_value_float(1.0), j_value_float(1.0)),
+               true);
+    check_bool(run_args2(s, eqfn, j_value_float(1.0), j_value_float(2.0)),
+               false);
+    check_bool(run_args2(s, eqfn, j_value_bool(true), B(s, 1)), false);
+    check_bool(run_args2(s, eqfn, j_value_null(), B(s, 0)), false);
+
+    /* Oracle bigint_to_f64 rounding rule: promote the integer to binary64 and
+     * compare. 2^53+1 rounds to 2^53; 2^53+2 is exact. */
+    {
+        JValue p53 = P(s, "9007199254740992");
+        JValue p53p1 = P(s, "9007199254740993");
+        JValue p53p2 = P(s, "9007199254740994");
+        JValue f53 = j_value_float(9007199254740992.0);
+        JValue f53p2 = j_value_float(9007199254740994.0);
+        check_bool(run_args2(s, eqfn, p53p1, f53), true);
+        check_bool(run_args2(s, eqfn, f53, p53p1), true);
+        check_bool(run_args2(s, eqfn, p53, f53), true);
+        check_bool(run_args2(s, eqfn, p53p2, f53), false);
+        check_bool(run_args2(s, eqfn, p53p2, f53p2), true);
+        check_bool(run_args2(s, eqfn, p53p1, f53p2), false);
+    }
+    /* Huge integers overflow to +/-infinity in binary64, exactly like the
+     * oracle bigint_to_f64 None fallback. */
+    {
+        char huge[312];
+        huge[0] = '1';
+        memset(huge + 1, '0', 309);
+        huge[310] = '\0';
+        JValue pos_huge = P(s, huge);
+        char neg_huge[313];
+        neg_huge[0] = '-';
+        memcpy(neg_huge + 1, huge, 311);
+        JValue neg = P(s, neg_huge);
+        check_bool(run_args2(s, eqfn, pos_huge, j_value_float(INFINITY)),
+                   true);
+        check_bool(run_args2(s, eqfn, j_value_float(INFINITY), pos_huge),
+                   true);
+        check_bool(run_args2(s, eqfn, pos_huge, j_value_float(-INFINITY)),
+                   false);
+        check_bool(run_args2(s, eqfn, neg, j_value_float(-INFINITY)), true);
+        check_bool(run_args2(s, eqfn, neg, j_value_float(INFINITY)), false);
+        check_bool(run_args2(s, eqfn, pos_huge, j_value_float(DBL_MAX)),
+                   false);
+    }
+
+    /* Seq membership goes through the same deep language-equality channel:
+     * float needle against integer tuple/array and vice versa. */
+    JValue ti = keep(s, j_tuple_new(s, (JValue[]){B(s, 1), B(s, 2)}, 2));
+    JValue tf = keep(s, j_tuple_new(
+                            s, (JValue[]){j_value_float(1.0),
+                                          j_value_float(2.0)},
+                            2));
+    JValue ai = keep(s, j_array_new(s));
+    j_array_push(s, ai, B(s, 1));
+    j_array_push(s, ai, B(s, 2));
+    JValue af = keep(s, j_array_new(s));
+    j_array_push(s, af, j_value_float(1.0));
+    j_array_push(s, af, j_value_float(2.0));
+    check_bool(run_args2(s, seqfn, ti, j_value_float(1.0)), true);
+    check_bool(run_args2(s, seqfn, ti, j_value_float(2.0)), true);
+    check_bool(run_args2(s, seqfn, ti, j_value_float(1.5)), false);
+    check_bool(run_args2(s, seqfn, ai, j_value_float(1.0)), true);
+    check_bool(run_args2(s, seqfn, ai, j_value_float(2.0)), true);
+    check_bool(run_args2(s, seqfn, ai, j_value_float(1.5)), false);
+    check_bool(run_args2(s, seqfn, ai, j_value_float(0.0)), false);
+    check_bool(run_args2(s, seqfn, tf, B(s, 1)), true);
+    check_bool(run_args2(s, seqfn, tf, B(s, 2)), true);
+    check_bool(run_args2(s, seqfn, tf, B(s, 3)), false);
+    check_bool(run_args2(s, seqfn, af, B(s, 1)), true);
+    check_bool(run_args2(s, seqfn, af, B(s, 3)), false);
+    /* -0.0 matches integer 0; rounding follows bigint_to_f64 here too. */
+    {
+        JValue zero_seq = keep(s, j_tuple_new(s, (JValue[]){B(s, 0)}, 1));
+        check_bool(run_args2(s, seqfn, zero_seq, j_value_float(-0.0)), true);
+        check_bool(run_args2(s, seqfn, zero_seq, j_value_float(0.5)), false);
+        JValue rounded =
+            keep(s, j_tuple_new(s, (JValue[]){P(s, "9007199254740993")}, 1));
+        check_bool(run_args2(s, seqfn, rounded,
+                             j_value_float(9007199254740992.0)),
+                   true);
+        check_bool(run_args2(s, seqfn, rounded,
+                             j_value_float(9007199254740994.0)),
+                   false);
+        JValue nan_seq = keep(s, j_tuple_new(
+                                     s, (JValue[]){j_value_float(nan_v)}, 1));
+        check_bool(run_args2(s, seqfn, nan_seq, j_value_float(nan_v)), false);
+    }
+    /* Numeric equality recursion also applies inside nested sequence
+     * elements: array{1.0} equals array{1} as a membership needle. */
+    {
+        JValue inner_i = keep(s, j_array_new(s));
+        j_array_push(s, inner_i, B(s, 1));
+        JValue outer = keep(s, j_array_new(s));
+        j_array_push(s, outer, inner_i);
+        JValue inner_f = keep(s, j_array_new(s));
+        j_array_push(s, inner_f, j_value_float(1.0));
+        check_bool(run_args2(s, seqfn, outer, inner_f), true);
+    }
+
+    /* Container equality recurses with the same numeric rule (JO_VALUE_EQ). */
+    {
+        JValue nested_i = keep(s, j_tuple_new(s, (JValue[]){B(s, 1), ti}, 2));
+        JValue nested_f = keep(s, j_tuple_new(
+                                     s, (JValue[]){j_value_float(1.0), tf}, 2));
+        check_bool(run_args2(s, eqfn, nested_i, nested_f), true);
+        JValue nested_bad = keep(s, j_tuple_new(
+                                        s, (JValue[]){j_value_float(1.5), tf},
+                                        2));
+        check_bool(run_args2(s, eqfn, nested_i, nested_bad), false);
+        /* Dictionary values compare with language equality, so numeric
+         * cross-tag values are equal while keys stay tag-sensitive. */
+        JValue dk = keep(s, mkstr(s, "k"));
+        bool ins = false;
+        JValue dots = keep(s, j_dict_new(s));
+        JValue dfloats = keep(s, j_dict_new(s));
+        CHECK(j_dict_put(s, dots, dk, ti, &ins) == JR_OK);
+        CHECK(j_dict_put(s, dfloats, dk, tf, &ins) == JR_OK);
+        check_bool(run_args2(s, eqfn, dots, dfloats), true);
+        JValue dother = keep(s, j_dict_new(s));
+        JValue tk = keep(s, j_tuple_new(s, (JValue[]){B(s, 1), B(s, 3)}, 2));
+        CHECK(j_dict_put(s, dother, dk, tk, &ins) == JR_OK);
+        check_bool(run_args2(s, eqfn, dots, dother), false);
+    }
+
+    /* RN-B key channel must remain tag-sensitive and hash-consistent
+     * (oracle key_eq): int 1 and float 1.0 are distinct keys and lookups do
+     * not cross tags. */
+    {
+        CHECK(!j_value_equal(s, B(s, 1), j_value_float(1.0)));
+        JValue st = keep(s, j_set_new(s));
+        bool ins = false;
+        CHECK(j_set_add(s, st, B(s, 1), &ins) == JR_OK && ins);
+        CHECK(j_set_add(s, st, j_value_float(1.0), &ins) == JR_OK && ins);
+        CHECK(j_set_len(s, st) == 2);
+        CHECK(j_set_add(s, st, j_value_float(1.0), &ins) == JR_OK && !ins);
+        CHECK(j_set_add(s, st, B(s, 1), &ins) == JR_OK && !ins);
+        bool found = false;
+        CHECK(j_set_contains(s, st, j_value_float(2.0), &found) == JR_OK &&
+              !found);
+        CHECK(j_set_contains(s, st, j_value_float(1.0), &found) == JR_OK &&
+              found);
+        CHECK(j_set_contains(s, st, B(s, 1), &found) == JR_OK && found);
+        bool removed = false;
+        CHECK(j_set_remove(s, st, j_value_float(1.0), &removed) == JR_OK &&
+              removed);
+        CHECK(j_set_contains(s, st, j_value_float(1.0), &found) == JR_OK &&
+              !found);
+        CHECK(j_set_contains(s, st, B(s, 1), &found) == JR_OK && found);
+        CHECK(j_set_len(s, st) == 1);
+
+        JValue d = keep(s, j_dict_new(s));
+        JValue v_int = keep(s, mkstr(s, "int"));
+        JValue v_flt = keep(s, mkstr(s, "float"));
+        JValue v_flt2 = keep(s, mkstr(s, "float2"));
+        bool inserted = false;
+        CHECK(j_dict_put(s, d, B(s, 1), v_int, &inserted) == JR_OK &&
+              inserted);
+        CHECK(j_dict_put(s, d, j_value_float(1.0), v_flt, &inserted) ==
+                  JR_OK &&
+              inserted);
+        CHECK(j_dict_len(s, d) == 2);
+        JValue got = j_value_null();
+        CHECK(j_dict_get(s, d, j_value_float(1.0), &got, &found) == JR_OK &&
+              found && j_value_equal(s, got, v_flt));
+        got = j_value_null();
+        CHECK(j_dict_get(s, d, B(s, 1), &got, &found) == JR_OK && found &&
+              j_value_equal(s, got, v_int));
+        CHECK(j_dict_contains(s, d, j_value_float(2.0), &found) == JR_OK &&
+              !found);
+        CHECK(j_dict_put(s, d, j_value_float(1.0), v_flt2, &inserted) ==
+                  JR_OK &&
+              !inserted);
+        CHECK(j_dict_len(s, d) == 2);
+        CHECK(j_dict_remove(s, d, B(s, 1), &removed) == JR_OK && removed);
+        CHECK(j_dict_contains(s, d, B(s, 1), &found) == JR_OK && !found);
+        CHECK(j_dict_contains(s, d, j_value_float(1.0), &found) == JR_OK &&
+              found);
+
+        /* Container equality also keeps keys tag-sensitive: {1: ...} !=
+         * {1.0: ...}, while a set of ints != set of floats with "equal"
+         * numeric values. */
+        JValue dki1 = keep(s, j_dict_new(s));
+        JValue dki2 = keep(s, j_dict_new(s));
+        CHECK(j_dict_put(s, dki1, B(s, 1), v_int, &inserted) == JR_OK);
+        CHECK(j_dict_put(s, dki2, j_value_float(1.0), v_int, &inserted) ==
+                  JR_OK);
+        check_bool(run_args2(s, eqfn, dki1, dki2), false);
+        JValue si = keep(s, j_set_new(s));
+        JValue sf = keep(s, j_set_new(s));
+        CHECK(j_set_add(s, si, B(s, 1), &inserted) == JR_OK);
+        CHECK(j_set_add(s, sf, j_value_float(1.0), &inserted) == JR_OK);
+        check_bool(run_args2(s, eqfn, si, sf), false);
+    }
+
+    j_rt_free(s);
+    printf("value_eq_numeric: OK\n");
 }
 
 /* ---- Numeric opcodes ---- */
@@ -3946,6 +4177,7 @@ int main(int argc, char** argv) {
     test_dict_set_basic();
     test_dict_set_errors();
     test_value_eq_strings();
+    test_value_eq_numeric();
     test_numeric();
     test_bigint_to_double();
     test_classes_and_fields();

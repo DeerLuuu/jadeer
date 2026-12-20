@@ -1,0 +1,99 @@
+# jbc_container_set.jde — 容器自举 2/2：Set 的 HIR → .jbc 发射 fixture（t2）。
+#
+# 覆盖：字面量构造与去重（JO_NEW_SET 0x28 + JO_SET_ADD 0x29，保持首次出现顺序），
+# len（JO_LEN）、in / not in（JO_SET_CONTAINS 0x2B）、add(x)（JO_SET_ADD → LOAD_NULL 的 void 结果）、
+# remove(x) → bool（先 JO_SET_CONTAINS 0x2B，命中才 JO_SET_REMOVE 0x2A：缺失元素返回 false 而非报错）、
+# for x in s（JO_SET_ITEMS 0x2C 元素快照后迭代）、==/!= 内容深相等（JO_VALUE_EQ 0x30）、
+# 空字面量按期望类型消歧、跨函数传参/返回、字符串元素。
+# 元素只用 int / String（native j_value_hash 支持；Tuple 元素见能力文档限制）。
+# 预期：native jadeer-vm 与 Rust oracle 的 stdout 均恰为一行 `set ok`（exit 0）；
+# jadeer-jbc validate exit 0。
+
+func make_set(base: int) -> Set[int]:
+    return {base, base + 1, base + 2, base}
+
+func set_size(s: Set[int]) -> int:
+    return len(s)
+
+func main() -> void:
+    var s: Set[int] = {3, 1, 2, 3, 1}
+    if len(s) != 3:
+        print("set len bad")
+        return
+    if not (1 in s) or not (2 in s) or not (3 in s) or (4 in s):
+        print("set membership bad")
+        return
+    if not (4 not in s) or (2 not in s):
+        print("set not-membership bad")
+        return
+    # for-in Set：按首次出现顺序迭代元素（此处置 a/b/c 代表 3/1/2）。
+    var seq: String = ""
+    for x in s:
+        if x == 3:
+            seq = seq + "a"
+        elif x == 1:
+            seq = seq + "b"
+        elif x == 2:
+            seq = seq + "c"
+        else:
+            seq = seq + "?"
+    if seq != "abc":
+        print("set iter bad")
+        return
+    # add：新元素追加；已存在元素不改变集合/顺序。
+    s.add(4)
+    s.add(3)
+    if len(s) != 4 or not (4 in s):
+        print("set add bad")
+        return
+    # remove 返回 bool：存在 → true 并删除。
+    var r1: bool = s.remove(3)
+    if not r1 or len(s) != 3 or (3 in s):
+        print("set remove bad")
+        return
+    # remove 缺失 → false（不得报错，也不改变集合；oracle 语义）。
+    var r2: bool = s.remove(3)
+    if r2:
+        print("set remove missing bad")
+        return
+    # 重新 add：重新追加（元素被移除后再次添加）。
+    s.add(3)
+    if len(s) != 4:
+        print("set readd bad")
+        return
+    # 空字面量按期望类型消歧。
+    var empty: Set[int] = {}
+    if len(empty) != 0:
+        print("set empty bad")
+        return
+    empty.add(5)
+    if len(empty) != 1 or not (5 in empty):
+        print("set empty add bad")
+        return
+    var empty2: Set[String] = {}
+    if len(empty2) != 0:
+        print("set empty2 bad")
+        return
+    # 字符串元素。
+    var words: Set[String] = {"x", "y", "z"}
+    if not ("y" in words) or ("q" in words):
+        print("set words bad")
+        return
+    # 跨函数传参 / 返回集合（字面量重复元素去重）。
+    var made: Set[int] = make_set(10)
+    if set_size(made) != 3 or not (11 in made):
+        print("set call bad")
+        return
+    # 内容深相等（与插入顺序无关）。此时 s = {1, 2, 4, 3}。
+    if s == {1, 2}:
+        print("set eq bad")
+        return
+    if s != {1, 2, 4, 3}:
+        print("set neq bad")
+        return
+    # 增删往返后状态正确。
+    s.add(9)
+    if not s.remove(9) or len(s) != 4:
+        print("set roundtrip bad")
+        return
+    print("set ok")

@@ -23,6 +23,12 @@ static uint64_t fnv1a_u64_le(uint64_t h, uint64_t value) {
     return h;
 }
 
+/* RN-B value equality is the tag-sensitive key/identity channel: cross-tag
+ * pairs are always unequal so it stays consistent with j_value_hash and the
+ * oracle's key_eq. Language equality (`==` on containers, Array/Tuple
+ * membership) uses j_lang_value_eq in lang_ops.c, which additionally compares
+ * BIGINT/FLOAT across tags numerically. Do not add numeric coercion here
+ * without also reworking j_value_hash (the oracle keys are tag-sensitive). */
 bool j_value_equal(JState* s, JValue a, JValue b) {
     if (s == NULL) {
         abort();

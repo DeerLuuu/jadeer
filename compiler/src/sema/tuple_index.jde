@@ -1,0 +1,280 @@
+# Jadeer 前端：元组下标的编译期整数常量求值（共享给 Sema 与 HIR lowering）。
+#
+# 对齐 Rust oracle `eval_index_const_expr` 的子集：
+#   - IntLiteral（任意进制；值必须落在 signed i64 范围）
+#   - Unary: +, -, ~（`not` 不是整数常量）
+#   - Binary: + - * // % ** & | ^ << >>（checked i64 语义；越界/除零 → 求值错误）
+#   - Name: 指向可见的 int 常量（由 TupleIndexEnv 提供初始化表达式）
+# 其他表达式 → not constant。
+
+from ..lexer.token import Radix
+from ..ast.ast import *
+
+class TupleIndexResult:
+    # status: 0 = 常量值（value 有效）；1 = 不是常量；2 = 常量求值失败。
+    var status: int = 1
+    var value: int = 0
+
+# 可见的整数常量集合（按查找顺序：内层/局部在前）。非 int 常量与普通局部也登记为
+# non-const，以正确遮蔽外层同名常量。
+class TupleIndexEnv:
+    var names: Array[String] = []
+    var inits: Array[Expr] = []
+    var int_flags: Array[bool] = []
+    var dummy: Expr = ErrorExpr.new()
+
+    func add(name: String, init: Expr, is_int: bool) -> void:
+        self.names.append(name)
+        self.inits.append(init)
+        self.int_flags.append(is_int)
+
+    func add_non_const(name: String) -> void:
+        self.names.append(name)
+        self.inits.append(self.dummy)
+        self.int_flags.append(false)
+
+    func find(name: String) -> int:
+        var i: int = 0
+        while i < len(self.names):
+            if self.names[i] == name:
+                return i
+            i = i + 1
+        return -1
+
+func ti_result(status: int, value: int) -> TupleIndexResult:
+    var r: TupleIndexResult = TupleIndexResult.new()
+    r.status = status
+    r.value = value
+    return r
+
+func ti_not_constant() -> TupleIndexResult:
+    return ti_result(1, 0)
+
+func ti_eval_error() -> TupleIndexResult:
+    return ti_result(2, 0)
+
+func ti_fits_i64(v: int) -> bool:
+    if v < -9223372036854775808:
+        return false
+    if v > 9223372036854775807:
+        return false
+    return true
+
+func ti_digit_value(ch: String) -> int:
+    if ch == "0":
+        return 0
+    if ch == "1":
+        return 1
+    if ch == "2":
+        return 2
+    if ch == "3":
+        return 3
+    if ch == "4":
+        return 4
+    if ch == "5":
+        return 5
+    if ch == "6":
+        return 6
+    if ch == "7":
+        return 7
+    if ch == "8":
+        return 8
+    if ch == "9":
+        return 9
+    if ch == "a" or ch == "A":
+        return 10
+    if ch == "b" or ch == "B":
+        return 11
+    if ch == "c" or ch == "C":
+        return 12
+    if ch == "d" or ch == "D":
+        return 13
+    if ch == "e" or ch == "E":
+        return 14
+    if ch == "f" or ch == "F":
+        return 15
+    return -1
+
+func ti_literal_value(ie: IntLiteralExpr) -> TupleIndexResult:
+    var lit: IntLiteral = ie.value
+    var radix: int = 10
+    if lit.radix == Radix.Binary:
+        radix = 2
+    elif lit.radix == Radix.Octal:
+        radix = 8
+    elif lit.radix == Radix.Hex:
+        radix = 16
+    var value: int = 0
+    var i: int = 0
+    while i < len(lit.digits):
+        var d: int = ti_digit_value(lit.digits[i])
+        if d < 0 or d >= radix:
+            return ti_eval_error()
+        value = value * radix + d
+        i = i + 1
+    return ti_result(0, value)
+
+func ti_pow2(exp: int) -> int:
+    var p: int = 1
+    var i: int = 0
+    while i < exp:
+        p = p * 2
+        i = i + 1
+    return p
+
+func eval_tuple_index_expr(expr: Expr, env: TupleIndexEnv?, depth: int) -> TupleIndexResult:
+    if depth > 64:
+        return ti_not_constant()
+    if expr is IntLiteralExpr:
+        var ie: IntLiteralExpr = expr as IntLiteralExpr
+        var lr: TupleIndexResult = ti_literal_value(ie)
+        if lr.status != 0:
+            return lr
+        if not ti_fits_i64(lr.value):
+            return ti_eval_error()
+        return lr
+    if expr is UnaryExpr:
+        var ue: UnaryExpr = expr as UnaryExpr
+        if ue.op == UnaryOp.Not:
+            return ti_not_constant()
+        if ue.operand == null:
+            return ti_not_constant()
+        var uo: Expr = ue.operand as Expr
+        if ue.op == UnaryOp.Minus and uo is IntLiteralExpr:
+            var ml: TupleIndexResult = ti_literal_value(uo as IntLiteralExpr)
+            if ml.status != 0:
+                return ml
+            var mv: int = 0 - ml.value
+            if not ti_fits_i64(mv):
+                return ti_eval_error()
+            return ti_result(0, mv)
+        var ur: TupleIndexResult = eval_tuple_index_expr(uo, env, depth + 1)
+        if ur.status != 0:
+            return ur
+        if ue.op == UnaryOp.Plus:
+            return ur
+        if ue.op == UnaryOp.Minus:
+            var nv: int = 0 - ur.value
+            if not ti_fits_i64(nv):
+                return ti_eval_error()
+            return ti_result(0, nv)
+        if ue.op == UnaryOp.BitNot:
+            return ti_result(0, 0 - ur.value - 1)
+        return ti_not_constant()
+    if expr is BinaryExpr:
+        var be: BinaryExpr = expr as BinaryExpr
+        if be.left == null or be.right == null:
+            return ti_not_constant()
+        var bop: BinaryOp = be.op
+        var supported: bool = false
+        if bop == BinaryOp.Add or bop == BinaryOp.Sub or bop == BinaryOp.Mul or bop == BinaryOp.FloorDiv or bop == BinaryOp.Modulo or bop == BinaryOp.Power or bop == BinaryOp.BitAnd or bop == BinaryOp.BitOr or bop == BinaryOp.BitXor or bop == BinaryOp.ShiftLeft or bop == BinaryOp.ShiftRight:
+            supported = true
+        if not supported:
+            return ti_not_constant()
+        var le: Expr = be.left as Expr
+        var re: Expr = be.right as Expr
+        var lr2: TupleIndexResult = eval_tuple_index_expr(le, env, depth + 1)
+        var rr2: TupleIndexResult = eval_tuple_index_expr(re, env, depth + 1)
+        if lr2.status == 2 or rr2.status == 2:
+            return ti_eval_error()
+        if lr2.status != 0 or rr2.status != 0:
+            return ti_not_constant()
+        var lv: int = lr2.value
+        var rv: int = rr2.value
+        if bop == BinaryOp.Add:
+            var av: int = lv + rv
+            if not ti_fits_i64(av):
+                return ti_eval_error()
+            return ti_result(0, av)
+        if bop == BinaryOp.Sub:
+            var sv: int = lv - rv
+            if not ti_fits_i64(sv):
+                return ti_eval_error()
+            return ti_result(0, sv)
+        if bop == BinaryOp.Mul:
+            var muv: int = lv * rv
+            if not ti_fits_i64(muv):
+                return ti_eval_error()
+            return ti_result(0, muv)
+        if bop == BinaryOp.FloorDiv:
+            if rv == 0:
+                return ti_eval_error()
+            if lv == -9223372036854775808 and rv == -1:
+                return ti_eval_error()
+            var qv: int = lv // rv
+            if not ti_fits_i64(qv):
+                return ti_eval_error()
+            return ti_result(0, qv)
+        if bop == BinaryOp.Modulo:
+            if rv == 0:
+                return ti_eval_error()
+            if rv == -1:
+                return ti_result(0, 0)
+            var mov: int = lv % rv
+            if not ti_fits_i64(mov):
+                return ti_eval_error()
+            return ti_result(0, mov)
+        if bop == BinaryOp.Power:
+            if rv < 0:
+                return ti_eval_error()
+            if rv > 64:
+                if lv == 1:
+                    return ti_result(0, 1)
+                if lv == 0:
+                    return ti_result(0, 0)
+                if lv == -1:
+                    if rv % 2 == 0:
+                        return ti_result(0, 1)
+                    return ti_result(0, -1)
+                return ti_eval_error()
+            var pv: int = 1
+            var pi: int = 0
+            while pi < rv:
+                pv = pv * lv
+                if not ti_fits_i64(pv):
+                    return ti_eval_error()
+                pi = pi + 1
+            return ti_result(0, pv)
+        if bop == BinaryOp.BitAnd:
+            var bav: int = lv & rv
+            if not ti_fits_i64(bav):
+                return ti_eval_error()
+            return ti_result(0, bav)
+        if bop == BinaryOp.BitOr:
+            var bov: int = lv | rv
+            if not ti_fits_i64(bov):
+                return ti_eval_error()
+            return ti_result(0, bov)
+        if bop == BinaryOp.BitXor:
+            var bxv: int = lv ^ rv
+            if not ti_fits_i64(bxv):
+                return ti_eval_error()
+            return ti_result(0, bxv)
+        if bop == BinaryOp.ShiftLeft:
+            if rv < 0 or rv >= 64:
+                return ti_eval_error()
+            var slv: int = lv * ti_pow2(rv)
+            if not ti_fits_i64(slv):
+                return ti_eval_error()
+            return ti_result(0, slv)
+        if bop == BinaryOp.ShiftRight:
+            if rv < 0 or rv >= 64:
+                return ti_eval_error()
+            var srv: int = lv // ti_pow2(rv)
+            if not ti_fits_i64(srv):
+                return ti_eval_error()
+            return ti_result(0, srv)
+        return ti_not_constant()
+    if expr is NameExpr:
+        var ne: NameExpr = expr as NameExpr
+        if env == null:
+            return ti_not_constant()
+        var ev: TupleIndexEnv = env as TupleIndexEnv
+        var idx: int = ev.find(ne.name.name)
+        if idx < 0:
+            return ti_not_constant()
+        if not ev.int_flags[idx]:
+            return ti_not_constant()
+        var init_expr: Expr = ev.inits[idx]
+        return eval_tuple_index_expr(init_expr, ev, depth + 1)
+    return ti_not_constant()

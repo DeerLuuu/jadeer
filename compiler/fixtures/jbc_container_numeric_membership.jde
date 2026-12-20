@@ -1,0 +1,159 @@
+# jbc_container_numeric_membership.jde — 容器自举 F2 回归（t7）。
+#
+# 覆盖：Array/Tuple 成员测试（JO_SEQ_CONTAINS 0x2E）对 Int/Float 跨 tag 按数值相等
+# （oracle value_equal）：1.0 in (1, 2) / 1.0 in [1, 2] 为 true，not in 为 false，
+# 反向（int needle 对 float 容器）、-0.0 与 0、bigint→binary64 舍入边界、缺失值 false。
+# 同时覆盖容器 ==/!= 的数值跨 tag 递归（JO_VALUE_EQ 0x30；静态可写的混合数值入口是
+# Array[any]/Tuple[any, any]/Dictionary[String, any] 中的 1 vs 1.0），并确认
+# Set/Dictionary 的 key lookup 保持 tag-sensitive（oracle key_eq）：1.0 in Set[int] /
+# Dictionary[int, ...] 为 false，1 in Set[float] / Dictionary[float, ...] 为 false，
+# 且混合 key 比较不相等、len 不变。
+# 预期：native jadeer-vm 与 Rust oracle 的 stdout 均恰为一行 `numeric membership ok`
+# （exit 0）；jadeer-jbc validate exit 0。
+
+func main() -> void:
+    # ---- float needle against int Tuple / Array: true / not-in false ----
+    var ti: Tuple[int, int] = (1, 2)
+    var ai: Array[int] = [1, 2]
+    if not (1.0 in ti):
+        print("tuple float needle bad")
+        return
+    if not (2.0 in ti):
+        print("tuple second float needle bad")
+        return
+    if 1.0 not in ti:
+        print("tuple not in bad")
+        return
+    if not (1.0 in ai):
+        print("array float needle bad")
+        return
+    if not (2.0 in ai):
+        print("array second float needle bad")
+        return
+    if 1.0 not in ai:
+        print("array not in bad")
+        return
+    if 1.5 in ti or 1.5 in ai:
+        print("tuple/array absent membership bad")
+        return
+    if not (1.5 not in ti) or not (1.5 not in ai):
+        print("tuple/array absent not in bad")
+        return
+
+    # ---- int needle against float Tuple / Array (symmetric direction) ----
+    var tf: Tuple[float, float] = (1.0, 2.0)
+    var af: Array[float] = [1.0, 2.0]
+    if not (1 in tf) or not (2 in tf):
+        print("tuple int needle bad")
+        return
+    if 1 not in tf:
+        print("tuple int not in bad")
+        return
+    if not (1 in af) or not (2 in af):
+        print("array int needle bad")
+        return
+    if 1 not in af:
+        print("array int not in bad")
+        return
+    if 3 in tf or 3 in af:
+        print("float container absent membership bad")
+        return
+    if not (3 not in tf) or not (3 not in af):
+        print("float container absent not in bad")
+        return
+
+    # ---- zero / -0.0 numeric equality and rounding boundary ----
+    var tz: Tuple[int] = (0,)
+    var az: Array[int] = [0]
+    if not (-0.0 in tz) or not (-0.0 in az):
+        print("negative zero membership bad")
+        return
+    if 0.5 in tz or 0.5 in az:
+        print("zero absent membership bad")
+        return
+    var big: Tuple[int] = (9007199254740993,)
+    var biga: Array[int] = [9007199254740993]
+    if not (9007199254740992.0 in big) or not (9007199254740992.0 in biga):
+        print("rounded bigint needle bad")
+        return
+    if 9007199254740994.0 in big or 9007199254740994.0 in biga:
+        print("rounded bigint absent needle bad")
+        return
+
+    # ---- container ==/!= uses the same numeric cross-tag rule ----
+    # (direct Tuple[int] == Tuple[float] is rejected by oracle Sema; the
+    # reachable mixed-tag entry is an any-typed container element/value).
+    var am: Array[any] = [1, 2.0]
+    var an: Array[any] = [1.0, 2]
+    if am != an:
+        print("any array numeric eq bad")
+        return
+    var ax: Array[any] = [1.0, 2.5]
+    if am == ax:
+        print("any array numeric neq bad")
+        return
+    var tm: Tuple[any, any] = (1, 2.0)
+    var tn: Tuple[any, any] = (1.0, 2)
+    if tm != tn:
+        print("any tuple numeric eq bad")
+        return
+    var dm: Dictionary[String, any] = {"a": 1, "b": 2.0}
+    var dn: Dictionary[String, any] = {"a": 1.0, "b": 2}
+    if dm != dn:
+        print("any dict value numeric eq bad")
+        return
+    var dx: Dictionary[String, any] = {"a": 1.0, "b": 2.5}
+    if dm == dx:
+        print("any dict value numeric neq bad")
+        return
+
+    # ---- Set/Dictionary key lookup stays tag-sensitive (oracle key_eq) ----
+    var ds: Dictionary[int, String] = {1: "one", 2: "two"}
+    if 1.0 in ds:
+        print("dict int-key float hit bad")
+        return
+    if not (1.0 not in ds):
+        print("dict int-key float not in bad")
+        return
+    if not (1 in ds):
+        print("dict int-key int hit bad")
+        return
+    var df: Dictionary[float, String] = {1.0: "one", 2.0: "two"}
+    if 1 in df:
+        print("dict float-key int hit bad")
+        return
+    if not (1 not in df):
+        print("dict float-key int not in bad")
+        return
+    if not (1.0 in df):
+        print("dict float-key float hit bad")
+        return
+    var ss: Set[int] = {1, 2}
+    if 1.0 in ss:
+        print("set int-elem float hit bad")
+        return
+    if not (1.0 not in ss):
+        print("set int-elem float not in bad")
+        return
+    if not (1 in ss):
+        print("set int-elem int hit bad")
+        return
+    var sf: Set[float] = {1.0, 2.0}
+    if 1 in sf:
+        print("set float-elem int hit bad")
+        return
+    if not (1 not in sf):
+        print("set float-elem int not in bad")
+        return
+    if not (1.0 in sf):
+        print("set float-elem float hit bad")
+        return
+    if len(ds) != 2 or len(df) != 2 or len(ss) != 2 or len(sf) != 2:
+        print("key-sensitive lookup changed length")
+        return
+    # Same-tag key lookup still works.
+    if ds[1] != "one" or df[1.0] != "one":
+        print("tag key lookup bad")
+        return
+
+    print("numeric membership ok")

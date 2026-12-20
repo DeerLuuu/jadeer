@@ -16,6 +16,7 @@
 from ..lexer.token import Span, Radix
 from ..ast.ast import *
 from .hir import *
+from ..sema.tuple_index import TupleIndexResult, TupleIndexEnv, eval_tuple_index_expr
 
 # ---------------------------------------------------------------------------
 # 小型局部作用域（按局部 slot 序号解析变量）
@@ -24,6 +25,10 @@ from .hir import *
 class LowerScope:
     var parent: LowerScope? = null
     var locals: Array[HirLocal] = []
+    # const 局部变量的初始化表达式（与 locals 中的名字对应；元组下标常量求值用）。
+    # 非 const 局部不在这些数组中，由 build_const_index_env 按 locals 登记为 non-const。
+    var const_names: Array[String] = []
+    var const_inits: Array[Expr] = []
 
     func find(name: String) -> HirLocal?:
         var i: int = 0
@@ -60,6 +65,18 @@ class Lowerer:
     var project: HirProject? = null
     var module_name: String = ""
     var bindings: Array[HirImportBinding] = []
+    # ------------------------------------------------------------------ 容器（自举）
+    # lower_expr_expected 在本字段临时携带“期望类型文本”：lower_expr 在入口处读取并清零，
+    # 只用于空 `{}` 字面量的 Dictionary/Set 消歧以及容器字面量元素的期望类型下传。
+    var expected_type: String = ""
+    # 顶层 ConstDecl 的 int 常量表（元组下标常量求值用；import 进来的常量不参与）。
+    var top_const_names: Array[String] = []
+    var top_const_inits: Array[Expr] = []
+    var top_const_is_int: Array[bool] = []
+    # 成员调用（方法/构造器/容器内建方法）的实参期望类型预扫结果（类型文本 + 形参名）。
+    # 由 member_call_param_types 填充；lower_call 在 lower 实参前一次性拷入 arg_expected。
+    var peek_param_types: Array[String] = []
+    var peek_param_names: Array[String] = []
 
     func _init(module: Module) -> void:
         self.module = module
@@ -603,6 +620,7 @@ class Lowerer:
                 fn.symbol_id = self.canonical_top_name(fn_decl.name.name)
                 for p in fn_decl.params:
                     fn.param_names.append(p.name.name)
+                    fn.param_types.append(self.type_text_or(p.ty, ""))
                     if p.default != null or p.kind != ParamKind.Normal or p.is_out:
                         fn.has_unsupported_params = true
                 self.program.functions.append(fn)
@@ -625,6 +643,27 @@ class Lowerer:
                 gc.span = cd.span
                 gc.module_name = self.module_name
                 gc.symbol_id = self.canonical_top_name(cd.name.name)
+                # 顶层 int 常量表（元组下标常量求值）：无标注时只识别 int 字面量/负 int 字面量。
+                var gc_is_int: bool = false
+                if gc.type_name == "int":
+                    gc_is_int = true
+                elif gc.type_name == "" and cd.init != null:
+                    var cinit0: Expr = cd.init as Expr
+                    if cinit0 is IntLiteralExpr:
+                        gc_is_int = true
+                    elif cinit0 is UnaryExpr:
+                        var cinit_u: UnaryExpr = cinit0 as UnaryExpr
+                        if cinit_u.op == UnaryOp.Minus and cinit_u.operand != null:
+                            var cinit_op: Expr = cinit_u.operand as Expr
+                            if cinit_op is IntLiteralExpr:
+                                gc_is_int = true
+                self.top_const_names.append(cd.name.name)
+                if cd.init != null:
+                    var cinit_top: Expr = cd.init as Expr
+                    self.top_const_inits.append(cinit_top)
+                else:
+                    self.top_const_inits.append(ErrorExpr.new())
+                self.top_const_is_int.append(gc_is_int)
                 self.program.globals.append(gc)
             elif decl is ClassDecl:
                 var cls_decl: ClassDecl = decl as ClassDecl
@@ -647,7 +686,11 @@ class Lowerer:
                     if gi >= 0:
                         self.current_scope = LowerScope.new()
                         var init_e: Expr = vd2.init as Expr
-                        self.program.globals[gi].init = self.lower_expr(init_e)
+                        if self.program.globals[gi].type_name != "":
+                            var gexp: String = self.program.globals[gi].type_name
+                            self.program.globals[gi].init = self.lower_expr_expected(init_e, gexp)
+                        else:
+                            self.program.globals[gi].init = self.lower_expr(init_e)
                         if self.program.globals[gi].type_name == "":
                             var he: HirExpr? = self.program.globals[gi].init
                             if he != null:
@@ -660,7 +703,11 @@ class Lowerer:
                     if gi2 >= 0:
                         self.current_scope = LowerScope.new()
                         var init_e2: Expr = cd2.init as Expr
-                        self.program.globals[gi2].init = self.lower_expr(init_e2)
+                        if self.program.globals[gi2].type_name != "":
+                            var gexp2: String = self.program.globals[gi2].type_name
+                            self.program.globals[gi2].init = self.lower_expr_expected(init_e2, gexp2)
+                        else:
+                            self.program.globals[gi2].init = self.lower_expr(init_e2)
                         if self.program.globals[gi2].type_name == "":
                             var he2: HirExpr? = self.program.globals[gi2].init
                             if he2 != null:
@@ -1034,6 +1081,7 @@ class Lowerer:
         fn.symbol_id = hm.symbol_id
         for p in fd.params:
             fn.param_names.append(p.name.name)
+            fn.param_types.append(self.type_text_or(p.ty, ""))
             if p.default != null or p.kind != ParamKind.Normal or p.is_out:
                 fn.has_unsupported_params = true
         hm.function_index = len(self.program.functions)
@@ -1059,7 +1107,10 @@ class Lowerer:
                                     var ie: Expr = vm.decl.init as Expr
                                     self.field_init_class = hc.name
                                     self.field_init_used_self = false
-                                    hf.init = self.lower_expr(ie)
+                                    if hf.type_name != "":
+                                        hf.init = self.lower_expr_expected(ie, hf.type_name)
+                                    else:
+                                        hf.init = self.lower_expr(ie)
                                     if self.field_init_used_self:
                                         hc.unsupported_reasons.append("field initializer uses self (InvalidSelfUse)")
                                     self.field_init_class = ""
@@ -1127,7 +1178,10 @@ class Lowerer:
             var value: HirExpr? = null
             if vs.decl.init != null:
                 var ie: Expr = vs.decl.init as Expr
-                value = self.lower_expr(ie)
+                if type_name != "":
+                    value = self.lower_expr_expected(ie, type_name)
+                else:
+                    value = self.lower_expr(ie)
                 if type_name == "" and value != null:
                     var hv: HirExpr = value as HirExpr
                     type_name = hv.type_name
@@ -1146,11 +1200,18 @@ class Lowerer:
             var value_c: HirExpr? = null
             if cs.decl.init != null:
                 var ie_c: Expr = cs.decl.init as Expr
-                value_c = self.lower_expr(ie_c)
+                if type_name_c != "":
+                    value_c = self.lower_expr_expected(ie_c, type_name_c)
+                else:
+                    value_c = self.lower_expr(ie_c)
                 if type_name_c == "" and value_c != null:
                     var hvc: HirExpr = value_c as HirExpr
                     type_name_c = hvc.type_name
             var local_c: HirLocal = self.add_local(cs.decl.name.name, type_name_c, false, true, cs.decl.name.span)
+            if cs.decl.init != null:
+                var cinit_local: Expr = cs.decl.init as Expr
+                self.current_scope.const_names.append(cs.decl.name.name)
+                self.current_scope.const_inits.append(cinit_local)
             var init_c: HirVarInitStmt = HirVarInitStmt.new()
             init_c.span = stmt.span
             init_c.local_index = local_c.index
@@ -1168,7 +1229,15 @@ class Lowerer:
                 ha.target = self.lower_lvalue(te)
             if asg.value != null:
                 var ve: Expr = asg.value as Expr
-                ha.value = self.lower_expr(ve)
+                if ha.target != null:
+                    var hat: HirLValue = ha.target as HirLValue
+                    var hat_type: String = self.lvalue_type(hat)
+                    if hat_type != "":
+                        ha.value = self.lower_expr_expected(ve, hat_type)
+                    else:
+                        ha.value = self.lower_expr(ve)
+                else:
+                    ha.value = self.lower_expr(ve)
             return ha
         if stmt is AugAssignStmt:
             var aug: AugAssignStmt = stmt as AugAssignStmt
@@ -1214,7 +1283,14 @@ class Lowerer:
             hr.span = stmt.span
             if rs.value != null:
                 var rv: Expr = rs.value as Expr
-                hr.value = self.lower_expr(rv)
+                var hret: String = ""
+                if self.current_function != null:
+                    var hrf: HirFunction = self.current_function as HirFunction
+                    hret = hrf.return_type
+                if hret != "" and hret != "void":
+                    hr.value = self.lower_expr_expected(rv, hret)
+                else:
+                    hr.value = self.lower_expr(rv)
             return hr
         if stmt is BreakStmt:
             var hbr: HirBreakStmt = HirBreakStmt.new()
@@ -1264,8 +1340,9 @@ class Lowerer:
             var hi_expr: HirExpr = self.lower_expr(it_expr)
             hf.iterable = hi_expr
             iterable_type = hi_expr.type_name
+        hf.iterable_kind = self.iterable_kind_of(iterable_type)
         if target_type == "":
-            target_type = self.array_element_type(iterable_type)
+            target_type = self.iterable_element_type(iterable_type)
         self.push_scope()
         var local: HirLocal = self.add_local(stmt.target.name, target_type, false, false, stmt.target.span)
         hf.target_index = local.index
@@ -1277,17 +1354,210 @@ class Lowerer:
         self.pop_scope()
         return hf
 
+    # 取出 `Prefix[...]` 的内部文本（不含末尾 ']'）；不匹配返回 ""。
+    func bracket_inner_text(type_name: String, prefix: String) -> String:
+        if not type_name.starts_with(prefix):
+            return ""
+        if not type_name.ends_with("]"):
+            return ""
+        var end_pos: int = len(type_name) - 1
+        var result: String = ""
+        var i: int = len(prefix)
+        while i < end_pos:
+            result = result + type_name[i]
+            i = i + 1
+        return result
+
+    func trim_type_part(text: String) -> String:
+        var start: int = 0
+        var stop: int = len(text)
+        while start < stop and text[start] == " ":
+            start = start + 1
+        while stop > start and text[stop - 1] == " ":
+            stop = stop - 1
+        var result: String = ""
+        var i: int = start
+        while i < stop:
+            result = result + text[i]
+            i = i + 1
+        return result
+
+    # 顶层逗号切分类型实参（跟踪 [] 嵌套深度，不切嵌套容器内的逗号）。
+    func split_type_args(text: String) -> Array[String]:
+        var parts: Array[String] = []
+        var depth: int = 0
+        var current: String = ""
+        var i: int = 0
+        while i < len(text):
+            var ch: String = text[i]
+            if ch == "[":
+                depth = depth + 1
+            elif ch == "]":
+                depth = depth - 1
+            if ch == "," and depth == 0:
+                parts.append(self.trim_type_part(current))
+                current = ""
+            else:
+                current = current + ch
+            i = i + 1
+        parts.append(self.trim_type_part(current))
+        return parts
+
     func array_element_type(type_name: String) -> String:
-        var prefix: String = "Array["
-        if type_name.starts_with(prefix) and type_name.ends_with("]"):
-            var end_pos: int = len(type_name) - 1
-            var result: String = ""
-            var i: int = len(prefix)
-            while i < end_pos:
-                result = result + type_name[i]
-                i = i + 1
-            return result
+        return self.bracket_inner_text(type_name, "Array[")
+
+    func iterable_kind_of(type_name: String) -> String:
+        if type_name.starts_with("Array["):
+            return "array"
+        if type_name.starts_with("Dictionary["):
+            return "dictionary"
+        if type_name.starts_with("Set["):
+            return "set"
+        if type_name == "String":
+            return "string"
+        if type_name.starts_with("Tuple["):
+            return "tuple"
         return ""
+
+    # for-in 目标类型：Array→元素；Set→元素；Dictionary→键（oracle 迭代键）；String→String；
+    # Tuple 迭代被 Sema 拒绝（UnsupportedSemanticFeature(TupleIteration)），此处返回 ""。
+    func iterable_element_type(type_name: String) -> String:
+        if type_name.starts_with("Array["):
+            return self.array_element_type(type_name)
+        if type_name.starts_with("Set["):
+            return self.bracket_inner_text(type_name, "Set[")
+        if type_name.starts_with("Dictionary["):
+            var dict_inner: String = self.bracket_inner_text(type_name, "Dictionary[")
+            var dict_parts: Array[String] = self.split_type_args(dict_inner)
+            if len(dict_parts) >= 1:
+                return dict_parts[0]
+            return ""
+        if type_name == "String":
+            return "String"
+        return ""
+
+    # Tuple 类型文本的第 index 个分量（可变元组取元素类型；越界/不匹配返回 ""）。
+    func tuple_component_type(type_name: String, index: int) -> String:
+        if not type_name.starts_with("Tuple["):
+            return ""
+        var tuple_inner: String = self.bracket_inner_text(type_name, "Tuple[")
+        if tuple_inner == "":
+            return ""
+        var tuple_parts: Array[String] = self.split_type_args(tuple_inner)
+        if len(tuple_parts) == 2 and tuple_parts[1] == "...":
+            if index >= 0:
+                return tuple_parts[0]
+            return ""
+        if index >= 0 and index < len(tuple_parts):
+            return tuple_parts[index]
+        return ""
+
+    # 容器下标的静态分类（与 Sema 的 IndexKind 对应）："array"/"dictionary"/"tuple"/"string"。
+    func index_container_kind(obj_type: String) -> String:
+        if obj_type.starts_with("Array["):
+            return "array"
+        if obj_type.starts_with("Dictionary["):
+            return "dictionary"
+        if obj_type.starts_with("Tuple["):
+            return "tuple"
+        if obj_type == "String":
+            return "string"
+        return ""
+
+    func dict_value_type_text(obj_type: String) -> String:
+        if not obj_type.starts_with("Dictionary["):
+            return ""
+        var dv_inner: String = self.bracket_inner_text(obj_type, "Dictionary[")
+        var dv_parts: Array[String] = self.split_type_args(dv_inner)
+        if len(dv_parts) >= 2:
+            return dv_parts[1]
+        return ""
+
+    # Tuple 下标不做运行期求值：综合 HirIntLiteral 保存已求值的常量（emitter 用 tuple_index）。
+    func make_tuple_index_literal(value: int, span: Span) -> HirIntLiteral:
+        var til: HirIntLiteral = HirIntLiteral.new()
+        til.span = span
+        til.radix = Radix.Decimal
+        til.digits = self.decimal_int_text(value)
+        til.raw = til.digits
+        til.type_name = "int"
+        return til
+
+    func decimal_int_text(n: int) -> String:
+        if n == 0:
+            return "0"
+        var negative: bool = n < 0
+        var x: int = n
+        if negative:
+            x = 0 - x
+        var digits_rev: Array[String] = []
+        while x > 0:
+            var d: int = x % 10
+            var ch: String = "0"
+            if d == 1:
+                ch = "1"
+            elif d == 2:
+                ch = "2"
+            elif d == 3:
+                ch = "3"
+            elif d == 4:
+                ch = "4"
+            elif d == 5:
+                ch = "5"
+            elif d == 6:
+                ch = "6"
+            elif d == 7:
+                ch = "7"
+            elif d == 8:
+                ch = "8"
+            elif d == 9:
+                ch = "9"
+            digits_rev.append(ch)
+            x = x // 10
+        var result: String = ""
+        var ri: int = len(digits_rev) - 1
+        while ri >= 0:
+            result = result + digits_rev[ri]
+            ri = ri - 1
+        if negative:
+            result = "-" + result
+        return result
+
+    # 可见整数常量环境（内层 scope 优先；非 int const 与普通局部登记为 non-const 以遮蔽
+    # 外层同名常量；顶层 const 最后加入，若被局部遮蔽则 find 先命中局部）。与 Sema 的
+    # build_tuple_index_env 对齐。
+    func build_const_index_env() -> TupleIndexEnv:
+        var env: TupleIndexEnv = TupleIndexEnv.new()
+        var scope_opt: LowerScope? = self.current_scope
+        while scope_opt != null:
+            var s: LowerScope = scope_opt as LowerScope
+            for local in s.locals:
+                var cidx: int = -1
+                var ci: int = 0
+                while ci < len(s.const_names):
+                    if s.const_names[ci] == local.name:
+                        cidx = ci
+                        break
+                    ci = ci + 1
+                if local.is_const and cidx >= 0 and local.type_name == "int":
+                    var cinit: Expr = s.const_inits[cidx] as Expr
+                    env.add(local.name, cinit, true)
+                else:
+                    env.add_non_const(local.name)
+            scope_opt = s.parent
+        var ti: int = 0
+        while ti < len(self.top_const_names):
+            if self.top_const_is_int[ti]:
+                var tinit: Expr = self.top_const_inits[ti] as Expr
+                env.add(self.top_const_names[ti], tinit, true)
+            else:
+                env.add_non_const(self.top_const_names[ti])
+            ti = ti + 1
+        return env
+
+    func eval_tuple_index_lower(expr: Expr) -> TupleIndexResult:
+        var env: TupleIndexEnv = self.build_const_index_env()
+        return eval_tuple_index_expr(expr, env, 0)
 
     # ------------------------------------------------------------------ lvalues
 
@@ -1333,6 +1603,9 @@ class Lowerer:
         if target is HirFieldTarget:
             var ft: HirFieldTarget = target as HirFieldTarget
             return ft.type_name
+        if target is HirIndexTarget:
+            var it: HirIndexTarget = target as HirIndexTarget
+            return it.type_name
         return ""
 
     func param_name_index(names: Array[String], name: String) -> int:
@@ -1410,6 +1683,27 @@ class Lowerer:
             var arr: HirArrayExpr = expr as HirArrayExpr
             for el in arr.elements:
                 if not self.hir_expr_is_pure(el):
+                    return false
+            return true
+        if expr is HirTupleExpr:
+            var pure_tuple: HirTupleExpr = expr as HirTupleExpr
+            for pel in pure_tuple.elements:
+                if not self.hir_expr_is_pure(pel):
+                    return false
+            return true
+        if expr is HirDictExpr:
+            var pure_dict: HirDictExpr = expr as HirDictExpr
+            for pkey in pure_dict.keys:
+                if not self.hir_expr_is_pure(pkey):
+                    return false
+            for pval in pure_dict.values:
+                if not self.hir_expr_is_pure(pval):
+                    return false
+            return true
+        if expr is HirSetExpr:
+            var pure_set: HirSetExpr = expr as HirSetExpr
+            for pset in pure_set.elements:
+                if not self.hir_expr_is_pure(pset):
                     return false
             return true
         if expr is HirErrorExpr:
@@ -1510,12 +1804,33 @@ class Lowerer:
             var ix: IndexExpr = expr as IndexExpr
             var it: HirIndexTarget = HirIndexTarget.new()
             it.span = expr.span
+            var iobj_type: String = ""
             if ix.object != null:
                 var io: Expr = ix.object as Expr
                 it.object = self.lower_expr(io)
+                if it.object != null:
+                    var ioh: HirExpr = it.object as HirExpr
+                    iobj_type = ioh.type_name
+            it.container_kind = self.index_container_kind(iobj_type)
             if ix.index != null:
                 var ii: Expr = ix.index as Expr
-                it.index = self.lower_expr(ii)
+                if it.container_kind == "tuple":
+                    var itir: TupleIndexResult = self.eval_tuple_index_lower(ii)
+                    if itir.status == 0:
+                        it.tuple_index = itir.value
+                        it.type_name = self.tuple_component_type(iobj_type, itir.value)
+                        it.index = self.make_tuple_index_literal(itir.value, ii.span)
+                    else:
+                        it.index = self.lower_expr(ii)
+                else:
+                    it.index = self.lower_expr(ii)
+            if it.type_name == "":
+                if it.container_kind == "dictionary":
+                    it.type_name = self.dict_value_type_text(iobj_type)
+                elif it.container_kind == "array":
+                    it.type_name = self.array_element_type(iobj_type)
+                elif it.container_kind == "string":
+                    it.type_name = "String"
             return it
         var err_t: HirErrorTarget = HirErrorTarget.new()
         err_t.span = expr.span
@@ -1523,7 +1838,30 @@ class Lowerer:
 
     # ------------------------------------------------------------------ expressions
 
+    # 带期望类型文本地 lower 一个表达式（只影响容器字面量：空 `{}` 的消歧与元素期望类型
+    # 下传）。expected 为空串等价于 lower_expr。
+    func lower_expr_expected(expr: Expr, expected: String) -> HirExpr:
+        var old_expected: String = self.expected_type
+        if expected.ends_with("?"):
+            # oracle：Nullable 期望类型不套用容器字面量的期望形状（非空字面量走自然路径；
+            # 空 `{}` 配 nullable 期望由 Sema 报 EmptyContainerTypeUnresolved）。
+            # HIR 同步不把 nullable 类型文本当作字面量期望，避免产出带 '?' 的字面量 type_name。
+            self.expected_type = ""
+        else:
+            self.expected_type = expected
+        var result: HirExpr = self.lower_expr(expr)
+        self.expected_type = old_expected
+        return result
+
+    func lower_expr_opt(expr: Expr, expected: String) -> HirExpr:
+        if expected == "":
+            return self.lower_expr(expr)
+        return self.lower_expr_expected(expr, expected)
+
     func lower_expr(expr: Expr) -> HirExpr:
+        # 期望类型只属于当前表达式节点：先取出并清零，子表达式由显式下传决定是否携带。
+        var expected_here: String = self.expected_type
+        self.expected_type = ""
         if expr is IntLiteralExpr:
             var ie: IntLiteralExpr = expr as IntLiteralExpr
             var hi: HirIntLiteral = HirIntLiteral.new()
@@ -1631,16 +1969,23 @@ class Lowerer:
                 hc.condition = self.lower_expr(cc)
             if ce.then_branch != null:
                 var ct: Expr = ce.then_branch as Expr
-                var ht: HirExpr = self.lower_expr(ct)
+                # 期望类型下传到两分支（oracle analyze_expr_expected）：使 `{}` 等字面量在
+                # 条件分支里按外层期望类型降为正确容器节点，而不是 HirErrorExpr。
+                var ht: HirExpr = self.lower_expr_opt(ct, expected_here)
                 hc.then_branch = ht
                 tt = ht.type_name
             if ce.else_branch != null:
                 var cb: Expr = ce.else_branch as Expr
-                var hb2: HirExpr = self.lower_expr(cb)
+                var hb2: HirExpr = self.lower_expr_opt(cb, expected_here)
                 hc.else_branch = hb2
                 et = hb2.type_name
             if tt == et:
                 hc.type_name = tt
+            elif tt.ends_with("?") and et == self.strip_nullable_type(tt):
+                # Sema 的条件分支连接：int 可赋给 int? → 结果 int?（null 分支等）。
+                hc.type_name = tt
+            elif et.ends_with("?") and tt == self.strip_nullable_type(et):
+                hc.type_name = et
             elif tt == "int" and et == "float":
                 hc.type_name = "float"
             elif tt == "float" and et == "int":
@@ -1738,26 +2083,142 @@ class Lowerer:
                 var ho: HirExpr = self.lower_expr(io)
                 hix.object = ho
                 obj_type = ho.type_name
+            hix.container_kind = self.index_container_kind(obj_type)
             if ix.index != null:
                 var ii: Expr = ix.index as Expr
-                hix.index = self.lower_expr(ii)
-            if obj_type == "String":
-                hix.type_name = "String"
-            else:
-                hix.type_name = self.array_element_type(obj_type)
+                if hix.container_kind == "tuple":
+                    var rtir: TupleIndexResult = self.eval_tuple_index_lower(ii)
+                    if rtir.status == 0:
+                        hix.tuple_index = rtir.value
+                        hix.type_name = self.tuple_component_type(obj_type, rtir.value)
+                        hix.index = self.make_tuple_index_literal(rtir.value, ii.span)
+                    else:
+                        hix.index = self.lower_expr(ii)
+                else:
+                    hix.index = self.lower_expr(ii)
+            if hix.type_name == "":
+                if hix.container_kind == "string":
+                    hix.type_name = "String"
+                elif hix.container_kind == "dictionary":
+                    hix.type_name = self.dict_value_type_text(obj_type)
+                else:
+                    hix.type_name = self.array_element_type(obj_type)
             return hix
         if expr is ArrayExpr:
             var arr: ArrayExpr = expr as ArrayExpr
             var ha: HirArrayExpr = HirArrayExpr.new()
             ha.span = expr.span
             var elem_type: String = ""
+            var arr_expected_elem: String = ""
+            if expected_here.starts_with("Array["):
+                arr_expected_elem = self.bracket_inner_text(expected_here, "Array[")
             for element in arr.elements:
-                var he: HirExpr = self.lower_expr(element)
+                var he: HirExpr = self.lower_expr_opt(element, arr_expected_elem)
                 ha.elements.append(he)
                 if elem_type == "":
                     elem_type = he.type_name
+            if elem_type == "" and arr_expected_elem != "":
+                elem_type = arr_expected_elem
             ha.type_name = "Array[" + elem_type + "]"
             return ha
+        if expr is TupleExpr:
+            var tup: TupleExpr = expr as TupleExpr
+            var ht: HirTupleExpr = HirTupleExpr.new()
+            ht.span = expr.span
+            var tuple_expected_parts: Array[String] = []
+            var tuple_expected_variadic: String = ""
+            if expected_here.starts_with("Tuple["):
+                var te_inner: String = self.bracket_inner_text(expected_here, "Tuple[")
+                if te_inner != "":
+                    var te_parts: Array[String] = self.split_type_args(te_inner)
+                    if len(te_parts) == 2 and te_parts[1] == "...":
+                        tuple_expected_variadic = te_parts[0]
+                    else:
+                        tuple_expected_parts = te_parts
+            var txi: int = 0
+            while txi < len(tup.elements):
+                var tel: Expr = tup.elements[txi]
+                var tel_expected: String = tuple_expected_variadic
+                if txi < len(tuple_expected_parts):
+                    tel_expected = tuple_expected_parts[txi]
+                ht.elements.append(self.lower_expr_opt(tel, tel_expected))
+                txi = txi + 1
+            var tt_text: String = "Tuple["
+            var tti: int = 0
+            while tti < len(ht.elements):
+                if tti > 0:
+                    tt_text = tt_text + ", "
+                var hte: HirExpr = ht.elements[tti]
+                tt_text = tt_text + hte.type_name
+                tti = tti + 1
+            ht.type_name = tt_text + "]"
+            return ht
+        if expr is BraceExpr:
+            var brace: BraceExpr = expr as BraceExpr
+            if len(brace.entries) == 0:
+                if expected_here.starts_with("Set["):
+                    var hse_empty: HirSetExpr = HirSetExpr.new()
+                    hse_empty.span = expr.span
+                    hse_empty.type_name = expected_here
+                    return hse_empty
+                if expected_here.starts_with("Dictionary["):
+                    var hde_empty: HirDictExpr = HirDictExpr.new()
+                    hde_empty.span = expr.span
+                    hde_empty.type_name = expected_here
+                    return hde_empty
+                # Sema 已报 EmptyContainerTypeUnresolved；防御性 HIR 错误节点（emitter 不发射）。
+                var hbe: HirErrorExpr = HirErrorExpr.new()
+                hbe.span = expr.span
+                hbe.type_name = ""
+                return hbe
+            var first_is_kv: bool = brace.entries[0].is_key_value
+            var brace_mixed: bool = false
+            for bchk in brace.entries:
+                if bchk.is_key_value != first_is_kv:
+                    brace_mixed = true
+            if brace_mixed:
+                # Parser 已报 MixedBraceLiteral；防御性 HIR 错误节点（不发射）。
+                var hmix: HirErrorExpr = HirErrorExpr.new()
+                hmix.span = expr.span
+                hmix.type_name = ""
+                return hmix
+            if first_is_kv:
+                var hdict: HirDictExpr = HirDictExpr.new()
+                hdict.span = expr.span
+                var dict_expected_k: String = ""
+                var dict_expected_v: String = ""
+                if expected_here.starts_with("Dictionary["):
+                    var d_inner: String = self.bracket_inner_text(expected_here, "Dictionary[")
+                    var d_parts: Array[String] = self.split_type_args(d_inner)
+                    if len(d_parts) == 2:
+                        dict_expected_k = d_parts[0]
+                        dict_expected_v = d_parts[1]
+                for dentry in brace.entries:
+                    var dkey: Expr = dentry.key as Expr
+                    var dval: Expr = dentry.value as Expr
+                    hdict.keys.append(self.lower_expr_opt(dkey, dict_expected_k))
+                    hdict.values.append(self.lower_expr_opt(dval, dict_expected_v))
+                if expected_here.starts_with("Dictionary["):
+                    hdict.type_name = expected_here
+                elif len(hdict.keys) > 0:
+                    var hdk0: HirExpr = hdict.keys[0]
+                    var hdv0: HirExpr = hdict.values[0]
+                    hdict.type_name = "Dictionary[" + hdk0.type_name + ", " + hdv0.type_name + "]"
+                return hdict
+            var hset: HirSetExpr = HirSetExpr.new()
+            hset.span = expr.span
+            var set_expected_e: String = ""
+            if expected_here.starts_with("Set["):
+                set_expected_e = self.bracket_inner_text(expected_here, "Set[")
+            for sentry in brace.entries:
+                var sval: Expr = sentry.value as Expr
+                hset.elements.append(self.lower_expr_opt(sval, set_expected_e))
+            if expected_here.starts_with("Set["):
+                hset.type_name = expected_here
+            elif len(hset.elements) > 0:
+                var hset0: HirExpr = hset.elements[0]
+                hset.type_name = "Set[" + hset0.type_name + "]"
+            return hset
         if expr is ErrorExpr:
             var herr: HirErrorExpr = HirErrorExpr.new()
             herr.span = expr.span
@@ -1856,6 +2317,112 @@ class Lowerer:
         hn.type_name = ""
         return hn
 
+    # lower_call 的期望类型预扫：未限定直接用户函数调用（同模块 / 项目 from-import），以及
+    # 当前类实例方法（隐式 receiver=self；lower_call 的 NameExpr 分支优先解析它）。
+    # 解析优先序与正式路径一致：隐式实例方法 → 同模块顶层函数 → 项目 import 函数。
+    func peek_direct_function_call(name: String) -> HirFunction?:
+        var im_opt: HirClass? = self.current_method_class()
+        if im_opt != null:
+            var imc: HirClass = im_opt as HirClass
+            var imm_opt: HirMethod? = self.find_method_in_hierarchy(imc, name)
+            if imm_opt != null:
+                var imm: HirMethod = imm_opt as HirMethod
+                if not imm.is_static and imm.function_index >= 0:
+                    return self.function_at(imm.module_name, imm.function_index)
+        var pfi: int = self.find_function_index(name)
+        if pfi >= 0:
+            return self.program.functions[pfi]
+        if self.project != null:
+            var pb_opt: HirImportBinding? = self.find_binding(name)
+            if pb_opt != null:
+                var pb: HirImportBinding = pb_opt as HirImportBinding
+                if pb.binding_kind == "function":
+                    var pbfi: int = self.module_function_index(pb.target_module, pb.target_name)
+                    if pbfi >= 0:
+                        var ptprog: HirProgram = self.program_for(pb.target_module)
+                        return ptprog.functions[pbfi]
+        return null
+
+    # 容器 / String / Array 的冻结内建方法形参类型文本（与 Sema builtin_method_type 对应）。
+    # 非内建方法或 nullable 接收者返回空数组。
+    func builtin_method_param_types(recv_type: String, method_name: String) -> Array[String]:
+        var result: Array[String] = []
+        if recv_type == "" or recv_type.ends_with("?"):
+            return result
+        if recv_type == "String":
+            if method_name == "starts_with" or method_name == "ends_with":
+                result.append("String")
+            return result
+        if recv_type.starts_with("Array["):
+            if method_name == "append":
+                result.append(self.array_element_type(recv_type))
+            return result
+        if recv_type.starts_with("Dictionary["):
+            var d_inner: String = self.bracket_inner_text(recv_type, "Dictionary[")
+            var d_parts: Array[String] = self.split_type_args(d_inner)
+            var dk: String = ""
+            var dv: String = ""
+            if len(d_parts) >= 1:
+                dk = d_parts[0]
+            if len(d_parts) >= 2:
+                dv = d_parts[1]
+            if method_name == "get":
+                result.append(dk)
+                result.append(dv)
+            return result
+        if recv_type.starts_with("Set["):
+            if method_name == "add" or method_name == "remove":
+                result.append(self.bracket_inner_text(recv_type, "Set["))
+            return result
+        return result
+
+    # 成员调用实参的期望类型预扫：按 lower_call 正式分支相同的解析规则，把结果写入
+    # peek_param_types / peek_param_names。new：C._init 的声明参数（沿继承链就近）；
+    # 容器/String/Array 内建方法：同上表；用户类实例方法：HirFunction.param_types。
+    # recv_type 为已 lower 的 receiver 的 type_name（new 构造传 ""）。
+    func member_call_param_types(me: MemberExpr, recv_type: String) -> void:
+        self.peek_param_types = []
+        self.peek_param_names = []
+        var mname: String = me.member.name
+        if mname == "new" and me.object is NameExpr:
+            var ncne: NameExpr = me.object as NameExpr
+            var new_name: String = ncne.name.name
+            if self.project != null:
+                new_name = self.resolve_class_ref_name(ncne.name.name)
+            var ncls_opt: HirClass? = self.find_class(new_name)
+            if ncls_opt != null:
+                var ncls: HirClass = ncls_opt as HirClass
+                var ninit_opt: HirMethod? = self.find_method_in_hierarchy(ncls, "_init")
+                if ninit_opt != null:
+                    var ninit: HirMethod = ninit_opt as HirMethod
+                    if not ninit.is_static and ninit.function_index >= 0:
+                        var nfn_opt: HirFunction? = self.function_at(ninit.module_name, ninit.function_index)
+                        if nfn_opt != null:
+                            var nfn: HirFunction = nfn_opt as HirFunction
+                            self.peek_param_types = nfn.param_types
+                            self.peek_param_names = nfn.param_names
+            return
+        if recv_type == "" or recv_type.ends_with("?"):
+            return
+        var bi: Array[String] = self.builtin_method_param_types(recv_type, mname)
+        if len(bi) > 0:
+            self.peek_param_types = bi
+            return
+        # 零参内建方法（pop/keys/values）的 types 为空数组；继续尝试用户类方法解析。
+        var mcls_opt: HirClass? = self.find_class(recv_type)
+        if mcls_opt == null:
+            mcls_opt = self.find_class(self.strip_nullable_type(recv_type))
+        if mcls_opt != null:
+            var mcls: HirClass = mcls_opt as HirClass
+            var mh_opt: HirMethod? = self.find_method_in_hierarchy(mcls, mname)
+            if mh_opt != null:
+                var mh: HirMethod = mh_opt as HirMethod
+                var mfn_opt: HirFunction? = self.function_at(mh.module_name, mh.function_index)
+                if mfn_opt != null:
+                    var mfn: HirFunction = mfn_opt as HirFunction
+                    self.peek_param_types = mfn.param_types
+                    self.peek_param_names = mfn.param_names
+
     func lower_call(call: CallExpr) -> HirExpr:
         var hc: HirCallExpr = HirCallExpr.new()
         hc.span = call.span
@@ -1863,10 +2430,72 @@ class Lowerer:
         var names: Array[String] = []
         var has_special: bool = false
         var has_keyword: bool = false
-        for arg in call.args:
+        # 实参期望类型（直接函数调用）：形参类型文本用于消歧 `{}` 与容器字面量元素。
+        var arg_expected: Array[String] = []
+        var arg_count_i: int = 0
+        while arg_count_i < len(call.args):
+            arg_expected.append("")
+            arg_count_i = arg_count_i + 1
+        if call.callee is NameExpr:
+            var pe_ne: NameExpr = call.callee as NameExpr
+            var pfn_opt: HirFunction? = self.peek_direct_function_call(pe_ne.name.name)
+            if pfn_opt != null:
+                var pfn: HirFunction = pfn_opt as HirFunction
+                var pos_i: int = 0
+                var axi: int = 0
+                while axi < len(call.args):
+                    var pargx: CallArg = call.args[axi]
+                    var pslot: int = -1
+                    if not pargx.is_spread and not pargx.is_keyword_spread and not pargx.is_out:
+                        if pargx.name != null:
+                            var pn_id: Ident = pargx.name as Ident
+                            pslot = self.param_name_index(pfn.param_names, pn_id.name)
+                        else:
+                            pslot = pos_i
+                            pos_i = pos_i + 1
+                    if pslot >= 0 and pslot < len(pfn.param_types):
+                        arg_expected[axi] = pfn.param_types[pslot]
+                    axi = axi + 1
+        # 成员调用（C.new(...)、obj.m(...)、容器内建方法）的实参期望类型预扫：
+        # 先按与正式 MemberExpr 分支相同的规则解析 receiver 类型与目标签名，再 lower 实参。
+        # receiver 只 lower 一次（缓存在 pre_receiver，正式分支复用），不改变 HIR 求值顺序。
+        var pre_receiver: HirExpr? = null
+        if call.callee is MemberExpr:
+            var pre_me: MemberExpr = call.callee as MemberExpr
+            var pre_recv_type: String = ""
+            var pre_is_new: bool = pre_me.member.name == "new" and pre_me.object is NameExpr
+            if not pre_is_new and pre_me.object != null:
+                var pre_oe: Expr = pre_me.object as Expr
+                pre_receiver = self.lower_expr(pre_oe)
+                if pre_receiver != null:
+                    var pre_rh: HirExpr = pre_receiver as HirExpr
+                    pre_recv_type = pre_rh.type_name
+            self.member_call_param_types(pre_me, pre_recv_type)
+            var mpos_i: int = 0
+            var maxi: int = 0
+            while maxi < len(call.args):
+                var margx: CallArg = call.args[maxi]
+                var mslot: int = -1
+                if not margx.is_spread and not margx.is_keyword_spread and not margx.is_out:
+                    if margx.name != null:
+                        var mn_id: Ident = margx.name as Ident
+                        mslot = self.param_name_index(self.peek_param_names, mn_id.name)
+                    else:
+                        mslot = mpos_i
+                        mpos_i = mpos_i + 1
+                if mslot >= 0 and mslot < len(self.peek_param_types):
+                    arg_expected[maxi] = self.peek_param_types[mslot]
+                maxi = maxi + 1
+        var arg_idx: int = 0
+        while arg_idx < len(call.args):
+            var arg: CallArg = call.args[arg_idx]
             if arg.value != null:
                 var ae: Expr = arg.value as Expr
-                values.append(self.lower_expr(ae))
+                var this_expected: String = arg_expected[arg_idx]
+                if this_expected != "":
+                    values.append(self.lower_expr_expected(ae, this_expected))
+                else:
+                    values.append(self.lower_expr(ae))
             var an: String = ""
             if arg.name != null:
                 var ai: Ident = arg.name as Ident
@@ -1875,6 +2504,7 @@ class Lowerer:
             names.append(an)
             if arg.is_spread or arg.is_keyword_spread or arg.is_out:
                 has_special = true
+            arg_idx = arg_idx + 1
         if call.callee is NameExpr:
             var ne: NameExpr = call.callee as NameExpr
             var name: String = ne.name.name
@@ -2111,10 +2741,16 @@ class Lowerer:
             hc.method_name = me.member.name
             var recv_type: String = ""
             if me.object != null:
-                var re: Expr = me.object as Expr
-                var hrecv: HirExpr = self.lower_expr(re)
-                hc.receiver = hrecv
-                recv_type = hrecv.type_name
+                if pre_receiver != null:
+                    # 复用 lower_call 入口预扫时 lower 的 receiver（只 lower 一次）。
+                    var pre_rh2: HirExpr = pre_receiver as HirExpr
+                    hc.receiver = pre_rh2
+                    recv_type = pre_rh2.type_name
+                else:
+                    var re: Expr = me.object as Expr
+                    var hrecv: HirExpr = self.lower_expr(re)
+                    hc.receiver = hrecv
+                    recv_type = hrecv.type_name
             # 阶段 2 内建方法：String.starts_with/ends_with → HOST_BUILTIN CALL 2；
             # Array.append/pop → 专用数组 opcode（接收者只求值一次）。
             var recv_member: String = me.member.name
@@ -2141,6 +2777,45 @@ class Lowerer:
                         hc.type_name = "void"
                     else:
                         hc.type_name = self.array_element_type(recv_type)
+                    for v in values:
+                        hc.args.append(v)
+                    if has_special or has_keyword:
+                        hc.unsupported_args = true
+                    return hc
+            # 容器内建方法（容器自举）：Dictionary.get/keys/values、Set.add/remove。
+            # 与 array_append/array_pop 同一约定：receiver 已求值一次，args 位置顺序。
+            if recv_type.starts_with("Dictionary[") and not recv_type.ends_with("?"):
+                var dict_handled: bool = false
+                if recv_member == "get":
+                    hc.kind = "dict_get"
+                    hc.type_name = self.dict_value_type_text(recv_type)
+                    dict_handled = true
+                elif recv_member == "keys":
+                    hc.kind = "dict_keys"
+                    var dk_inner: String = self.bracket_inner_text(recv_type, "Dictionary[")
+                    var dk_parts: Array[String] = self.split_type_args(dk_inner)
+                    var dk_text: String = ""
+                    if len(dk_parts) >= 1:
+                        dk_text = dk_parts[0]
+                    hc.type_name = "Array[" + dk_text + "]"
+                    dict_handled = true
+                elif recv_member == "values":
+                    hc.kind = "dict_values"
+                    hc.type_name = "Array[" + self.dict_value_type_text(recv_type) + "]"
+                    dict_handled = true
+                if dict_handled:
+                    for v in values:
+                        hc.args.append(v)
+                    if has_special or has_keyword:
+                        hc.unsupported_args = true
+                    return hc
+            if recv_type.starts_with("Set[") and not recv_type.ends_with("?"):
+                if recv_member == "add" or recv_member == "remove":
+                    hc.kind = "set_" + recv_member
+                    if recv_member == "add":
+                        hc.type_name = "void"
+                    else:
+                        hc.type_name = "bool"
                     for v in values:
                         hc.args.append(v)
                     if has_special or has_keyword:

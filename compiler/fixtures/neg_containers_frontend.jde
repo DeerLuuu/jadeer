@@ -1,0 +1,65 @@
+# 容器自举负例（前端 Sema 诊断探针；`--sema` 有诊断、`--emit-jbc` 不写 .jbc）。
+#
+# 每条语句右侧 `expect[...]` 列出该语句预期产生的主要 Sema code。
+# 诊断 code/message 以 Rust oracle 为基准（前端的 type_name 文本比 oracle 的粗粒度
+# "Dictionary"/"tuple"/"Set" 更具体，见能力文档“容器自举 1/2”）。
+
+func takes_any(x: any) -> void:
+    pass
+
+func main() -> void:
+    # --- Dictionary / Set 字面量（期望类型路径）
+    var kbad: Dictionary[String, int] = {1: 2}                           # expect[DictionaryKeyTypeMismatch]
+    var vbad: Dictionary[String, int] = {"a": "x"}                       # expect[DictionaryValueTypeMismatch]
+    var sbad: Set[int] = {"a"}                                           # expect[SetElementTypeMismatch]
+
+    # --- natural path：严格同型合并；不可哈希键 / 元素
+    var cbad: any = {"a": 1, 2: 3}                                       # expect[DictionaryKeyTypeMismatch]
+    var vnat: any = {"a": 1, "b": "x"}                                   # expect[DictionaryValueTypeMismatch]
+    var snat: any = {1, "a"}                                             # expect[SetElementTypeMismatch]
+    var uk: Dictionary[Array[int], int] = {[1]: 2}                       # expect[UnhashableDictionaryKey]（类型 + 字面量各一条）
+
+    # --- 空 {} 没有期望类型
+    takes_any({})                                                        # expect[EmptyContainerTypeUnresolved]
+
+    # --- Tuple 字面量：arity / 元素类型不匹配
+    var t1: Tuple[int, String] = (1,)                                   # expect[TupleArityMismatch]（+ 整体 TypeMismatch）
+    var t2: Tuple[int, String] = ("a", 2)                               # expect[TypeMismatch] x2（+ 整体 TypeMismatch）
+
+    # --- Tuple 下标必须是编译期常量、不得越界；元组不可变
+    var i: int = 0
+    var tt: Tuple[int, String] = (1, "x")
+    var z1: int = tt[i]                                                 # expect[TupleIndexNotConstant]
+    var z2: int = tt[2]                                                 # expect[TupleIndexOutOfBounds]
+    var z3: int = tt[-1]                                                # expect[TupleIndexOutOfBounds]
+    tt[0] = 5                                                           # expect[AssignToTuple]
+
+    # --- Set 不可索引；Dictionary 键类型；Array 下标类型；String 不可变
+    var s: Set[int] = {1, 2}
+    var z4 = s[0]                                                       # expect[NotIndexable]
+    var d: Dictionary[String, int] = {"a": 1}
+    var z5: int = d[1]                                                  # expect[DictionaryIndexTypeMismatch]
+    var xs: Array[int] = [1, 2]
+    var z6: int = xs["a"]                                               # expect[IndexTypeMismatch]
+    var st: String = "abc"
+    st[0] = "z"                                                         # expect[AssignToString]
+
+    # --- in / not in 成员类型不匹配
+    var mb: bool = "x" in s                                             # expect[MembershipTypeMismatch]
+    var mb2: bool = 1 in d                                              # expect[MembershipTypeMismatch]
+
+    # --- 内建方法实参个数 / 类型
+    var arb: int = d.get("a")                                           # expect[CallArgumentCount]
+    var arb2: bool = s.remove("x")                                      # expect[CallArgumentType]
+    s.add("x")                                                          # expect[CallArgumentType]
+
+    # --- Tuple 迭代不被支持；for 目标类型不匹配
+    for tv in tt:                                                       # expect[UnsupportedSemanticFeature(TupleIteration)]
+        pass
+    for sv: String in s:                                                # expect[ForTargetTypeMismatch]
+        pass
+
+    # --- 容器类型实参个数
+    var badcount: Dictionary[String] = {}                               # expect[TypeArgumentCount]
+    var badset: Set[] = {}                                              # expect[TypeArgumentCount]
+    var badtuple: Tuple[int, String, ...] = (1, "x")                    # expect[TypeArgumentCount]

@@ -1,0 +1,83 @@
+# 容器自举 1/2 修复回归：期望类型下传到 HIR 能兑现的全部位置（t8）。
+#
+# 修复前（F1 HIGH 静默误编译）：`{}` 作为方法/构造器/内建方法实参或条件表达式分支时，
+# Sema 按 oracle 下传期望类型报 0 诊断，但 HIR lowering 未下传（`Box.new({})`、
+# `b.fill({})`、`dd.get("a", {})`、`{} if flag else {...}` 都降成 HirErrorExpr），
+# emitter 把 HirErrorExpr 静默发成 LOAD_NULL → 写出镜像、validate 0、运行期 bad-tag。
+# 修复后：lower_call 为成员调用（方法 / 构造器 / 容器内建方法）按已解析签名
+# （HirMethod/HirFunction.param_types）预扫实参期望类型，ConditionalExpr 两分支按
+# expected_here 下传；emitter 对 HirErrorExpr/HirErrorTarget 记 JBC ERROR 不落盘。
+#
+# 探针：
+#   jadeer run compiler/src -- compiler/fixtures/jbc_containers_expected.jde --sema  → diagnostics 0
+#   --hir：可见上述实参/分支降为 Dict(...)/Set(...)（不是 ErrorExpr）
+#   --emit-jbc → validate 0；native VM 与 Rust oracle 的 stdout 均只一行 "container expected ok"。
+# 只使用既有 bootstrap emitter 支持的语法（成员调用不用关键字实参）。
+
+class Box:
+    var items: Dictionary[String, int] = {"a": 1}
+
+    func _init(init: Dictionary[String, int]) -> void:
+        var n: int = 0
+        for k in init:
+            n = n + init[k]
+        self.items["init"] = n
+
+    func fill(more: Dictionary[String, int]) -> int:
+        for k in more:
+            self.items[k] = more[k]
+        return len(self.items)
+
+    func add_tags(tags: Set[int]) -> int:
+        var n: int = 0
+        for t in tags:
+            n = n + t
+        return n
+
+    func helper(some: Dictionary[String, int]) -> int:
+        return len(some)
+
+    func test_implicit() -> int:
+        # 隐式实例方法调用（未限定名，receiver=self）的实参期望类型。
+        return helper({}) + helper({"q": 1})
+
+func expect(label: String, cond: bool) -> void:
+    if not cond:
+        print("FAIL", label)
+
+func main() -> void:
+    var flag: bool = true
+
+    # --- 构造器实参 `{}` / 非空字面量。
+    var b: Box = Box.new({"a": 3, "b": 4})
+    var b2: Box = Box.new({})
+    expect("ctor arg", b2.items["init"] == 0 and len(b2.items) == 2)
+
+    # --- 用户方法实参 `{}` / 字面量；隐式实例方法实参。
+    expect("method arg literal", b.fill({"c": 5}) == 3)
+    expect("method arg empty", b.fill({}) == 3)
+    expect("method arg set", b.add_tags({1, 2}) == 3 and b.add_tags({}) == 0)
+    expect("implicit method arg", b.test_implicit() == 1)
+
+    # --- 容器内建方法实参 `{}`（Dictionary.get 的 default 值为 Dictionary[String, int]）。
+    var dd: Dictionary[String, Dictionary[String, int]] = {"a": {"b": 2}}
+    expect("dict get literal default", dd.get("a", {})["b"] == 2)
+    var default_dict: Dictionary[String, int] = dd.get("missing", {})
+    expect("dict get empty default", len(default_dict) == 0 and len(dd.get("missing", {})) == 0)
+
+    # --- 条件表达式两分支按外层期望类型下传 `{}`（then/else 两个方向）。
+    var chosen: Dictionary[String, int] = {} if flag else {"x": 1}
+    var chosen2: Dictionary[String, int] = {"x": 2} if flag else {}
+    var chosen_set: Set[int] = {} if flag else {1}
+    expect("conditional then empty", len(chosen) == 0)
+    expect("conditional else empty", chosen2["x"] == 2)
+    expect("conditional set empty", len(chosen_set) == 0)
+
+    # --- 成员实参本身是条件表达式：方法/构造器/内建方法实参期望 → 分支期望。
+    expect("conditional as method arg", b.helper({} if flag else {"z": 1}) == 0)
+    expect("conditional as tagged arg", b.add_tags({} if flag else {7}) == 0)
+    var b3: Box = Box.new({} if flag else {"k": 1})
+    expect("conditional as ctor arg", len(b3.items) == 2 and b3.items["init"] == 0)
+    expect("conditional as get default", len(dd.get("a", {} if flag else {"q": 1})) == 1)
+
+    print("container expected ok")

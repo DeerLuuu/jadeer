@@ -324,6 +324,23 @@ class ProjectLinker:
             for elem in arr.elements:
                 self.relink_expr(elem)
             return
+        if expr is HirTupleExpr:
+            var tuple_e: HirTupleExpr = expr as HirTupleExpr
+            for tuple_el in tuple_e.elements:
+                self.relink_expr(tuple_el)
+            return
+        if expr is HirDictExpr:
+            var dict_e: HirDictExpr = expr as HirDictExpr
+            for dict_k in dict_e.keys:
+                self.relink_expr(dict_k)
+            for dict_v in dict_e.values:
+                self.relink_expr(dict_v)
+            return
+        if expr is HirSetExpr:
+            var set_e: HirSetExpr = expr as HirSetExpr
+            for set_el in set_e.elements:
+                self.relink_expr(set_el)
+            return
         # 字面量 / 局部 / self / error 表达式不含项目下标。
 
     func relink_lvalue(target: HirLValue) -> void:

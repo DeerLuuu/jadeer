@@ -1,0 +1,22 @@
+# neg_container_tuple_key.jde — 容器自举 2/2：emitter 明确拒绝的负例（不写 .jbc）。
+#
+# Rust oracle 把“分量可哈希的 Tuple”视为可哈希键（`Dictionary[Tuple[int, String], int]`、
+# `Set[Tuple[int, int]]` 的 Sema 通过，运行期也正常工作）；但 native 的 `j_value_hash`
+# （runtime-native/src/value_hash.c）只支持 NULL/BOOL/FLOAT/BIGINT/STRING，对 JV_TUPLE
+# 返回不可哈希，运行期会以 JR_ERR_UNHASHABLE 失败。runtime-native 不在本任务范围（不可改），
+# 因此 emitter 对可静态识别的 Tuple 键/元素用法显式报错、不写 .jbc（而不是产出 validate 0
+# 却必然运行期失败的镜像）：
+#   - Dictionary 字面量的 Tuple 键；Set 字面量的 Tuple 元素；
+#   - d[tuple_key] 读取 / 赋值 / 复合赋值、d.get(tuple_key, default)；
+#   - tuple_key in d / tuple_key in s；s.add(tuple_key) / s.remove(tuple_key)。
+#
+# 探针：jadeer run compiler/src -- compiler/fixtures/neg_container_tuple_key.jde --emit-jbc out.jbc
+# 预期：SEMA diagnostics 0；JBC: errors 4（字面量 d、字面量 s、下标写、成员测试）；
+# out.jbc 不存在。Rust oracle 运行输出 `2 2 true`。
+
+func main() -> void:
+    var d: Dictionary[Tuple[int, String], int] = {(1, "a"): 10, (2, "b"): 20}
+    var s: Set[Tuple[int, int]] = {(1, 2), (3, 4)}
+    d[(1, "a")] = 11
+    var hit: bool = (1, "a") in d
+    print(len(d), len(s), hit)

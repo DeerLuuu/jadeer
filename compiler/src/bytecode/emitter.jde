@@ -427,6 +427,20 @@ class BytecodeEmitter:
             return true
         return false
 
+    # Tuple 静态类型判定（Tuple[...] / 裸 Tuple）。
+    # 用途：native j_value_hash 不接受 JV_TUPLE，Rust oracle 却把“分量可哈希的 Tuple”
+    # 视为可哈希键；emitter 对可静态识别的 Tuple 键用法明确报错（不写 .jbc）。
+    func is_tuple_type(type_name: String) -> bool:
+        if type_name.starts_with("Tuple["):
+            return true
+        return type_name == "Tuple"
+
+    # 容器值类型判定（含 nullable 后缀 "T?"：前缀匹配仍成立）：==/!= 走 JO_VALUE_EQ。
+    func is_container_operand_type(type_name: String) -> bool:
+        if type_name.starts_with("Array[") or type_name.starts_with("Tuple[") or type_name.starts_with("Dictionary[") or type_name.starts_with("Set["):
+            return true
+        return type_name == "Tuple" or type_name == "Array" or type_name == "Dictionary" or type_name == "Set"
+
     func literal_text(expr: HirExpr) -> String:
         if expr is HirStringLiteral:
             var se: HirStringLiteral = expr as HirStringLiteral
@@ -887,24 +901,42 @@ class BytecodeEmitter:
                         self.emit_op(0x07, rhs_temp)
                         self.emit_op(0x3D, aft.slot)
                 elif atgt is HirIndexTarget:
-                    # 数组下标赋值 `base[index] = value`（oracle 求值顺序：先 RHS，再 base，最后 index）。
-                    # 只支持 Array 下标（最小发射器没有 Dictionary/Set 存储）；JO_ARRAY_SET 栈序
-                    # [arr][i][value] → []：RHS 存临时槽，再依次求值 base/index，最后补 LOAD RHS。
+                    # 容器下标赋值 `base[index] = value`（oracle 求值顺序：先 RHS，再 base，最后 index/key）。
+                    # Array: JO_ARRAY_SET [arr][i][value] → []；
+                    # Dictionary: JO_DICT_PUT [dict][key][value] → []（重复键就地更新、保留原插入位置）。
+                    # RHS 先存临时槽，再依次求值 base/index(key)，最后补 LOAD RHS。
                     var ait: HirIndexTarget = atgt as HirIndexTarget
                     if ait.object == null or ait.index == null:
                         self.errors.append("indexed assignment target has no object/index in HIR")
                     else:
                         var aobj: HirExpr = ait.object as HirExpr
-                        if not aobj.type_name.starts_with("Array[") or aobj.type_name.ends_with("?"):
-                            self.errors.append("indexed assignment is only supported for Array in minimal emitter: " + aobj.type_name)
-                        else:
+                        var aindex_expr: HirExpr = ait.index as HirExpr
+                        var a_kind: String = ait.container_kind
+                        if a_kind == "":
+                            if aobj.type_name.starts_with("Dictionary["):
+                                a_kind = "dictionary"
+                            elif aobj.type_name.starts_with("Array["):
+                                a_kind = "array"
+                        if a_kind == "dictionary" and not aobj.type_name.ends_with("?"):
+                            if self.is_tuple_type(aindex_expr.type_name):
+                                self.errors.append("Dictionary with Tuple keys is not supported by the native runtime (tuple values are not hashable): " + aobj.type_name)
+                            var dict_rhs_temp: int = self.alloc_temp_local()
+                            self.emit_expr(ve2)
+                            self.emit_op(0x08, dict_rhs_temp)
+                            self.emit_expr(aobj)
+                            self.emit_expr(aindex_expr)
+                            self.emit_op(0x07, dict_rhs_temp)
+                            self.emit_op(0x21, 0)
+                        elif aobj.type_name.starts_with("Array[") and not aobj.type_name.ends_with("?"):
                             var index_rhs_temp: int = self.alloc_temp_local()
                             self.emit_expr(ve2)
                             self.emit_op(0x08, index_rhs_temp)
                             self.emit_expr(aobj)
-                            self.emit_expr(ait.index as HirExpr)
+                            self.emit_expr(aindex_expr)
                             self.emit_op(0x07, index_rhs_temp)
                             self.emit_op(0x1D, 0)
+                        else:
+                            self.errors.append("indexed assignment is only supported for Array/Dictionary in minimal emitter: " + aobj.type_name)
                 else:
                     self.emit_expr(ve2)
                     self.emit_store_target(atgt)
@@ -962,6 +994,8 @@ class BytecodeEmitter:
             # 仅防御性分支：字段赋值必须在 HirAssignStmt 中按 [object][value] 顺序发射
             # （此处 value 已在栈上，无法再补 object），正常不会走到这里。
             self.errors.append("internal: field store reached emit_store_target without object operand")
+        elif target is HirErrorTarget:
+            self.errors.append("unresolved assignment target in HIR (HirErrorTarget reached the emitter); refusing to emit")
         else:
             self.errors.append("unsupported assignment target in minimal emitter")
 
@@ -972,13 +1006,81 @@ class BytecodeEmitter:
         elif target is HirGlobalTarget:
             var gt: HirGlobalTarget = target as HirGlobalTarget
             self.emit_op(0x44, gt.index)
+        elif target is HirErrorTarget:
+            self.errors.append("unresolved augmented-assignment target in HIR (HirErrorTarget reached the emitter); refusing to emit")
+            self.emit_op(0x01, 0)
         else:
             self.errors.append("unsupported augmented-assignment target in minimal emitter")
             self.emit_op(0x01, 0)
 
+    # 下标复合赋值（oracle 顺序：base → index/key → 读旧值 → RHS → 运算 → 写回；
+    # base/index/key/RHS 各求值一次）。支持 Array（ARRAY_GET/ARRAY_SET）与
+    # Dictionary（DICT_GET/DICT_PUT；缺失键由 JO_DICT_GET 报错，与 oracle KeyNotFound 对应）。
+    func emit_aug_index_assign(aug: HirAugAssignStmt, ait: HirIndexTarget) -> void:
+        if ait.object == null or ait.index == null or aug.value == null:
+            self.errors.append("augmented index assignment target has no object/index in HIR")
+            self.emit_op(0x01, 0)
+            return
+        var abase: HirExpr = ait.object as HirExpr
+        var aindex: HirExpr = ait.index as HirExpr
+        var aug_rhs: HirExpr = aug.value as HirExpr
+        var akind: String = ait.container_kind
+        if akind == "":
+            if abase.type_name.starts_with("Dictionary["):
+                akind = "dictionary"
+            elif abase.type_name.starts_with("Array["):
+                akind = "array"
+        if (akind != "dictionary" and akind != "array") or abase.type_name.ends_with("?"):
+            self.errors.append("augmented index assignment is only supported for Array/Dictionary in minimal emitter: " + abase.type_name)
+            self.emit_op(0x01, 0)
+            return
+        var avtype: String = aug.target_type
+        if avtype == "":
+            avtype = ait.type_name
+        if akind == "dictionary" and self.is_tuple_type(aindex.type_name):
+            self.errors.append("Dictionary with Tuple keys is not supported by the native runtime (tuple values are not hashable): " + abase.type_name)
+        var tab: int = self.alloc_temp_local()
+        var tai: int = self.alloc_temp_local()
+        # 栈纪律（净效果恒为 0；F1 修复）：base 先存 tab；index/key 存 tai（此时栈空）；
+        # 再 LOAD tab/tai → GET 得旧值 → RHS → 运算 → 存 tav；写回 LOAD tab/tai/tav → SET
+        # 消费三者。此前 STORE tab 后多发的 LOAD tab 使每次执行残留一个 base（循环中
+        # VM vm-stack-overflow）；删除后读旧值/写回仍各用一次 tab/tai，求值顺序不变。
+        self.emit_expr(abase)
+        self.emit_op(0x08, tab)
+        self.emit_expr(aindex)
+        self.emit_op(0x08, tai)
+        self.emit_op(0x07, tab)
+        self.emit_op(0x07, tai)
+        if akind == "dictionary":
+            self.emit_op(0x22, 0)
+        else:
+            self.emit_op(0x1C, 0)
+        self.emit_expr(aug_rhs)
+        if avtype == "float" and aug_rhs.type_name == "int":
+            self.emit_int_to_float()
+        if aug.is_string_concat or avtype == "String":
+            self.emit_op(0x2F, 0)
+        elif avtype == "int" or avtype == "float":
+            self.emit_binary_op(aug.op)
+        else:
+            self.errors.append("augmented assignment target type not supported by minimal emitter: " + avtype)
+            self.emit_binary_op(aug.op)
+        var tav: int = self.alloc_temp_local()
+        self.emit_op(0x08, tav)
+        self.emit_op(0x07, tab)
+        self.emit_op(0x07, tai)
+        self.emit_op(0x07, tav)
+        if akind == "dictionary":
+            self.emit_op(0x21, 0)
+        else:
+            self.emit_op(0x1D, 0)
+
     func emit_aug_assign(aug: HirAugAssignStmt) -> void:
         if aug.target != null and aug.value != null:
             var aug_target: HirLValue = aug.target as HirLValue
+            if aug_target is HirIndexTarget:
+                self.emit_aug_index_assign(aug, aug_target as HirIndexTarget)
+                return
             if aug_target is HirFieldTarget:
                 # 栈：[obj] → DUP [obj,obj] → GET_FIELD [obj,old] → value → op
                 # → [obj,new] → SET_FIELD []；对象只求值一次。
@@ -1062,13 +1164,40 @@ class BytecodeEmitter:
             self.errors.append("for statement without iterable in HIR")
             return
         var iter_expr: HirExpr = fs.iterable as HirExpr
-        if not iter_expr.type_name.starts_with("Array[") or iter_expr.type_name.ends_with("?"):
+        # 容器自举：lower 已在 HirForStmt.iterable_kind 标注 "array"/"dictionary"/"set"/
+        # "string"/"tuple"；为空时按静态类型名回退到 Array/Dictionary/Set。
+        var iter_kind: String = fs.iterable_kind
+        if iter_kind == "":
+            if iter_expr.type_name.starts_with("Dictionary["):
+                iter_kind = "dictionary"
+            elif iter_expr.type_name.starts_with("Set["):
+                iter_kind = "set"
+            elif iter_expr.type_name.starts_with("Array["):
+                iter_kind = "array"
+        if iter_kind == "dictionary" or iter_kind == "set":
+            if iter_expr.type_name.ends_with("?"):
+                self.errors.append("for loop over nullable container is not supported by minimal emitter: " + iter_expr.type_name)
+                return
+        elif not iter_expr.type_name.starts_with("Array[") or iter_expr.type_name.ends_with("?"):
             self.errors.append("for loop over non-Array iterable is not supported by minimal emitter: " + iter_expr.type_name)
             return
         var temp_iter: int = self.alloc_temp_local()
         var temp_index: int = self.alloc_temp_local()
-        self.emit_expr(iter_expr)
-        self.emit_op(0x08, temp_iter)
+        if iter_kind == "dictionary":
+            # oracle: for-in over Dictionary 迭代 KEYS（插入顺序快照）。
+            # JO_DICT_KEYS 0x26 [dict] → [Array[K]]；后续与 Array 循环完全相同。
+            self.emit_expr(iter_expr)
+            self.emit_op(0x26, 0)
+            self.emit_op(0x08, temp_iter)
+        elif iter_kind == "set":
+            # oracle: for-in over Set 迭代元素（首次出现顺序快照）。
+            # JO_SET_ITEMS 0x2C [set] → [Array[T]]；后续与 Array 循环完全相同。
+            self.emit_expr(iter_expr)
+            self.emit_op(0x2C, 0)
+            self.emit_op(0x08, temp_iter)
+        else:
+            self.emit_expr(iter_expr)
+            self.emit_op(0x08, temp_iter)
         self.emit_int_value(0)
         self.emit_op(0x08, temp_index)
         var loop_start: int = len(self.code)
@@ -1246,13 +1375,46 @@ class BytecodeEmitter:
             if ix.object != null and ix.index != null:
                 var io: HirExpr = ix.object as HirExpr
                 var ii: HirExpr = ix.index as HirExpr
-                if io.type_name == "String":
+                # 容器自举：lower 已在 HirIndexExpr.container_kind 标注接收者类别
+                # （"array"/"dictionary"/"tuple"/"string"）；为空时按接收者静态类型名回退。
+                var ikind: String = ix.container_kind
+                if ikind == "":
+                    if io.type_name == "String":
+                        ikind = "string"
+                    elif io.type_name.starts_with("Array["):
+                        ikind = "array"
+                    elif io.type_name.starts_with("Dictionary["):
+                        ikind = "dictionary"
+                    elif io.type_name.starts_with("Tuple["):
+                        ikind = "tuple"
+                if ikind == "string" or io.type_name == "String":
                     # s[i] → HOST_BUILTIN str.at(s, i)（CALL 2）；Unicode 标量语义由 host 保证。
                     # 注意按接收者类型判定（Array[String] 的元素类型也是 String，不能误走 str.at）。
                     self.load_const_ref(self.intern_builtin("str.at"))
                     self.emit_expr(io)
                     self.emit_expr(ii)
                     self.emit_op(0x13, 2)
+                elif ikind == "dictionary":
+                    # JO_DICT_GET 栈序 [dict][key] → [value]；缺失键由 VM 报 JR_ERR_NOT_FOUND。
+                    if self.is_tuple_type(ii.type_name):
+                        self.errors.append("Dictionary with Tuple keys is not supported by the native runtime (tuple values are not hashable): " + io.type_name)
+                    self.emit_expr(io)
+                    self.emit_expr(ii)
+                    self.emit_op(0x22, 0)
+                elif ikind == "tuple":
+                    # Tuple 下标是编译期常量（Sema 已做常量/越界检查）：不发射 index 表达式，
+                    # 直接以 tuple_index 压入整数常量，再发 JO_TUPLE_GET 0x1F [tuple][i] → [value]。
+                    var tix: int = ix.tuple_index
+                    if tix < 0 and ii is HirIntLiteral:
+                        var tlit: HirIntLiteral = ii as HirIntLiteral
+                        tix = parse_int_literal(tlit)
+                    if tix < 0:
+                        self.errors.append("tuple index has no resolved non-negative constant in HIR")
+                        self.emit_op(0x01, 0)
+                    else:
+                        self.emit_expr(io)
+                        self.emit_int_value(tix)
+                        self.emit_op(0x1F, 0)
                 else:
                     self.emit_expr(io)
                     self.emit_expr(ii)
@@ -1269,9 +1431,58 @@ class BytecodeEmitter:
                 self.emit_expr(elem)
                 self.emit_op(0x1A, 0)
             return
+        if expr is HirTupleExpr:
+            # JO_NEW_TUPLE n：栈顶 n 个值按源码顺序合成 Tuple（n=0 时压入空 Tuple）。
+            var tup: HirTupleExpr = expr as HirTupleExpr
+            for telem in tup.elements:
+                self.emit_expr(telem)
+            self.emit_op(0x1E, len(tup.elements))
+            return
+        if expr is HirDictExpr:
+            # JO_NEW_DICT 压入空字典；每个条目 [dict][key][value] → JO_DICT_PUT 0x21，DUP 保引用。
+            # 重复键 = 就地更新值并保留首次插入位置（native 与 oracle 一致）。
+            var hd: HirDictExpr = expr as HirDictExpr
+            if len(hd.keys) != len(hd.values):
+                self.errors.append("dictionary literal has mismatched key/value counts in HIR")
+                self.emit_op(0x01, 0)
+                return
+            for dkey in hd.keys:
+                if self.is_tuple_type(dkey.type_name):
+                    self.errors.append("Dictionary with Tuple keys is not supported by the native runtime (tuple values are not hashable): " + hd.type_name)
+                    break
+            self.emit_op(0x20, 0)
+            var dki: int = 0
+            while dki < len(hd.keys):
+                self.emit_op(0x06, 0)
+                self.emit_expr(hd.keys[dki])
+                self.emit_expr(hd.values[dki])
+                self.emit_op(0x21, 0)
+                dki = dki + 1
+            return
+        if expr is HirSetExpr:
+            # JO_NEW_SET 压入空集合；每个元素 [set][value] → JO_SET_ADD 0x29，DUP 保引用。
+            # 重复元素被忽略、保持首次出现顺序（native 与 oracle 一致）。
+            var hset: HirSetExpr = expr as HirSetExpr
+            for skey in hset.elements:
+                if self.is_tuple_type(skey.type_name):
+                    self.errors.append("Set with Tuple elements is not supported by the native runtime (tuple values are not hashable): " + hset.type_name)
+                    break
+            self.emit_op(0x28, 0)
+            for selem in hset.elements:
+                self.emit_op(0x06, 0)
+                self.emit_expr(selem)
+                self.emit_op(0x29, 0)
+            return
         if expr is HirErrorExpr:
+            # 纵深防御：Sema 已诊断的错误表达式 / lower 无法落地的字面量绝不能被静默发射成
+            # LOAD_NULL。记录 JBC ERROR，CLI 依据非空 errors 拒绝写出镜像。
+            self.errors.append("unresolved expression in HIR (HirErrorExpr reached the emitter); refusing to emit")
             self.emit_op(0x01, 0)
             return
+        # 未知 HirExpr 子类同样不能静默 LOAD_NULL（F-E1 要求的纵深防御）：记录 JBC ERROR 并
+        # 拒绝落盘。所有已知 HirExpr 分支都在上面显式处理/报错，到达这里说明 HIR 与 emitter
+        # 版本不一致；保留占位 LOAD_NULL 只为让调用方继续收集后续错误，镜像不会写出。
+        self.errors.append("unresolved expression in HIR (unknown HirExpr subtype reached the emitter); refusing to emit")
         self.emit_op(0x01, 0)
 
     func emit_conditional(ce: HirConditionalExpr) -> void:
@@ -1537,12 +1748,40 @@ class BytecodeEmitter:
                 else:
                     self.emit_string_membership(left, right, be.op == BinaryOp.NotIn)
                 return
-        # JO_SEQ_CONTAINS 栈序为 seq x：in / not in 必须先压右操作数（容器）。
+        # 容器成员测试（oracle 求值顺序：左 needle → 右 container，各求值一次）：
+        #   Dictionary → JO_DICT_CONTAINS 0x25（按键）；Set → JO_SET_CONTAINS 0x2B（按元素）；
+        #   Array/Tuple → JO_SEQ_CONTAINS 0x2E（按值包含）。三者栈序均为 [container][needle]，
+        # 因此先把 needle 存入临时槽，再求值 container，最后补 LOAD needle（保持源码求值顺序）。
         if be.op == BinaryOp.In or be.op == BinaryOp.NotIn:
-            self.emit_expr(right)
+            var needle_tmp: int = self.alloc_temp_local()
             self.emit_expr(left)
-            self.emit_op(0x2E, 0)
+            self.emit_op(0x08, needle_tmp)
+            self.emit_expr(right)
+            self.emit_op(0x07, needle_tmp)
+            if right.type_name.starts_with("Dictionary["):
+                if self.is_tuple_type(left.type_name):
+                    self.errors.append("Dictionary with Tuple keys is not supported by the native runtime (tuple values are not hashable): " + right.type_name)
+                self.emit_op(0x25, 0)
+            elif right.type_name.starts_with("Set["):
+                if self.is_tuple_type(left.type_name):
+                    self.errors.append("Set with Tuple elements is not supported by the native runtime (tuple values are not hashable): " + right.type_name)
+                self.emit_op(0x2B, 0)
+            else:
+                self.emit_op(0x2E, 0)
             if be.op == BinaryOp.NotIn:
+                self.emit_op(0x12, 0)
+            return
+        # 容器深相等（oracle 的 ==/!= 是内容相等）：JO_VALUE_EQ 0x30。
+        # 仅当任一侧静态类型是 Array/Tuple/Dictionary/Set 时使用；标量仍走既有 JO_EQ 路径。
+        # 注（t7 F2 后）：native j_lang_value_eq 已与 oracle value_equal 对齐——BIGINT/FLOAT
+        # 跨 tag 按数值比较（BIGINT 经 binary64 提升），并递归作用于 Array/Tuple 元素、
+        # Dictionary 的值与嵌套其中的容器；Set 元素与 Dictionary/Set 的键相等/查找仍走
+        # tag-sensitive 的 j_value_equal/j_value_hash（与 oracle key_eq 一致：1 与 1.0 仍是不同键）。
+        if (be.op == BinaryOp.Equal or be.op == BinaryOp.NotEqual) and (self.is_container_operand_type(left.type_name) or self.is_container_operand_type(right.type_name)):
+            self.emit_expr(left)
+            self.emit_expr(right)
+            self.emit_op(0x30, 0)
+            if be.op == BinaryOp.NotEqual:
                 self.emit_op(0x12, 0)
             return
         # and/or 短路：RHS 仅在必要时求值；结果恒为 bool（Sema 已约束两侧为 bool）。
@@ -1637,6 +1876,92 @@ class BytecodeEmitter:
         if call.unsupported_args:
             self.errors.append("call has unsupported keyword/spread/out/default argument in minimal emitter")
             self.emit_op(0x01, 0)
+            return
+        # Dictionary.get(key, default)：oracle 求值顺序 receiver → key → default（全部先求值，
+        # 各一次；即使命中键也求值 default）。JO_DICT_TRY_GET 0x23 [dict][key] → [value|null][found]；
+        # 命中保留 value，未命中 POP 占位 null 后取 default。与 oracle 不同，缺失键不抛错。
+        if call.kind == "dict_get":
+            if call.receiver == null or len(call.args) != 2:
+                self.errors.append("Dictionary.get requires one receiver and exactly two arguments")
+                self.emit_op(0x01, 0)
+                return
+            if self.is_tuple_type(call.args[0].type_name):
+                self.errors.append("Dictionary with Tuple keys is not supported by the native runtime (tuple values are not hashable)")
+            var dget_recv: int = self.alloc_temp_local()
+            var dget_key: int = self.alloc_temp_local()
+            var dget_def: int = self.alloc_temp_local()
+            self.emit_expr(call.receiver as HirExpr)
+            self.emit_op(0x08, dget_recv)
+            self.emit_expr(call.args[0])
+            self.emit_op(0x08, dget_key)
+            self.emit_expr(call.args[1])
+            self.emit_op(0x08, dget_def)
+            self.emit_op(0x07, dget_recv)
+            self.emit_op(0x07, dget_key)
+            self.emit_op(0x23, 0)
+            var dget_miss: int = self.emit_jump(0x0A)
+            var dget_done: int = self.emit_jump(0x09)
+            self.patch_jump(dget_miss, len(self.code))
+            self.emit_op(0x05, 0)
+            self.emit_op(0x07, dget_def)
+            self.patch_jump(dget_done, len(self.code))
+            return
+        # Dictionary.keys()/values()：receiver 求值一次 → JO_DICT_KEYS 0x26 / JO_DICT_VALUES 0x27，
+        # 结果均为按插入顺序的新 Array（快照；修改结果数组不影响字典）。
+        if call.kind == "dict_keys" or call.kind == "dict_values":
+            if call.receiver == null or len(call.args) != 0:
+                self.errors.append("Dictionary.keys/values requires one receiver and no arguments")
+                self.emit_op(0x01, 0)
+                return
+            self.emit_expr(call.receiver as HirExpr)
+            if call.kind == "dict_keys":
+                self.emit_op(0x26, 0)
+            else:
+                self.emit_op(0x27, 0)
+            return
+        # Set.add(x)：receiver → value → JO_SET_ADD 0x29（[set][value] → []）→ LOAD_NULL（void 结果；
+        # 语句场景由 POP 丢弃）。已存在的元素不改变集合/顺序（与 oracle 一致）。
+        if call.kind == "set_add":
+            if call.receiver == null or len(call.args) != 1:
+                self.errors.append("Set.add requires one receiver and exactly one argument")
+                self.emit_op(0x01, 0)
+                return
+            if self.is_tuple_type(call.args[0].type_name):
+                self.errors.append("Set with Tuple elements is not supported by the native runtime (tuple values are not hashable)")
+            self.emit_expr(call.receiver as HirExpr)
+            self.emit_expr(call.args[0])
+            self.emit_op(0x29, 0)
+            self.emit_op(0x01, 0)
+            return
+        # Set.remove(x)：oracle 返回 bool，且元素不存在时返回 false（native JO_SET_REMOVE 0x2A
+        # 对缺失元素报 JR_ERR_NOT_FOUND）。因此先 JO_SET_CONTAINS 0x2B 判定：
+        #   命中 → LOAD set/value → JO_SET_REMOVE（[set][value] → []）→ LOAD_TRUE；
+        #   未命中 → LOAD_FALSE。receiver 与 value 各求值一次（存临时槽）。
+        if call.kind == "set_remove":
+            if call.receiver == null or len(call.args) != 1:
+                self.errors.append("Set.remove requires one receiver and exactly one argument")
+                self.emit_op(0x01, 0)
+                return
+            if self.is_tuple_type(call.args[0].type_name):
+                self.errors.append("Set with Tuple elements is not supported by the native runtime (tuple values are not hashable)")
+            var srem_recv: int = self.alloc_temp_local()
+            var srem_val: int = self.alloc_temp_local()
+            self.emit_expr(call.receiver as HirExpr)
+            self.emit_op(0x08, srem_recv)
+            self.emit_expr(call.args[0])
+            self.emit_op(0x08, srem_val)
+            self.emit_op(0x07, srem_recv)
+            self.emit_op(0x07, srem_val)
+            self.emit_op(0x2B, 0)
+            var srem_miss: int = self.emit_jump(0x0A)
+            self.emit_op(0x07, srem_recv)
+            self.emit_op(0x07, srem_val)
+            self.emit_op(0x2A, 0)
+            self.emit_op(0x02, 0)
+            var srem_done: int = self.emit_jump(0x09)
+            self.patch_jump(srem_miss, len(self.code))
+            self.emit_op(0x03, 0)
+            self.patch_jump(srem_done, len(self.code))
             return
         # Array.append(x)：receiver 求值一次 → JO_ARRAY_PUSH（arr,v → ∅）→ 压 null 作 void 结果。
         # 语句场景由 HirExprStmt 的 POP 丢弃该 null 结果。

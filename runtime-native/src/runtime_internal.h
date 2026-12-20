@@ -408,9 +408,13 @@ JResult j_vm_task_slice(JState* s, JValue task, JValue* out);
  * through the caller's stack; this helper does not allocate anything else). */
 JValue j_lang_bound_method_new(JState* s, JValue fn, JValue receiver);
 
-/* Deep structural value equality used by JO_VALUE_EQ and JO_SEQ_CONTAINS.
- * depth starts at 0; *out is written only on JR_OK (JR_ERR_RANGE when the
- * recursion exceeds J_VALUE_EQ_MAX_DEPTH). Pure read-only recursion. */
+/* Deep structural (language) value equality used by JO_VALUE_EQ and
+ * JO_SEQ_CONTAINS. Follows oracle value_equal: BIGINT/FLOAT cross-tag pairs
+ * compare by numeric value (bigint promoted to binary64), including inside
+ * containers. JDict/JSet key lookup stays on the tag-sensitive RN-B
+ * j_value_equal/j_value_hash channel (oracle key_eq). depth starts at 0; *out
+ * is written only on JR_OK (JR_ERR_RANGE when the recursion exceeds
+ * J_VALUE_EQ_MAX_DEPTH). Pure read-only recursion. */
 JResult j_lang_value_eq(JState* s, JValue a, JValue b, size_t depth,
                         bool* out);
 

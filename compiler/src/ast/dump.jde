@@ -693,6 +693,24 @@ func dump_expr(expr: Expr, level: int) -> String:
         for elem in arr.elements:
             result_arr = result_arr + "\n" + dump_expr(elem, level + 1)
         return result_arr
+    if expr is TupleExpr:
+        var tup: TupleExpr = expr as TupleExpr
+        var result_tup: String = indent_text(level) + "TupleExpr(elements=" + int_text(len(tup.elements)) + ")"
+        for tuple_elem in tup.elements:
+            result_tup = result_tup + "\n" + dump_expr(tuple_elem, level + 1)
+        return result_tup
+    if expr is BraceExpr:
+        var brace_e: BraceExpr = expr as BraceExpr
+        var result_brace: String = indent_text(level) + "BraceExpr(entries=" + int_text(len(brace_e.entries)) + ")"
+        for brace_entry in brace_e.entries:
+            if brace_entry.is_key_value:
+                var brace_key: Expr = brace_entry.key as Expr
+                var brace_val: Expr = brace_entry.value as Expr
+                result_brace = result_brace + "\n" + indent_text(level + 1) + "KeyValue:\n" + indent_text(level + 2) + "key:\n" + dump_expr(brace_key, level + 3) + "\n" + indent_text(level + 2) + "value:\n" + dump_expr(brace_val, level + 3)
+            else:
+                var brace_bare: Expr = brace_entry.value as Expr
+                result_brace = result_brace + "\n" + indent_text(level + 1) + "Value:\n" + dump_expr(brace_bare, level + 2)
+        return result_brace
     if expr is ErrorExpr:
         var err_e: ErrorExpr = expr as ErrorExpr
         return indent_text(level) + "ErrorExpr(message=" + quote_text(err_e.message) + ")"

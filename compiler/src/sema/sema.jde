@@ -19,6 +19,7 @@
 
 from ..lexer.token import Span
 from ..ast.ast import *
+from .tuple_index import TupleIndexResult, TupleIndexEnv, eval_tuple_index_expr
 
 enum SymbolKind {
     Variable, Constant, Function, Parameter, Class, Interface, Enum, EnumVariant,
@@ -41,6 +42,10 @@ class SemaType:
     var element: SemaType? = null
     var key_type: SemaType? = null
     var value_type: SemaType? = null
+    # Tuple 形状：固定元组逐项列在 tuple_elements；可变元组 `Tuple[T, ...]` 的
+    # tuple_elements 只有一项（T）且 tuple_variadic=true（`type_name` 打印 `...`）。
+    var tuple_elements: Array[SemaType] = []
+    var tuple_variadic: bool = false
     var params: Array[SemaType] = []
     var param_names: Array[String] = []
     var required_params: int = 0
@@ -48,6 +53,9 @@ class SemaType:
     var return_type: SemaType? = null
     # 标准库冻结签名没有 out 参数：带 out 的实参报 InvalidOutArgument。
     var rejects_out: bool = false
+    # 容器/String/Array 的冻结内建方法签名（make_method_type）：诊断文案按 oracle 的
+    # "method expects N positional argument(s)"/"argument i has type ..." 形式。
+    var is_builtin_method: bool = false
 
 class Symbol:
     var name: String = ""
@@ -61,6 +69,10 @@ class Symbol:
     var interface_names: Array[String] = []
     var is_abstract: bool = false
     var is_static: bool = false
+    # 常量初始化表达式（用于元组下标的编译期常量求值）。仅顶层/局部 const 填充；
+    # 从其它模块 import 的常量（from_import=true）不参与常量下标求值（见 Sema 注释）。
+    var const_init: Expr? = null
+    var from_import: bool = false
 
 class Scope:
     var parent: Scope? = null
@@ -215,6 +227,9 @@ class Sema:
     # 字段初始化器 / static 方法 / 顶层函数为 false（字段初始化器里的 self 必须报 InvalidSelfUse）。
     var in_instance_method: bool = false
     var loop_depth: int = 0
+    # 最近一次 check_expr(IndexExpr) 成功解析的下标容器种类（0=非下标/未解析，1=Array，
+    # 2=String，3=Tuple，4=Dictionary）。供 check_assign_target 判断可写性与不可变诊断。
+    var last_index_kind: int = 0
 
     var type_unknown: SemaType = SemaType.new()
     var type_error: SemaType = SemaType.new()
@@ -435,7 +450,17 @@ class Sema:
                 vs = self.type_name(vt)
             return "Dictionary[" + ks + ", " + vs + "]"
         if t.kind == TypeKind.Tuple:
-            return "Tuple"
+            var tuple_text: String = "Tuple["
+            var ti: int = 0
+            while ti < len(t.tuple_elements):
+                if ti > 0:
+                    tuple_text = tuple_text + ", "
+                var te_item: SemaType = t.tuple_elements[ti]
+                tuple_text = tuple_text + self.type_name(te_item)
+                ti = ti + 1
+            if t.tuple_variadic and len(t.tuple_elements) > 0:
+                tuple_text = tuple_text + ", ..."
+            return tuple_text + "]"
         if t.kind == TypeKind.Function:
             return "Function"
         return "type"
@@ -448,12 +473,15 @@ class Sema:
         c.element = t.element
         c.key_type = t.key_type
         c.value_type = t.value_type
+        c.tuple_elements = t.tuple_elements
+        c.tuple_variadic = t.tuple_variadic
         c.params = t.params
         c.param_names = t.param_names
         c.required_params = t.required_params
         c.variadic = t.variadic
         c.return_type = t.return_type
         c.rejects_out = t.rejects_out
+        c.is_builtin_method = t.is_builtin_method
         return c
 
     func nullable_type(t: SemaType) -> SemaType:
@@ -475,7 +503,7 @@ class Sema:
             return true
         if a.kind != b.kind:
             return false
-        if a.kind == TypeKind.Class or a.kind == TypeKind.Interface or a.kind == TypeKind.Enum or a.kind == TypeKind.Tuple or a.kind == TypeKind.Function:
+        if a.kind == TypeKind.Class or a.kind == TypeKind.Interface or a.kind == TypeKind.Enum or a.kind == TypeKind.Function:
             if a.kind == TypeKind.Function:
                 if len(a.params) != len(b.params):
                     return false
@@ -498,6 +526,19 @@ class Sema:
                 var br: SemaType = b.return_type as SemaType
                 return self.same_nonnull(ar, br)
             return a.name == b.name
+        if a.kind == TypeKind.Tuple:
+            if a.tuple_variadic != b.tuple_variadic:
+                return false
+            if len(a.tuple_elements) != len(b.tuple_elements):
+                return false
+            if a.tuple_variadic and len(a.tuple_elements) == 1:
+                return self.same_nonnull(a.tuple_elements[0], b.tuple_elements[0])
+            var tsi: int = 0
+            while tsi < len(a.tuple_elements):
+                if not self.same_nonnull(a.tuple_elements[tsi], b.tuple_elements[tsi]):
+                    return false
+                tsi = tsi + 1
+            return true
         if a.kind == TypeKind.Array or a.kind == TypeKind.Set or a.kind == TypeKind.Task:
             if a.element == null or b.element == null:
                 return a.element == null and b.element == null
@@ -570,6 +611,31 @@ class Sema:
             return self.class_is_subclass(src.name, dst.name)
         if src.kind == TypeKind.Class and dst.kind == TypeKind.Interface:
             return self.class_implements(src.name, dst.name)
+        if src.kind == TypeKind.Tuple and dst.kind == TypeKind.Tuple:
+            if dst.tuple_variadic:
+                if len(dst.tuple_elements) == 0:
+                    return true
+                var dst_elem: SemaType = dst.tuple_elements[0]
+                if src.tuple_variadic:
+                    if len(src.tuple_elements) == 0:
+                        return true
+                    return self.is_assignable(src.tuple_elements[0], dst_elem)
+                var tsi_a: int = 0
+                while tsi_a < len(src.tuple_elements):
+                    if not self.is_assignable(src.tuple_elements[tsi_a], dst_elem):
+                        return false
+                    tsi_a = tsi_a + 1
+                return true
+            if src.tuple_variadic:
+                return false
+            if len(src.tuple_elements) != len(dst.tuple_elements):
+                return false
+            var tsi_b: int = 0
+            while tsi_b < len(src.tuple_elements):
+                if not self.is_assignable(src.tuple_elements[tsi_b], dst.tuple_elements[tsi_b]):
+                    return false
+                tsi_b = tsi_b + 1
+            return true
         return self.same_nonnull(src, dst)
 
     func unify(a: SemaType, b: SemaType) -> SemaType:
@@ -593,6 +659,375 @@ class Sema:
         if t.kind == TypeKind.Bool or t.kind == TypeKind.Any or self.is_errorish(t):
             return
         self.add_error("InvalidCondition", "condition must be bool, got " + self.type_name(t), span)
+
+    # ------------------------------------------------------------------ 容器类型工具
+
+    func make_tuple_type(elements: Array[SemaType], variadic: bool) -> SemaType:
+        var tt: SemaType = SemaType.new()
+        tt.kind = TypeKind.Tuple
+        tt.tuple_elements = elements
+        tt.tuple_variadic = variadic
+        return tt
+
+    # oracle hashable：Int/Float/Bool/String/Enum/Class/Interface/Any 可哈希；Tuple 当且仅当
+    # 每个分量可哈希；Array/Dictionary/Set/Task/Range/Nullable/Function/未约束 TypeParam 不可哈希；
+    # Error/Unknown/Void/Null 是恢复占位，不制造级联 Unhashable* 诊断。
+    # oracle contains_array：Array / Dictionary / Set（含 nullable 包裹）或包含它们的 Tuple。
+    # 用于 const 绑定限制（ConstTypeNotAllowed）：Tuple[int,int]、标量、nullable 标量允许；
+    # nullable 的 Array/Dictionary/Set 与含容器的 Tuple 按 oracle 同样被拒绝。
+    func const_type_contains_container(t: SemaType, depth: int) -> bool:
+        if depth > 32:
+            return false
+        if t.kind == TypeKind.Array or t.kind == TypeKind.Set or t.kind == TypeKind.Dictionary:
+            return true
+        if t.kind == TypeKind.Tuple:
+            if t.tuple_variadic:
+                if len(t.tuple_elements) == 0:
+                    return false
+                return self.const_type_contains_container(t.tuple_elements[0], depth + 1)
+            for ct_item in t.tuple_elements:
+                if self.const_type_contains_container(ct_item, depth + 1):
+                    return true
+            return false
+        return false
+
+    func is_hashable_type(t: SemaType, depth: int) -> bool:
+        if depth > 32:
+            return false
+        if t.is_nullable:
+            return false
+        if t.kind == TypeKind.Int or t.kind == TypeKind.Float or t.kind == TypeKind.Bool or t.kind == TypeKind.String or t.kind == TypeKind.Enum or t.kind == TypeKind.Class or t.kind == TypeKind.Interface or t.kind == TypeKind.Any:
+            return true
+        if t.kind == TypeKind.Unknown or t.kind == TypeKind.Error or t.kind == TypeKind.Null or t.kind == TypeKind.Void:
+            return true
+        if t.kind == TypeKind.Tuple:
+            if t.tuple_variadic:
+                if len(t.tuple_elements) == 0:
+                    return false
+                return self.is_hashable_type(t.tuple_elements[0], depth + 1)
+            for hi_item in t.tuple_elements:
+                if not self.is_hashable_type(hi_item, depth + 1):
+                    return false
+            return true
+        return false
+
+    # oracle eq_compatible（`==`/`!=` 与 `in` 元素比较）：两侧先去掉 outer nullable。
+    func eq_compatible(left: SemaType, right: SemaType) -> bool:
+        var l: SemaType = left
+        var r: SemaType = right
+        if l.is_nullable:
+            l = self.clone_type(l)
+            l.is_nullable = false
+        if r.is_nullable:
+            r = self.clone_type(r)
+            r.is_nullable = false
+        if self.is_errorish(l) or self.is_errorish(r):
+            return true
+        if l.kind == TypeKind.TypeParam or r.kind == TypeKind.TypeParam:
+            return l.kind == TypeKind.TypeParam and r.kind == TypeKind.TypeParam and l.name == r.name
+        if l.kind == TypeKind.Class or l.kind == TypeKind.Interface:
+            if r.kind == TypeKind.Class or r.kind == TypeKind.Interface:
+                return self.is_assignable(l, r) or self.is_assignable(r, l)
+            return false
+        if r.kind == TypeKind.Class or r.kind == TypeKind.Interface:
+            return false
+        if self.is_numeric(l) or self.is_numeric(r):
+            return self.is_numeric(l) and self.is_numeric(r)
+        if l.kind != r.kind:
+            return false
+        if l.kind == TypeKind.Bool or l.kind == TypeKind.String:
+            return true
+        if l.kind == TypeKind.Enum:
+            return l.name == r.name
+        if l.kind == TypeKind.Array or l.kind == TypeKind.Tuple or l.kind == TypeKind.Dictionary or l.kind == TypeKind.Set or l.kind == TypeKind.Function:
+            return self.is_assignable(l, r) or self.is_assignable(r, l)
+        if l.kind == TypeKind.Task:
+            return self.same_nonnull(l, r)
+        if l.kind == TypeKind.Null:
+            return true
+        return false
+
+    # oracle membership_compatible：`left in right` 要求 left 与 right 的元素（Dictionary 为键；
+    # Tuple 任一固定分量；String 必须同为 String）eq-compatible。
+    func membership_compatible(left: SemaType, right: SemaType) -> bool:
+        var l: SemaType = left
+        var r: SemaType = right
+        if l.is_nullable:
+            l = self.clone_type(l)
+            l.is_nullable = false
+        if r.is_nullable:
+            r = self.clone_type(r)
+            r.is_nullable = false
+        if r.kind == TypeKind.Array or r.kind == TypeKind.Set:
+            if r.element == null:
+                return false
+            var re_item: SemaType = r.element as SemaType
+            return self.eq_compatible(l, re_item)
+        if r.kind == TypeKind.Dictionary:
+            if r.key_type == null:
+                return false
+            var rk: SemaType = r.key_type as SemaType
+            return self.eq_compatible(l, rk)
+        if r.kind == TypeKind.Tuple:
+            if r.tuple_variadic:
+                if len(r.tuple_elements) == 0:
+                    return false
+                var rv: SemaType = r.tuple_elements[0]
+                return self.eq_compatible(l, rv)
+            if len(r.tuple_elements) == 0:
+                return true
+            for ri in r.tuple_elements:
+                if self.eq_compatible(l, ri):
+                    return true
+            return false
+        if r.kind == TypeKind.String:
+            return l.kind == TypeKind.String
+        return false
+
+    # 元组下标的可见整数常量环境：内层 scope 优先；普通局部/参数与非 int 常量登记为
+    # non-const 以遮蔽外层同名常量；import 进来的常量不参与（前端子集限制，见文档）。
+    func build_tuple_index_env() -> TupleIndexEnv:
+        var env: TupleIndexEnv = TupleIndexEnv.new()
+        var scope: Scope? = self.current_scope
+        while scope != null:
+            var s: Scope = scope as Scope
+            for sym in s.symbols:
+                if sym.kind == SymbolKind.Constant and not sym.from_import and sym.const_init != null and sym.type.kind == TypeKind.Int and not sym.type.is_nullable:
+                    var cinit: Expr = sym.const_init as Expr
+                    env.add(sym.name, cinit, true)
+                else:
+                    env.add_non_const(sym.name)
+            scope = s.parent
+        return env
+
+    # ------------------------------------------------------------------ 容器字面量（expected type 驱动）
+
+    func check_tuple_literal(tup: TupleExpr, expected: SemaType?) -> SemaType:
+        var exp_fixed: SemaType? = null
+        var exp_variadic: SemaType? = null
+        if expected != null:
+            var e0: SemaType = expected as SemaType
+            # oracle：期望类型为 Nullable 时不套用元组期望形状（按自然路径推断）。
+            if not e0.is_nullable and e0.kind == TypeKind.Tuple:
+                if e0.tuple_variadic:
+                    if len(e0.tuple_elements) > 0:
+                        var ve0: SemaType = e0.tuple_elements[0]
+                        if not self.is_errorish(ve0):
+                            exp_variadic = ve0
+                else:
+                    exp_fixed = e0
+        var elems: Array[SemaType] = []
+        if exp_fixed != null:
+            var ef: SemaType = exp_fixed as SemaType
+            if len(tup.elements) != len(ef.tuple_elements):
+                self.add_error("TupleArityMismatch", "tuple literal has " + sema_int_text(len(tup.elements)) + " element(s) but the expected tuple type has " + sema_int_text(len(ef.tuple_elements)), tup.span)
+            var eidx: int = 0
+            while eidx < len(tup.elements):
+                var target_elem: SemaType? = null
+                if eidx < len(ef.tuple_elements):
+                    target_elem = ef.tuple_elements[eidx]
+                var tel: Expr = tup.elements[eidx]
+                var tet: SemaType = self.check_expr_expected(tel, target_elem)
+                if target_elem != null:
+                    var ett: SemaType = target_elem as SemaType
+                    if not self.is_errorish(tet) and not self.is_errorish(ett) and not self.is_assignable(tet, ett):
+                        self.add_error("TypeMismatch", "tuple element has type " + self.type_name(tet) + " but the expected type is " + self.type_name(ett), tel.span)
+                elems.append(tet)
+                eidx = eidx + 1
+        elif exp_variadic != null:
+            var ev: SemaType = exp_variadic as SemaType
+            for vel in tup.elements:
+                var vet: SemaType = self.check_expr_expected(vel, ev)
+                if not self.is_errorish(vet) and not self.is_errorish(ev) and not self.is_assignable(vet, ev):
+                    self.add_error("TypeMismatch", "tuple element has type " + self.type_name(vet) + " but the expected element type is " + self.type_name(ev), vel.span)
+                elems.append(vet)
+        else:
+            for nel in tup.elements:
+                elems.append(self.check_expr_expected(nel, null))
+        return self.make_tuple_type(elems, false)
+
+    func check_brace_literal(brace: BraceExpr, expected: SemaType?) -> SemaType:
+        if len(brace.entries) == 0:
+            if expected != null:
+                var exp0: SemaType = expected as SemaType
+                if exp0.kind == TypeKind.Error or exp0.kind == TypeKind.Unknown:
+                    return self.type_error
+                if not exp0.is_nullable and exp0.kind == TypeKind.Dictionary and exp0.key_type != null and exp0.value_type != null:
+                    var ek0: SemaType = exp0.key_type as SemaType
+                    var ev0: SemaType = exp0.value_type as SemaType
+                    if not self.is_errorish(ek0) and not self.is_errorish(ev0):
+                        var edict: SemaType = SemaType.new()
+                        edict.kind = TypeKind.Dictionary
+                        edict.key_type = ek0
+                        edict.value_type = ev0
+                        return edict
+                if not exp0.is_nullable and exp0.kind == TypeKind.Set and exp0.element != null:
+                    var ee0: SemaType = exp0.element as SemaType
+                    if not self.is_errorish(ee0):
+                        var eset: SemaType = SemaType.new()
+                        eset.kind = TypeKind.Set
+                        eset.element = ee0
+                        return eset
+            self.add_error("EmptyContainerTypeUnresolved", "cannot infer the container type of an empty {} literal", brace.span)
+            return self.type_error
+        var has_kv: bool = false
+        var has_bare: bool = false
+        for bentry in brace.entries:
+            if bentry.is_key_value:
+                has_kv = true
+            else:
+                has_bare = true
+        if has_kv and has_bare:
+            # 解析器已报 MixedBraceLiteral：不分析任何 entry，也不产生级联诊断。
+            return self.type_error
+        if has_kv:
+            return self.check_dict_literal(brace, expected)
+        return self.check_set_literal(brace, expected)
+
+    func check_dict_literal(brace: BraceExpr, expected: SemaType?) -> SemaType:
+        var exp_key: SemaType? = null
+        var exp_val: SemaType? = null
+        if expected != null:
+            var de0: SemaType = expected as SemaType
+            if not de0.is_nullable and de0.kind == TypeKind.Dictionary and de0.key_type != null and de0.value_type != null:
+                var dk0: SemaType = de0.key_type as SemaType
+                var dv0: SemaType = de0.value_type as SemaType
+                if not self.is_errorish(dk0) and not self.is_errorish(dv0):
+                    exp_key = dk0
+                    exp_val = dv0
+        var key_tys: Array[SemaType] = []
+        var val_tys: Array[SemaType] = []
+        for dentry in brace.entries:
+            var dkey_e: Expr = dentry.key as Expr
+            var dval_e: Expr = dentry.value as Expr
+            key_tys.append(self.check_expr_expected(dkey_e, exp_key))
+            val_tys.append(self.check_expr_expected(dval_e, exp_val))
+        if exp_key != null and exp_val != null:
+            var ekey: SemaType = exp_key as SemaType
+            var eval_t: SemaType = exp_val as SemaType
+            var di: int = 0
+            while di < len(brace.entries):
+                var dentry2: BraceEntry = brace.entries[di]
+                if not self.is_errorish(key_tys[di]) and not self.is_assignable(key_tys[di], ekey):
+                    var dk_e2: Expr = dentry2.key as Expr
+                    self.add_error("DictionaryKeyTypeMismatch", "dictionary key has type " + self.type_name(key_tys[di]) + " but the key type is " + self.type_name(ekey), dk_e2.span)
+                if not self.is_errorish(val_tys[di]) and not self.is_assignable(val_tys[di], eval_t):
+                    var dv_e2: Expr = dentry2.value as Expr
+                    self.add_error("DictionaryValueTypeMismatch", "dictionary value has type " + self.type_name(val_tys[di]) + " but the value type is " + self.type_name(eval_t), dv_e2.span)
+                di = di + 1
+            var dres0: SemaType = SemaType.new()
+            dres0.kind = TypeKind.Dictionary
+            dres0.key_type = ekey
+            dres0.value_type = eval_t
+            return dres0
+        # natural path：严格同型合并（不做子类型/数值统一）。
+        var key_has_error: bool = false
+        var val_has_error: bool = false
+        for kt in key_tys:
+            if self.is_errorish(kt):
+                key_has_error = true
+        for vt in val_tys:
+            if self.is_errorish(vt):
+                val_has_error = true
+        var final_key: SemaType = self.type_error
+        if not key_has_error and len(key_tys) > 0:
+            var first_key: SemaType = key_tys[0]
+            var key_mismatch: bool = false
+            var ki: int = 1
+            while ki < len(key_tys):
+                if not self.same_nonnull(key_tys[ki], first_key):
+                    key_mismatch = true
+                    var km_entry: BraceEntry = brace.entries[ki]
+                    var km_e: Expr = km_entry.key as Expr
+                    self.add_error("DictionaryKeyTypeMismatch", "dictionary literal keys have different types: " + self.type_name(first_key) + " and " + self.type_name(key_tys[ki]), km_e.span)
+                ki = ki + 1
+            if key_mismatch:
+                final_key = self.type_error
+            elif not self.is_hashable_type(first_key, 0):
+                var ku_entry: BraceEntry = brace.entries[0]
+                var ku_e: Expr = ku_entry.key as Expr
+                self.add_error("UnhashableDictionaryKey", "dictionary key type must be hashable", ku_e.span)
+                final_key = self.type_error
+            else:
+                final_key = first_key
+        var final_val: SemaType = self.type_error
+        if not val_has_error and len(val_tys) > 0:
+            var first_val: SemaType = val_tys[0]
+            var val_mismatch: bool = false
+            var vi: int = 1
+            while vi < len(val_tys):
+                if not self.same_nonnull(val_tys[vi], first_val):
+                    val_mismatch = true
+                    var vm_entry: BraceEntry = brace.entries[vi]
+                    var vm_e: Expr = vm_entry.value as Expr
+                    self.add_error("DictionaryValueTypeMismatch", "dictionary literal values have different types: " + self.type_name(first_val) + " and " + self.type_name(val_tys[vi]), vm_e.span)
+                vi = vi + 1
+            if val_mismatch:
+                final_val = self.type_error
+            else:
+                final_val = first_val
+        if final_key.kind == TypeKind.Error or final_val.kind == TypeKind.Error:
+            return self.type_error
+        var dres: SemaType = SemaType.new()
+        dres.kind = TypeKind.Dictionary
+        dres.key_type = final_key
+        dres.value_type = final_val
+        return dres
+
+    func check_set_literal(brace: BraceExpr, expected: SemaType?) -> SemaType:
+        var exp_elem: SemaType? = null
+        if expected != null:
+            var se0: SemaType = expected as SemaType
+            if not se0.is_nullable and se0.kind == TypeKind.Set and se0.element != null:
+                var sel0: SemaType = se0.element as SemaType
+                if not self.is_errorish(sel0):
+                    exp_elem = sel0
+        var elem_tys: Array[SemaType] = []
+        for sentry in brace.entries:
+            var sval_e: Expr = sentry.value as Expr
+            elem_tys.append(self.check_expr_expected(sval_e, exp_elem))
+        if exp_elem != null:
+            var eee: SemaType = exp_elem as SemaType
+            var ssi: int = 0
+            while ssi < len(elem_tys):
+                if not self.is_errorish(elem_tys[ssi]) and not self.is_assignable(elem_tys[ssi], eee):
+                    var sse: BraceEntry = brace.entries[ssi]
+                    var ss_e: Expr = sse.value as Expr
+                    self.add_error("SetElementTypeMismatch", "set element has type " + self.type_name(elem_tys[ssi]) + " but the element type is " + self.type_name(eee), ss_e.span)
+                ssi = ssi + 1
+            var sres0: SemaType = SemaType.new()
+            sres0.kind = TypeKind.Set
+            sres0.element = eee
+            return sres0
+        var elem_has_error: bool = false
+        for set_t in elem_tys:
+            if self.is_errorish(set_t):
+                elem_has_error = true
+        var final_elem: SemaType = self.type_error
+        if not elem_has_error and len(elem_tys) > 0:
+            var first_elem: SemaType = elem_tys[0]
+            var elem_mismatch: bool = false
+            var sei: int = 1
+            while sei < len(elem_tys):
+                if not self.same_nonnull(elem_tys[sei], first_elem):
+                    elem_mismatch = true
+                    var em_e: Expr = brace.entries[sei].value as Expr
+                    self.add_error("SetElementTypeMismatch", "set literal elements have different types: " + self.type_name(first_elem) + " and " + self.type_name(elem_tys[sei]), em_e.span)
+                sei = sei + 1
+            if elem_mismatch:
+                final_elem = self.type_error
+            elif not self.is_hashable_type(first_elem, 0):
+                var eu_e: Expr = brace.entries[0].value as Expr
+                self.add_error("UnhashableSetElement", "set element type must be hashable", eu_e.span)
+                final_elem = self.type_error
+            else:
+                final_elem = first_elem
+        if final_elem.kind == TypeKind.Error:
+            return self.type_error
+        var sres: SemaType = SemaType.new()
+        sres.kind = TypeKind.Set
+        sres.element = final_elem
+        return sres
 
     # ------------------------------------------------------------------ 类型解析
 
@@ -648,31 +1083,89 @@ class Sema:
         if ty is AppliedType:
             var applied: AppliedType = ty as AppliedType
             var base: String = self.path_name(applied.base)
-            if base == "Array" and len(applied.args) == 1:
+            if base == "Array":
+                if len(applied.args) != 1 or applied.args[0].ty == null:
+                    self.add_error("TypeArgumentCount", "Array requires exactly one type argument", ty.span)
+                    return self.type_unknown
                 var t_arr: SemaType = SemaType.new()
                 t_arr.kind = TypeKind.Array
-                t_arr.element = self.resolve_type_arg(applied.args[0])
+                var arr_elem_resolved: SemaType = self.resolve_type_arg(applied.args[0])
+                if self.is_errorish(arr_elem_resolved):
+                    # oracle: resolve_type 的 Array 分支在 elem_ty == Error 时返回 Error，
+                    # 不构造 Array[Error]（避免后续 expected 检查再报级联）。
+                    return self.type_unknown
+                t_arr.element = arr_elem_resolved
                 return t_arr
-            if base == "Set" and len(applied.args) == 1:
+            if base == "Set":
+                if len(applied.args) != 1 or applied.args[0].ty == null:
+                    self.add_error("TypeArgumentCount", "Set requires exactly one type argument", ty.span)
+                    return self.type_unknown
+                var set_arg: TypeArg = applied.args[0]
+                var set_elem: SemaType = self.resolve_type_arg(set_arg)
+                if self.is_errorish(set_elem):
+                    # oracle: elem_ty == Error → Error（返回 unknown 吸收级联，如 Set[Missing] = {}）。
+                    return self.type_unknown
+                if not self.is_errorish(set_elem) and not self.is_hashable_type(set_elem, 0):
+                    self.add_error("UnhashableSetElement", "Set element type must be hashable", set_arg.span)
+                    return self.type_unknown
                 var t_set: SemaType = SemaType.new()
                 t_set.kind = TypeKind.Set
-                t_set.element = self.resolve_type_arg(applied.args[0])
+                t_set.element = set_elem
                 return t_set
-            if base == "Task" and len(applied.args) == 1:
+            if base == "Task":
+                if len(applied.args) != 1 or applied.args[0].ty == null:
+                    self.add_error("TypeArgumentCount", "Task requires exactly one type argument", ty.span)
+                    return self.type_unknown
                 var t_task: SemaType = SemaType.new()
                 t_task.kind = TypeKind.Task
                 t_task.element = self.resolve_type_arg(applied.args[0])
                 return t_task
-            if base == "Dictionary" and len(applied.args) == 2:
+            if base == "Dictionary":
+                if len(applied.args) != 2 or applied.args[0].ty == null or applied.args[1].ty == null:
+                    self.add_error("TypeArgumentCount", "Dictionary requires exactly two type arguments", ty.span)
+                    return self.type_unknown
+                var dict_key_arg: TypeArg = applied.args[0]
+                var dict_val_arg: TypeArg = applied.args[1]
+                var dict_key: SemaType = self.resolve_type_arg(dict_key_arg)
+                var dict_val: SemaType = self.resolve_type_arg(dict_val_arg)
+                if self.is_errorish(dict_key) or self.is_errorish(dict_val):
+                    return self.type_unknown
+                if not self.is_hashable_type(dict_key, 0):
+                    self.add_error("UnhashableDictionaryKey", "Dictionary key type must be hashable", dict_key_arg.span)
+                    return self.type_unknown
                 var t_dict: SemaType = SemaType.new()
                 t_dict.kind = TypeKind.Dictionary
-                t_dict.key_type = self.resolve_type_arg(applied.args[0])
-                t_dict.value_type = self.resolve_type_arg(applied.args[1])
+                t_dict.key_type = dict_key
+                t_dict.value_type = dict_val
                 return t_dict
             if base == "Tuple":
-                var t_tuple: SemaType = SemaType.new()
-                t_tuple.kind = TypeKind.Tuple
-                return t_tuple
+                if len(applied.args) == 0:
+                    return self.make_tuple_type([], false)
+                if len(applied.args) == 2 and applied.args[1].is_ellipsis and applied.args[0].ty != null:
+                    var tuple_var_arg: TypeArg = applied.args[0]
+                    var tuple_var_elem: SemaType = self.resolve_type_arg(tuple_var_arg)
+                    if self.is_errorish(tuple_var_elem):
+                        return self.type_unknown
+                    var tuple_var_items: Array[SemaType] = []
+                    tuple_var_items.append(tuple_var_elem)
+                    return self.make_tuple_type(tuple_var_items, true)
+                var tuple_args_ok: bool = len(applied.args) > 0
+                for targ in applied.args:
+                    if targ.ty == null:
+                        tuple_args_ok = false
+                if not tuple_args_ok:
+                    self.add_error("TypeArgumentCount", "invalid Tuple type arguments", ty.span)
+                    return self.type_unknown
+                var tuple_items: Array[SemaType] = []
+                var tuple_bad: bool = false
+                for targ2 in applied.args:
+                    var tuple_item_ty: SemaType = self.resolve_type_arg(targ2)
+                    if self.is_errorish(tuple_item_ty):
+                        tuple_bad = true
+                    tuple_items.append(tuple_item_ty)
+                if tuple_bad:
+                    return self.type_unknown
+                return self.make_tuple_type(tuple_items, false)
             var generic_opt: Symbol? = self.top_scope.lookup_local(base)
             if generic_opt != null and len(applied.args) > 0:
                 var gs: Symbol = generic_opt as Symbol
@@ -731,6 +1224,7 @@ class Sema:
         ft.required_params = len(params)
         ft.return_type = ret
         ft.rejects_out = true
+        ft.is_builtin_method = true
         return ft
 
     # 标准库合成模块（std.fs/std.env/std.text/std.num/std.bytes）的冻结签名表。
@@ -819,6 +1313,38 @@ class Sema:
                 var pp: Array[SemaType] = []
                 return self.make_method_type(pp, elem)
             return null
+        if obj_t.kind == TypeKind.Dictionary:
+            var dict_k: SemaType = self.type_unknown
+            var dict_v: SemaType = self.type_unknown
+            if obj_t.key_type != null:
+                dict_k = obj_t.key_type as SemaType
+            if obj_t.value_type != null:
+                dict_v = obj_t.value_type as SemaType
+            if member_name == "get":
+                var gp: Array[SemaType] = []
+                gp.append(dict_k)
+                gp.append(dict_v)
+                return self.make_method_type(gp, dict_v)
+            if member_name == "keys":
+                var kp: Array[SemaType] = []
+                return self.make_method_type(kp, self.array_type(dict_k))
+            if member_name == "values":
+                var vp: Array[SemaType] = []
+                return self.make_method_type(vp, self.array_type(dict_v))
+            return null
+        if obj_t.kind == TypeKind.Set:
+            var set_e: SemaType = self.type_unknown
+            if obj_t.element != null:
+                set_e = obj_t.element as SemaType
+            if member_name == "add":
+                var sap: Array[SemaType] = []
+                sap.append(set_e)
+                return self.make_method_type(sap, self.type_void)
+            if member_name == "remove":
+                var srp: Array[SemaType] = []
+                srp.append(set_e)
+                return self.make_method_type(srp, self.type_bool)
+            return null
         return null
 
     # `is`/`as` 目标支持范围：仅是类类型与枚举类型（native JO_IS_KIND 可检查的对象种类）。
@@ -842,6 +1368,8 @@ class Sema:
         s.base_names = source.base_names
         s.interface_names = source.interface_names
         s.is_abstract = source.is_abstract
+        s.const_init = source.const_init
+        s.from_import = true
         return s
 
     func find_export_symbol(exports: ModuleExports, name: String) -> Symbol?:
@@ -976,6 +1504,7 @@ class Sema:
                     var cty: TypeExpr = cd.ty as TypeExpr
                     ct = self.resolve_type(cty)
                 var csym: Symbol = self.make_symbol(cd.name.name, SymbolKind.Constant, ct, cd.name.span)
+                csym.const_init = cd.init
                 self.insert_symbol(self.top_scope, csym)
 
     func find_symbol_in(scope: Scope, name: String) -> Symbol?:
@@ -1198,6 +1727,12 @@ class Sema:
     # ------------------------------------------------------------------ 表达式检查
 
     func check_expr(expr: Expr) -> SemaType:
+        return self.check_expr_expected(expr, null)
+
+    # 带期望类型的表达式检查。期望类型只影响字面量的消歧/元素检查（oracle 的
+    # analyze_expr_expected）：空 `{}` / Dictionary / Set / Tuple 字面量、数组元素、
+    # 条件表达式两分支；其余表达式忽略 expected（与不传时完全相同）。
+    func check_expr_expected(expr: Expr, expected: SemaType?) -> SemaType:
         if expr is IntLiteralExpr:
             return self.type_int
         if expr is FloatLiteralExpr:
@@ -1207,6 +1742,15 @@ class Sema:
         if expr is BoolLiteralExpr:
             return self.type_bool
         if expr is NullLiteralExpr:
+            # oracle 的期望类型分析：null 字面量在 nullable/any 期望下取得该期望类型，
+            # 使 `x if flag else null`（期望 int?）之类条件表达式的分支可连接。
+            # 其它期望仍保持既有 null 类型（既有诊断行为不变）。
+            if expected != null:
+                var null_expected: SemaType = expected as SemaType
+                if null_expected.is_nullable:
+                    return null_expected
+                if null_expected.kind == TypeKind.Any:
+                    return self.type_any
             return self.type_null
         if expr is NameExpr:
             var ne: NameExpr = expr as NameExpr
@@ -1284,19 +1828,27 @@ class Sema:
             var et: SemaType = self.type_unknown
             if ce.then_branch != null:
                 var te: Expr = ce.then_branch as Expr
-                tt = self.check_expr(te)
+                tt = self.check_expr_expected(te, expected)
             if ce.condition != null:
                 var cexpr: Expr = ce.condition as Expr
                 ct = self.check_expr(cexpr)
                 self.expect_bool(ct, expr.span)
             if ce.else_branch != null:
                 var ee: Expr = ce.else_branch as Expr
-                et = self.check_expr(ee)
-            # oracle：条件表达式不做 int/float 数值统一（两分支必须同型）；
-            # 混合 int/float 分支报 ConditionalTypeMismatch 并拒绝发射（V9）。
-            if (tt.kind == TypeKind.Int and et.kind == TypeKind.Float) or (tt.kind == TypeKind.Float and et.kind == TypeKind.Int):
-                self.add_error("ConditionalTypeMismatch", "conditional expression branches have different types: " + self.type_name(tt) + " and " + self.type_name(et), expr.span)
-            return self.unify(tt, et)
+                et = self.check_expr_expected(ee, expected)
+            # oracle 的分支连接：任一分支 Error → Error；两分支精确同型（含 nullability）→ 该型；
+            # 否则一侧可赋给另一侧 → 取目标型；都不行 → ConditionalTypeMismatch（返回 Error）。
+            # 不再做 int/float 数值统一，也不再用 unify 把不兼容分支静默变成 any。
+            if self.is_errorish(tt) or self.is_errorish(et):
+                return self.type_error
+            if tt.is_nullable == et.is_nullable and self.same_nonnull(tt, et):
+                return tt
+            if self.is_assignable(tt, et):
+                return et
+            if self.is_assignable(et, tt):
+                return tt
+            self.add_error("ConditionalTypeMismatch", "conditional expression branches have different types: " + self.type_name(tt) + " and " + self.type_name(et), expr.span)
+            return self.type_error
         if expr is IsExpr:
             var ise: IsExpr = expr as IsExpr
             if ise.expr != null:
@@ -1334,38 +1886,90 @@ class Sema:
             return self.check_member(expr as MemberExpr)
         if expr is IndexExpr:
             var ix: IndexExpr = expr as IndexExpr
+            self.last_index_kind = 0
             var obj_t: SemaType = self.type_unknown
+            var obj_span: Span = expr.span
             if ix.object != null:
                 var oe: Expr = ix.object as Expr
+                obj_span = oe.span
                 obj_t = self.check_expr(oe)
+            if obj_t.is_nullable:
+                # oracle: nullable 值必须先收窄；仍检查下标表达式自身，再返回 Error（不做下标类型检查）。
+                if ix.index != null:
+                    var nullable_index_expr: Expr = ix.index as Expr
+                    self.check_expr(nullable_index_expr)
+                self.add_error("NullableAccess", "nullable value must be narrowed before indexing", obj_span)
+                return self.type_error
             if ix.index != null:
                 var idxe: Expr = ix.index as Expr
                 var idx_t: SemaType = self.check_expr(idxe)
                 if obj_t.kind == TypeKind.Dictionary:
                     if obj_t.key_type != null:
                         var key_t: SemaType = obj_t.key_type as SemaType
-                        if not self.is_assignable(idx_t, key_t) and not (idx_t.kind == TypeKind.Any or self.is_errorish(idx_t)):
-                            self.add_error("InvalidIndexType", "dictionary key type must be " + self.type_name(key_t), idxe.span)
+                        if not self.is_assignable(idx_t, key_t) and not self.is_errorish(idx_t):
+                            self.add_error("DictionaryIndexTypeMismatch", "dictionary index has type " + self.type_name(idx_t) + " but the key type is " + self.type_name(key_t), idxe.span)
+                            return self.type_error
                 elif not (idx_t.kind == TypeKind.Int or idx_t.kind == TypeKind.Any or self.is_errorish(idx_t)):
-                    self.add_error("InvalidIndexType", "index must be int", idxe.span)
+                    self.add_error("IndexTypeMismatch", "index must be int, found " + self.type_name(idx_t), idxe.span)
+                    return self.type_error
             if obj_t.kind == TypeKind.Dictionary:
                 if obj_t.value_type != null:
+                    self.last_index_kind = 4
                     return obj_t.value_type as SemaType
                 return self.type_unknown
             if obj_t.kind == TypeKind.Array:
                 if obj_t.element != null:
+                    self.last_index_kind = 1
                     return obj_t.element as SemaType
                 return self.type_unknown
             if obj_t.kind == TypeKind.String:
+                self.last_index_kind = 2
                 return self.type_string
             if obj_t.kind == TypeKind.Tuple:
-                return self.type_unknown
+                if ix.index == null:
+                    return self.type_unknown
+                var tuple_idx_expr: Expr = ix.index as Expr
+                var tuple_env: TupleIndexEnv = self.build_tuple_index_env()
+                var tuple_eval: TupleIndexResult = eval_tuple_index_expr(tuple_idx_expr, tuple_env, 0)
+                if tuple_eval.status == 1:
+                    self.add_error("TupleIndexNotConstant", "tuple index must be a compile-time integer constant", tuple_idx_expr.span)
+                    return self.type_error
+                if tuple_eval.status == 2:
+                    self.add_error("ConstantEvalError", "tuple index constant evaluation failed", tuple_idx_expr.span)
+                    return self.type_error
+                var tuple_ci: int = tuple_eval.value
+                if obj_t.tuple_variadic:
+                    if tuple_ci < 0:
+                        self.add_error("TupleIndexOutOfBounds", "tuple index is out of bounds", tuple_idx_expr.span)
+                        return self.type_error
+                    self.last_index_kind = 3
+                    if len(obj_t.tuple_elements) > 0:
+                        return obj_t.tuple_elements[0]
+                    return self.type_unknown
+                if tuple_ci < 0 or tuple_ci >= len(obj_t.tuple_elements):
+                    self.add_error("TupleIndexOutOfBounds", "tuple index is out of bounds", tuple_idx_expr.span)
+                    return self.type_error
+                self.last_index_kind = 3
+                return obj_t.tuple_elements[tuple_ci]
             if obj_t.kind == TypeKind.Any or self.is_errorish(obj_t):
                 return self.type_unknown
-            self.add_error("NotIndexable", "value of type " + self.type_name(obj_t) + " is not indexable", expr.span)
+            self.add_error("NotIndexable", "value of this type cannot be indexed", expr.span)
             return self.type_unknown
         if expr is ArrayExpr:
             var arr: ArrayExpr = expr as ArrayExpr
+            if expected != null:
+                var exp_arr: SemaType = expected as SemaType
+                if not exp_arr.is_nullable and exp_arr.kind == TypeKind.Array and exp_arr.element != null:
+                    var exp_arr_elem: SemaType = exp_arr.element as SemaType
+                    if not self.is_errorish(exp_arr_elem):
+                        var arr_typed: SemaType = SemaType.new()
+                        arr_typed.kind = TypeKind.Array
+                        arr_typed.element = exp_arr_elem
+                        for eitem in arr.elements:
+                            var eitem_t: SemaType = self.check_expr_expected(eitem, exp_arr_elem)
+                            if not self.is_errorish(eitem_t) and not self.is_assignable(eitem_t, exp_arr_elem):
+                                self.add_error("ArrayElementTypeMismatch", "array literal element has type " + self.type_name(eitem_t) + " but the element type is " + self.type_name(exp_arr_elem), eitem.span)
+                        return arr_typed
             var element: SemaType = self.type_unknown
             var first_elem: bool = true
             for item in arr.elements:
@@ -1379,6 +1983,10 @@ class Sema:
             arr_t.kind = TypeKind.Array
             arr_t.element = element
             return arr_t
+        if expr is TupleExpr:
+            return self.check_tuple_literal(expr as TupleExpr, expected)
+        if expr is BraceExpr:
+            return self.check_brace_literal(expr as BraceExpr, expected)
         if expr is ErrorExpr:
             return self.type_error
         return self.type_unknown
@@ -1393,8 +2001,14 @@ class Sema:
             if not eq_ok and self.is_numeric(lt) and self.is_numeric(rt):
                 eq_ok = true
             # oracle：枚举相等只在同一枚举类型内成立（不同 enum 即使底层值相同也不相等/不可比较）。
-            if not eq_ok and lt.kind == rt.kind and not (lt.kind == TypeKind.Enum and lt.name != rt.name):
-                eq_ok = true
+            if not eq_ok and lt.kind == rt.kind:
+                if lt.kind == TypeKind.Enum and lt.name != rt.name:
+                    eq_ok = false
+                elif lt.kind == TypeKind.Array or lt.kind == TypeKind.Tuple or lt.kind == TypeKind.Dictionary or lt.kind == TypeKind.Set:
+                    # oracle container_eq_result：同容器种类且元素/键值类型互相可赋值（eq_compatible）。
+                    eq_ok = self.is_assignable(lt, rt) or self.is_assignable(rt, lt)
+                else:
+                    eq_ok = true
             if not eq_ok and (self.is_assignable(lt, rt) or self.is_assignable(rt, lt)):
                 eq_ok = true
             if not eq_ok:
@@ -1417,7 +2031,13 @@ class Sema:
                 self.add_error("InvalidOperator", "ordering comparison cannot be applied to " + self.type_name(lt) + " and " + self.type_name(rt), span)
             return self.type_bool
         if op == BinaryOp.In or op == BinaryOp.NotIn:
-            return self.type_bool
+            if lt.kind == TypeKind.Any or rt.kind == TypeKind.Any:
+                self.add_error("InvalidOperator", "membership tests are not supported on 'any'", span)
+                return self.type_error
+            if self.membership_compatible(lt, rt):
+                return self.type_bool
+            self.add_error("MembershipTypeMismatch", "membership test operands have incompatible types: " + self.type_name(lt) + " in " + self.type_name(rt), span)
+            return self.type_error
         if lt.is_nullable or rt.is_nullable:
             self.add_error("InvalidOperator", "operator cannot be applied to nullable operands", span)
             return self.type_unknown
@@ -1444,7 +2064,10 @@ class Sema:
             var ce: Expr = call.callee as Expr
             callee_t = self.check_expr(ce)
         if callee_t.kind == TypeKind.Function:
-            self.check_call_args(callee_t, call.args, call.span)
+            var call_args_ok: bool = self.check_call_args(callee_t, call.args, call.span)
+            if not call_args_ok:
+                # oracle：实参检查失败时调用表达式的类型为 Error（避免后续再报级联的 TypeMismatch）。
+                return self.type_error
             if callee_t.return_type != null:
                 return callee_t.return_type as SemaType
             return self.type_void
@@ -1462,7 +2085,10 @@ class Sema:
                         self.add_error("NullLiteralNotAllowed", "null literal requires a nullable expected type", ae.span)
                 builtin_arg_types.append(at)
             if builtin_name == "len":
-                self.check_len_call_args(call, builtin_arg_types)
+                var len_args_ok: bool = self.check_len_call_args(call, builtin_arg_types)
+                if not len_args_ok:
+                    return self.type_error
+                return self.type_int
             return self.type_unknown
         self.add_error("NotCallable", "value of type " + self.type_name(callee_t) + " is not callable", call.span)
         for arg in call.args:
@@ -1489,30 +2115,32 @@ class Sema:
 
     # len(x) 的 oracle 语义：恰好 1 个位置实参；实参不得为 nullable/any/int/bool/float；
     # 允许类型为 Array/Dictionary/Set/Tuple/String（未知/错误的恢复类型不追加级联诊断）。
-    func check_len_call_args(call: CallExpr, arg_types: Array[SemaType]) -> void:
+    func check_len_call_args(call: CallExpr, arg_types: Array[SemaType]) -> bool:
         if len(call.args) != 1:
             var err_span_len: Span = call.span
             if len(call.args) > 0:
                 err_span_len = call.args[0].span
             self.add_error("CallArgumentCount", "len expects 1 positional argument, found " + sema_int_text(len(call.args)), err_span_len)
-            return
+            return false
         var larg: CallArg = call.args[0]
         if larg.name != null or larg.is_spread or larg.is_keyword_spread or larg.is_out:
             self.add_error("CallArgumentCount", "len expects 1 positional argument, found " + sema_int_text(len(call.args)), call.span)
-            return
+            return false
         if len(arg_types) == 0:
-            return
+            return true
         var t: SemaType = arg_types[0]
         if self.is_errorish(t):
-            return
+            return true
         if t.is_nullable:
             self.add_error("CallArgumentType", "len expects an Array, Tuple, Dictionary, Set, String or Range operand, found nullable", larg.span)
-            return
+            return false
         if t.kind == TypeKind.Array or t.kind == TypeKind.Dictionary or t.kind == TypeKind.Tuple or t.kind == TypeKind.Set or t.kind == TypeKind.String:
-            return
+            return true
         self.add_error("CallArgumentType", "len expects an Array, Tuple, Dictionary, Set, String or Range operand, found " + self.type_name(t), larg.span)
+        return false
 
-    func check_call_args(ft: SemaType, args: Array[CallArg], call_span: Span) -> void:
+    func check_call_args(ft: SemaType, args: Array[CallArg], call_span: Span) -> bool:
+        var args_ok: bool = true
         var positional: int = 0
         var supplied: int = 0
         var total: int = len(ft.params)
@@ -1526,52 +2154,77 @@ class Sema:
         if len(args) > 0:
             err_span = args[0].span
         if supplied < ft.required_params:
-            self.add_error("CallArity", "too few arguments", err_span)
+            args_ok = false
+            if ft.is_builtin_method:
+                self.add_error("CallArgumentCount", "method expects " + sema_int_text(total) + " positional argument(s), found " + sema_int_text(supplied), call_span)
+            else:
+                self.add_error("CallArity", "too few arguments", err_span)
         if not ft.variadic and supplied > total:
-            self.add_error("CallArity", "too many positional arguments", err_span)
+            args_ok = false
+            if ft.is_builtin_method:
+                self.add_error("CallArgumentCount", "method expects " + sema_int_text(total) + " positional argument(s), found " + sema_int_text(supplied), call_span)
+            else:
+                self.add_error("CallArity", "too many positional arguments", err_span)
         var seen_keyword: bool = false
         var seen_keyword_names: Array[String] = []
         for arg in args:
+            # 先解析参数槽（只为把形参类型作为期望类型传给字面量实参），再检查实参表达式。
+            var param_index: int = -1
+            var skip_type_check: bool = false
+            if not arg.is_out and not arg.is_spread and not arg.is_keyword_spread:
+                if arg.name != null:
+                    var nn: Ident = arg.name as Ident
+                    var duplicate: bool = false
+                    var di: int = 0
+                    while di < len(seen_keyword_names):
+                        if seen_keyword_names[di] == nn.name:
+                            duplicate = true
+                            break
+                        di = di + 1
+                    if duplicate:
+                        self.add_error("DuplicateKeywordArg", "duplicate keyword argument '" + nn.name + "'", arg.span)
+                        skip_type_check = true
+                        args_ok = false
+                    else:
+                        seen_keyword_names.append(nn.name)
+                        seen_keyword = true
+                        var ni: int = 0
+                        while ni < len(ft.param_names):
+                            if ft.param_names[ni] == nn.name:
+                                param_index = ni
+                                break
+                            ni = ni + 1
+                        if param_index < 0:
+                            self.add_error("UnknownKeywordArg", "unknown keyword argument '" + nn.name + "'", arg.span)
+                            args_ok = false
+                else:
+                    if seen_keyword:
+                        self.add_error("PositionalAfterKeyword", "positional argument after keyword argument", arg.span)
+                        args_ok = false
+                    param_index = self.positional_index(args, arg)
             var arg_t: SemaType = self.type_unknown
             if arg.value != null:
                 var ve: Expr = arg.value as Expr
-                arg_t = self.check_expr(ve)
+                var arg_expected: SemaType? = null
+                if not skip_type_check and param_index >= 0 and param_index < len(ft.params):
+                    arg_expected = ft.params[param_index]
+                arg_t = self.check_expr_expected(ve, arg_expected)
             if arg.is_out and ft.rejects_out:
                 self.add_error("InvalidOutArgument", "explicit 'out' argument requires an 'out' parameter", arg.span)
+                args_ok = false
                 continue
             if arg.is_spread or arg.is_keyword_spread:
                 continue
-            var param_index: int = -1
-            if arg.name != null:
-                var nn: Ident = arg.name as Ident
-                var duplicate: bool = false
-                var di: int = 0
-                while di < len(seen_keyword_names):
-                    if seen_keyword_names[di] == nn.name:
-                        duplicate = true
-                        break
-                    di = di + 1
-                if duplicate:
-                    self.add_error("DuplicateKeywordArg", "duplicate keyword argument '" + nn.name + "'", arg.span)
-                    continue
-                seen_keyword_names.append(nn.name)
-                seen_keyword = true
-                var ni: int = 0
-                while ni < len(ft.param_names):
-                    if ft.param_names[ni] == nn.name:
-                        param_index = ni
-                        break
-                    ni = ni + 1
-                if param_index < 0:
-                    self.add_error("UnknownKeywordArg", "unknown keyword argument '" + nn.name + "'", arg.span)
-                    continue
-            else:
-                if seen_keyword:
-                    self.add_error("PositionalAfterKeyword", "positional argument after keyword argument", arg.span)
-                param_index = self.positional_index(args, arg)
+            if skip_type_check:
+                continue
             if param_index >= 0 and param_index < len(ft.params):
                 if not self.is_assignable(arg_t, ft.params[param_index]):
-                    self.add_error("CallArgType", "argument type " + self.type_name(arg_t) + " does not match parameter " + self.type_name(ft.params[param_index]), arg.span)
+                    args_ok = false
+                    if ft.is_builtin_method:
+                        self.add_error("CallArgumentType", "argument " + sema_int_text(param_index + 1) + " has type " + self.type_name(arg_t) + " but the parameter expects " + self.type_name(ft.params[param_index]), arg.span)
+                    else:
+                        self.add_error("CallArgType", "argument type " + self.type_name(arg_t) + " does not match parameter " + self.type_name(ft.params[param_index]), arg.span)
+        return args_ok
 
     func positional_index(args: Array[CallArg], target: CallArg) -> int:
         var index: int = 0
@@ -1584,9 +2237,15 @@ class Sema:
 
     func check_member(member: MemberExpr) -> SemaType:
         var obj_t: SemaType = self.type_unknown
+        var obj_span: Span = member.span
         if member.object != null:
             var oe: Expr = member.object as Expr
+            obj_span = oe.span
             obj_t = self.check_expr(oe)
+        if obj_t.is_nullable:
+            # oracle: nullable 成员访问（含容器内建方法）必须先收窄，返回 Error。
+            self.add_error("NullableAccess", "nullable value must be narrowed before member access", obj_span)
+            return self.type_error
         if obj_t.kind == TypeKind.Class or obj_t.kind == TypeKind.Interface:
             var csym_opt: Symbol? = self.top_scope.lookup_local(obj_t.name)
             if csym_opt != null:
@@ -1643,6 +2302,13 @@ class Sema:
             if sig_a != null:
                 return sig_a as SemaType
             return self.type_any
+        if obj_t.kind == TypeKind.Dictionary or obj_t.kind == TypeKind.Set:
+            # 冻结的容器内建方法（Dictionary.get/keys/values；Set.add/remove）；其它名字
+            # 返回 any 由 emitter 明确拒绝（与既有 Array/String 的宽松路径一致）。
+            var sig_c: SemaType? = self.builtin_method_type(obj_t, member.member.name)
+            if sig_c != null:
+                return sig_c as SemaType
+            return self.type_any
         if self.allow_unknown:
             return self.type_unknown
         self.add_error("UnknownMember", "type " + self.type_name(obj_t) + " has no member '" + member.member.name + "'", member.member.span)
@@ -1674,16 +2340,26 @@ class Sema:
         if has_annotation:
             var ty_expr: TypeExpr = dty as TypeExpr
             declared = self.resolve_type(ty_expr)
+            if is_const and self.const_type_contains_container(declared, 0):
+                # oracle：const 绑定不得为 Array/Dictionary/Set 或包含它们的 Tuple
+                # （Tuple[int,...] 与标量、nullable 标量允许；nullable 容器同样拒绝）。
+                self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", ty_expr.span)
         var init_t: SemaType = self.type_unknown
         if dinit != null:
             var init_expr: Expr = dinit as Expr
-            init_t = self.check_expr(init_expr)
+            if has_annotation:
+                init_t = self.check_expr_expected(init_expr, declared)
+            else:
+                init_t = self.check_expr(init_expr)
         else:
             if not has_annotation:
                 if is_const:
                     self.add_error("ConstMissingInit", "const requires an initializer", span)
                 else:
                     self.add_error("MissingType", "variable needs a type annotation or initializer", span)
+        if is_const and not has_annotation and self.const_type_contains_container(init_t, 0):
+            # 本前端的 const 允许省略标注（oracle 语法无此形态）：按推断出的初始化类型同样拒绝。
+            self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", span)
         if has_annotation and dinit != null:
             if not self.is_assignable(init_t, declared):
                 self.add_error("TypeMismatch", "cannot assign " + self.type_name(init_t) + " to " + self.type_name(declared), span)
@@ -1703,6 +2379,7 @@ class Sema:
             var cs: ConstStmt = stmt as ConstStmt
             var ct: SemaType = self.check_var_decl_local(cs.decl, true, cs.decl.span)
             var csym: Symbol = self.make_symbol(cs.decl.name.name, SymbolKind.Constant, ct, cs.decl.name.span)
+            csym.const_init = cs.decl.init
             self.insert_symbol(self.current_scope, csym)
             return
         if stmt is AssignStmt:
@@ -1715,7 +2392,7 @@ class Sema:
             var value_t: SemaType = self.type_unknown
             if asg.value != null:
                 var ve: Expr = asg.value as Expr
-                value_t = self.check_expr(ve)
+                value_t = self.check_expr_expected(ve, target_t)
             if not self.is_assignable(value_t, target_t):
                 self.add_error("TypeMismatch", "cannot assign " + self.type_name(value_t) + " to " + self.type_name(target_t), stmt.span)
             return
@@ -1774,18 +2451,29 @@ class Sema:
                 var ie: Expr = fs.iterable as Expr
                 iter_t = self.check_expr(ie)
             if iter_t.is_nullable or not (iter_t.kind == TypeKind.Array or iter_t.kind == TypeKind.Set or iter_t.kind == TypeKind.String or iter_t.kind == TypeKind.Tuple or iter_t.kind == TypeKind.Dictionary or iter_t.kind == TypeKind.Any or self.is_errorish(iter_t)):
-                self.add_error("InvalidForIterable", "value of type " + self.type_name(iter_t) + " is not iterable", stmt.span)
+                self.add_error("InvalidForIterable", "for loop iterable must be an Array, Dictionary, Set, Range or String", stmt.span)
+            var iter_elem: SemaType = self.type_unknown
+            if iter_t.kind == TypeKind.Array and iter_t.element != null:
+                iter_elem = iter_t.element as SemaType
+            elif iter_t.kind == TypeKind.Set and iter_t.element != null:
+                iter_elem = iter_t.element as SemaType
+            elif iter_t.kind == TypeKind.Dictionary and iter_t.key_type != null:
+                iter_elem = iter_t.key_type as SemaType
+            elif iter_t.kind == TypeKind.String:
+                iter_elem = self.type_string
+            elif iter_t.kind == TypeKind.Tuple and not iter_t.is_nullable:
+                # oracle: for-in over a Tuple is UnsupportedSemanticFeature(TupleIteration)。
+                self.add_error("UnsupportedSemanticFeature(TupleIteration)", "unsupported semantic feature in Stage 1: TupleIteration", stmt.span)
+                iter_elem = self.type_error
             var target_t: SemaType = self.type_unknown
             var has_target_ty: bool = fs.target_ty != null
             if has_target_ty:
                 var tte: TypeExpr = fs.target_ty as TypeExpr
                 target_t = self.resolve_type(tte)
-            elif iter_t.kind == TypeKind.Array and iter_t.element != null:
-                target_t = iter_t.element as SemaType
-            elif iter_t.kind == TypeKind.Set and iter_t.element != null:
-                target_t = iter_t.element as SemaType
-            elif iter_t.kind == TypeKind.String:
-                target_t = self.type_string
+                if not self.is_errorish(iter_elem) and not self.is_assignable(iter_elem, target_t):
+                    self.add_error("ForTargetTypeMismatch", "for target type " + self.type_name(target_t) + " is not assignable from the element type " + self.type_name(iter_elem), tte.span)
+            else:
+                target_t = iter_elem
             self.loop_depth = self.loop_depth + 1
             self.push_scope()
             var target_sym: Symbol = self.make_symbol(fs.target.name, SymbolKind.Variable, target_t, fs.target.span)
@@ -1805,7 +2493,11 @@ class Sema:
                     self.add_error("MissingReturnValue", "non-void function must return a value", stmt.span)
                 return
             var re: Expr = rs.value as Expr
-            var rt: SemaType = self.check_expr(re)
+            var rt: SemaType = self.type_unknown
+            if ret_is_void:
+                rt = self.check_expr(re)
+            else:
+                rt = self.check_expr_expected(re, ret_expected)
             if ret_is_void:
                 self.add_error("ReturnTypeMismatch", "void function cannot return a value", stmt.span)
                 return
@@ -1835,7 +2527,13 @@ class Sema:
                 if s.kind == SymbolKind.Constant:
                     self.add_error("AssignToConstant", "cannot assign to constant '" + s.name + "'", ne.name.span)
             return
-        if expr is MemberExpr or expr is IndexExpr:
+        if expr is MemberExpr:
+            return
+        if expr is IndexExpr:
+            if self.last_index_kind == 2:
+                self.add_error("AssignToString", "String values are immutable and cannot be assigned", expr.span)
+            elif self.last_index_kind == 3:
+                self.add_error("AssignToTuple", "tuple elements are immutable and cannot be assigned", expr.span)
             return
         self.add_error("InvalidAssignmentTarget", "invalid assignment target", expr.span)
 
@@ -1864,7 +2562,9 @@ class Sema:
             self.current_return_type = self.type_void
         self.push_scope()
         if owner != null and not fn.is_static:
-            var self_sym: Symbol = self.make_symbol("self", SymbolKind.Parameter, owner.type, fn.name.span)
+            # 本前端无流敏感收窄：显式 as 取出非空 owner（否则 NullableAccess 检查会报错）。
+            var owner_self_sym: Symbol = owner as Symbol
+            var self_sym: Symbol = self.make_symbol("self", SymbolKind.Parameter, owner_self_sym.type, fn.name.span)
             self.insert_symbol(self.current_scope, self_sym)
         for p in fn.params:
             var pt: SemaType = self.type_unknown
@@ -1875,7 +2575,7 @@ class Sema:
             self.insert_symbol(self.current_scope, psym)
             if p.default != null:
                 var de: Expr = p.default as Expr
-                var dt: SemaType = self.check_expr(de)
+                var dt: SemaType = self.check_expr_expected(de, pt)
                 if not self.is_assignable(dt, pt):
                     self.add_error("TypeMismatch", "default value type " + self.type_name(dt) + " does not match " + self.type_name(pt), de.span)
         if fn.body != null:
@@ -1908,13 +2608,19 @@ class Sema:
                     self.add_error("UninitializedField", "instance fields without initializers are not supported in Stage 2", vm.decl.name.span)
                 self.current_scope = self.top_scope
                 self.push_scope()
+                var decl_t: SemaType = self.type_unknown
+                var has_decl_t: bool = vm.decl.ty != null
+                if has_decl_t:
+                    var vty: TypeExpr = vm.decl.ty as TypeExpr
+                    decl_t = self.resolve_type(vty)
                 var init_t: SemaType = self.type_unknown
                 if vm.decl.init != null:
                     var ie: Expr = vm.decl.init as Expr
-                    init_t = self.check_expr(ie)
-                if vm.decl.ty != null:
-                    var vty: TypeExpr = vm.decl.ty as TypeExpr
-                    var decl_t: SemaType = self.resolve_type(vty)
+                    if has_decl_t:
+                        init_t = self.check_expr_expected(ie, decl_t)
+                    else:
+                        init_t = self.check_expr(ie)
+                if has_decl_t:
                     if vm.decl.init != null and not self.is_assignable(init_t, decl_t):
                         self.add_error("TypeMismatch", "field initializer type " + self.type_name(init_t) + " does not match " + self.type_name(decl_t), vm.decl.span)
                 else:
@@ -1931,7 +2637,16 @@ class Sema:
                     self.add_error("ConstMissingInit", "const member requires an initializer", cm.decl.span)
                 else:
                     var cie: Expr = cm.decl.init as Expr
-                    self.check_expr(cie)
+                    if cm.decl.ty != null:
+                        var cm_ty: TypeExpr = cm.decl.ty as TypeExpr
+                        var cm_decl: SemaType = self.resolve_type(cm_ty)
+                        self.check_expr_expected(cie, cm_decl)
+                        if self.const_type_contains_container(cm_decl, 0):
+                            self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", cm_ty.span)
+                    else:
+                        var cm_inferred: SemaType = self.check_expr(cie)
+                        if self.const_type_contains_container(cm_inferred, 0):
+                            self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", cm.decl.span)
                 self.pop_scope()
             elif member is FuncMember:
                 var fm: FuncMember = member as FuncMember
@@ -1953,14 +2668,21 @@ class Sema:
                 self.analyze_function(fn, null)
             elif decl is VarDecl:
                 var vd: VarDecl = decl as VarDecl
+                var gdecl: SemaType = self.type_unknown
+                var ghas_ann: bool = vd.ty != null
+                if ghas_ann:
+                    var gvty0: TypeExpr = vd.ty as TypeExpr
+                    gdecl = self.resolve_type(gvty0)
                 var init_t: SemaType = self.type_unknown
                 if vd.init != null:
                     var ie: Expr = vd.init as Expr
-                    init_t = self.check_expr(ie)
+                    if ghas_ann:
+                        init_t = self.check_expr_expected(ie, gdecl)
+                    else:
+                        init_t = self.check_expr(ie)
                 var sym_opt: Symbol? = self.top_scope.lookup_local(vd.name.name)
-                if vd.ty != null:
-                    var vty_expr: TypeExpr = vd.ty as TypeExpr
-                    var declared: SemaType = self.resolve_type(vty_expr)
+                if ghas_ann:
+                    var declared: SemaType = gdecl
                     if vd.init != null and not self.is_assignable(init_t, declared):
                         self.add_error("TypeMismatch", "cannot assign " + self.type_name(init_t) + " to " + self.type_name(declared), vd.span)
                 else:
@@ -1975,10 +2697,21 @@ class Sema:
                     self.add_error("ConstMissingInit", "const requires an initializer", cd.span)
                 else:
                     var cie2: Expr = cd.init as Expr
-                    var cinit_t: SemaType = self.check_expr(cie2)
-                    if cd.ty != null:
+                    var cdecl: SemaType = self.type_unknown
+                    var has_cdecl: bool = cd.ty != null
+                    if has_cdecl:
                         var cty_expr: TypeExpr = cd.ty as TypeExpr
-                        var cdecl: SemaType = self.resolve_type(cty_expr)
+                        cdecl = self.resolve_type(cty_expr)
+                        if self.const_type_contains_container(cdecl, 0):
+                            self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", cty_expr.span)
+                    var cinit_t: SemaType = self.type_unknown
+                    if has_cdecl:
+                        cinit_t = self.check_expr_expected(cie2, cdecl)
+                    else:
+                        cinit_t = self.check_expr(cie2)
+                        if self.const_type_contains_container(cinit_t, 0):
+                            self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", cd.span)
+                    if has_cdecl:
                         if not self.is_assignable(cinit_t, cdecl):
                             self.add_error("TypeMismatch", "cannot assign " + self.type_name(cinit_t) + " to " + self.type_name(cdecl), cd.span)
                 if cd.ty == null:

@@ -415,6 +415,22 @@ class ArrayExpr:
     extends Expr
     var elements: Array[Expr] = []
 
+# 容器表达式：`()`、`(a,)`、`(a, b)`。
+class TupleExpr:
+    extends Expr
+    var elements: Array[Expr] = []
+
+# `{k: v, ...}` 字典 / `{a, b, ...}` 集合的单个条目。
+class BraceEntry:
+    var is_key_value: bool = false
+    var key: Expr? = null
+    var value: Expr? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# 花括号字面量；空 `{}` 由 Sema 的期望类型消歧。
+class BraceExpr:
+    extends Expr
+    var entries: Array[BraceEntry] = []
 # 错误恢复用占位表达式。
 class ErrorExpr:
     extends Expr

@@ -797,11 +797,17 @@ static void test_p08_value_eq(void) {
                      false);
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vn2", pos0, neg0)),
                      true);
-    /* Cross tag: bigint 1 vs float 1.0 -> false (tag gate). */
+    /* BIGINT/FLOAT is the numeric cross-tag exception (oracle value_equal):
+     * bigint 1 equals float 1.0 in both directions. Non-numeric cross-tag
+     * pairs stay false (covered by vx2/vx3 below). */
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vx1",
                                                 rnia_big_i64(s, 1),
                                                 j_value_float(1.0))),
-                     false);
+                     true);
+    rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vx1r",
+                                                j_value_float(1.0),
+                                                rnia_big_i64(s, 1))),
+                     true);
 
     /* Arrays/tuples: element-wise, identity of distinct equal structures. */
     JValue a_items[2];

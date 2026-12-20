@@ -1,0 +1,29 @@
+# 容器自举 1/2：项目模式（--sema-root）跨模块容器 fixture 的依赖模块。
+# 顶层函数/类字段/方法返回 Dictionary、Set、Tuple；main.jde 通过 from-import 使用。
+
+const BASE: int = 1
+
+class Box:
+    var items: Dictionary[String, int] = {"seed": 1}
+    var tags: Set[String] = {"a"}
+    var pair: Tuple[int, String] = (1, "one")
+
+    func _init(start: int) -> void:
+        self.items["seed"] = start
+
+    func total() -> int:
+        var t: int = 0
+        for k in self.items:
+            t = t + len(k)
+        for v in self.items.values():
+            t = t + v
+        return t
+
+func make_table(n: int) -> Dictionary[String, int]:
+    return {"n": n, "double": n * 2}
+
+func make_pair(n: int) -> Tuple[int, String]:
+    return (n, "lib")
+
+func label_of(t: Tuple[int, String]) -> String:
+    return t[1]

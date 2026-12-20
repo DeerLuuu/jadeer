@@ -1,0 +1,145 @@
+# Jadeer 自举前端容器 fixture（容器自举 1/2：Parser/AST/Sema/HIR lowering）。
+#
+# 探针：
+#   jadeer run compiler/src -- compiler/fixtures/jbc_containers_frontend.jde --sema
+#       → SEMA: diagnostics 0
+#   jadeer run compiler/src -- compiler/fixtures/jbc_containers_frontend.jde --hir
+#       → Tuple/Dict/Set 字面量、Index(kind="dictionary"/"tuple", ...)、
+#         Call(kind="dict_get"/"dict_keys"/"dict_values"/"set_add"/"set_remove")、
+#         For(iterable_kind="dictionary"/"set"/"array", ...) 可读 dump
+#   jadeer run compiler/src -- compiler/fixtures/jbc_containers_frontend.jde --emit-jbc out.jbc
+#       → 容器 emitter（t2）完成后：native/参考 VM stdout 仅一行 "containers ok"。
+# 只使用既有 bootstrap 语法；覆盖 Tuple/Dictionary/Set 字面量、len、in/not in、下标读、
+# 字典下标写、内建方法、字典/集合 for-in、空字面量消歧（标注/实参/返回）与嵌套期望类型。
+# 注意：native 运行期 j_value_hash 不支持 Tuple 键（oracle Sema 认为可哈希），
+# 因此该可发射正例不包含 Tuple 键的 Dictionary/Set（见能力文档）。
+
+const SECOND: int = 1
+
+class Bag:
+    var items: Dictionary[String, int] = {"a": 1, "b": 2}
+    var marks: Set[int] = {1, 2}
+    var pair: Tuple[int, String] = (10, "ten")
+
+    func _init(start: int) -> void:
+        self.items["a"] = start
+
+    func score() -> int:
+        return self.pair[0] + self.items["a"]
+
+func add_pair(p: Tuple[int, int]) -> int:
+    return p[0] + p[1]
+
+func describe(d: Dictionary[String, int]) -> int:
+    return len(d) + d.get("x", 0)
+
+func expect(label: String, cond: bool) -> void:
+    if not cond:
+        print("FAIL", label)
+
+func main() -> void:
+    # ---- Tuple 字面量：空 / 单元素（尾逗号）/ 多元素；`(a)` 仍是分组。
+    var empty_tuple: Tuple[] = ()
+    var single: Tuple[int] = (42,)
+    var multi: Tuple[int, String, bool] = (7, "seven", true)
+    var triple: Tuple[int, int, int] = (1, 2, 3)
+    var grouped: int = (40 + 2)
+    expect("grouped", grouped == 42)
+    expect("empty tuple", len(empty_tuple) == 0)
+    expect("single tuple", single[0] == 42)
+    expect("tuple len", len(multi) == 3)
+    # 元组常量下标：字面量 / const 名 / 算术常量（非常量、负下标、越界见 neg fixture）。
+    expect("tuple[0]", multi[0] == 7)
+    expect("tuple[1]", multi[1] == "seven")
+    expect("tuple[SECOND]", multi[SECOND] == "seven")
+    expect("tuple[1+1]", triple[1 + 1] == 3)
+    expect("tuple in", 2 in triple)
+    expect("tuple not in", 4 not in triple)
+
+    # ---- Dictionary 字面量 / 下标读写 / len / in / not in。
+    var d: Dictionary[String, int] = {"x": 1, "y": 2}
+    expect("dict len0", len(d) == 2)
+    expect("dict in", "x" in d)
+    expect("dict not in", "z" not in d)
+    expect("dict read", d["x"] == 1)
+    d["x"] = d["x"] + 10
+    d["z"] = 30
+    expect("dict written", d["x"] == 11)
+    expect("dict inserted", d["z"] == 30)
+    expect("dict len1", len(d) == 3)
+
+    # ---- Dictionary 内建方法：get(key, default) / keys() / values()。
+    expect("dict get hit", d.get("x", 0) == 11)
+    expect("dict get miss", d.get("missing", -1) == -1)
+    var ks: Array[String] = d.keys()
+    var vs: Array[int] = d.values()
+    expect("keys len", len(ks) == 3)
+    expect("values len", len(vs) == 3)
+    var key_chars: int = 0
+    var val_sum: int = 0
+    for k in d:
+        key_chars = key_chars + len(k)
+    for v in d:
+        val_sum = val_sum + d[v]
+    expect("dict key iteration", key_chars == 3)
+    expect("dict key lookup", val_sum == 43)
+    var via_values: int = 0
+    for v2 in d.values():
+        via_values = via_values + v2
+    expect("dict values iteration", via_values == 43)
+
+    # ---- Set 字面量（去重）/ in / not in / len。
+    var s: Set[int] = {1, 2, 2, 3}
+    expect("set len0", len(s) == 3)
+    expect("set in", 2 in s)
+    expect("set not in", 9 not in s)
+
+    # ---- Set 内建方法：add(elem) -> void，remove(elem) -> bool（仅在存在时删除）。
+    s.add(9)
+    s.add(9)
+    expect("set add", len(s) == 4)
+    expect("set remove present", s.remove(2) == true)
+    expect("set remove absent", s.remove(2) == false)
+    expect("set len1", len(s) == 3)
+    var set_sum: int = 0
+    for sv in s:
+        set_sum = set_sum + sv
+    expect("set iteration", set_sum == 13)
+
+    # ---- 空字面量按期望类型消歧（标注 / 实参 / 返回）。
+    var ed: Dictionary[String, int] = {}
+    ed["k"] = 5
+    expect("empty dict", len(ed) == 1)
+    var es: Set[int] = {}
+    es.add(1)
+    expect("empty set", len(es) == 1)
+    expect("empty dict arg", describe({}) == 0)
+    expect("dict literal arg", describe({"x": 5}) == 6)
+
+    # ---- 期望类型下传到嵌套字面量元素。
+    var nested: Dictionary[String, Array[int]] = {"a": [1, 2], "b": []}
+    expect("nested array value", len(nested["a"]) == 2)
+    expect("nested empty array", len(nested["b"]) == 0)
+    var nested_set: Dictionary[String, Set[int]] = {"a": {1, 2}, "b": {}}
+    expect("nested set value", len(nested_set["a"]) == 2)
+    expect("nested empty set", len(nested_set["b"]) == 0)
+    var arr_of_dict: Array[Dictionary[String, int]] = [{"a": 1}, {}]
+    expect("array of dict", len(arr_of_dict) == 2)
+
+    # ---- 容器类型的类字段、构造器、方法。
+    var bag: Bag = Bag.new(5)
+    expect("bag score", bag.score() == 15)
+    expect("bag field dict", bag.items["b"] == 2)
+    expect("bag field tuple", bag.pair[1] == "ten")
+    bag.marks.add(3)
+    expect("bag field set", len(bag.marks) == 3)
+
+    # ---- 容器类型形参 / 返回值 / 实参期望类型。
+    var p: Tuple[int, int] = (4, 6)
+    expect("pair param", add_pair(p) == 10)
+    var made: Tuple[int, String] = (100, "hundred")
+    expect("tuple return", made[0] == 100)
+    var literal_dict_arg: int = describe({"x": 5, "y": 6})
+    expect("dict literal arg2", literal_dict_arg == 7)
+
+    print("containers ok")

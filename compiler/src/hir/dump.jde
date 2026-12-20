@@ -193,7 +193,7 @@ func dump_hir_expr(expr: HirExpr, level: int) -> String:
         return result_fe
     if expr is HirIndexExpr:
         var ix: HirIndexExpr = expr as HirIndexExpr
-        var result_ix: String = indent_text(level) + "Index"
+        var result_ix: String = indent_text(level) + "Index(kind=" + quote_text(ix.container_kind) + ", tuple_index=" + int_text(ix.tuple_index) + ", type=" + quote_text(ix.type_name) + ")"
         if ix.object != null:
             var io: HirExpr = ix.object as HirExpr
             result_ix = result_ix + "\n" + indent_text(level + 1) + "object:\n" + dump_hir_expr(io, level + 2)
@@ -207,6 +207,30 @@ func dump_hir_expr(expr: HirExpr, level: int) -> String:
         for elem in arr.elements:
             result_arr = result_arr + "\n" + dump_hir_expr(elem, level + 1)
         return result_arr
+    if expr is HirTupleExpr:
+        var tuple_h: HirTupleExpr = expr as HirTupleExpr
+        var result_tuple: String = indent_text(level) + "Tuple(type=" + quote_text(tuple_h.type_name) + ", elements=" + int_text(len(tuple_h.elements)) + ")"
+        for tuple_h_el in tuple_h.elements:
+            result_tuple = result_tuple + "\n" + dump_hir_expr(tuple_h_el, level + 1)
+        return result_tuple
+    if expr is HirDictExpr:
+        var dict_h: HirDictExpr = expr as HirDictExpr
+        var result_dict: String = indent_text(level) + "Dict(type=" + quote_text(dict_h.type_name) + ", entries=" + int_text(len(dict_h.keys)) + ")"
+        var dict_hi: int = 0
+        while dict_hi < len(dict_h.keys):
+            var dict_hk: HirExpr = dict_h.keys[dict_hi]
+            result_dict = result_dict + "\n" + indent_text(level + 1) + "key:\n" + dump_hir_expr(dict_hk, level + 2)
+            if dict_hi < len(dict_h.values):
+                var dict_hv: HirExpr = dict_h.values[dict_hi]
+                result_dict = result_dict + "\n" + indent_text(level + 1) + "value:\n" + dump_hir_expr(dict_hv, level + 2)
+            dict_hi = dict_hi + 1
+        return result_dict
+    if expr is HirSetExpr:
+        var set_h: HirSetExpr = expr as HirSetExpr
+        var result_set: String = indent_text(level) + "Set(type=" + quote_text(set_h.type_name) + ", elements=" + int_text(len(set_h.elements)) + ")"
+        for set_h_el in set_h.elements:
+            result_set = result_set + "\n" + dump_hir_expr(set_h_el, level + 1)
+        return result_set
     if expr is HirErrorExpr:
         return indent_text(level) + "ErrorExpr"
     return indent_text(level) + "Expr"
@@ -234,7 +258,7 @@ func dump_lvalue(target: HirLValue, level: int) -> String:
         return result_ft
     if target is HirIndexTarget:
         var it: HirIndexTarget = target as HirIndexTarget
-        var result_it: String = indent_text(level) + "IndexTarget"
+        var result_it: String = indent_text(level) + "IndexTarget(kind=" + quote_text(it.container_kind) + ", tuple_index=" + int_text(it.tuple_index) + ", type=" + quote_text(it.type_name) + ")"
         if it.object != null:
             var io: HirExpr = it.object as HirExpr
             result_it = result_it + "\n" + dump_hir_expr(io, level + 1)
@@ -309,7 +333,7 @@ func dump_hir_stmt(stmt: HirStmt, level: int) -> String:
         return result_w
     if stmt is HirForStmt:
         var fs: HirForStmt = stmt as HirForStmt
-        var result_f: String = indent_text(level) + "For(target_index=" + int_text(fs.target_index) + ", target=" + quote_text(fs.target_name) + ", target_type=" + quote_text(fs.target_type) + ")"
+        var result_f: String = indent_text(level) + "For(target_index=" + int_text(fs.target_index) + ", target=" + quote_text(fs.target_name) + ", target_type=" + quote_text(fs.target_type) + ", iterable_kind=" + quote_text(fs.iterable_kind) + ")"
         if fs.iterable != null:
             var fi: HirExpr = fs.iterable as HirExpr
             result_f = result_f + "\n" + indent_text(level + 1) + "iterable:\n" + dump_hir_expr(fi, level + 2)

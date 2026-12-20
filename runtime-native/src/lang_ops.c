@@ -415,10 +415,34 @@ JValue j_lang_bound_method_new(JState* s, JValue fn, JValue receiver) {
 
 /* ---- Deep structural value equality (JO_VALUE_EQ) ---- */
 
+/* Language equality for a BIGINT/FLOAT pair (oracle value_equal arms
+ * `Int(a), Float(b)` and `Float(a), Int(b)`): promote the integer to binary64
+ * exactly like the oracle's bigint_to_f64 (round-to-nearest-even, overflow to
+ * +/-infinity) and compare with IEEE ==. This makes 1 == 1.0, +0.0 == -0.0
+ * and `9007199254740993 == 9007199254740992.0` true, and any comparison with
+ * NaN false. The helper is only reached for a BIGINT/FLOAT tag mix.
+ *
+ * This is intentionally NOT part of j_value_equal: that function is the
+ * tag-sensitive key/hash channel shared with JDict/JSet lookup and must stay
+ * consistent with j_value_hash (oracle key_eq is tag-sensitive too). */
+static bool lang_value_eq_bigint_float(JState* s, JValue bigint,
+                                       JValue flt) {
+    double promoted = j_bigint_to_double(s, bigint);
+    return promoted == flt.as.f;
+}
+
 JResult j_lang_value_eq(JState* s, JValue a, JValue b, size_t depth,
                         bool* out) {
     if (depth > (size_t)J_VALUE_EQ_MAX_DEPTH) return JR_ERR_RANGE;
     if (a.tag != b.tag) {
+        if (a.tag == JV_BIGINT && b.tag == JV_FLOAT) {
+            *out = lang_value_eq_bigint_float(s, a, b);
+            return JR_OK;
+        }
+        if (a.tag == JV_FLOAT && b.tag == JV_BIGINT) {
+            *out = lang_value_eq_bigint_float(s, b, a);
+            return JR_OK;
+        }
         *out = false;
         return JR_OK;
     }

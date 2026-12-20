@@ -1,0 +1,44 @@
+# 容器自举 1/2：项目模式（--sema-root）跨模块容器 fixture 的入口模块。
+#
+# 探针（仓库根）：
+#   jadeer run compiler/src -- compiler/fixtures/containers_project/main.jde --sema --sema-root compiler/fixtures/containers_project
+#       → SEMA: diagnostics 0
+#   jadeer run compiler/src -- compiler/fixtures/containers_project/main.jde --hir --sema-root compiler/fixtures/containers_project
+#       → HIR PROJECT: modules 2 ...；lib 的 Dict/Set/Tuple/For(kind=...) 与 main 跨模块引用
+#   （t2 emitter 支持后）--emit-jbc out.jbc 应输出 "containers project ok"。
+# 跨模块：import 的函数/类/常量 + 容器类型形参、返回值、字段、方法。
+
+from lib import make_table, make_pair, label_of, Box, BASE
+
+func consume(d: Dictionary[String, int]) -> int:
+    return d["n"]
+
+func expect(label: String, cond: bool) -> void:
+    if not cond:
+        print("FAIL", label)
+
+func main() -> void:
+    var d: Dictionary[String, int] = make_table(5)
+    d["extra"] = BASE
+    expect("table", len(d) == 3 and d["double"] == 10 and d["extra"] == 1)
+
+    var p: Tuple[int, String] = make_pair(9)
+    expect("pair", p[0] == 9 and p[1] == "lib" and label_of(p) == "lib")
+
+    var box: Box = Box.new(4)
+    # items = {"seed": 4}：len("seed")=4 + 值 4 = 8。
+    expect("box total", box.total() == 8)
+
+    var empty: Set[int] = {}
+    empty.add(p[0])
+    expect("empty set", len(empty) == 1 and 9 in empty)
+
+    expect("consume", consume(d) == 5)
+
+    var k: String = ""
+    for key in d:
+        if key == "double":
+            k = key
+    expect("cross module dict iteration", k == "double")
+
+    print("containers project ok")

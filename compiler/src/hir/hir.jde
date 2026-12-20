@@ -55,6 +55,9 @@ class HirLocal:
 class HirFunction:
     var name: String = ""
     var param_names: Array[String] = []
+    # 声明参数的类型文本（不含 self；与 param_names 一一对应；空串 = 未标注）。
+    # 供容器自举的期望类型传播：调用点把形参类型传给实参中的空 `{}` / 容器字面量。
+    var param_types: Array[String] = []
     var locals: Array[HirLocal] = []
     var param_count: int = 0
     # 成员方法信息：owner_class/method_name 标明 BYTECODE_FN 的归属；
@@ -444,8 +447,34 @@ class HirIndexExpr:
     extends HirExpr
     var object: HirExpr? = null
     var index: HirExpr? = null
+    # 容器下标（容器自举）：按接收者静态类型分类，emitter 据此选择 opcode。
+    #   container_kind: "array" / "dictionary" / "tuple" / "string"（"" = 未解析）
+    #   tuple_index:    Tuple 下标的编译期常量值（index 同时降为同值 HirIntLiteral；
+    #                   Tuple 不做运行期下标求值，emitter 直接用 tuple_index 发 TUPLE_GET）
+    #   type_name:      元素 / 值 / 分量类型（Dictionary[K,V] → V；Tuple[...][i] → 第 i 项）
+    var container_kind: String = ""
+    var tuple_index: int = -1
 
 class HirArrayExpr:
+    extends HirExpr
+    var elements: Array[HirExpr] = []
+
+# 容器字面量（容器自举）：
+#   HirTupleExpr — `(a, b)` / `()`；elements 按源码顺序。
+#   HirDictExpr  — `{k: v, ...}`；keys[i] 与 values[i] 配对（并行数组，源码顺序）。
+#   HirSetExpr   — `{a, b, ...}`；elements 按源码顺序。
+# type_name 为完整容器类型文本（"Tuple[int, String]" / "Dictionary[String, int]" /
+# "Set[int]"）；空字面量的类型来自声明/赋值/返回/实参的期望类型（lowering 上下文）。
+class HirTupleExpr:
+    extends HirExpr
+    var elements: Array[HirExpr] = []
+
+class HirDictExpr:
+    extends HirExpr
+    var keys: Array[HirExpr] = []
+    var values: Array[HirExpr] = []
+
+class HirSetExpr:
     extends HirExpr
     var elements: Array[HirExpr] = []
 
@@ -492,6 +521,13 @@ class HirIndexTarget:
     extends HirLValue
     var object: HirExpr? = null
     var index: HirExpr? = null
+    # 容器下标赋值（容器自举）：与 HirIndexExpr 相同的分类字段。
+    # container_kind 只可能是可写容器 "array"（ARRAY_SET）或 "dictionary"（DICT_PUT）；
+    # "string"/"tuple" 写入已被 Sema 拒绝（AssignToString / AssignToTuple）。
+    # type_name 是元素/值类型（供 `d[k] += v` 的 target_type 与 emitter 使用）。
+    var container_kind: String = ""
+    var tuple_index: int = -1
+    var type_name: String = ""
 
 class HirErrorTarget:
     extends HirLValue
@@ -553,6 +589,11 @@ class HirForStmt:
     var target_index: int = 0
     var target_name: String = ""
     var target_type: String = ""
+    # 容器自举：可迭代表达式的静态种类 "array" / "dictionary" / "set" / "string" /
+    # "tuple"（Sema 已拒绝 TupleIteration，defensive）/ ""（未知/other）。
+    # Dictionary 迭代产出键（emitter 可先发 DICT_KEYS 得到快照数组）；Set 产出元素
+    # （SET_ITEMS 快照）；target_type 分别为键类型 / 元素类型 / String。
+    var iterable_kind: String = ""
     var iterable: HirExpr? = null
     var body: HirBlock = HirBlock.new()
 

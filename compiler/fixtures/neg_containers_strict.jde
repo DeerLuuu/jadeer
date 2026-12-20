@@ -1,0 +1,48 @@
+# 容器自举 1/2 修复回归负例（t8：F2/F3/F4/F5）。`--sema` 应有 17 条诊断、不写 .jbc。
+# 与 Rust oracle 对同一文件逐条一致（code / message / 行列）：
+#   EmptyContainerTypeUnresolved ×2、ConstTypeNotAllowed ×8、NullableAccess ×4、
+#   ConditionalTypeMismatch ×3。
+#
+# 每行 `expect[...]` 标注该行主要诊断；允许项（Tuple/scalar/nullable 标量 const）无标注。
+#
+# 修复前：nullable 期望的 `{}` 被接受（F2）；const 容器类型被接受（F3）；
+# nullable 容器下标 / 内建方法未报 NullableAccess（F4）；非 int/float 的条件分支不匹配
+# 只经 unify 静默变 any（F5）。
+
+const C: Dictionary[String, int] = {}           # expect[ConstTypeNotAllowed]
+const D: Set[int] = {1}                         # expect[ConstTypeNotAllowed]
+const A: Array[int] = [1]                       # expect[ConstTypeNotAllowed]
+const T: Tuple[int, int] = (1, 2)               # 允许：不含容器的 Tuple
+const B: int? = null                            # 允许：nullable 标量
+const NA: Array[int]? = null                    # expect[ConstTypeNotAllowed]（oracle contains_array 剥 nullable）
+const T2: Tuple[Array[int]] = ([1],)            # expect[ConstTypeNotAllowed]（Tuple 含容器）
+
+func main() -> void:
+    # --- F2：空 `{}` 的期望类型必须是恰为 Dictionary[K,V]/Set[T]；Nullable 不算。
+    var n: Dictionary[String, int]? = {}        # expect[EmptyContainerTypeUnresolved]
+    var m: Set[int]? = {}                       # expect[EmptyContainerTypeUnresolved]
+
+    # --- F3：局部 const 同样禁止 Array/Dictionary/Set（Tuple/标量允许）。
+    const LC: Dictionary[String, int] = {}      # expect[ConstTypeNotAllowed]
+    const LS: Set[int] = {1}                    # expect[ConstTypeNotAllowed]
+    const LA: Array[int] = [1]                  # expect[ConstTypeNotAllowed]
+    const LT: Tuple[int, int] = (1, 2)          # 允许
+
+    # --- F4：nullable 容器下标 / 内建方法必须先收窄（NullableAccess）。
+    var dn: Dictionary[String, int] = {"a": 1}
+    var nd: Dictionary[String, int]? = dn
+    var na: Array[int]? = [1, 2]
+    var nt: Tuple[int, String]? = (1, "x")
+    var z1: int = nd["a"]                       # expect[NullableAccess]（indexing）
+    var z2: int = na[0]                         # expect[NullableAccess]（indexing）
+    var z3: int = nt[0]                         # expect[NullableAccess]（indexing）
+    var z4: int = nd.get("a", 0)                # expect[NullableAccess]（member access）
+
+    # --- F5：两分支类型不同且不可互赋 → ConditionalTypeMismatch（不只 int/float）。
+    var flag: bool = true
+    var c1: int = true if flag else 5           # expect[ConditionalTypeMismatch]
+    var c2: int = 1 if flag else "x"            # expect[ConditionalTypeMismatch]
+    var c3: int = 1 if flag else 2.5            # expect[ConditionalTypeMismatch]
+    var ok: int? = 5 if flag else null          # 允许：int 可赋给 int?（null 取得期望类型）
+    var ok2: int? = null if flag else 5         # 允许
+    print(z1, z2, z3, z4, c1, c2, c3, ok, ok2)

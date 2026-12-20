@@ -852,6 +852,32 @@ class AstView:
                     children_arr = children_arr + "\n"
                 children_arr = children_arr + self.expr_node(elem)
             return self.node("ArrayExpr", "expr", "elements=" + int_text(len(arr.elements)), expr.span, field_row("elements", int_text(len(arr.elements))), children_arr)
+        if expr is TupleExpr:
+            var tup: TupleExpr = expr as TupleExpr
+            var children_tup: String = ""
+            for tuple_elem in tup.elements:
+                if children_tup != "":
+                    children_tup = children_tup + "\n"
+                children_tup = children_tup + self.expr_node(tuple_elem)
+            return self.node("TupleExpr", "expr", "elements=" + int_text(len(tup.elements)), expr.span, field_row("elements", int_text(len(tup.elements))), children_tup)
+        if expr is BraceExpr:
+            var brace_v: BraceExpr = expr as BraceExpr
+            var children_brace: String = ""
+            for brace_entry in brace_v.entries:
+                var entry_children: String = ""
+                var entry_summary: String = "value"
+                if brace_entry.is_key_value:
+                    entry_summary = "key_value"
+                    var brace_key: Expr = brace_entry.key as Expr
+                    var brace_val: Expr = brace_entry.value as Expr
+                    entry_children = self.expr_node(brace_key) + "\n" + self.expr_node(brace_val)
+                else:
+                    var brace_bare: Expr = brace_entry.value as Expr
+                    entry_children = self.expr_node(brace_bare)
+                if children_brace != "":
+                    children_brace = children_brace + "\n"
+                children_brace = children_brace + self.node("BraceEntry", "entry", entry_summary, brace_entry.span, field_row("entry", entry_summary), entry_children)
+            return self.node("BraceExpr", "expr", "entries=" + int_text(len(brace_v.entries)), expr.span, field_row("entries", int_text(len(brace_v.entries))), children_brace)
         if expr is ErrorExpr:
             var err_e: ErrorExpr = expr as ErrorExpr
             return self.node("ErrorExpr", "expr", err_e.message, expr.span, field_row("message", err_e.message), "")

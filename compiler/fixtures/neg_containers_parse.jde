@@ -1,0 +1,14 @@
+# 容器自举负例（Parser：MixedBraceLiteral probe；不写 .jbc）。
+#
+# `jadeer run compiler/src -- compiler/fixtures/neg_containers_parse.jde --parse`
+# 预期恰好 2 条 PARSE ERROR（code=Message，与 Rust oracle 相同）：
+#   MixedBraceLiteral cannot mix key-value and bare value entries in a brace literal
+# 第一条落在混入的 bare entry 上，第二条落在混入的 key-value entry 上。
+# 语法错误时 --sema/--hir/--emit-jbc 均跳过（SEMA/HIR/JBC: skipped due to lex/parse errors）。
+
+func main() -> void:
+    var a = {"k": 1, 2}
+    var b = {1, "k": 2}
+    var ok_tuple = (1,)
+    var ok_dict = {"k": 1}
+    var ok_set = {1, 2}

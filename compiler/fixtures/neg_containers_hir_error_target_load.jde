@@ -1,0 +1,21 @@
+# neg_containers_hir_error_target_load.jde — t10（F-E1 纵深防御）：HirErrorTarget 的
+# load 路径（复合赋值 `ghost += 1`）也必须记 JBC ERROR 且不写 .jbc。
+#
+# 背景：`from missing.module import *` 的既有 allow_unknown 宽容模式使未知名 `ghost`
+# 在 Sema 阶段被当作 unknown 吸收（诊断 0）。lower 的 lvalue 无法解析 `ghost` → 降为
+# `HirErrorTarget`；`ghost += 1` 是 HirAugAssignStmt，emitter 的 emit_aug_assign 依次走
+#   - emit_load_target(HirErrorTarget)  → JBC ERROR: unresolved augmented-assignment target ...
+#   - emit_store_target(HirErrorTarget) → JBC ERROR: unresolved assignment target ...
+# 两条路径都报错，CLI 因 errors 非空拒绝写镜像。
+# 随后 aug.target_type 为空又记一条 `augmented assignment target type not supported by minimal emitter`。
+# （t8 的 neg_containers_hir_error_guard.jde 覆盖 HirErrorExpr ×2 与普通赋值的
+#  HirErrorTarget store 路径；本 fixture 补 load 路径。）
+#
+# 探针：jadeer run compiler/src -- compiler/fixtures/neg_containers_hir_error_target_load.jde --emit-jbc <out.jbc>
+# 预期：SEMA: diagnostics 0；JBC: errors 3（load 路径 + target type + store 路径）；<out.jbc> 不存在。
+
+from missing.module import *
+
+func main() -> void:
+    ghost += 1
+    print("unreachable")

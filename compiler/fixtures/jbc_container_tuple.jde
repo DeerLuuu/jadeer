@@ -1,0 +1,61 @@
+# jbc_container_tuple.jde — 容器自举 2/2：Tuple 的 HIR → .jbc 发射 fixture（t2）。
+#
+# 覆盖：`()` / `(a,)` / 多元素 / 嵌套元组字面量（JO_NEW_TUPLE 0x1E），常量下标读取
+# （JO_TUPLE_GET 0x1F），len（JO_LEN 0x2D），in / not in（JO_SEQ_CONTAINS 0x2E），
+# 元组 ==/!= 内容深相等（JO_VALUE_EQ 0x30），以及形参/返回值/实参的跨函数传递。
+# Rust oracle 对 Tuple 迭代报 UnsupportedSemanticFeature(TupleIteration)，因此本 fixture 不含
+# for-in Tuple；元组不可变（下标赋值由 Sema 报 AssignToTuple）。
+# 预期：native jadeer-vm 与 Rust oracle 的 stdout 均恰为一行 `tuple ok`（exit 0）；
+# jadeer-jbc validate exit 0。
+
+func make_pair(a: int, b: String) -> Tuple[int, String]:
+    return (a, b)
+
+func sum3(t: Tuple[int, int, int]) -> int:
+    return t[0] + t[1] + t[2]
+
+func main() -> void:
+    # 多元素字面量与常量下标读取 / len。
+    var t: Tuple[int, String] = (1, "a")
+    if t[0] != 1 or t[1] != "a" or len(t) != 2:
+        print("tuple basic bad")
+        return
+    # 空元组与单元素元组（必须有尾逗号）。
+    var e: Tuple[] = ()
+    if len(e) != 0:
+        print("tuple empty bad")
+        return
+    var one: Tuple[int] = (7,)
+    if one[0] != 7 or len(one) != 1:
+        print("tuple single bad")
+        return
+    # 嵌套元组：每一层 JO_TUPLE_GET。
+    var nested: Tuple[int, Tuple[int, int]] = (3, (4, 5))
+    if nested[0] != 3 or nested[1][0] != 4 or nested[1][1] != 5:
+        print("tuple nested bad")
+        return
+    # 元组作为实参（嵌套字面量按期望类型 lower 成 Tuple[int, int, int]）。
+    var three: Tuple[int, int, int] = (1, 2, 3)
+    if sum3((10, 20, 30)) != 60:
+        print("tuple call bad")
+        return
+    # 成员测试：in / not in 走 JO_SEQ_CONTAINS（值包含、bool 结果）。
+    if not (2 in three) or not (9 not in three) or (9 in three):
+        print("tuple membership bad")
+        return
+    # 内容深相等（JO_VALUE_EQ）：内容相同为 true（不是身份比较）。
+    if (1, "a") != (1, "a"):
+        print("tuple eq bad")
+        return
+    if (1, "a") == (2, "a"):
+        print("tuple neq bad")
+        return
+    if (1, "a") == (1, "b"):
+        print("tuple elem neq bad")
+        return
+    # 元组作为返回值。
+    var p: Tuple[int, String] = make_pair(42, "ok")
+    if p[0] != 42 or p[1] != "ok":
+        print("tuple return bad")
+        return
+    print("tuple ok")

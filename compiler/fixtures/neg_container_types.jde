@@ -1,0 +1,21 @@
+# neg_container_types.jde — 容器自举 2/2：类型错误 / 不支持操作的负例（Sema 拒绝，不写 .jbc）。
+#
+# 每条语句右侧 `expect[...]` 为对应的主要诊断（与 Rust oracle 对齐；消息文本以前端能力文档为准）。
+# 探针：jadeer run compiler/src -- compiler/fixtures/neg_container_types.jde --emit-jbc out.jbc
+# 预期：SEMA diagnostics > 0；JBC: skipped due to Sema errors；out.jbc 不存在。
+# Rust oracle 同样拒绝该程序（非零退出、无输出）。
+
+func main() -> void:
+    # 字面量元素/值类型不匹配。
+    var t: Tuple[int, String] = (1, 2)               # expect[TypeMismatch]
+    var d: Dictionary[String, int] = {"a": "x"}      # expect[DictionaryValueTypeMismatch]
+    var s: Set[int] = {1, "x"}                       # expect[SetElementTypeMismatch]
+    # Set 不可索引。
+    var si: int = s[0]                               # expect[NotIndexable]
+    # Tuple 下标必须是编译期常量、不得越界；元组不可变。
+    var i: int = 0
+    var nc: int = t[i]                               # expect[TupleIndexNotConstant]
+    var oob: int = t[2]                              # expect[TupleIndexOutOfBounds]
+    t[0] = 3                                         # expect[AssignToTuple]
+    # Dictionary 键类型必须匹配。
+    var wrong_key: int = d[1]                        # expect[DictionaryIndexTypeMismatch]

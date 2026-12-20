@@ -1,0 +1,23 @@
+# 容器自举 1/2 修复回归：emitter 纵深防御——任何 HirErrorExpr / HirErrorTarget 进入
+# 发射阶段都必须记 JBC ERROR 并拒绝写出镜像（t8）。
+#
+# 背景：`from <unknown> import *` 会让前端 Sema 处于 allow_unknown 宽容模式（既有行为）：
+# `var d: Mystery = {}` 中未知类型 Mystery 被当作 unknown 吸收，空 `{}` 配 unknown 期望
+# 也不再产生诊断（Error/Unknown 期望吸收）。Sema 诊断 0，但 lower 无法为 unknown 类型
+# 标注的 `{}` 构造容器节点 → 降为 HirErrorExpr；`ghost = {}` 的目标与值分别降为
+# HirErrorTarget / HirErrorExpr。
+# 修复前：emitter 对 HirErrorExpr 静默发射 LOAD_NULL（镜像写出、validate 0、静默错误）；
+# 修复后：emitter 记录 JBC ERROR 且 CLI 不写 .jbc。
+#
+# 探针：jadeer run compiler/src -- compiler/fixtures/neg_containers_hir_error_guard.jde --sema
+#         → SEMA: diagnostics 0（前端既有 allow_unknown 宽容）
+#       ... --emit-jbc <out> → JBC: errors 3，三条 JBC ERROR：
+#         HirErrorExpr ×2（var d 初始化值、ghost 赋值 RHS）+ HirErrorTarget ×1；
+#         <out> 不写出。
+
+from missing.module import *
+
+func main() -> void:
+    var d: Mystery = {}
+    ghost = {}
+    print("unreachable")

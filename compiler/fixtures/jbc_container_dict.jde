@@ -1,0 +1,97 @@
+# jbc_container_dict.jde — 容器自举 2/2：Dictionary 的 HIR → .jbc 发射 fixture（t2）。
+#
+# 覆盖：字面量构造（JO_NEW_DICT 0x20 + JO_DICT_PUT 0x21，重复键就地更新并保留首次插入位置），
+# 下标读取（JO_DICT_GET 0x22）、字典索引赋值（JO_DICT_PUT；插入新键 / 覆盖旧值保留顺序）、
+# 字典索引复合赋值 d[k] += v、len（JO_LEN）、in / not in（JO_DICT_CONTAINS 0x25，按键）、
+# get(key, default)（JO_DICT_TRY_GET 0x23 + 分支）、keys()/values()（JO_DICT_KEYS 0x26 /
+# JO_DICT_VALUES 0x27）、for k in d（JO_DICT_KEYS 快照后按键迭代）、==/!= 内容深相等
+# （JO_VALUE_EQ 0x30；不比较插入顺序），以及跨函数传参/返回、嵌套字典、int 键。
+# 键只用 int / String 等 native j_value_hash 可哈希的标量（Tuple 键见能力文档限制）。
+# 预期：native jadeer-vm 与 Rust oracle 的 stdout 均恰为一行 `dict ok`（exit 0）；
+# jadeer-jbc validate exit 0。
+
+func build(seed: int) -> Dictionary[String, int]:
+    return {"base": seed, "double": seed * 2}
+
+func total_values(d: Dictionary[String, int]) -> int:
+    return d["base"] + d["double"]
+
+func main() -> void:
+    var d: Dictionary[String, int] = {"a": 1, "b": 2, "c": 3}
+    if len(d) != 3:
+        print("dict len bad")
+        return
+    if d["a"] != 1 or d["b"] != 2 or d["c"] != 3:
+        print("dict read bad")
+        return
+    if not ("a" in d) or not ("z" not in d) or ("z" in d):
+        print("dict membership bad")
+        return
+    # 覆盖已有键：值更新，len/顺序不变。
+    d["b"] = 20
+    if d["b"] != 20 or len(d) != 3:
+        print("dict write bad")
+        return
+    # 插入新键：追加到末尾。
+    d["d"] = 4
+    if len(d) != 4:
+        print("dict insert len bad")
+        return
+    # keys()/values()：按插入顺序的新 Array（重写 d["b"] 未改变 b 的位置）。
+    var ks: Array[String] = d.keys()
+    if len(ks) != 4 or ks[0] != "a" or ks[1] != "b" or ks[2] != "c" or ks[3] != "d":
+        print("dict keys bad")
+        return
+    var vs: Array[int] = d.values()
+    if len(vs) != 4 or vs[0] != 1 or vs[1] != 20 or vs[2] != 3 or vs[3] != 4:
+        print("dict values bad")
+        return
+    # 字面量重复键：后值胜出、位置保持首次出现处。
+    var dup: Dictionary[String, int] = {"x": 1, "y": 2, "x": 3}
+    if len(dup) != 2 or dup["x"] != 3 or dup["y"] != 2:
+        print("dict dup bad")
+        return
+    # get(key, default)：命中返回存储值；缺失返回 default（不抛 KeyNotFound）。
+    if d.get("a", -1) != 1 or d.get("zz", -1) != -1:
+        print("dict get bad")
+        return
+    # 空字面量按期望类型消歧为空 Dictionary。
+    var empty: Dictionary[String, int] = {}
+    if len(empty) != 0:
+        print("dict empty bad")
+        return
+    # int 键（native j_value_hash 支持 BIGINT）。
+    var by_id: Dictionary[int, String] = {1: "one", 2: "two"}
+    if by_id[2] != "two" or not (1 in by_id) or not (2 in by_id):
+        print("dict int key bad")
+        return
+    # for-in Dictionary 迭代键（插入顺序快照）。
+    var joined: String = ""
+    for k in d:
+        joined = joined + k
+    if joined != "abcd":
+        print("dict iter bad")
+        return
+    # 跨函数传参 / 返回字典。
+    var made: Dictionary[String, int] = build(21)
+    if total_values(made) != 63:
+        print("dict call bad")
+        return
+    # 嵌套字典：连续 JO_DICT_GET。
+    var nested: Dictionary[String, Dictionary[String, int]] = {"in": {"v": 5}}
+    if nested["in"]["v"] != 5:
+        print("dict nested bad")
+        return
+    # 内容深相等（JO_VALUE_EQ；与插入顺序无关）。
+    if d == {"a": 1}:
+        print("dict eq bad")
+        return
+    if d != {"d": 4, "c": 3, "b": 20, "a": 1}:
+        print("dict neq bad")
+        return
+    # 字典索引复合赋值：d["c"] += 7 → 10。
+    d["c"] += 7
+    if d["c"] != 10:
+        print("dict aug bad")
+        return
+    print("dict ok")

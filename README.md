@@ -4,7 +4,7 @@ Jadeer 是一门面向本地软件的静态类型编程语言：默认非空、�
 
 本仓库公开的是 Jadeer 的**自举编译器**与**原生运行时**：
 
-- **自举编译器**（`compiler/`）——用 Jadeer 自己编写的编译器前端：Lexer、Parser、Sema、HIR、字节码发射器，共 17 个模块，全部是 `.jde` 源码。
+- **自举编译器**（`compiler/`）——用 Jadeer 自己编写的编译器前端：Lexer、Parser、Sema、HIR、字节码发射器，全部是 `.jde` 源码。
 - **原生运行时**（`runtime-native/`）——C11 实现的 `jadeer_rt` 静态库（GC、值与容器、类与对象、VM、`.jbc` 加载与校验、Host Builtins），以及两个命令行工具：`jadeer-vm`（运行器）和 `jadeer-jbc`（只读检查器）。
 
 > 仓库已包含可直接使用的自举编译器镜像 `build/selfhost/stage1.jbc`，下文示例直接通过 native VM 调用它，不需要 Rust 工具链。
@@ -173,13 +173,13 @@ hello/
 `info` 对 stage1.jbc 的输出开头如下（镜像格式 `JADEERBC v2`，带校验和）：
 
 ```text
-size: 585048 bytes
+size: 666804 bytes
 format: JADEERBC v2
 flags: checksum
 checksum: present
-pool: 10305 records
-root: #10304 module "main"
-module: "main" functions=468 globals=5
+pool: 11438 records
+root: #11437 module "main"
+module: "main" functions=513 globals=5
 ```
 
 ## 语言能力概览
@@ -189,11 +189,12 @@ module: "main" functions=468 globals=5
 | 领域 | 支持内容 |
 |---|---|
 | 值与类型 | `int`、`float`（IEEE 754 binary64）、`bool`、`String`、`void`；默认非空，可空类型 `T?` 与 `null`（可空值目前只支持相等比较） |
-| 运算符 | `+ - * / // % **`（`/` 为真除法）、位运算 `& \| ^ ~ << >>`、比较 `== != < <= > >=`、短路 `and` / `or` / `not`、字符串成员测试 `in` / `not in`、条件表达式 `a if cond else b`、复合赋值（作用于局部变量、全局变量与字段；数组元素暂不支持） |
-| 控制流 | `if / elif / else`、`while`、`for x in <Array>`、`break`、`continue`、`pass` |
+| 运算符 | `+ - * / // % **`（`/` 为真除法）、位运算 `& \| ^ ~ << >>`、比较 `== != < <= > >=`、短路 `and` / `or` / `not`、成员测试 `in` / `not in`、条件表达式 `a if cond else b`、复合赋值（作用于局部变量、全局变量、字段以及数组/字典下标） |
+| 控制流 | `if / elif / else`、`while`、`for x in <Array \| Dictionary \| Set>`、`break`、`continue`、`pass` |
 | 函数 | 顶层函数、递归、带类型标注的参数与返回值、`return`、顶层 `var` / `const` 全局变量 |
 | 类 | `class`、带初始值的实例字段、实例方法与 `self`、构造器 `_init`、`Type.new(args)`、`extends` 单继承、继承字段与方法、方法覆写与基类引用上的动态分派 |
 | 枚举 | `enum Color { Red, Green, Blue }`，支持显式值、负值与别名值；`Color.Red` 访问；`==` / `!=` 比较 |
+| 容器 | `Dictionary[K, V]`、`Set[T]`、`Tuple[...]`；字面量 `{k: v, ...}` / `{a, b, ...}` / `()` / `(a,)` / `(a, b)`；`len`、`in` / `not in`、索引读取、字典索引写入与复合赋值、字典 `get` / `keys` / `values`、集合 `add` / `remove`、Dictionary/Set 迭代、容器相等比较 |
 | 类型测试 | `is` / `is not` / `as`，目标类型支持类与枚举 |
 | 模块 | `from a.b import name as alias`、相对导入 `from ..sibling.mod import x`、`from mod import *`（用户模块）、项目模式整图链接 |
 | 内建 | 动态 `print(...)`（接受 `String` / `int` / `bool` / `null` 及其可空形式，多参数以空格分隔，无参数时输出空行）、`len`、`range(n)` / `range(a, b)`（物化为 `Array[int]`） |
@@ -207,7 +208,8 @@ module: "main" functions=468 globals=5
 
 - **自举前端仍是最小子集**：泛型（类与方法）、`interface` / `implements` / `trait` / `abstract`、`static` 成员、类内 `const` 成员、`async`、带默认值 / 可变参数 / `out` 参数、关键字实参与展开实参、`match` / `try` / `raise` / `with` / `await` 等语法尚未纳入或会被发射器拒绝。
 - **类相关**：实例字段必须带初始值；派生类不能用 `_init` 覆写继承来的构造器（不支持 `super._init`）；派生类字段不能遮蔽继承字段；`is` / `as` 只支持类与枚举目标类型。
-- **表达式与语句**：`for` 只遍历 `Array`；索引赋值只支持 `Array` 元素，且不支持对元素的复合赋值（请写成 `xs[i] = xs[i] + v`）；`range` 只支持 1–2 个参数；不支持闭包 / 自由变量捕获。
+- **表达式与语句**：`for` 支持 `Array`、`Dictionary`（键）与 `Set`（元素），不支持 `Tuple` / `String` 迭代；索引赋值支持 `Array` 元素与 `Dictionary` 键；`range` 只支持 1–2 个参数；不支持闭包 / 自由变量捕获。
+- **容器限制**：`print` 不接受 `Tuple` / `Dictionary` / `Set` 实参（会在发射阶段明确拒绝，不写 `.jbc`）；`Tuple` 作为字典键或集合元素会被明确拒绝（native 哈希不支持）；Array 的 `for` 循环每轮重读长度，与 Rust oracle 的固定迭代次数存在已知差异，详见项目能力文档。
 - **内建与标准库**：`print` 不接受 `float` 实参；`int()` / `float()` / `bool()` / `String()` 转换、`abs` / `min` / `max`、`assert` 能通过 Sema，但发射器尚不支持；标准模块仅上表所列函数，且只接受位置参数；不支持通配符导入标准模块。
 - **编译器行为**：编译失败时退出码仍为 0，需检查 `JBC: wrote` 行；词法分析器按相对路径加载 Unicode 标量表，需在仓库根目录运行。
 - **原生 VM**：目前主要在 Windows x64 上验证；其它平台（POSIX 分支）未经系统性测试。

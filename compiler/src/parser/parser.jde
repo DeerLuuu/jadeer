@@ -11,10 +11,11 @@
 #   - 语句：var/const、赋值/复合赋值、表达式、if/elif/else、while、for、
 #           return、break、continue、pass；
 #   - 表达式：字面量、Name/Self/Super、unary、binary、conditional、is/as、
-#             call、member、array、括号分组；
+#             call、member、array、括号分组、元组 `()`/`(a,)`/`(a, b)`、
+#             brace 字面量 `{k: v}`（Dictionary）与 `{a, b}`（Set）；
 #   - 错误恢复：ErrorDecl / ErrorStmt / ErrorExpr 与 ParseDiagnostic。
 #
-# 尚未实现：trait 声明、match、try/except、with、raise、tuple/brace/prompt 字面量等。
+# 尚未实现：trait 声明、match、try/except、with、raise、prompt 字面量等。
 
 from ..lexer.token import Token, TokenKind, Span, TokenValue
 from ..lexer.token import IntLiteral as LexIntLiteral
@@ -90,6 +91,15 @@ class Parser:
         d.code = code
         d.message = message
         d.span = tok.span
+        self.errors.append(d)
+
+    # 与 Rust oracle 对齐：诊断可以落在合并后的 AST 节点 span（如 brace entry）上，
+    # 不一定来自单个 token。
+    func add_error_span(code: String, message: String, span: Span) -> void:
+        var d: ParseDiagnostic = ParseDiagnostic.new()
+        d.code = code
+        d.message = message
+        d.span = span
         self.errors.append(d)
 
     func skip_newlines() -> void:
@@ -876,10 +886,10 @@ class Parser:
             return super_expr
 
         if kind == TokenKind.LParen:
-            self.advance()
-            var inner: Expr = self.parse_expr()
-            self.expect(TokenKind.RParen)
-            return inner
+            return self.parse_paren_expr()
+
+        if kind == TokenKind.LBrace:
+            return self.parse_brace_literal()
 
         if kind == TokenKind.LBracket:
             self.advance()
@@ -898,6 +908,78 @@ class Parser:
         err.message = "expected expression"
         err.span = tok.span
         return err
+
+    # `()` → 空元组；`(a)` → 分组（返回内层表达式，保持既有语义）；
+    # `(a,)` / `(a, b)` / `(a, b,)` → TupleExpr。与 Rust oracle 的 parse_paren_expr 对齐：
+    # 单元素元组必须带逗号，尾逗号允许。
+    func parse_paren_expr() -> Expr:
+        var lp: Token = self.advance()
+        if self.check(TokenKind.RParen):
+            var rp: Token = self.advance()
+            var empty_tuple: TupleExpr = TupleExpr.new()
+            empty_tuple.span = lp.span.merge(rp.span)
+            return empty_tuple
+        var first: Expr = self.parse_expr()
+        if self.check(TokenKind.RParen):
+            self.advance()
+            return first
+        if not self.accept(TokenKind.Comma):
+            # oracle: ExpectedToken "expected ',' or ')'"，跳过列表直到 ')'；未见到逗号，
+            # 结果按分组表达式处理（返回 first）。
+            self.add_error("ExpectedToken", "expected ',' or ')'", self.current())
+            while not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof) and not self.current().is_layout():
+                self.advance()
+            if self.check(TokenKind.RParen):
+                self.advance()
+            return first
+        var tuple_expr: TupleExpr = TupleExpr.new()
+        tuple_expr.elements.append(first)
+        while not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+            tuple_expr.elements.append(self.parse_expr())
+            if not self.accept(TokenKind.Comma):
+                break
+        var close_p: Token = self.expect(TokenKind.RParen)
+        tuple_expr.span = lp.span.merge(close_p.span)
+        return tuple_expr
+
+    # `{k: v, ...}` → BraceExpr（所有 entry 都是 KeyValue）；
+    # `{a, b, ...}` → BraceExpr（所有 entry 都是 Value）；
+    # 混用两种形状时每个形状不匹配的 entry 报 MixedBraceLiteral（与 oracle 相同的
+    # code/message/span），并保留已解析的 entry 以便后续 Sema 直接返回 Error。
+    # 空 `{}` 产生无 entry 的 BraceExpr，类型由 Sema 的期望类型消歧。
+    func parse_brace_literal() -> Expr:
+        var lb: Token = self.advance()
+        var brace: BraceExpr = BraceExpr.new()
+        # first_shape: -1 = 尚无 entry，1 = key-value，0 = bare value。
+        var first_shape: int = -1
+        while not self.check(TokenKind.RBrace) and not self.check(TokenKind.Eof):
+            var entry_start: Token = self.current()
+            var key_expr: Expr = self.parse_expr()
+            var entry: BraceEntry = BraceEntry.new()
+            if self.accept(TokenKind.Colon):
+                var value_expr: Expr = self.parse_expr()
+                entry.is_key_value = true
+                entry.key = key_expr
+                entry.value = value_expr
+                if first_shape == -1:
+                    first_shape = 1
+                elif first_shape == 0:
+                    self.add_error_span("MixedBraceLiteral", "cannot mix key-value and bare value entries in a brace literal", entry_start.span.merge(self.previous().span))
+            else:
+                entry.is_key_value = false
+                entry.key = null
+                entry.value = key_expr
+                if first_shape == -1:
+                    first_shape = 0
+                elif first_shape == 1:
+                    self.add_error_span("MixedBraceLiteral", "cannot mix key-value and bare value entries in a brace literal", key_expr.span)
+            entry.span = entry_start.span.merge(self.previous().span)
+            brace.entries.append(entry)
+            if not self.accept(TokenKind.Comma):
+                break
+        var close_brace: Token = self.expect(TokenKind.RBrace)
+        brace.span = lb.span.merge(close_brace.span)
+        return brace
 
     # ------------------------------------------------------------------ 运算符映射
 
