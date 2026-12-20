@@ -218,4 +218,6 @@ module: "main" functions=468 globals=5
 
 ## 文档
 
-完整的语言指南、运行时架构、工具契约与开发文档将另行发布，不在本仓库范围内；本 README 中的命令与路径均对应本仓库当前内容。
+完整文档已迁移到独立的文档仓库：**<https://github.com/DeerLuuu/jadeer-docs>**，在线阅读：**<https://deerluuu.github.io/jadeer-docs/>**。
+
+本仓库只保留 Jadeer 自举编译器、原生运行时、自举种子与项目源码，不包含文档站；本 README 中的命令与路径均对应本仓库当前内容。
