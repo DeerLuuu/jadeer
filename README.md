@@ -7,9 +7,7 @@ Jadeer 是一门面向本地软件的静态类型编程语言：默认非空、�
 - **自举编译器**（`compiler/`）——用 Jadeer 自己编写的编译器前端：Lexer、Parser、Sema、HIR、字节码发射器，共 17 个模块，全部是 `.jde` 源码。
 - **原生运行时**（`runtime-native/`）——C11 实现的 `jadeer_rt` 静态库（GC、值与容器、类与对象、VM、`.jbc` 加载与校验、Host Builtins），以及两个命令行工具：`jadeer-vm`（运行器）和 `jadeer-jbc`（只读检查器）。
 
-> **自举固定点已达成**：编译器编译自己得到 stage2，再用 stage2 编译自己得到 stage3，三个镜像**逐字节相同**——
-> `stage1.jbc == stage2.jbc == stage3.jbc`，均为 **585,048 bytes**，
-> SHA-256 `d8222570327e0a8d423c9a303336b57b1c2fc8863a9f6e63a2f6116ffa9ef1c3`，`fixed_point: TRUE`。
+> 仓库已包含可直接使用的自举编译器镜像 `build/selfhost/stage1.jbc`，下文示例直接通过 native VM 调用它，不需要 Rust 工具链。
 
 ## 仓库内容
 
@@ -32,7 +30,7 @@ Jadeer 是一门面向本地软件的静态类型编程语言：默认非空、�
 │   ├── src/                     GC、值/容器、类与对象、VM、.jbc 格式、平台层、Host Builtins
 │   ├── tools/                   vm_runner.c（jadeer-vm）、jbc_tool.c（jadeer-jbc）
 │   └── tests/                   ctest 单元测试，以及 tests/*-independent 独立验证套件
-└── build/selfhost/              自举固定点镜像与报告：stage1/2/3.jbc、fixpoint.txt
+└── build/selfhost/              自举编译器镜像（stage1.jbc）
 ```
 
 ## 环境要求
@@ -182,42 +180,6 @@ checksum: present
 pool: 10305 records
 root: #10304 module "main"
 module: "main" functions=468 globals=5
-```
-
-## 自举固定点
-
-三个镜像的关系：
-
-| 镜像 | 产生方式 | 大小 | SHA-256 |
-|---|---|---|---|
-| `build/selfhost/stage1.jbc` | 自举编译器镜像；首次由参考实现（不随本仓库发布）编译 `compiler/src` 得到 | 585,048 bytes | `d8222570…f1c3` |
-| `build/selfhost/stage2.jbc` | `jadeer-vm` 运行 **stage1** 编译 `compiler/src` | 585,048 bytes | `d8222570…f1c3` |
-| `build/selfhost/stage3.jbc` | `jadeer-vm` 运行 **stage2** 编译 `compiler/src` | 585,048 bytes | `d8222570…f1c3` |
-
-完整的 SHA-256 均为 `d8222570327e0a8d423c9a303336b57b1c2fc8863a9f6e63a2f6116ffa9ef1c3`；`build/selfhost/fixpoint.txt` 记录了 stage2/stage3 的长度、哈希与 `fixed_point: TRUE`。镜像内含 17 个模块、468 个函数、155 个类、10 个枚举。由于三者相同，其中任意一个都可以作为"当前编译器"使用，也能再次编译出与自身完全相同的镜像。
-
-**校验仓库中的镜像：**
-
-```powershell
-Get-FileHash .\build\selfhost\stage*.jbc -Algorithm SHA256
-```
-
-**在本机复现固定点**（仓库根目录；Release 构建下一次自编译约需 3 分钟）：
-
-```powershell
-$out = "$env:TEMP\jadeer-selfhost"
-New-Item -ItemType Directory -Force $out | Out-Null
-
-.\build\Release\jadeer-vm.exe .\build\selfhost\stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\compiler\src\main.jde --emit-jbc "$out\stage2.jbc" --sema-root .\compiler\src
-.\build\Release\jadeer-vm.exe "$out\stage2.jbc" --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- .\compiler\src\main.jde --emit-jbc "$out\stage3.jbc" --sema-root .\compiler\src
-
-Get-FileHash "$out\stage2.jbc", "$out\stage3.jbc" -Algorithm SHA256   # 两者均应为 d8222570…f1c3
-```
-
-每次自编译成功时编译器打印的最后一行为：
-
-```text
-JBC: wrote <path> bytes 585048 modules 17 functions 468 classes 155 enums 10 entry main
 ```
 
 ## 语言能力概览
