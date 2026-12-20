@@ -1,0 +1,15 @@
+# neg_phase2_bytes_arity.jde - std.bytes.concat / std.bytes.fnv1a64 arity 错误回归。
+#
+# 预期：自写前端 --emit-jbc 报 SEMA ERROR（CallArity：too few / too many arguments），
+# 不写 .jbc；别名调用同样按原名的冻结签名检查。
+
+from std.bytes import concat, fnv1a64
+from std.bytes import concat as join_bytes, fnv1a64 as hash_bytes
+
+func main() -> void:
+    var parts: Array[Array[int]] = [[1, 2]]
+    var a: Array[int] = concat()
+    var b: int = fnv1a64([1], [2])
+    var c: Array[int] = join_bytes(parts, parts)
+    var d: int = hash_bytes()
+    print(len(a), b, len(c), d)

@@ -1,0 +1,59 @@
+# jbc_enum_shadow.jde - enum 类型名被 local/param/loop var/隐式字段遮蔽时的 MemberExpr 解析顺序回归（R1）。
+#
+# 覆盖：
+#   - local：main 中 `var Color: P` 遮蔽 enum Color；`Color.Red` 必须是局部对象字段访问；
+#   - param：函数参数 `Color: P` 遮蔽 enum Color；
+#   - loop var：`for Color in items` 的循环变量遮蔽 enum Color；
+#   - implicit field：Holder 的实例字段 `Color: P` 在方法体内遮蔽 enum Color（隐式 self）；
+#   - 继承的隐式字段：DerivedHolder extends Holder，在派生类方法内 `Color.Red` 命中的是继承字段；
+#   - 同时保留未被遮蔽的 `Color.Green == Color.Green` enum 路径（独立函数 enum_path）。
+# 预期（jadeer-vm 与 Rust oracle）：stdout 恰为一行 `enum shadow ok`，exit 0。
+enum Color { Red, Green }
+
+class P:
+    var Red: int = 0
+
+    func _init(v: int) -> void:
+        self.Red = v
+
+class Holder:
+    var Color: P = P.new(13)
+
+    func read_field() -> int:
+        return Color.Red
+
+class DerivedHolder:
+    extends Holder
+
+    func read_inherited() -> int:
+        return Color.Red
+func read_param(Color: P) -> int:
+    return Color.Red
+
+func loop_sum(items: Array[P]) -> int:
+    var total: int = 0
+    for Color in items:
+        total += Color.Red
+    return total
+
+func enum_path() -> bool:
+    return Color.Green == Color.Green
+
+func main() -> void:
+    var Color: P = P.new(31)
+    if Color.Red != 31:
+        print("bad local shadow")
+    elif read_param(P.new(17)) != 17:
+        print("bad param shadow")
+    elif loop_sum([P.new(2), P.new(3), P.new(5)]) != 10:
+        print("bad loop var shadow")
+    elif Holder.new().read_field() != 13:
+        print("bad implicit field shadow")
+    elif DerivedHolder.new().read_inherited() != 13:
+        print("bad inherited implicit field shadow")
+    elif enum_path() != true:
+        print("bad enum path")
+    elif Color.Red != 31:
+        print("bad local shadow after enum check")
+    else:
+        print("enum shadow ok")

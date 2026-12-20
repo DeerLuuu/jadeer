@@ -1,0 +1,18 @@
+# neg_enum_value_range.jde - enum 显式/隐式常量值的 signed i64 范围与 `**` 指数限制负例（不写 .jbc）。
+#
+# 覆盖（全部在 lower 求值阶段被拒绝并记入 HirProgram.unsupported_decls，emitter 报错且不写 .jbc）：
+#   - 2 ** 63 越界（i64 上界之外）；
+#   - -9223372036854775809 越界（i64 下界之外）；
+#   - 2 ** 64：`**` 指数 > 63 直接拒绝（不做无界循环）；
+#   - 2 ** -1：负指数直接拒绝；
+#   - 显式 MAX 后的隐式递增溢出。
+# 预期：--emit-jbc 输出 JBC ERROR: unsupported declaration: enum ...，且不产生输出文件。
+
+enum TooBig { B = 2 ** 63 }
+enum TooSmall { B = -9223372036854775809 }
+enum HugeExponent { B = 2 ** 64 }
+enum NegativeExponent { B = 2 ** -1 }
+enum ImplicitOverflow { A = 9223372036854775807, B }
+
+func main() -> void:
+    print("must not compile")

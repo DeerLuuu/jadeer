@@ -1,0 +1,11 @@
+func count() -> int:
+    var x: int = 0
+    while x < 3:
+        x += 1
+    return x
+
+func main() -> void:
+    if count() == 3:
+        print("while ok")
+    else:
+        print("while bad")

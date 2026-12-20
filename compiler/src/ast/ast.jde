@@ -1,0 +1,421 @@
+# Jadeer 前端：最小 AST（bootstrap 第一版）。
+#
+# 对齐 Rust runtime/crates/jadeer-ast/src/nodes.rs 的核心结构：
+#   - 所有节点带 Span（字节偏移 + 1-based 行列）；
+#   - 标识符/路径保存 Ident / NamePath；
+#   - 声明、语句、表达式、类型用 class 继承表达 Rust 的 enum 变体
+#     （Jadeer enum 不支持 payload）。
+#
+# 约定：
+#   - 所有节点默认无参构造（Parser/测试赋值字段），避免继承构造器初始化顺序问题；
+#   - 可选子节点用 `T? = null`；子节点列表用 `Array[...]`；
+#   - 后续扩展时保持与 Rust AST 字段语义一致。
+
+from ..lexer.token import Span, Radix
+
+# ---------------------------------------------------------------------------
+# 共享叶子
+# ---------------------------------------------------------------------------
+
+class Ident:
+    var name: String = ""
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class NamePath:
+    var segments: Array[Ident] = []
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# ---------------------------------------------------------------------------
+# 注解 / 文档注释
+# ---------------------------------------------------------------------------
+
+class DocComment:
+    var text: String = ""
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# 目前只做 AST 占位；args 中的表达式由 Parser 填充。
+class Annotation:
+    var name: Ident = Ident.new()
+    var args: Array[Expr] = []
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# ---------------------------------------------------------------------------
+# 模块与导入
+# ---------------------------------------------------------------------------
+
+enum ImportKind { None, Module, From }
+
+class ImportItem:
+    var name: Ident = Ident.new()
+    var alias: Ident? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# 最小表示：用 kind 区分 `import a.b [as X]` 与 `from a.b import ...`。
+# level 是 from 后前导点的数量（0 表示绝对导入）。
+class ImportDecl:
+    var kind: ImportKind = ImportKind.None
+    var level: int = 0
+    var path: NamePath = NamePath.new()
+    var alias: Ident? = null
+    var items: Array[ImportItem] = []
+    # `from ... import *`：绑定目标模块的全部导出名；此时 items 为空。
+    var is_wildcard: bool = false
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class Module:
+    var imports: Array[ImportDecl] = []
+    var decls: Array[Decl] = []
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# ---------------------------------------------------------------------------
+# 类型
+# ---------------------------------------------------------------------------
+
+class TypeExpr:
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class NamedType:
+    extends TypeExpr
+    var name: NamePath = NamePath.new()
+
+class TypeArg:
+    var ty: TypeExpr? = null
+    var is_ellipsis: bool = false
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# 例如 Array[int]、Dictionary[String, int]、Tuple[int, ...]
+class AppliedType:
+    extends TypeExpr
+    var base: NamePath = NamePath.new()
+    var args: Array[TypeArg] = []
+
+# 后缀可空：T?
+class NullableType:
+    extends TypeExpr
+    var inner: TypeExpr? = null
+
+class TypeParam:
+    var name: Ident = Ident.new()
+    var bound: TypeExpr? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# ---------------------------------------------------------------------------
+# 声明与成员
+# ---------------------------------------------------------------------------
+
+class Decl:
+    var annotations: Array[Annotation] = []
+    var doc: DocComment? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+enum ParamKind { Normal, VarArgs, KwArgs }
+
+class Param:
+    var name: Ident = Ident.new()
+    var ty: TypeExpr? = null
+    var kind: ParamKind = ParamKind.Normal
+    var is_out: bool = false
+    var default: Expr? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class VarDecl:
+    extends Decl
+    var name: Ident = Ident.new()
+    var ty: TypeExpr? = null
+    var init: Expr? = null
+    # 类成员里的 `static var`；局部/模块变量为 false。
+    var is_static: bool = false
+
+class ConstDecl:
+    extends Decl
+    var name: Ident = Ident.new()
+    var ty: TypeExpr? = null
+    var init: Expr? = null
+
+class FuncDecl:
+    extends Decl
+    var name: Ident = Ident.new()
+    var is_static: bool = false
+    var is_async: bool = false
+    var type_params: Array[TypeParam] = []
+    var params: Array[Param] = []
+    var ret_ty: TypeExpr? = null
+    # None 表示抽象方法/接口签名（本阶段 Parser 先不产生）。
+    var body: Block? = null
+
+# 错误恢复用占位声明。
+class ErrorDecl:
+    extends Decl
+    var message: String = ""
+
+# 类/接口成员包装器（对齐 Rust AST 的 Member）。
+class Member:
+    var annotations: Array[Annotation] = []
+    var doc: DocComment? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class VarMember:
+    extends Member
+    var decl: VarDecl = VarDecl.new()
+
+class ConstMember:
+    extends Member
+    var decl: ConstDecl = ConstDecl.new()
+
+class FuncMember:
+    extends Member
+    var decl: FuncDecl = FuncDecl.new()
+
+class ErrorMember:
+    extends Member
+    var message: String = ""
+
+# 枚举声明：顶层或（后续）类成员均可使用。
+class EnumVariant:
+    var name: Ident = Ident.new()
+    var value: Expr? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class EnumDecl:
+    extends Decl
+    var name: Ident = Ident.new()
+    var variants: Array[EnumVariant] = []
+
+# 类声明（最小版）：name / extends / 成员列表。
+# uses、implements、泛型参数、abstract 等字段先保留默认值，后续扩展。
+class ClassDecl:
+    extends Decl
+    var is_abstract: bool = false
+    var name: Ident = Ident.new()
+    var type_params: Array[TypeParam] = []
+    # Rust AST 的 extends / uses / implements 在 Jadeer 中是关键字，
+    # 因此字段加后缀避免与关键字冲突。
+    var extends_type: TypeExpr? = null
+    var trait_uses: Array[Ident] = []
+    var implements_types: Array[TypeExpr] = []
+    var members: Array[Member] = []
+
+# 接口成员与接口声明（纯契约；方法/属性没有函数体）。
+class InterfaceMember:
+    var annotations: Array[Annotation] = []
+    var doc: DocComment? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class InterfacePropertyMember:
+    extends InterfaceMember
+    var name: Ident = Ident.new()
+    var ty: TypeExpr? = null
+
+class InterfaceMethodMember:
+    extends InterfaceMember
+    var decl: FuncDecl = FuncDecl.new()
+
+class InterfaceDecl:
+    extends Decl
+    var name: Ident = Ident.new()
+    var type_params: Array[TypeParam] = []
+    var extends_types: Array[TypeExpr] = []
+    var members: Array[InterfaceMember] = []
+
+# ---------------------------------------------------------------------------
+# 语句
+# ---------------------------------------------------------------------------
+
+class Block:
+    var stmts: Array[Stmt] = []
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class Stmt:
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# Rust AST: StmtKind::Var(VarDecl) / Const(ConstDecl)
+class VarStmt:
+    extends Stmt
+    var decl: VarDecl = VarDecl.new()
+
+class ConstStmt:
+    extends Stmt
+    var decl: ConstDecl = ConstDecl.new()
+
+class AssignStmt:
+    extends Stmt
+    var target: Expr? = null
+    var value: Expr? = null
+
+enum AugOp {
+    Add, Sub, Mul, Div, FloorDiv, Modulo, Power,
+    BitAnd, BitOr, BitXor, ShiftLeft, ShiftRight
+}
+
+class AugAssignStmt:
+    extends Stmt
+    var op: AugOp = AugOp.Add
+    var target: Expr? = null
+    var value: Expr? = null
+
+class ExprStmt:
+    extends Stmt
+    var expr: Expr? = null
+
+class IfBranch:
+    var cond: Expr? = null
+    var body: Block? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class IfStmt:
+    extends Stmt
+    var branches: Array[IfBranch] = []
+    var else_body: Block? = null
+
+class WhileStmt:
+    extends Stmt
+    var cond: Expr? = null
+    var body: Block? = null
+
+class ForStmt:
+    extends Stmt
+    var target: Ident = Ident.new()
+    var target_ty: TypeExpr? = null
+    var iterable: Expr? = null
+    var body: Block? = null
+
+class ReturnStmt:
+    extends Stmt
+    var value: Expr? = null
+
+class BreakStmt:
+    extends Stmt
+    var keyword: String = "break"
+
+class ContinueStmt:
+    extends Stmt
+    var keyword: String = "continue"
+
+class PassStmt:
+    extends Stmt
+    var keyword: String = "pass"
+
+class ErrorStmt:
+    extends Stmt
+    var message: String = ""
+
+# ---------------------------------------------------------------------------
+# 表达式
+# ---------------------------------------------------------------------------
+
+class Expr:
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# 整数字面量保留 radix + 去掉前缀/下划线后的 digits，支持任意精度。
+class IntLiteral:
+    var radix: Radix = Radix.Decimal
+    var digits: String = ""
+
+class IntLiteralExpr:
+    extends Expr
+    var value: IntLiteral = IntLiteral.new()
+    var raw: String = ""
+
+class FloatLiteralExpr:
+    extends Expr
+    var value: float = 0.0
+    var raw: String = ""
+
+class StringLiteralExpr:
+    extends Expr
+    var value: String = ""
+    var raw: String = ""
+
+class BoolLiteralExpr:
+    extends Expr
+    var value: bool = false
+
+class NullLiteralExpr:
+    extends Expr
+    var raw: String = "null"
+
+class NameExpr:
+    extends Expr
+    var name: Ident = Ident.new()
+
+class SelfExpr:
+    extends Expr
+    var keyword: String = "self"
+
+class SuperExpr:
+    extends Expr
+    var keyword: String = "super"
+
+enum UnaryOp { Plus, Minus, BitNot, Not }
+
+class UnaryExpr:
+    extends Expr
+    var op: UnaryOp = UnaryOp.Plus
+    var operand: Expr? = null
+
+enum BinaryOp {
+    Add, Sub, Mul, Div, FloorDiv, Modulo, Power,
+    BitAnd, BitOr, BitXor, ShiftLeft, ShiftRight,
+    Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual,
+    In, NotIn, And, Or
+}
+
+class BinaryExpr:
+    extends Expr
+    var op: BinaryOp = BinaryOp.Add
+    var left: Expr? = null
+    var right: Expr? = null
+
+# Rust AST: Conditional { then_branch, condition, else_branch }
+class ConditionalExpr:
+    extends Expr
+    var then_branch: Expr? = null
+    var condition: Expr? = null
+    var else_branch: Expr? = null
+
+class IsExpr:
+    extends Expr
+    var expr: Expr? = null
+    var ty: TypeExpr? = null
+    var negated: bool = false
+
+class AsExpr:
+    extends Expr
+    var expr: Expr? = null
+    var ty: TypeExpr? = null
+
+# Rust AST: CallArgKind 的扁平化表示。
+class CallArg:
+    var value: Expr? = null
+    # 关键字实参时的参数名；位置实参为 null。
+    var name: Ident? = null
+    var is_out: bool = false
+    var is_spread: bool = false       # *args
+    var is_keyword_spread: bool = false  # **kwargs
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class CallExpr:
+    extends Expr
+    var callee: Expr? = null
+    var args: Array[CallArg] = []
+
+class MemberExpr:
+    extends Expr
+    var object: Expr? = null
+    var member: Ident = Ident.new()
+
+# 下标访问 `base[index]`。
+# 对应 Rust AST 的 Bracket 表达式形式（当前最小版只支持单个表达式下标）。
+class IndexExpr:
+    extends Expr
+    var object: Expr? = null
+    var index: Expr? = null
+
+class ArrayExpr:
+    extends Expr
+    var elements: Array[Expr] = []
+
+# 错误恢复用占位表达式。
+class ErrorExpr:
+    extends Expr
+    var message: String = ""

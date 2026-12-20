@@ -1,0 +1,338 @@
+# Lexer 输出查看工具：把 Token 流渲染为易读的表格。
+# 用法（由 main.jde 调用）：
+#   jadeer run compiler/src -- <file.jde> [--values] [--no-eof]
+# 特性：
+# - 空白字符转义：Newline 显示为 "\n"，Tab 显示为 "\t"；
+# - 每行显示 Token 序号、起始行:列、TokenKind、lexeme；
+# - 可选显示 TokenValue 简略信息。
+
+from .token import Token, TokenKind, Span, TokenValue, LexDiagnostic
+
+func digit_char(d: int) -> String:
+    if d == 0:
+        return "0"
+    if d == 1:
+        return "1"
+    if d == 2:
+        return "2"
+    if d == 3:
+        return "3"
+    if d == 4:
+        return "4"
+    if d == 5:
+        return "5"
+    if d == 6:
+        return "6"
+    if d == 7:
+        return "7"
+    if d == 8:
+        return "8"
+    if d == 9:
+        return "9"
+    return "?"
+
+func int_to_string(n: int) -> String:
+    if n == 0:
+        return "0"
+    var negative: bool = n < 0
+    var x: int = n
+    if negative:
+        x = -x
+    var text: String = ""
+    while x > 0:
+        var d: int = x % 10
+        text = digit_char(d) + text
+        x = x // 10
+    if negative:
+        text = "-" + text
+    return text
+
+func repeat_char(ch: String, count: int) -> String:
+    var text: String = ""
+    var i: int = 0
+    while i < count:
+        text = text + ch
+        i = i + 1
+    return text
+
+func pad_right(text: String, width: int) -> String:
+    if len(text) >= width:
+        return text
+    return text + repeat_char(" ", width - len(text))
+
+func pad_left(text: String, width: int) -> String:
+    if len(text) >= width:
+        return text
+    return repeat_char(" ", width - len(text)) + text
+
+# 把 lexeme / 字符串值中的控制字符、引号、反斜杠转义为可读文本。
+func escape_text(text: String) -> String:
+    var result: String = ""
+    var i: int = 0
+    while i < len(text):
+        var ch: String = text[i]
+        if ch == "\n":
+            result = result + "\\n"
+        elif ch == "\r":
+            result = result + "\\r"
+        elif ch == "\t":
+            result = result + "\\t"
+        elif ch == "\\":
+            result = result + "\\\\"
+        elif ch == "\"":
+            result = result + "\\\""
+        else:
+            result = result + ch
+        i = i + 1
+    return result
+
+func line_col_text(t: Token) -> String:
+    return int_to_string(t.span.start_line) + ":" + int_to_string(t.span.start_col)
+
+func value_summary(v: TokenValue) -> String:
+    if v.is_int():
+        return "Int"
+    if v.is_float():
+        return "Float"
+    if v.is_string():
+        return "String(\"" + escape_text(v.string_value) + "\")"
+    return ""
+
+# 打印表头 + 所有 Token。
+# show_values: 是否显示 value 列
+# hide_eof: 是否隐藏 Eof token
+func dump_tokens(tokens: Array[Token], show_values: bool, hide_eof: bool) -> void:
+    print(" idx  pos    kind                lexeme                 value")
+    print("----  -----  ------------------  ---------------------  -----")
+    var idx: int = 0
+    for t in tokens:
+        if hide_eof and t.is_eof():
+            continue
+        var lex_text: String = "\"" + escape_text(t.lexeme) + "\""
+        var value_text: String = ""
+        if show_values:
+            value_text = value_summary(t.value)
+        print(
+            pad_left(int_to_string(idx), 4),
+            pad_right(line_col_text(t), 5),
+            pad_right(str_kind(t.kind), 18),
+            pad_right(lex_text, 21),
+            value_text
+        )
+        idx = idx + 1
+
+# 把 TokenKind 转成短名字（不带 "TokenKind." 前缀）。
+func str_kind(kind: TokenKind) -> String:
+    if kind == TokenKind.Identifier:
+        return "Identifier"
+    if kind == TokenKind.Integer:
+        return "Integer"
+    if kind == TokenKind.Float:
+        return "Float"
+    if kind == TokenKind.String:
+        return "String"
+    if kind == TokenKind.And:
+        return "And"
+    if kind == TokenKind.Or:
+        return "Or"
+    if kind == TokenKind.Not:
+        return "Not"
+    if kind == TokenKind.In:
+        return "In"
+    if kind == TokenKind.Is:
+        return "Is"
+    if kind == TokenKind.As:
+        return "As"
+    if kind == TokenKind.If:
+        return "If"
+    if kind == TokenKind.Elif:
+        return "Elif"
+    if kind == TokenKind.Else:
+        return "Else"
+    if kind == TokenKind.For:
+        return "For"
+    if kind == TokenKind.While:
+        return "While"
+    if kind == TokenKind.Break:
+        return "Break"
+    if kind == TokenKind.Continue:
+        return "Continue"
+    if kind == TokenKind.Return:
+        return "Return"
+    if kind == TokenKind.Pass:
+        return "Pass"
+    if kind == TokenKind.Match:
+        return "Match"
+    if kind == TokenKind.Case:
+        return "Case"
+    if kind == TokenKind.Try:
+        return "Try"
+    if kind == TokenKind.Except:
+        return "Except"
+    if kind == TokenKind.Finally:
+        return "Finally"
+    if kind == TokenKind.Raise:
+        return "Raise"
+    if kind == TokenKind.With:
+        return "With"
+    if kind == TokenKind.Class:
+        return "Class"
+    if kind == TokenKind.Extends:
+        return "Extends"
+    if kind == TokenKind.Signal:
+        return "Signal"
+    if kind == TokenKind.Var:
+        return "Var"
+    if kind == TokenKind.Const:
+        return "Const"
+    if kind == TokenKind.Static:
+        return "Static"
+    if kind == TokenKind.Enum:
+        return "Enum"
+    if kind == TokenKind.Func:
+        return "Func"
+    if kind == TokenKind.Trait:
+        return "Trait"
+    if kind == TokenKind.Uses:
+        return "Uses"
+    if kind == TokenKind.Abstract:
+        return "Abstract"
+    if kind == TokenKind.Async:
+        return "Async"
+    if kind == TokenKind.Out:
+        return "Out"
+    if kind == TokenKind.Interface:
+        return "Interface"
+    if kind == TokenKind.Implements:
+        return "Implements"
+    if kind == TokenKind.SelfKw:
+        return "SelfKw"
+    if kind == TokenKind.Super:
+        return "Super"
+    if kind == TokenKind.True:
+        return "True"
+    if kind == TokenKind.False:
+        return "False"
+    if kind == TokenKind.Null:
+        return "Null"
+    if kind == TokenKind.Await:
+        return "Await"
+    if kind == TokenKind.Import:
+        return "Import"
+    if kind == TokenKind.From:
+        return "From"
+    if kind == TokenKind.Newline:
+        return "Newline"
+    if kind == TokenKind.Indent:
+        return "Indent"
+    if kind == TokenKind.Dedent:
+        return "Dedent"
+    if kind == TokenKind.Eof:
+        return "Eof"
+    if kind == TokenKind.Plus:
+        return "Plus"
+    if kind == TokenKind.Minus:
+        return "Minus"
+    if kind == TokenKind.Star:
+        return "Star"
+    if kind == TokenKind.StarStar:
+        return "StarStar"
+    if kind == TokenKind.Slash:
+        return "Slash"
+    if kind == TokenKind.FloorDiv:
+        return "FloorDiv"
+    if kind == TokenKind.Percent:
+        return "Percent"
+    if kind == TokenKind.Amp:
+        return "Amp"
+    if kind == TokenKind.Pipe:
+        return "Pipe"
+    if kind == TokenKind.Caret:
+        return "Caret"
+    if kind == TokenKind.Tilde:
+        return "Tilde"
+    if kind == TokenKind.ShiftLeft:
+        return "ShiftLeft"
+    if kind == TokenKind.ShiftRight:
+        return "ShiftRight"
+    if kind == TokenKind.Lt:
+        return "Lt"
+    if kind == TokenKind.Le:
+        return "Le"
+    if kind == TokenKind.Gt:
+        return "Gt"
+    if kind == TokenKind.Ge:
+        return "Ge"
+    if kind == TokenKind.Eq:
+        return "Eq"
+    if kind == TokenKind.NotEq:
+        return "NotEq"
+    if kind == TokenKind.Assign:
+        return "Assign"
+    if kind == TokenKind.PlusEq:
+        return "PlusEq"
+    if kind == TokenKind.MinusEq:
+        return "MinusEq"
+    if kind == TokenKind.StarEq:
+        return "StarEq"
+    if kind == TokenKind.StarStarEq:
+        return "StarStarEq"
+    if kind == TokenKind.SlashEq:
+        return "SlashEq"
+    if kind == TokenKind.FloorDivEq:
+        return "FloorDivEq"
+    if kind == TokenKind.PercentEq:
+        return "PercentEq"
+    if kind == TokenKind.AmpEq:
+        return "AmpEq"
+    if kind == TokenKind.PipeEq:
+        return "PipeEq"
+    if kind == TokenKind.CaretEq:
+        return "CaretEq"
+    if kind == TokenKind.ShiftLeftEq:
+        return "ShiftLeftEq"
+    if kind == TokenKind.ShiftRightEq:
+        return "ShiftRightEq"
+    if kind == TokenKind.LParen:
+        return "LParen"
+    if kind == TokenKind.RParen:
+        return "RParen"
+    if kind == TokenKind.LBracket:
+        return "LBracket"
+    if kind == TokenKind.RBracket:
+        return "RBracket"
+    if kind == TokenKind.LBrace:
+        return "LBrace"
+    if kind == TokenKind.RBrace:
+        return "RBrace"
+    if kind == TokenKind.Comma:
+        return "Comma"
+    if kind == TokenKind.Colon:
+        return "Colon"
+    if kind == TokenKind.Dot:
+        return "Dot"
+    if kind == TokenKind.Ellipsis:
+        return "Ellipsis"
+    if kind == TokenKind.Arrow:
+        return "Arrow"
+    if kind == TokenKind.Question:
+        return "Question"
+    if kind == TokenKind.At:
+        return "At"
+    if kind == TokenKind.Invalid:
+        return "Invalid"
+    return "Unknown"
+
+func dump_errors(errors: Array[LexDiagnostic]) -> void:
+    if len(errors) == 0:
+        return
+    print("")
+    print("LEXER ERRORS (" + int_to_string(len(errors)) + "):")
+    for e in errors:
+        print(
+            "  -",
+            e.code,
+            e.message,
+            "at",
+            int_to_string(e.span.start_line) + ":" + int_to_string(e.span.start_col)
+        )

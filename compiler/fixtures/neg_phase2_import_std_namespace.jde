@@ -1,0 +1,11 @@
+# neg_phase2_import_std_namespace.jde - 自举阶段 2 F5 修复回归：`import std.*` 模块命名空间形式必须被 Sema 拒绝。
+#
+# oracle：semantic[UnsupportedSemanticFeature(StdNamespace)]: unsupported semantic feature in Stage 1: StdNamespace
+# 合成标准库只能经 `from std.<mod> import <name>` 导入（含 as 别名）。
+# 预期：自写前端 --emit-jbc 报 SEMA ERROR（UnsupportedSemanticFeature(StdNamespace)），不写 .jbc。
+
+import std.text
+import std.num
+
+func main() -> void:
+    print("x")

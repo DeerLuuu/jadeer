@@ -1,0 +1,65 @@
+#ifndef JADEER_HOST_BUILTINS_H
+#define JADEER_HOST_BUILTINS_H
+
+/* RN-J internal: frozen core builtin table, registry helpers and binding
+ * lookup used by the .jbc loader/saver.  Public consumers use only the
+ * declarations in include/jadeer_rt.h. */
+
+#include "runtime_internal.h"
+
+/* Frozen registry descriptor (docs/JADEER_HOST_BUILTINS_CONTRACT.md 2.1). */
+typedef struct JHostBuiltinDesc {
+    const char* name;      /* canonical "ns.name" (ASCII, NUL-terminated) */
+    uint32_t    id;        /* stable numeric id (frozen table order) */
+    size_t      arity;     /* fixed argument count */
+    bool        variadic;  /* lower-bound argument semantics */
+    uint32_t    caps;      /* capability bit mask (descriptive only) */
+} JHostBuiltinDesc;
+
+/* The core table, 26 rows in id order (defined in host_builtins.c): the
+ * frozen RN-J rows 1..14, the appended raw-byte FS rows 15..16, the appended
+ * pure string/format rows 17..22 and the appended pure UTF-8-bytes /
+ * float-bits rows 23..24 and the appended pure byte-sequence rows 25..26. */
+extern const JHostBuiltinDesc j_host_core_table[26];
+
+/* The frozen Host exception class names, base class first (8 rows). */
+extern const char* const j_host_class_names[8];
+
+/* Indices into the Host class half of the registry (contract 2.4 order). */
+enum {
+    JHOST_CLASS_HOST_ERROR = 0,
+    JHOST_CLASS_HOST_NOT_FOUND = 1,
+    JHOST_CLASS_HOST_IO = 2,
+    JHOST_CLASS_HOST_BAD_ARG = 3,
+    JHOST_CLASS_HOST_RANGE = 4,
+    JHOST_CLASS_HOST_INVALID_UTF8 = 5,
+    JHOST_CLASS_HOST_BAD_STATE = 6,
+    JHOST_CLASS_HOST_UNSERIALIZABLE = 7
+};
+
+/* ---- Loader-side binding checks (phase 1; allocation-free) ---- */
+bool j_host_builtin_exists(const JState* s, const char* name, size_t len);
+bool j_host_class_exists(const JState* s, const char* name, size_t len);
+
+/* ---- Loader phase 2: bind a name to the registry handle ----
+ * Returns JV_NULL when the name is not registered (phase 1 already rejected
+ * such images).  The first successful call creates and caches the handle. */
+JValue j_host_bind_builtin(JState* s, const char* name, size_t len);
+JValue j_host_bind_class(JState* s, const char* name, size_t len);
+
+/* ---- Save-side reverse lookup (handle identity -> registry slot) ---- */
+bool j_host_reverse_builtin(JState* s, const void* fn_ptr, size_t* out_index);
+bool j_host_reverse_class(JState* s, const void* cls_ptr, size_t* out_index);
+
+/* Name string of a cached binding / Host class (JV_STRING or JV_NULL). */
+JValue j_host_builtin_name(JState* s, size_t index);
+JValue j_host_class_name(JState* s, size_t index);
+
+/* Lazily create (and cache) Host class `class_index`; JV_NULL when the
+ * registry is not configured CORE.  Intermediate handles stay rooted. */
+JValue j_host_class_at(JState* s, size_t class_index);
+
+/* Exact uint64 -> BigInt (high/low 32-bit split; exported for unit tests). */
+JValue j_host_u64_to_bigint(JState* s, uint64_t v);
+
+#endif /* JADEER_HOST_BUILTINS_H */

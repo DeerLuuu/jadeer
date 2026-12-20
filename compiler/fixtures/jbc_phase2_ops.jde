@@ -1,0 +1,120 @@
+# jbc_phase2_ops.jde - 自举阶段 2：操作符短路 / 类类型测试与 cast / String 与 Array 内建 / 动态 print。
+#
+# 覆盖：
+#   - and/or 短路：RHS 仅在必要时求值，保留 bool 结果与源码求值顺序（顶层、嵌套、if/while、条件表达式）；
+#   - is / is not / as：类与继承（子类实例 is 基类为 true；不匹配为 false；as 传播目标类型）；
+#   - String：s[i] → str.at、len(s) → str.len（Unicode 标量语义）、
+#     starts_with/ends_with → str.starts_with/str.ends_with；
+#   - Array：append/pop 的语句/表达式场景，接收者表达式只求值一次；
+#   - 动态 print：String/int/bool/Null（含 nullable 变量）多参数 + 0 参数换行。
+#
+# 预期：jadeer-vm 与 Rust oracle 的 stdout 逐字节一致、exit 0；jadeer-jbc validate 0。
+
+var eval_count: int = 0
+
+func mark(tag: String, result: bool) -> bool:
+    print("mark", tag)
+    eval_count = eval_count + 1
+    return result
+
+class Animal:
+    var name: String = ""
+
+    func kind() -> String:
+        return "animal"
+
+class Dog:
+    extends Animal
+
+    func kind() -> String:
+        return "dog"
+
+class Cat:
+    extends Animal
+
+    func kind() -> String:
+        return "cat"
+
+class Rock:
+    var weight: int = 1
+
+var slots: Array[int] = [10, 20]
+var slot_hits: int = 0
+
+func slots_of(tag: String, xs: Array[int]) -> Array[int]:
+    print("slots", tag)
+    slot_hits = slot_hits + 1
+    return xs
+
+func main() -> void:
+    # --- and/or 短路：RHS 仅必要时求值 ---
+    var a: bool = false and mark("and-skip", true)
+    print("and false:", a, eval_count)
+    var b: bool = true and mark("and-run", false)
+    print("and true:", b, eval_count)
+    var c: bool = true or mark("or-skip", false)
+    print("or true:", c, eval_count)
+    var d: bool = false or mark("or-run", true)
+    print("or false:", d, eval_count)
+    var nested: bool = (false and mark("n1", true)) or (true and mark("n2", true))
+    print("nested:", nested, eval_count)
+    var k: int = 0
+    var loop_ok: bool = true
+    while k < 4 and mark("while", k < 2):
+        k = k + 1
+    if k == 2 or mark("if-skip", true):
+        loop_ok = loop_ok and mark("if-run", true)
+    print("loop:", k, loop_ok, eval_count)
+    var ce: String = "yes" if (false or mark("cond", true)) else "no"
+    print("cond:", ce, eval_count)
+
+    # --- is / as ---
+    var d0: Dog = Dog.new()
+    d0.name = "Rex"
+    var ani: Animal = d0
+    print("is:", ani is Animal, ani is Dog, ani is Cat, ani is Rock)
+    print("is not:", ani is not Dog, ani is not Cat)
+    var back: Dog = ani as Dog
+    var up: Animal = d0 as Animal
+    print("cast:", back.name, up.name, back.kind(), up.kind())
+    var c0: Cat = Cat.new()
+    c0.name = "Mia"
+    var c_ani: Animal = c0
+    print("cat:", c_ani is Dog, c_ani is Cat, c_ani is Animal, c_ani.kind())
+    var nils: Animal? = null
+    print("nullable is:", nils is Animal, nils is Rock)
+
+    # --- String 内建：Unicode 标量语义 ---
+    var s: String = "héllo 世界🙂"
+    print("slen:", len(s))
+    print("at:", s[0], s[1], s[6], s[7], s[8])
+    print("sw:", s.starts_with("hé"), s.ends_with("🙂"), s.starts_with("x"), s.ends_with("x"))
+    var empty: String = ""
+    print("empty:", len(empty), empty.starts_with(""), empty.ends_with("a"))
+
+    # --- Array.append / pop ---
+    var xs: Array[int] = [1, 2, 3]
+    xs.append(4)
+    print("arr:", len(xs), xs.pop(), len(xs))
+    var got: int = xs.pop()
+    print("got:", got, len(xs))
+    var ys: Array[String] = ["a"]
+    ys.append("b")
+    print("ys:", ys[0], ys[1], ys.pop(), len(ys))
+    slots_of("append", slots).append(30)
+    print("slot append:", slot_hits, len(slots), slots[2])
+    print("slot pop:", slots_of("pop", slots).pop(), slot_hits)
+    slots.append(slots.pop())
+    print("restore:", slots[0], slots[1], len(slots))
+
+    # --- 动态 print ---
+    print("mix:", 1, -2, true, false, "tail")
+    var none_int: int? = null
+    var some_int: int? = 7
+    var none_str: String? = null
+    var some_str: String? = "set"
+    var none_bool: bool? = null
+    var some_bool: bool? = true
+    print("nullable:", none_int, some_int, none_str, some_str, none_bool, some_bool)
+    print()
+    print("ops ok")

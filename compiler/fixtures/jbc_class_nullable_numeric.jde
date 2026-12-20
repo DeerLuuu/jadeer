@@ -1,0 +1,90 @@
+# jbc_class_nullable_numeric.jde - nullable 数值相等比较回归（t5：V7）。
+#
+# oracle 语义（本 fixture 只在相等比较中使用 nullable 数值；排序/算术会被 Sema 以 InvalidOperator 拒绝）：
+#   - int? == float / float? == int 在非空时按数值提升后比较（3 == 3.0 为 true）；
+#   - int? == float? 两侧都非空时提升比较；两侧都 null 时为 true；一侧 null 为 false；
+#   - != 是 == 的否定：null int? != float 为 true；
+#   - null 不参与数值提升（emitter 用临时 local + JO_EQ(null) 判空，仅把非空 BIGINT 经 x/1 转 float）。
+# 覆盖 class 字段与局部变量、int? 在左/右侧、== 与 !=、非空与 null 两种运行值。
+#
+# 预期（jadeer-vm 与 Rust oracle 均）：stdout 恰为一行 `nullable numeric equality ok`，exit 0。
+
+class Ratio:
+    var a: int? = 3
+    var f: float? = 6 / 2
+    var n: int? = null
+    var nf: float? = null
+
+    func int_eq_float() -> bool:
+        return self.a == 6 / 2
+
+    func float_eq_int() -> bool:
+        return self.f == 3
+
+    func null_eq_float() -> bool:
+        return self.n == 6 / 2
+
+    func null_ne_float() -> bool:
+        return self.n != 6 / 2
+
+    func int_ne_float() -> bool:
+        return self.a != 4
+
+    func float_ne_int() -> bool:
+        return self.f != 4
+
+    func both_eq() -> bool:
+        return self.a == self.f
+
+    func both_neq() -> bool:
+        return self.a != self.f
+
+    func null_float_eq_int() -> bool:
+        return self.nf == 3
+
+    func null_float_ne_int() -> bool:
+        return self.nf != 3
+
+    func null_both_eq() -> bool:
+        return self.n == self.nf
+
+func main() -> void:
+    var r: Ratio = Ratio.new()
+    if r.int_eq_float() != true:
+        print("bad int? == float")
+    elif r.float_eq_int() != true:
+        print("bad float? == int")
+    elif r.null_eq_float() != false:
+        print("bad null int? == float")
+    elif r.null_ne_float() != true:
+        print("bad null int? != float")
+    elif r.int_ne_float() != true:
+        print("bad int? != float")
+    elif r.float_ne_int() != true:
+        print("bad float? != int")
+    elif r.both_eq() != true:
+        print("bad int? == float?")
+    elif r.both_neq() != false:
+        print("bad int? != float?")
+    elif r.null_float_eq_int() != false:
+        print("bad null float? == int")
+    elif r.null_float_ne_int() != true:
+        print("bad null float? != int")
+    elif r.null_both_eq() != true:
+        print("bad null int? == null float?")
+    else:
+        var li: int? = 3
+        var lf: float? = 6 / 2
+        var ln: int? = null
+        if li != 6 / 2:
+            print("bad local int? vs float")
+        elif lf != 3:
+            print("bad local float? vs int")
+        elif ln == 6 / 2:
+            print("bad local null int? vs float")
+        elif 6 / 2 != li:
+            print("bad float vs local int?")
+        elif ln == null:
+            print("nullable numeric equality ok")
+        else:
+            print("bad null == null")

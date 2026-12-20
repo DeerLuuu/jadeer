@@ -1,0 +1,997 @@
+# Jadeer 前端：真实 AST 的 HTML 可视化生成器。
+#
+# 用法（由 main.jde 的 --dump-view 调用）：
+#   var html: String = render_module_html(module, source_path)
+#   write_text(output_path, html)
+#
+# 设计参考 docs/JADEER_MINIMAL_AST_GUIDE.html：
+#   - 左侧可折叠 AST 树；
+#   - 右侧 Inspector 显示节点字段、类型与 Span；
+#   - 输出为单文件 HTML，无外部依赖。
+
+from ..lexer.token import Span, Radix
+from .ast import *
+from .dump import int_text, bool_text, quote_text
+
+# ---------------------------------------------------------------------------
+# 文本 / HTML 工具
+# ---------------------------------------------------------------------------
+
+func html_escape(s: String) -> String:
+    var result: String = ""
+    var i: int = 0
+    while i < len(s):
+        var ch: String = s[i]
+        if ch == "&":
+            result = result + "&amp;"
+        elif ch == "<":
+            result = result + "&lt;"
+        elif ch == ">":
+            result = result + "&gt;"
+        elif ch == "\"":
+            result = result + "&quot;"
+        elif ch == "'":
+            result = result + "&#39;"
+        else:
+            result = result + ch
+        i = i + 1
+    return result
+
+func span_label(span: Span) -> String:
+    var result: String = "bytes " + int_text(span.start) + ".." + int_text(span.end)
+    result = result + " · " + int_text(span.start_line) + ":" + int_text(span.start_col)
+    result = result + " → " + int_text(span.end_line) + ":" + int_text(span.end_col)
+    return result
+
+func field_row(name: String, value: String) -> String:
+    return "<tr><td>" + html_escape(name) + "</td><td>" + html_escape(value) + "</td></tr>"
+
+func html_head(title: String) -> String:
+    var result: String = "<!DOCTYPE html>\n"
+    result = result + "<html lang=\"zh-CN\">\n"
+    result = result + "<head>\n"
+    result = result + "<meta charset=\"utf-8\">\n"
+    result = result + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+    result = result + "<title>Jadeer AST · " + html_escape(title) + "</title>\n"
+    result = result + "<style>\n"
+    result = result + view_css()
+    result = result + "</style>\n"
+    result = result + "</head>\n"
+    result = result + "<body>\n"
+    return result
+
+func html_foot() -> String:
+    return "<script>\n" + view_js() + "\n</script>\n</body>\n</html>\n"
+
+# ---------------------------------------------------------------------------
+# CSS / JS（单引号三引号字符串，避免在 Jadeer 中转义 HTML 引号）
+# ---------------------------------------------------------------------------
+
+func view_css() -> String:
+    return '''
+:root {
+  --bg: #f4f6fb;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --ink: #14213d;
+  --muted: #5b6b85;
+  --line: #dfe5ef;
+  --accent: #4f46e5;
+  --accent-2: #0ea5e9;
+  --code-bg: #0f172a;
+  --code-ink: #e2e8f0;
+  --shadow: 0 10px 32px rgba(15, 23, 42, .08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #080d19;
+    --surface: #111a2c;
+    --surface-2: #0d1526;
+    --ink: #e6eefb;
+    --muted: #95a6c0;
+    --line: #25324a;
+    --accent: #818cf8;
+    --accent-2: #38bdf8;
+    --code-bg: #050a14;
+    --code-ink: #e2e8f0;
+    --shadow: 0 16px 40px rgba(0, 0, 0, .32);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  line-height: 1.7;
+}
+code, pre, .mono { font-family: "Cascadia Code", "JetBrains Mono", "Consolas", monospace; }
+.top {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 26px;
+  background: rgba(8, 13, 25, .94);
+  color: #e2e8f0;
+  border-bottom: 1px solid rgba(148, 163, 184, .18);
+  backdrop-filter: blur(14px);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2px; }
+.brand .mark {
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  color: white; font-size: 15px; background: linear-gradient(135deg, #6366f1, #0ea5e9);
+  box-shadow: 0 4px 14px rgba(79, 70, 229, .35);
+}
+.brand small { font-weight: 500; color: #94a3b8; margin-left: 4px; }
+.top .meta { color: #94a3b8; font-size: 12px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .meta code { color: #c4b5fd; }
+.hero {
+  padding: 38px 26px 34px;
+  background:
+    radial-gradient(800px 300px at 88% -20%, rgba(56, 189, 248, .28), transparent 60%),
+    radial-gradient(700px 350px at 5% 120%, rgba(168, 85, 247, .32), transparent 60%),
+    linear-gradient(135deg, #0b1224 0%, #17153b 55%, #25205a 100%);
+  color: #f1f5ff;
+}
+.hero-inner { max-width: 1280px; margin: 0 auto; }
+.hero .eyebrow {
+  display: inline-flex; align-items: center; gap: 7px;
+  color: #c7d2fe; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  background: rgba(99, 102, 241, .22); border: 1px solid rgba(165, 180, 252, .35);
+  padding: 5px 11px; border-radius: 999px;
+}
+.hero h1 { margin: 14px 0 7px; font-size: clamp(28px, 4vw, 44px); letter-spacing: -1px; line-height: 1.2; }
+.hero p { margin: 0; color: #cbd5e1; font-size: 14px; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.stat { padding: 10px 14px; border-radius: 12px; background: rgba(15, 23, 42, .42); border: 1px solid rgba(148, 163, 184, .25); }
+.stat b { display: block; font-size: 21px; line-height: 1.2; color: #fff; }
+.stat span { font-size: 11.5px; color: #a5b4cf; }
+.wrap { max-width: 1280px; margin: 24px auto 0; padding: 0 24px 48px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .8fr); gap: 16px; align-items: start; }
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+.panel-head h2 { margin: 0; font-size: 15px; }
+.hint { color: var(--muted); font-size: 11.5px; }
+.tree-scroll { padding: 12px 14px 16px; max-height: 78vh; overflow: auto; }
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree ul { margin-left: 12px; padding-left: 15px; border-left: 1px solid var(--line); }
+.tree-item.collapsed > ul { display: none; }
+.tree-row { display: flex; align-items: baseline; gap: 4px; padding: 2px 0; }
+.twisty {
+  width: 18px; height: 20px; flex: 0 0 18px; padding: 0; border: 0; background: transparent;
+  color: var(--muted); cursor: pointer; font-size: 12px; line-height: 1;
+}
+.twisty:hover { color: var(--accent); }
+.twisty-spacer { display: inline-block; width: 18px; flex: 0 0 18px; height: 20px; }
+.tree-label {
+  border: 0; background: transparent; padding: 1px 4px; border-radius: 5px; cursor: pointer;
+  color: var(--accent); font: 600 12.5px "Cascadia Code", "Consolas", monospace; text-align: left;
+}
+.tree-label:hover, .tree-label.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tree-detail { color: var(--muted); font: 11.5px "Cascadia Code", "Consolas", monospace; overflow-wrap: anywhere; }
+.node-data { display: none; }
+.inspector { padding: 16px 18px 20px; min-height: 280px; }
+.inspector .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+.inspector h3 { margin: 5px 0 8px; font: 700 18px "Cascadia Code", monospace; }
+.inspector .badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.inspector table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+.inspector td { padding: 5px 6px; vertical-align: top; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.inspector td:first-child { color: var(--accent); font: 600 11.5px "Cascadia Code", monospace; white-space: nowrap; width: 1%; }
+.inspector td:last-child { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.inspector tr:last-child td { border-bottom: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; color: var(--muted); font-size: 11.5px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--accent); }
+footer { max-width: 1280px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 11.5px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .tree-scroll { max-height: 55vh; }
+  .top { padding: 9px 14px; }
+  .top .meta { display: none; }
+  .wrap { padding: 0 12px 32px; }
+  .hero { padding: 28px 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+''' 
+
+func view_js() -> String:
+    return '''
+(function () {
+  var inspector = document.getElementById("inspector");
+  function show(label) {
+    if (!label || !inspector) return;
+    var id = label.getAttribute("data-inspect");
+    var data = document.getElementById("data-" + id);
+    if (!data) return;
+    inspector.innerHTML = data.innerHTML;
+    var active = document.querySelectorAll(".tree-label.active");
+    for (var i = 0; i < active.length; i++) active[i].classList.remove("active");
+    label.classList.add("active");
+  }
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var twisty = target.closest(".twisty");
+    if (twisty) {
+      var item = twisty.closest(".tree-item");
+      if (item) {
+        item.classList.toggle("collapsed");
+        twisty.textContent = item.classList.contains("collapsed") ? "▸" : "▾";
+      }
+      return;
+    }
+    var label = target.closest(".tree-label");
+    if (label) show(label);
+  });
+  var first = document.querySelector(".tree-label");
+  if (first) show(first);
+})();
+'''
+
+# ---------------------------------------------------------------------------
+# AstView：节点树 + Inspector 数据块生成
+# ---------------------------------------------------------------------------
+
+class AstView:
+    var next_id: int = 0
+
+    func node(
+        kind: String,
+        group: String,
+        summary: String,
+        span: Span,
+        rows: String,
+        children_html: String
+    ) -> String:
+        var id: String = "n" + int_text(self.next_id)
+        self.next_id = self.next_id + 1
+        var details: String = rows + field_row("span", span_label(span))
+        var result: String = "<li class=\"tree-item\" data-group=\"" + html_escape(group) + "\">"
+        result = result + "<div class=\"node-data\" id=\"data-" + id + "\">"
+        result = result + "<span class=\"badge\">" + html_escape(kind) + "</span>"
+        result = result + "<h3>" + html_escape(kind) + "</h3>"
+        result = result + "<table><tbody>" + details + "</tbody></table>"
+        result = result + "</div>"
+        result = result + "<div class=\"tree-row\">"
+        if children_html != "":
+            result = result + "<button class=\"twisty\" type=\"button\" aria-label=\"折叠子树\">▾</button>"
+        else:
+            result = result + "<span class=\"twisty-spacer\"></span>"
+        result = result + "<button class=\"tree-label\" type=\"button\" data-inspect=\"" + id + "\">" + html_escape(kind) + "</button>"
+        result = result + "<span class=\"tree-detail\">" + html_escape(summary) + "</span>"
+        result = result + "</div>"
+        if children_html != "":
+            result = result + "<ul>" + children_html + "</ul>"
+        result = result + "</li>"
+        return result
+
+    # ------------------------------------------------------------------ shared
+
+    func ident_node(id: Ident) -> String:
+        return self.node(
+            "Ident",
+            "shared",
+            "name=" + id.name,
+            id.span,
+            field_row("name", id.name),
+            ""
+        )
+
+    func name_path_node(path: NamePath) -> String:
+        var names: String = ""
+        var i: int = 0
+        while i < len(path.segments):
+            if i > 0:
+                names = names + "."
+            names = names + path.segments[i].name
+            i = i + 1
+        var children: String = ""
+        for segment in path.segments:
+            if children != "":
+                children = children + "\n"
+            children = children + self.ident_node(segment)
+        return self.node(
+            "NamePath",
+            "shared",
+            names,
+            path.span,
+            field_row("segments", int_text(len(path.segments))),
+            children
+        )
+
+    func doc_node(doc: DocComment) -> String:
+        return self.node(
+            "DocComment",
+            "shared",
+            quote_text(doc.text),
+            doc.span,
+            field_row("text", doc.text),
+            ""
+        )
+
+    func annotation_node(a: Annotation) -> String:
+        var rows: String = field_row("name", a.name.name) + field_row("args", int_text(len(a.args)))
+        var children: String = self.ident_node(a.name)
+        for arg in a.args:
+            children = children + "\n" + self.expr_node(arg)
+        return self.node("Annotation", "shared", "name=" + a.name.name, a.span, rows, children)
+
+    func decl_meta(decl: Decl) -> String:
+        var children: String = ""
+        for a in decl.annotations:
+            if children != "":
+                children = children + "\n"
+            children = children + self.annotation_node(a)
+        if decl.doc != null:
+            var doc: DocComment = decl.doc as DocComment
+            if children != "":
+                children = children + "\n"
+            children = children + self.doc_node(doc)
+        return children
+
+    # ------------------------------------------------------------------ module / imports
+
+    func import_item_node(item: ImportItem) -> String:
+        var rows: String = field_row("name", item.name.name)
+        var children: String = self.ident_node(item.name)
+        if item.alias != null:
+            var alias: Ident = item.alias as Ident
+            rows = rows + field_row("alias", alias.name)
+            children = children + "\n" + self.ident_node(alias)
+        return self.node("ImportItem", "module", "name=" + item.name.name, item.span, rows, children)
+
+    func import_node(imp: ImportDecl) -> String:
+        var rows: String = field_row("kind", import_kind_text(imp.kind))
+        rows = rows + field_row("level", int_text(imp.level))
+        rows = rows + field_row("wildcard", bool_text(imp.is_wildcard))
+        var summary: String = import_kind_text(imp.kind) + " level=" + int_text(imp.level)
+        var children: String = self.name_path_node(imp.path)
+        if imp.alias != null:
+            var alias: Ident = imp.alias as Ident
+            rows = rows + field_row("alias", alias.name)
+            children = children + "\n" + self.ident_node(alias)
+        for item in imp.items:
+            children = children + "\n" + self.import_item_node(item)
+        return self.node("ImportDecl", "module", summary, imp.span, rows, children)
+
+    func module_node(module: Module) -> String:
+        var rows: String = field_row("imports", int_text(len(module.imports)))
+        rows = rows + field_row("decls", int_text(len(module.decls)))
+        var children: String = ""
+        for imp in module.imports:
+            if children != "":
+                children = children + "\n"
+            children = children + self.import_node(imp)
+        for decl in module.decls:
+            if children != "":
+                children = children + "\n"
+            children = children + self.decl_node(decl)
+        return self.node("Module", "module", "imports=" + int_text(len(module.imports)) + ", decls=" + int_text(len(module.decls)), module.span, rows, children)
+
+    # ------------------------------------------------------------------ types
+
+    func type_arg_node(arg: TypeArg) -> String:
+        var rows: String = field_row("ellipsis", bool_text(arg.is_ellipsis))
+        var children: String = ""
+        if arg.ty != null:
+            var ty: TypeExpr = arg.ty as TypeExpr
+            children = self.type_node(ty)
+        return self.node("TypeArg", "types", "ellipsis=" + bool_text(arg.is_ellipsis), arg.span, rows, children)
+
+    func type_node(ty: TypeExpr) -> String:
+        if ty is NamedType:
+            var named: NamedType = ty as NamedType
+            var children: String = self.name_path_node(named.name)
+            return self.node("NamedType", "types", "name=" + type_path_text(named.name), ty.span, field_row("name", type_path_text(named.name)), children)
+        if ty is AppliedType:
+            var applied: AppliedType = ty as AppliedType
+            var rows: String = field_row("base", type_path_text(applied.base)) + field_row("args", int_text(len(applied.args)))
+            var children2: String = self.name_path_node(applied.base)
+            for arg in applied.args:
+                children2 = children2 + "\n" + self.type_arg_node(arg)
+            return self.node("AppliedType", "types", "base=" + type_path_text(applied.base) + ", args=" + int_text(len(applied.args)), ty.span, rows, children2)
+        if ty is NullableType:
+            var nullable: NullableType = ty as NullableType
+            var children3: String = ""
+            if nullable.inner != null:
+                var inner: TypeExpr = nullable.inner as TypeExpr
+                children3 = self.type_node(inner)
+            return self.node("NullableType", "types", "inner?", ty.span, "", children3)
+        return self.node("TypeExpr", "types", "", ty.span, "", "")
+
+    func type_param_node(tp: TypeParam) -> String:
+        var children: String = self.ident_node(tp.name)
+        if tp.bound != null:
+            var bound: TypeExpr = tp.bound as TypeExpr
+            children = children + "\n" + self.type_node(bound)
+        return self.node("TypeParam", "types", "name=" + tp.name.name, tp.span, field_row("name", tp.name.name), children)
+
+    # ------------------------------------------------------------------ params / declarations
+
+    func param_node(param: Param) -> String:
+        var rows: String = field_row("name", param.name.name)
+        rows = rows + field_row("kind", param_kind_text(param.kind))
+        rows = rows + field_row("out", bool_text(param.is_out))
+        var summary: String = "name=" + param.name.name + ", kind=" + param_kind_text(param.kind)
+        var children: String = self.ident_node(param.name)
+        if param.ty != null:
+            var ty: TypeExpr = param.ty as TypeExpr
+            children = children + "\n" + self.type_node(ty)
+        if param.default != null:
+            var default_expr: Expr = param.default as Expr
+            children = children + "\n" + self.expr_node(default_expr)
+        return self.node("Param", "decl", summary, param.span, rows, children)
+
+    func var_decl_node(decl: VarDecl) -> String:
+        var rows: String = field_row("name", decl.name.name) + field_row("static", bool_text(decl.is_static))
+        var children: String = self.ident_node(decl.name)
+        if decl.ty != null:
+            var ty: TypeExpr = decl.ty as TypeExpr
+            children = children + "\n" + self.type_node(ty)
+        if decl.init != null:
+            var init: Expr = decl.init as Expr
+            children = children + "\n" + self.expr_node(init)
+        var meta: String = self.decl_meta(decl)
+        if meta != "":
+            children = children + "\n" + meta
+        return self.node("VarDecl", "decl", "name=" + decl.name.name, decl.span, rows, children)
+
+    func const_decl_node(decl: ConstDecl) -> String:
+        var children: String = self.ident_node(decl.name)
+        if decl.ty != null:
+            var ty: TypeExpr = decl.ty as TypeExpr
+            children = children + "\n" + self.type_node(ty)
+        if decl.init != null:
+            var init: Expr = decl.init as Expr
+            children = children + "\n" + self.expr_node(init)
+        var meta: String = self.decl_meta(decl)
+        if meta != "":
+            children = children + "\n" + meta
+        return self.node("ConstDecl", "decl", "name=" + decl.name.name, decl.span, field_row("name", decl.name.name), children)
+
+    func func_decl_node(decl: FuncDecl) -> String:
+        var rows: String = field_row("name", decl.name.name)
+        rows = rows + field_row("static", bool_text(decl.is_static))
+        rows = rows + field_row("async", bool_text(decl.is_async))
+        rows = rows + field_row("params", int_text(len(decl.params)))
+        rows = rows + field_row("type_params", int_text(len(decl.type_params)))
+        var summary: String = "name=" + decl.name.name + ", params=" + int_text(len(decl.params))
+        var children: String = self.ident_node(decl.name)
+        for tp in decl.type_params:
+            children = children + "\n" + self.type_param_node(tp)
+        for param in decl.params:
+            children = children + "\n" + self.param_node(param)
+        if decl.ret_ty != null:
+            var ret: TypeExpr = decl.ret_ty as TypeExpr
+            children = children + "\n" + self.type_node(ret)
+        if decl.body != null:
+            var body: Block = decl.body as Block
+            children = children + "\n" + self.block_node(body)
+        var meta: String = self.decl_meta(decl)
+        if meta != "":
+            children = children + "\n" + meta
+        return self.node("FuncDecl", "decl", summary, decl.span, rows, children)
+
+    func member_node(member: Member) -> String:
+        if member is VarMember:
+            var vm: VarMember = member as VarMember
+            return self.node("VarMember", "decl", "", member.span, "", self.var_decl_node(vm.decl))
+        if member is ConstMember:
+            var cm: ConstMember = member as ConstMember
+            return self.node("ConstMember", "decl", "", member.span, "", self.const_decl_node(cm.decl))
+        if member is FuncMember:
+            var fm: FuncMember = member as FuncMember
+            return self.node("FuncMember", "decl", "", member.span, "", self.func_decl_node(fm.decl))
+        if member is ErrorMember:
+            var em: ErrorMember = member as ErrorMember
+            return self.node("ErrorMember", "decl", em.message, member.span, field_row("message", em.message), "")
+        return self.node("Member", "decl", "", member.span, "", "")
+
+    func enum_variant_node(variant: EnumVariant) -> String:
+        var children: String = self.ident_node(variant.name)
+        if variant.value != null:
+            var value: Expr = variant.value as Expr
+            children = children + "\n" + self.expr_node(value)
+        return self.node("EnumVariant", "decl", "name=" + variant.name.name, variant.span, field_row("name", variant.name.name), children)
+
+    func enum_decl_node(decl: EnumDecl) -> String:
+        var children: String = self.ident_node(decl.name)
+        for variant in decl.variants:
+            children = children + "\n" + self.enum_variant_node(variant)
+        var meta: String = self.decl_meta(decl)
+        if meta != "":
+            children = children + "\n" + meta
+        return self.node("EnumDecl", "decl", "name=" + decl.name.name + ", variants=" + int_text(len(decl.variants)), decl.span, field_row("name", decl.name.name) + field_row("variants", int_text(len(decl.variants))), children)
+
+    func class_decl_node(decl: ClassDecl) -> String:
+        var rows: String = field_row("name", decl.name.name)
+        rows = rows + field_row("abstract", bool_text(decl.is_abstract))
+        rows = rows + field_row("type_params", int_text(len(decl.type_params)))
+        rows = rows + field_row("members", int_text(len(decl.members)))
+        rows = rows + field_row("trait_uses", int_text(len(decl.trait_uses)))
+        rows = rows + field_row("implements_types", int_text(len(decl.implements_types)))
+        var children: String = self.ident_node(decl.name)
+        if decl.extends_type != null:
+            var base: TypeExpr = decl.extends_type as TypeExpr
+            children = children + "\n" + self.type_node(base)
+        for tp in decl.type_params:
+            children = children + "\n" + self.type_param_node(tp)
+        for used in decl.trait_uses:
+            children = children + "\n" + self.ident_node(used)
+        for implemented in decl.implements_types:
+            children = children + "\n" + self.type_node(implemented)
+        for member in decl.members:
+            children = children + "\n" + self.member_node(member)
+        var meta: String = self.decl_meta(decl)
+        if meta != "":
+            children = children + "\n" + meta
+        return self.node("ClassDecl", "decl", "name=" + decl.name.name + ", members=" + int_text(len(decl.members)), decl.span, rows, children)
+
+    func interface_member_node(member: InterfaceMember) -> String:
+        if member is InterfacePropertyMember:
+            var prop: InterfacePropertyMember = member as InterfacePropertyMember
+            var children_p: String = self.ident_node(prop.name)
+            if prop.ty != null:
+                var ty: TypeExpr = prop.ty as TypeExpr
+                children_p = children_p + "\n" + self.type_node(ty)
+            return self.node("InterfacePropertyMember", "decl", "name=" + prop.name.name, member.span, field_row("name", prop.name.name), children_p)
+        if member is InterfaceMethodMember:
+            var im: InterfaceMethodMember = member as InterfaceMethodMember
+            return self.node("InterfaceMethodMember", "decl", "name=" + im.decl.name.name, member.span, "", self.func_decl_node(im.decl))
+        return self.node("InterfaceMember", "decl", "", member.span, "", "")
+
+    func interface_decl_node(decl: InterfaceDecl) -> String:
+        var rows: String = field_row("name", decl.name.name)
+        rows = rows + field_row("type_params", int_text(len(decl.type_params)))
+        rows = rows + field_row("extends", int_text(len(decl.extends_types)))
+        rows = rows + field_row("members", int_text(len(decl.members)))
+        var children: String = self.ident_node(decl.name)
+        for ext in decl.extends_types:
+            children = children + "\n" + self.type_node(ext)
+        for tp in decl.type_params:
+            children = children + "\n" + self.type_param_node(tp)
+        for member in decl.members:
+            children = children + "\n" + self.interface_member_node(member)
+        var meta: String = self.decl_meta(decl)
+        if meta != "":
+            children = children + "\n" + meta
+        return self.node("InterfaceDecl", "decl", "name=" + decl.name.name + ", members=" + int_text(len(decl.members)), decl.span, rows, children)
+
+    func decl_node(decl: Decl) -> String:
+        if decl is FuncDecl:
+            return self.func_decl_node(decl as FuncDecl)
+        if decl is VarDecl:
+            return self.var_decl_node(decl as VarDecl)
+        if decl is ConstDecl:
+            return self.const_decl_node(decl as ConstDecl)
+        if decl is ClassDecl:
+            return self.class_decl_node(decl as ClassDecl)
+        if decl is InterfaceDecl:
+            return self.interface_decl_node(decl as InterfaceDecl)
+        if decl is EnumDecl:
+            return self.enum_decl_node(decl as EnumDecl)
+        if decl is ErrorDecl:
+            var err: ErrorDecl = decl as ErrorDecl
+            return self.node("ErrorDecl", "decl", err.message, err.span, field_row("message", err.message), "")
+        return self.node("Decl", "decl", "", decl.span, "", "")
+
+    # ------------------------------------------------------------------ statements
+
+    func block_node(block: Block) -> String:
+        var children: String = ""
+        for stmt in block.stmts:
+            if children != "":
+                children = children + "\n"
+            children = children + self.stmt_node(stmt)
+        return self.node("Block", "stmt", "stmts=" + int_text(len(block.stmts)), block.span, field_row("stmts", int_text(len(block.stmts))), children)
+
+    func if_branch_node(branch: IfBranch) -> String:
+        var children: String = ""
+        if branch.cond != null:
+            var cond: Expr = branch.cond as Expr
+            children = self.expr_node(cond)
+        if branch.body != null:
+            var body: Block = branch.body as Block
+            if children != "":
+                children = children + "\n"
+            children = children + self.block_node(body)
+        return self.node("IfBranch", "stmt", "", branch.span, "", children)
+
+    func stmt_node(stmt: Stmt) -> String:
+        if stmt is VarStmt:
+            var vs: VarStmt = stmt as VarStmt
+            return self.node("VarStmt", "stmt", "", stmt.span, "", self.var_decl_node(vs.decl))
+        if stmt is ConstStmt:
+            var cs: ConstStmt = stmt as ConstStmt
+            return self.node("ConstStmt", "stmt", "", stmt.span, "", self.const_decl_node(cs.decl))
+        if stmt is AssignStmt:
+            var assign: AssignStmt = stmt as AssignStmt
+            var children_a: String = ""
+            if assign.target != null:
+                var target: Expr = assign.target as Expr
+                children_a = self.expr_node(target)
+            if assign.value != null:
+                var value: Expr = assign.value as Expr
+                if children_a != "":
+                    children_a = children_a + "\n"
+                children_a = children_a + self.expr_node(value)
+            return self.node("AssignStmt", "stmt", "", stmt.span, "", children_a)
+        if stmt is AugAssignStmt:
+            var aug: AugAssignStmt = stmt as AugAssignStmt
+            var children_au: String = ""
+            if aug.target != null:
+                var target2: Expr = aug.target as Expr
+                children_au = self.expr_node(target2)
+            if aug.value != null:
+                var value2: Expr = aug.value as Expr
+                if children_au != "":
+                    children_au = children_au + "\n"
+                children_au = children_au + self.expr_node(value2)
+            return self.node("AugAssignStmt", "stmt", "op=" + aug_op_text(aug.op), stmt.span, field_row("op", aug_op_text(aug.op)), children_au)
+        if stmt is ExprStmt:
+            var es: ExprStmt = stmt as ExprStmt
+            var children_e: String = ""
+            if es.expr != null:
+                var expr: Expr = es.expr as Expr
+                children_e = self.expr_node(expr)
+            return self.node("ExprStmt", "stmt", "", stmt.span, "", children_e)
+        if stmt is IfStmt:
+            var ifs: IfStmt = stmt as IfStmt
+            var children_if: String = ""
+            for branch in ifs.branches:
+                if children_if != "":
+                    children_if = children_if + "\n"
+                children_if = children_if + self.if_branch_node(branch)
+            if ifs.else_body != null:
+                var else_body: Block = ifs.else_body as Block
+                if children_if != "":
+                    children_if = children_if + "\n"
+                children_if = children_if + self.block_node(else_body)
+            return self.node("IfStmt", "stmt", "branches=" + int_text(len(ifs.branches)), stmt.span, field_row("branches", int_text(len(ifs.branches))), children_if)
+        if stmt is WhileStmt:
+            var ws: WhileStmt = stmt as WhileStmt
+            var children_w: String = ""
+            if ws.cond != null:
+                var cond_w: Expr = ws.cond as Expr
+                children_w = self.expr_node(cond_w)
+            if ws.body != null:
+                var body_w: Block = ws.body as Block
+                if children_w != "":
+                    children_w = children_w + "\n"
+                children_w = children_w + self.block_node(body_w)
+            return self.node("WhileStmt", "stmt", "", stmt.span, "", children_w)
+        if stmt is ForStmt:
+            var fs: ForStmt = stmt as ForStmt
+            var rows_f: String = field_row("target", fs.target.name)
+            var children_f: String = self.ident_node(fs.target)
+            if fs.target_ty != null:
+                var target_ty: TypeExpr = fs.target_ty as TypeExpr
+                children_f = children_f + "\n" + self.type_node(target_ty)
+            if fs.iterable != null:
+                var iterable: Expr = fs.iterable as Expr
+                children_f = children_f + "\n" + self.expr_node(iterable)
+            if fs.body != null:
+                var body_f: Block = fs.body as Block
+                children_f = children_f + "\n" + self.block_node(body_f)
+            return self.node("ForStmt", "stmt", "target=" + fs.target.name, stmt.span, rows_f, children_f)
+        if stmt is ReturnStmt:
+            var rs: ReturnStmt = stmt as ReturnStmt
+            var children_r: String = ""
+            if rs.value != null:
+                var value_r: Expr = rs.value as Expr
+                children_r = self.expr_node(value_r)
+            return self.node("ReturnStmt", "stmt", "", stmt.span, "", children_r)
+        if stmt is BreakStmt:
+            return self.node("BreakStmt", "stmt", "", stmt.span, "", "")
+        if stmt is ContinueStmt:
+            return self.node("ContinueStmt", "stmt", "", stmt.span, "", "")
+        if stmt is PassStmt:
+            return self.node("PassStmt", "stmt", "", stmt.span, "", "")
+        if stmt is ErrorStmt:
+            var err_s: ErrorStmt = stmt as ErrorStmt
+            return self.node("ErrorStmt", "stmt", err_s.message, stmt.span, field_row("message", err_s.message), "")
+        return self.node("Stmt", "stmt", "", stmt.span, "", "")
+
+    # ------------------------------------------------------------------ expressions
+
+    func call_arg_node(arg: CallArg) -> String:
+        var rows: String = ""
+        var summary: String = "positional"
+        if arg.name != null:
+            var name: Ident = arg.name as Ident
+            rows = rows + field_row("name", name.name)
+            summary = "keyword " + name.name
+        if arg.is_out:
+            rows = rows + field_row("out", "true")
+            summary = summary + " out"
+        if arg.is_spread:
+            rows = rows + field_row("spread", "true")
+            summary = "spread"
+        if arg.is_keyword_spread:
+            rows = rows + field_row("keyword_spread", "true")
+            summary = "keyword_spread"
+        var children: String = ""
+        if arg.value != null:
+            var value: Expr = arg.value as Expr
+            children = self.expr_node(value)
+        return self.node("CallArg", "expr", summary, arg.span, rows, children)
+
+    func expr_node(expr: Expr) -> String:
+        if expr is IntLiteralExpr:
+            var ie: IntLiteralExpr = expr as IntLiteralExpr
+            var rows_i: String = field_row("radix", radix_text(ie.value.radix))
+            rows_i = rows_i + field_row("digits", ie.value.digits)
+            rows_i = rows_i + field_row("raw", ie.raw)
+            return self.node("IntLiteralExpr", "expr", ie.raw, expr.span, rows_i, "")
+        if expr is FloatLiteralExpr:
+            var fe: FloatLiteralExpr = expr as FloatLiteralExpr
+            return self.node("FloatLiteralExpr", "expr", fe.raw, expr.span, field_row("raw", fe.raw), "")
+        if expr is StringLiteralExpr:
+            var se: StringLiteralExpr = expr as StringLiteralExpr
+            var rows_s: String = field_row("value", se.value) + field_row("raw", se.raw)
+            return self.node("StringLiteralExpr", "expr", se.raw, expr.span, rows_s, "")
+        if expr is BoolLiteralExpr:
+            var be: BoolLiteralExpr = expr as BoolLiteralExpr
+            return self.node("BoolLiteralExpr", "expr", bool_text(be.value), expr.span, field_row("value", bool_text(be.value)), "")
+        if expr is NullLiteralExpr:
+            return self.node("NullLiteralExpr", "expr", "null", expr.span, "", "")
+        if expr is NameExpr:
+            var ne: NameExpr = expr as NameExpr
+            return self.node("NameExpr", "expr", "name=" + ne.name.name, expr.span, field_row("name", ne.name.name), self.ident_node(ne.name))
+        if expr is SelfExpr:
+            return self.node("SelfExpr", "expr", "self", expr.span, "", "")
+        if expr is SuperExpr:
+            return self.node("SuperExpr", "expr", "super", expr.span, "", "")
+        if expr is UnaryExpr:
+            var ue: UnaryExpr = expr as UnaryExpr
+            var children_u: String = ""
+            if ue.operand != null:
+                var operand: Expr = ue.operand as Expr
+                children_u = self.expr_node(operand)
+            return self.node("UnaryExpr", "expr", "op=" + unary_op_text(ue.op), expr.span, field_row("op", unary_op_text(ue.op)), children_u)
+        if expr is BinaryExpr:
+            var bin: BinaryExpr = expr as BinaryExpr
+            var children_b: String = ""
+            if bin.left != null:
+                var left: Expr = bin.left as Expr
+                children_b = self.expr_node(left)
+            if bin.right != null:
+                var right: Expr = bin.right as Expr
+                if children_b != "":
+                    children_b = children_b + "\n"
+                children_b = children_b + self.expr_node(right)
+            return self.node("BinaryExpr", "expr", "op=" + binary_op_text(bin.op), expr.span, field_row("op", binary_op_text(bin.op)), children_b)
+        if expr is ConditionalExpr:
+            var ce: ConditionalExpr = expr as ConditionalExpr
+            var children_c: String = ""
+            if ce.then_branch != null:
+                var then_branch: Expr = ce.then_branch as Expr
+                children_c = self.expr_node(then_branch)
+            if ce.condition != null:
+                var condition: Expr = ce.condition as Expr
+                if children_c != "":
+                    children_c = children_c + "\n"
+                children_c = children_c + self.expr_node(condition)
+            if ce.else_branch != null:
+                var else_branch: Expr = ce.else_branch as Expr
+                if children_c != "":
+                    children_c = children_c + "\n"
+                children_c = children_c + self.expr_node(else_branch)
+            return self.node("ConditionalExpr", "expr", "", expr.span, "", children_c)
+        if expr is IsExpr:
+            var ise: IsExpr = expr as IsExpr
+            var children_is: String = ""
+            if ise.expr != null:
+                var inner_is: Expr = ise.expr as Expr
+                children_is = self.expr_node(inner_is)
+            if ise.ty != null:
+                var ty_is: TypeExpr = ise.ty as TypeExpr
+                if children_is != "":
+                    children_is = children_is + "\n"
+                children_is = children_is + self.type_node(ty_is)
+            return self.node("IsExpr", "expr", "negated=" + bool_text(ise.negated), expr.span, field_row("negated", bool_text(ise.negated)), children_is)
+        if expr is AsExpr:
+            var ase: AsExpr = expr as AsExpr
+            var children_as: String = ""
+            if ase.expr != null:
+                var inner_as: Expr = ase.expr as Expr
+                children_as = self.expr_node(inner_as)
+            if ase.ty != null:
+                var ty_as: TypeExpr = ase.ty as TypeExpr
+                if children_as != "":
+                    children_as = children_as + "\n"
+                children_as = children_as + self.type_node(ty_as)
+            return self.node("AsExpr", "expr", "", expr.span, "", children_as)
+        if expr is CallExpr:
+            var call: CallExpr = expr as CallExpr
+            var children_call: String = ""
+            if call.callee != null:
+                var callee: Expr = call.callee as Expr
+                children_call = self.expr_node(callee)
+            for arg in call.args:
+                if children_call != "":
+                    children_call = children_call + "\n"
+                children_call = children_call + self.call_arg_node(arg)
+            return self.node("CallExpr", "expr", "args=" + int_text(len(call.args)), expr.span, field_row("args", int_text(len(call.args))), children_call)
+        if expr is MemberExpr:
+            var member: MemberExpr = expr as MemberExpr
+            var children_m: String = ""
+            if member.object != null:
+                var object_expr: Expr = member.object as Expr
+                children_m = self.expr_node(object_expr)
+            if children_m != "":
+                children_m = children_m + "\n"
+            children_m = children_m + self.ident_node(member.member)
+            return self.node("MemberExpr", "expr", "member=" + member.member.name, expr.span, field_row("member", member.member.name), children_m)
+        if expr is IndexExpr:
+            var ix: IndexExpr = expr as IndexExpr
+            var children_ix: String = ""
+            if ix.object != null:
+                var base_expr: Expr = ix.object as Expr
+                children_ix = self.expr_node(base_expr)
+            if ix.index != null:
+                var index_expr: Expr = ix.index as Expr
+                if children_ix != "":
+                    children_ix = children_ix + "\n"
+                children_ix = children_ix + self.expr_node(index_expr)
+            return self.node("IndexExpr", "expr", "", expr.span, "", children_ix)
+        if expr is ArrayExpr:
+            var arr: ArrayExpr = expr as ArrayExpr
+            var children_arr: String = ""
+            for elem in arr.elements:
+                if children_arr != "":
+                    children_arr = children_arr + "\n"
+                children_arr = children_arr + self.expr_node(elem)
+            return self.node("ArrayExpr", "expr", "elements=" + int_text(len(arr.elements)), expr.span, field_row("elements", int_text(len(arr.elements))), children_arr)
+        if expr is ErrorExpr:
+            var err_e: ErrorExpr = expr as ErrorExpr
+            return self.node("ErrorExpr", "expr", err_e.message, expr.span, field_row("message", err_e.message), "")
+        return self.node("Expr", "expr", "", expr.span, "", "")
+
+# ---------------------------------------------------------------------------
+# 小文本映射（避免 view 再依赖 dump 的私有实现）
+# ---------------------------------------------------------------------------
+
+func type_path_text(path: NamePath) -> String:
+    var result: String = ""
+    var i: int = 0
+    while i < len(path.segments):
+        if i > 0:
+            result = result + "."
+        result = result + path.segments[i].name
+        i = i + 1
+    return result
+
+func import_kind_text(kind: ImportKind) -> String:
+    if kind == ImportKind.Module:
+        return "Module"
+    if kind == ImportKind.From:
+        return "From"
+    return "None"
+
+func param_kind_text(kind: ParamKind) -> String:
+    if kind == ParamKind.VarArgs:
+        return "VarArgs"
+    if kind == ParamKind.KwArgs:
+        return "KwArgs"
+    return "Normal"
+
+func radix_text(radix: Radix) -> String:
+    if radix == Radix.Binary:
+        return "Binary"
+    if radix == Radix.Octal:
+        return "Octal"
+    if radix == Radix.Hex:
+        return "Hex"
+    return "Decimal"
+
+func unary_op_text(op: UnaryOp) -> String:
+    if op == UnaryOp.Minus:
+        return "Minus"
+    if op == UnaryOp.BitNot:
+        return "BitNot"
+    if op == UnaryOp.Not:
+        return "Not"
+    return "Plus"
+
+func binary_op_text(op: BinaryOp) -> String:
+    if op == BinaryOp.Sub:
+        return "Sub"
+    if op == BinaryOp.Mul:
+        return "Mul"
+    if op == BinaryOp.Div:
+        return "Div"
+    if op == BinaryOp.FloorDiv:
+        return "FloorDiv"
+    if op == BinaryOp.Modulo:
+        return "Modulo"
+    if op == BinaryOp.Power:
+        return "Power"
+    if op == BinaryOp.BitAnd:
+        return "BitAnd"
+    if op == BinaryOp.BitOr:
+        return "BitOr"
+    if op == BinaryOp.BitXor:
+        return "BitXor"
+    if op == BinaryOp.ShiftLeft:
+        return "ShiftLeft"
+    if op == BinaryOp.ShiftRight:
+        return "ShiftRight"
+    if op == BinaryOp.Equal:
+        return "Equal"
+    if op == BinaryOp.NotEqual:
+        return "NotEqual"
+    if op == BinaryOp.Less:
+        return "Less"
+    if op == BinaryOp.LessEqual:
+        return "LessEqual"
+    if op == BinaryOp.Greater:
+        return "Greater"
+    if op == BinaryOp.GreaterEqual:
+        return "GreaterEqual"
+    if op == BinaryOp.In:
+        return "In"
+    if op == BinaryOp.NotIn:
+        return "NotIn"
+    if op == BinaryOp.And:
+        return "And"
+    if op == BinaryOp.Or:
+        return "Or"
+    return "Add"
+
+func aug_op_text(op: AugOp) -> String:
+    if op == AugOp.Sub:
+        return "Sub"
+    if op == AugOp.Mul:
+        return "Mul"
+    if op == AugOp.Div:
+        return "Div"
+    if op == AugOp.FloorDiv:
+        return "FloorDiv"
+    if op == AugOp.Modulo:
+        return "Modulo"
+    if op == AugOp.Power:
+        return "Power"
+    if op == AugOp.BitAnd:
+        return "BitAnd"
+    if op == AugOp.BitOr:
+        return "BitOr"
+    if op == AugOp.BitXor:
+        return "BitXor"
+    if op == AugOp.ShiftLeft:
+        return "ShiftLeft"
+    if op == AugOp.ShiftRight:
+        return "ShiftRight"
+    return "Add"
+
+# ---------------------------------------------------------------------------
+# 顶层入口
+# ---------------------------------------------------------------------------
+
+func render_module_html(module: Module, source_path: String) -> String:
+    var view: AstView = AstView.new()
+    var tree: String = view.module_node(module)
+    var result: String = html_head(source_path)
+    result = result + "<header class=\"top\">"
+    result = result + "<div class=\"brand\"><span class=\"mark\">J</span>Jadeer <small>AST Viewer</small></div>"
+    result = result + "<div class=\"meta\">source: <code>" + html_escape(source_path) + "</code></div>"
+    result = result + "</header>\n"
+    result = result + "<main class=\"wrap\"><div class=\"layout\">"
+    result = result + "<section class=\"panel\"><div class=\"panel-head\"><h2>AST Tree</h2><span class=\"hint\">点击节点名查看详情 · 点击 ▾ 折叠</span></div>"
+    result = result + "<div class=\"tree-scroll\"><ul class=\"tree\">" + tree + "</ul></div></section>"
+    result = result + "<aside class=\"panel inspector\" id=\"inspector\"><div class=\"empty\">点击左侧 AST 节点查看字段与 Span。</div></aside>"
+    result = result + "</div>"
+    result = result + "<div class=\"legend\"><span><i style=\"background:#0ea5e9\"></i>module / import</span><span><i style=\"background:#d97706\"></i>declaration</span><span><i style=\"background:#e11d48\"></i>statement</span><span><i style=\"background:#059669\"></i>expression</span><span><i style=\"background:#7c3aed\"></i>type</span></div>"
+    result = result + "</main>\n"
+    result = result + "<footer>Jadeer Frontend · real AST view generated from compiler/src/ast/view.jde · single-file HTML, no external dependencies</footer>\n"
+    result = result + html_foot()
+    return result

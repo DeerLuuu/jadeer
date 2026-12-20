@@ -1,0 +1,51 @@
+# jbc_class_nested.jde - class/object 发射的嵌套构造/字段初始化回归 fixture。
+#
+# 覆盖：
+#   - 字段初始化器调用顶层函数（seed()）；
+#   - 字段初始化器构造另一个类的实例（Point.new()，类声明在 Box 之后也可解析）；
+#   - 字符串字段默认初始化（由 STRING 常量记录提供值）；
+#   - 嵌套字段访问/赋值（box.origin.x）与方法调用（self.origin.sum()）；
+#   - 构造 Point 时先发射 Point 自己的字段默认初始化。
+#
+# 预期（jadeer-vm）：stdout 恰为一行 `nested ok`，exit 0。
+
+func seed() -> int:
+    return 7
+
+class Box:
+    var v: int = seed()
+    var origin: Point = Point.new()
+    var label: String = "box"
+
+    func score() -> int:
+        return self.v + self.origin.sum()
+
+class Point:
+    var x: int = 3
+    var y: int = 4
+
+    func sum() -> int:
+        return self.x + self.y
+
+func main() -> void:
+    var box: Box = Box.new()
+    if box.v != 7:
+        print("bad call initializer")
+    elif box.origin.x != 3:
+        print("bad nested default x")
+    elif box.origin.y != 4:
+        print("bad nested default y")
+    elif box.label != "box":
+        print("bad string default")
+    elif box.score() != 14:
+        print("bad nested method call")
+    elif box.origin.sum() != 7:
+        print("bad nested receiver method")
+    else:
+        box.origin.x = 10
+        if box.origin.sum() != 14:
+            print("bad nested field write")
+        elif box.score() != 21:
+            print("bad score after write")
+        else:
+            print("nested ok")

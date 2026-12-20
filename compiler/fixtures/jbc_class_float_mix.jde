@@ -1,0 +1,43 @@
+# jbc_class_float_mix.jde - class 字段路径的 float/int 混合数值回归（t4：V6）。
+#
+# 覆盖（oracle 与 native VM 语义一致）：
+#   - float 字段与 int 字面量/变量比较（==、!=、>、<），混合 +/-/*；
+#   - 一元负号、float 字段 `+= int`；
+#   - HIR 中 int 侧静态类型为 int/float 时，emitter 在运行时用 `JO_DIV`（x / 1）把 int 提升为 float，
+#     使 JO_EQ/JO_CMP_*/JO_ADD/JO_SUB/JO_MUL 不再在 mixed tags 上 VM bad-tag。
+#   - 注意：float 字面量（如 1.5）本身仍不在最小 emitter 支持范围（emitter 明确报错，不写 .jbc）；
+#     这里用 `6 / 2` 等 int/int 除法产生 float。
+#
+# 预期（jadeer-vm 与 Rust oracle 均）：stdout 恰为一行 `float mix ok`，exit 0。
+
+class Ratio:
+    var f: float = 6 / 2
+
+    func bump() -> void:
+        self.f += 1
+
+    func positive() -> bool:
+        return self.f > 0
+
+func main() -> void:
+    var r: Ratio = Ratio.new()
+    if r.positive() != true:
+        print("bad positive")
+    elif r.f != 3:
+        print("bad float int equality")
+    elif r.f + 1 != 4:
+        print("bad mixed add")
+    elif 2 * r.f != 6:
+        print("bad mixed mul")
+    elif r.f - 1 != 2:
+        print("bad mixed sub")
+    elif -(r.f) != 0 - 3:
+        print("bad unary minus")
+    else:
+        r.bump()
+        if r.f != 4:
+            print("bad float field aug")
+        elif r.positive() != true:
+            print("bad positive after bump")
+        else:
+            print("float mix ok")

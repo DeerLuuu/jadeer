@@ -1,0 +1,17 @@
+# neg_class_reserved_new.jde - 类成员保留名 `new` 的 Sema 负例（不写 .jbc）。
+#
+# oracle 对名为 `new` 的类字段与方法都报：
+#   semantic[ReservedName]: 'new' is a reserved member name
+# 本 fixture 同时覆盖字段与方法；前端 Sema 的文案/行号与 oracle 一致、emit 前置跳过、不落盘。
+# 预期：jadeer run compiler/src -- <this> --emit-jbc <out> 输出 2 条 SEMA ERROR ReservedName，
+#       JBC: skipped due to Sema diagnostics，且 <out> 不存在。
+
+class BadField:
+    var new: int = 1
+
+class BadMethod:
+    func new() -> int:
+        return 2
+
+func main() -> void:
+    print("reserved member")

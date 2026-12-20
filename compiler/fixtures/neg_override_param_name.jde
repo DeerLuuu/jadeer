@@ -1,0 +1,21 @@
+# neg_override_param_name.jde - 覆写签名参数名不一致的 Sema 负例（不写 .jbc）。
+#
+# oracle 要求覆写方法的参数名逐项一致（`func f(a: int)` 不能被 `func f(b: int)` 覆写），
+# 报 OverrideSignatureMismatch。前端 same_nonnull 的 Function 分支同样比较 param_names。
+# 预期：SEMA ERROR: OverrideSignatureMismatch，JBC skipped，不写 .jbc。
+
+class A:
+    var x: int = 1
+
+    func f(a: int) -> int:
+        return a + self.x
+
+class B:
+    extends A
+
+    func f(b: int) -> int:
+        return b + self.x + 1
+
+func main() -> void:
+    var p: A = B.new()
+    print("bad")

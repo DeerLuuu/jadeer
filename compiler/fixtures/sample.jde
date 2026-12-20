@@ -1,0 +1,5 @@
+func add(a: int, b: int) -> int:
+    var total: int = a + b
+    if total > 0:
+        return total
+    return 0

@@ -1,0 +1,211 @@
+# Lexer / Parser 查看器入口
+from std.fs import read_text, write_text, write_bytes
+from std.env import args
+from lexer.lexer import Lexer
+from lexer.token import Token, Span, LexDiagnostic
+from lexer.view import dump_tokens, dump_errors
+from parser.parser import Parser, ParseDiagnostic
+from ast.ast import Module
+from ast.dump import dump_module
+from ast.view import render_module_html
+from sema.sema import Sema, SemaDiagnostic
+from sema.project import ProjectSema, module_name_from_path
+from hir.hir import HirProgram, HirProject, HirModuleUnit
+from hir.lower import lower_module
+from hir.project import lower_project
+from hir.link import link_project, HirLinkResult
+from hir.dump import dump_hir
+from bytecode.emitter import BytecodeEmitter
+
+func print_usage() -> void:
+    print("jadeer lexer viewer")
+    print("usage: jadeer run compiler/src -- <file.jde> [--values] [--no-eof] [--parse] [--sema] [--sema-root <dir>] [--hir] [--emit-jbc <out.jbc>] [--dump] [--dump-view <out.html>]")
+    print("  --values   show TokenValue summary")
+    print("  --no-eof   hide Eof token")
+    print("  --parse    parse tokens and show AST summary + parse errors")
+    print("  --sema     parse tokens and run semantic analysis (minimal, single-file)")
+    print("  --sema-root <dir>  with --sema/--hir/--emit-jbc: load project modules under <dir> for cross-module Sema/HIR/JBC")
+    print("  --hir      run Sema then lower AST to minimal HIR and print HIR dump")
+    print("             with --sema-root <dir>: cross-module project HIR lowering (all modules)")
+    print("  --emit-jbc <out.jbc>  lower to HIR and emit minimal .jbc image")
+    print("             with --sema-root <dir>: project mode: lower + link the whole import graph (entry = <file>'s module under <dir>) and emit one merged .jbc")
+    print("  --dump     parse tokens and print full AST text dump")
+    print("  --dump-view <out.html>  parse tokens and write interactive AST HTML view")
+
+func main() -> void:
+    var argv: Array[String] = args()
+    var path: String = "compiler/src/main.jde"
+    var show_values: bool = false
+    var hide_eof: bool = false
+    var show_parse: bool = false
+    var show_dump: bool = false
+    var show_sema: bool = false
+    var show_hir: bool = false
+    var emit_path: String = ""
+    var sema_root: String = ""
+    var view_out: String = ""
+    var i: int = 0
+    while i < len(argv):
+        var a: String = argv[i]
+        if a == "--help" or a == "-h":
+            print_usage()
+            return
+        elif a == "--values":
+            show_values = true
+        elif a == "--no-eof":
+            hide_eof = true
+        elif a == "--parse":
+            show_parse = true
+        elif a == "--dump":
+            show_dump = true
+        elif a == "--sema":
+            show_sema = true
+        elif a == "--hir":
+            show_hir = true
+        elif a == "--emit-jbc":
+            i = i + 1
+            if i >= len(argv):
+                print("missing output path after --emit-jbc")
+                return
+            emit_path = argv[i]
+        elif a == "--sema-root":
+            i = i + 1
+            if i >= len(argv):
+                print("missing directory after --sema-root")
+                return
+            sema_root = argv[i]
+        elif a == "--dump-view":
+            i = i + 1
+            if i >= len(argv):
+                print("missing output path after --dump-view")
+                return
+            view_out = argv[i]
+        elif a.starts_with("--"):
+            print("unknown option:", a)
+            print_usage()
+            return
+        else:
+            path = a
+        i = i + 1
+
+    var source: String = read_text(path)
+    var lx: Lexer = Lexer.new(source)
+    var tokens: Array[Token] = lx.tokenize()
+
+    print("file:", path)
+    print("chars:", len(source), "tokens:", len(tokens), "errors:", len(lx.errors))
+    print("comments:", len(lx.comments))
+    if show_parse or show_dump or view_out != "" or show_sema or show_hir or emit_path != "":
+        var psr: Parser = Parser.new(tokens)
+        var module: Module = psr.parse_module()
+        if len(lx.errors) > 0:
+            for le in lx.errors:
+                print("  LEX ERROR:", le.code, le.message, le.span.start_line, le.span.start_col)
+        var syntax_ok: bool = len(lx.errors) == 0 and len(psr.errors) == 0
+        if not syntax_ok and (show_sema or show_hir or emit_path != ""):
+            print("SEMA/HIR/JBC: skipped due to lex/parse errors")
+        elif view_out != "":
+            write_text(view_out, render_module_html(module, path))
+            print("AST view written:", view_out)
+            print("AST: imports", len(module.imports), "decls", len(module.decls), "parse_errors", len(psr.errors))
+        elif show_sema:
+            var entry_name: String = ""
+            if sema_root != "":
+                entry_name = module_name_from_path(path, sema_root)
+            if entry_name != "":
+                var project: ProjectSema = ProjectSema.new(sema_root, entry_name)
+                var project_diags: Array[SemaDiagnostic] = project.analyze()
+                print("SEMA: diagnostics", len(project_diags))
+                for e in project_diags:
+                    print("  SEMA ERROR:", e.module, e.code, e.message, e.span.start_line, e.span.start_col)
+            else:
+                var sema: Sema = Sema.new(module)
+                var diags: Array[SemaDiagnostic] = sema.analyze()
+                print("SEMA: diagnostics", len(diags))
+                for e in diags:
+                    print("  SEMA ERROR:", e.code, e.message, e.span.start_line, e.span.start_col)
+        elif show_hir:
+            var hir_entry: String = ""
+            if sema_root != "":
+                hir_entry = module_name_from_path(path, sema_root)
+            if hir_entry != "":
+                var hir_project: HirProject = lower_project(sema_root, hir_entry)
+                print("HIR PROJECT: modules", len(hir_project.modules), "entry", hir_entry, "diagnostics", len(hir_project.diagnostics))
+                for pd in hir_project.diagnostics:
+                    print("  SEMA ERROR:", pd.module, pd.code, pd.message, pd.span.start_line, pd.span.start_col)
+                for mu in hir_project.modules:
+                    var mu_prog: HirProgram = mu.program
+                    print("HIR MODULE:", mu.name, "functions", len(mu_prog.functions), "globals", len(mu_prog.globals), "classes", len(mu_prog.classes), "enums", len(mu_prog.enums), "main_index", mu_prog.main_index)
+                    print(dump_hir(mu_prog))
+            else:
+                var sema_hir: Sema = Sema.new(module)
+                var hir_diags: Array[SemaDiagnostic] = sema_hir.analyze()
+                print("SEMA: diagnostics", len(hir_diags))
+                for e in hir_diags:
+                    print("  SEMA ERROR:", e.code, e.message, e.span.start_line, e.span.start_col)
+                var hir_program: HirProgram = lower_module(module)
+                print("HIR: functions", len(hir_program.functions), "globals", len(hir_program.globals), "classes", len(hir_program.classes), "enums", len(hir_program.enums), "main_index", hir_program.main_index)
+                print(dump_hir(hir_program))
+        elif emit_path != "":
+            var jbc_entry: String = ""
+            if sema_root != "":
+                jbc_entry = module_name_from_path(path, sema_root)
+            if sema_root != "" and jbc_entry == "":
+                print("JBC: skipped: entry file is not under --sema-root:", path)
+            elif jbc_entry != "":
+                # 项目模式（阶段 3B）：按 import 图 lower 全部模块 → link_project 合并/重定位
+                # → 发射单一 .jbc。入口模块由 <file> 相对 --sema-root 的路径推出。
+                var emit_project: HirProject = lower_project(sema_root, jbc_entry)
+                print("SEMA: diagnostics", len(emit_project.diagnostics))
+                for pe in emit_project.diagnostics:
+                    print("  SEMA ERROR:", pe.module, pe.code, pe.message, pe.span.start_line, pe.span.start_col)
+                if len(emit_project.diagnostics) > 0:
+                    print("JBC: skipped due to Sema diagnostics")
+                else:
+                    var link_result: HirLinkResult = link_project(emit_project)
+                    if len(link_result.errors) > 0:
+                        print("LINK: errors", len(link_result.errors))
+                        for le in link_result.errors:
+                            print("  LINK ERROR:", le)
+                        print("JBC: skipped due to link errors")
+                    else:
+                        var project_hir: HirProgram = link_result.program
+                        var project_emitter: BytecodeEmitter = BytecodeEmitter.new()
+                        var project_image: Array[int] = project_emitter.emit_program(project_hir)
+                        if len(project_emitter.errors) > 0:
+                            print("JBC: errors", len(project_emitter.errors))
+                            for perr in project_emitter.errors:
+                                print("  JBC ERROR:", perr)
+                        else:
+                            write_bytes(emit_path, project_image)
+                            print("JBC: wrote", emit_path, "bytes", len(project_image), "modules", len(emit_project.modules), "functions", len(project_hir.functions), "classes", len(project_hir.classes), "enums", len(project_hir.enums), "entry", jbc_entry)
+            else:
+                # 单文件模式：保持阶段 1–2 的行为与产物不变。
+                var sema_jbc: Sema = Sema.new(module)
+                var jbc_diags: Array[SemaDiagnostic] = sema_jbc.analyze()
+                print("SEMA: diagnostics", len(jbc_diags))
+                for e in jbc_diags:
+                    print("  SEMA ERROR:", e.code, e.message, e.span.start_line, e.span.start_col)
+                if len(jbc_diags) > 0:
+                    print("JBC: skipped due to Sema diagnostics")
+                else:
+                    var jbc_hir: HirProgram = lower_module(module)
+                    var emitter: BytecodeEmitter = BytecodeEmitter.new()
+                    var image: Array[int] = emitter.emit_program(jbc_hir)
+                    if len(emitter.errors) > 0:
+                        print("JBC: errors", len(emitter.errors))
+                        for err in emitter.errors:
+                            print("  JBC ERROR:", err)
+                    else:
+                        write_bytes(emit_path, image)
+                        print("JBC: wrote", emit_path, "bytes", len(image), "functions", len(jbc_hir.functions), "classes", len(jbc_hir.classes))
+        elif show_dump:
+            print(dump_module(module))
+        else:
+            print("AST: imports", len(module.imports), "decls", len(module.decls), "parse_errors", len(psr.errors))
+        for e in psr.errors:
+            print("  PARSE ERROR:", e.code, e.message, e.span.start_line, e.span.start_col)
+    else:
+        print("")
+        dump_tokens(tokens, show_values, hide_eof)
+        dump_errors(lx.errors)

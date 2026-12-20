@@ -1,0 +1,570 @@
+# Jadeer 前端：最小 HIR（High-level Intermediate Representation）。
+#
+# 目标：把 AST + 语义信息改写成更适合字节码发射的“扁平化”结构：
+#   - 局部变量/参数使用稳定 slot 序号；
+#   - 函数/全局有稳定索引；
+#   - 表达式/语句只保留执行所需信息，并保留 span；
+#   - 为后续 Bytecode Emitter 提供直接遍历的节点。
+#
+# 第一版是 minimal typed HIR 垂直切片：
+#   - 函数、参数、局部变量、全局 var/const；
+#   - 字面量、局部/全局引用、成员/下标、一元/二元/条件表达式；
+#   - 直接函数调用、内建调用、方法调用/构造器占位；
+#   - var/const 初始化、赋值、复合赋值、表达式语句、if/elif/else、
+#     while、for、return、break、continue、pass；
+#   - 普通实例类（class/object 最小垂直切片）：HirClass/HirField/HirMethod；
+#     实例方法作为带 owner/method/self 信息的 HirFunction 进入 program.functions；
+#     字段访问/赋值降为带 class+slot 的专用节点；Class.new 与方法调用带解析结果。
+#   - 类继承 extends：HirClass.base_name/base_index、own_field_base/total_fields；
+#     fields 只保存本类声明字段（slot 从基类总字段数起），继承字段/方法沿基类链解析；
+#     字段默认初始化 base→derived，构造器 `_init` 沿基类链就近解析（与 oracle 一致）。
+#   - 顶层简单 enum：HirEnum/HirEnumMember；`E.V` 降为 HirEnumValueExpr（按枚举身份+值发射）。
+#   - 接口、implements/abstract/generic/static/const 成员等未实现类特性不降级为可用发射路径：
+#     在 HirClass/HirMethod 上记录 unsupported_reasons，由 emitter 明确报错并拒绝写出 .jbc。
+#
+# 设计取舍：Jadeer 侧直接用对象引用和整数索引表达，不使用 Rust 的 arena id；
+# 后续 emitter 可按 functions[i]、globals[i]、local index 直接发射。
+
+from ..lexer.token import Span, Radix
+from ..ast.ast import *
+from ..sema.sema import SemaDiagnostic
+
+# ---------------------------------------------------------------------------
+# Program / global / function / local
+# ---------------------------------------------------------------------------
+
+class HirGlobal:
+    var name: String = ""
+    var type_name: String = ""
+    var is_const: bool = false
+    var init: HirExpr? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # 跨模块（项目）lowering 信息：单文件路径下 module_name/symbol_id 保持空串/裸名。
+    # symbol_id 是项目内稳定 ID：`<module>::<name>`。
+    var module_name: String = ""
+    var symbol_id: String = ""
+
+class HirLocal:
+    var name: String = ""
+    var type_name: String = ""
+    var index: int = 0
+    var is_param: bool = false
+    var is_const: bool = false
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class HirFunction:
+    var name: String = ""
+    var param_names: Array[String] = []
+    var locals: Array[HirLocal] = []
+    var param_count: int = 0
+    # 成员方法信息：owner_class/method_name 标明 BYTECODE_FN 的归属；
+    # is_method=true 时 self 绑定在 local slot 0，param_count 含 self
+    # （与 native OBJ_METHOD receiver prefix 布局一致）。
+    var owner_class: String = ""
+    var method_name: String = ""
+    var is_method: bool = false
+    var self_type: String = ""
+    var self_index: int = 0
+    # 默认参数 / *args / **kwargs / out 参数：最小发射器暂不支持，记录后拒绝发射。
+    var has_unsupported_params: bool = false
+    var return_type: String = "void"
+    var body: HirBlock = HirBlock.new()
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # 跨模块信息：module_name 是声明所在模块；symbol_id 为稳定 ID。
+    # 顶层函数 symbol_id = `<module>::<name>`，方法 = `<module>::<Class>.<method>`。
+    var module_name: String = ""
+    var symbol_id: String = ""
+
+class HirField:
+    var name: String = ""
+    var type_name: String = ""
+    # 实例字段在类字段表中的下标（GET_FIELD/SET_FIELD 操作数）；静态/const 成员为 -1。
+    var slot: int = -1
+    var init: HirExpr? = null
+    var is_static: bool = false
+    var is_const: bool = false
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var owner_class: String = ""
+    var module_name: String = ""
+    var symbol_id: String = ""
+
+class HirMethod:
+    var name: String = ""
+    # program.functions 下标；未发射的 static 方法为 -1。
+    var function_index: int = -1
+    # 声明参数个数（不含 self）与 native arity（含 self receiver，slot 0）。
+    var declared_param_count: int = 0
+    var arity: int = 0
+    var self_index: int = 0
+    var self_type: String = ""
+    var is_static: bool = false
+    var unsupported_reason: String = ""
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var owner_class: String = ""
+    var module_name: String = ""
+    var symbol_id: String = ""
+
+class HirClass:
+    var name: String = ""
+    # 继承：base_name 为源码基类名；base_index 为基类在 program.classes 的下标（无基类 -1）。
+    # own_field_base 是基类（含传递基类）总字段数，也是本类首个自有字段的 slot；
+    # total_fields = own_field_base + 本类实例字段数（native 加载后 j_class_field_count）。
+    var base_name: String = ""
+    var base_index: int = -1
+    # 项目模式下基类可能在另一个模块：base_index 是基类在 base_module 的
+    # program.classes 内的下标（本模块基类也写本模块名）。单文件模式保持 ""。
+    var base_module: String = ""
+    var own_field_base: int = 0
+    var total_fields: int = 0
+    # lowering 状态：0=未布局，1=布局中（环保护），2=布局完成。
+    var layout_state: int = 0
+    var fields: Array[HirField] = []
+    var methods: Array[HirMethod] = []
+    # 非空表示该类的某个特性超出最小 class/object 切片；emitter 必须报错且不写镜像。
+    var unsupported_reasons: Array[String] = []
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var module_name: String = ""
+    var symbol_id: String = ""
+
+class HirEnumMember:
+    var name: String = ""
+    # 已求值的底层整数（隐式 0,1,...；显式常量表达式见 lowering）。
+    var value: int = 0
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var symbol_id: String = ""
+
+class HirEnum:
+    var name: String = ""
+    var members: Array[HirEnumMember] = []
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var module_name: String = ""
+    var symbol_id: String = ""
+
+class HirProgram:
+    var functions: Array[HirFunction] = []
+    var globals: Array[HirGlobal] = []
+    var classes: Array[HirClass] = []
+    var enums: Array[HirEnum] = []
+    # 顶层 interface 等超出切片的声明：记录原因，emitter 报错且不落盘，
+    # 避免未进入 HIR 的声明被静默丢弃。
+    var unsupported_decls: Array[String] = []
+    var main_index: int = -1
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var module_name: String = ""
+
+# ---------------------------------------------------------------------------
+# 跨模块（项目）HIR 模型
+# ---------------------------------------------------------------------------
+#
+# 项目 lowering 为每个模块生成一个独立 HirProgram（模块内下标仍从 0 起），
+# 并用下列稳定 ID / 引用路径把跨模块引用记在 HIR 节点上：
+#   - 顶层函数/全局/类/枚举：`<module>::<name>`（Hir*.symbol_id）；
+#   - 类成员：`<module>::<Class>.<member>`；
+#   - 枚举成员：`<module>::<Enum>.<Variant>`；
+#   - class/enum 的 `name`/`type_name`/`target_type` 在项目模式下使用带模块前缀的
+#     规范名（`<module>::<Class>`），因此跨模块类型名不会互相碰撞。
+#   - 跨模块整数引用：节点上新增 `module_name`/`callee_module`/`class_module`/
+#     `target_class_module`/`base_module`/`field_module` 指明“该下标属于哪个模块的
+#     哪个数组”；单文件模式这些字段为空串，下标就是当前 program 的下标。
+# 链接（t2）按 project.modules 顺序合并各 program，并用这些字段重定位下标。
+# project.modules 的顺序是依赖在前（post-order，ProjectSema 加载顺序），
+# 链接后的 globals 也必须按该顺序拼接，以保证依赖模块的初始化先于使用方。
+
+# from-import 产生的局部名绑定：local_name → (target_module, target_name)。
+# binding_kind: "function" / "global" / "class" / "enum"。
+# 目标的下标在 lowering 时按 target_name 在目标 program 中查找（不缓存下标）。
+class HirImportBinding:
+    var local_name: String = ""
+    var binding_kind: String = ""
+    var target_module: String = ""
+    var target_name: String = ""
+    var symbol_id: String = ""
+
+# `import a.b as ns` 的模块别名记录（成员访问不在当前 lowering 支持范围内）。
+class HirModuleAlias:
+    var local_name: String = ""
+    var target_module: String = ""
+
+# 模块的公开导出项（本项目所有顶层声明均导出，与 Sema 的 ModuleExports 一致）。
+class HirExport:
+    var name: String = ""
+    var kind: String = ""
+    var symbol_id: String = ""
+    var local_index: int = -1
+    var module_name: String = ""
+
+# 一个模块的项目级 HIR 单元。
+class HirModuleUnit:
+    var name: String = ""
+    var file_path: String = ""
+    var ast: Module = Module.new()
+    var program: HirProgram = HirProgram.new()
+    # 直接依赖的项目模块（按 import 出现顺序去重；标准库/外部模块不在内）。
+    var dependencies: Array[String] = []
+    var import_bindings: Array[HirImportBinding] = []
+    var module_aliases: Array[HirModuleAlias] = []
+    var exports: Array[HirExport] = []
+
+# 项目级 HIR 根：lower_project(root, entry_module) 的结果。
+# diagnostics 保留 ProjectSema 的全部诊断（循环导入 ImportCycle 等）。
+class HirProject:
+    var root: String = ""
+    var entry_module: String = ""
+    var entry_index: int = -1
+    var modules: Array[HirModuleUnit] = []
+    # 模块初始化顺序（依赖在前的模块名列表；与 modules 的 name 顺序一致）。
+    var init_order: Array[String] = []
+    var diagnostics: Array[SemaDiagnostic] = []
+    # 链接状态（阶段 3B）：0=未链接，1=已由 hir/link.jde 的 link_project 就地重定位。
+    # 同一 HirProject 只允许链接一次；链接后模块内下标已改写为合并程序下标，
+    # 原模块 HirProgram 不应再独立发射，应使用 link_project 返回的 result.program。
+    var link_state: int = 0
+
+    func find_module(name: String) -> HirModuleUnit?:
+        var i: int = 0
+        while i < len(self.modules):
+            if self.modules[i].name == name:
+                return self.modules[i]
+            i = i + 1
+        return null
+
+    func find_module_index(name: String) -> int:
+        var i: int = 0
+        while i < len(self.modules):
+            if self.modules[i].name == name:
+                return i
+            i = i + 1
+        return -1
+
+    func find_export(module_name: String, name: String) -> HirExport?:
+        var mod_opt: HirModuleUnit? = self.find_module(module_name)
+        if mod_opt == null:
+            return null
+        var mod: HirModuleUnit = mod_opt as HirModuleUnit
+        var i: int = 0
+        while i < len(mod.exports):
+            if mod.exports[i].name == name:
+                return mod.exports[i]
+            i = i + 1
+        return null
+
+    func has_errors() -> bool:
+        return len(self.diagnostics) > 0
+
+# 稳定 ID 构造器（单文件模式传 module_name="" 时退化为裸名）。
+func hir_symbol_id(module_name: String, name: String) -> String:
+    if module_name == "":
+        return name
+    return module_name + "::" + name
+
+# ---------------------------------------------------------------------------
+# Expressions
+# ---------------------------------------------------------------------------
+
+class HirExpr:
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # 目前是简单类型名字符串（"int"/"String"/"Array[int]"...）；
+    # 后续若需要更完备的类型语义可替换为 SemaType/TypeId。
+    var type_name: String = ""
+
+class HirIntLiteral:
+    extends HirExpr
+    var radix: Radix = Radix.Decimal
+    var digits: String = ""
+    var raw: String = ""
+
+class HirFloatLiteral:
+    extends HirExpr
+    var value: float = 0.0
+    var raw: String = ""
+
+class HirStringLiteral:
+    extends HirExpr
+    var value: String = ""
+    var raw: String = ""
+
+class HirBoolLiteral:
+    extends HirExpr
+    var value: bool = false
+
+class HirNullLiteral:
+    extends HirExpr
+
+class HirLocalExpr:
+    extends HirExpr
+    var index: int = 0
+    var name: String = ""
+
+class HirGlobalExpr:
+    extends HirExpr
+    var index: int = 0
+    var name: String = ""
+    # 项目模式：module_name 是目标 global 所在模块，index 是该模块 program.globals 下标。
+    var module_name: String = ""
+    var symbol_id: String = ""
+
+class HirFunctionRefExpr:
+    extends HirExpr
+    var function_index: int = -1
+    var name: String = ""
+    var module_name: String = ""
+    var symbol_id: String = ""
+
+class HirNameExpr:
+    extends HirExpr
+    var name: String = ""
+
+# 已解析的 `EnumType.Variant`：按枚举身份与底层 value 发射（native 侧为每枚举每值单例对象）。
+class HirEnumValueExpr:
+    extends HirExpr
+    var enum_index: int = -1
+    var enum_name: String = ""
+    var member_index: int = -1
+    var member_name: String = ""
+    var value: int = 0
+    # 项目模式：enum_index 属于 module_name 的 program.enums；symbol_id 是成员稳定 ID。
+    var module_name: String = ""
+    var symbol_id: String = ""
+
+class HirSelfExpr:
+    extends HirExpr
+
+class HirUnaryExpr:
+    extends HirExpr
+    var op: UnaryOp = UnaryOp.Plus
+    var operand: HirExpr? = null
+
+class HirBinaryExpr:
+    extends HirExpr
+    var op: BinaryOp = BinaryOp.Add
+    var left: HirExpr? = null
+    var right: HirExpr? = null
+
+class HirConditionalExpr:
+    extends HirExpr
+    var condition: HirExpr? = null
+    var then_branch: HirExpr? = null
+    var else_branch: HirExpr? = null
+
+class HirIsExpr:
+    extends HirExpr
+    var expr: HirExpr? = null
+    var target_type: String = ""
+    var negated: bool = false
+
+class HirAsExpr:
+    extends HirExpr
+    var expr: HirExpr? = null
+    var target_type: String = ""
+
+class HirCallExpr:
+    extends HirExpr
+    # kind: "function" / "builtin" / "method" / "new" / "expr" / "unknown"
+    var kind: String = "unknown"
+    var callee_name: String = ""
+    var function_index: int = -1
+    # kind=="new"：解析到的 _init（沿基类链就近，与 oracle 构造器规则一致）的 BYTECODE_FN
+    # 下标及声明类；没有 _init 时 init_function_index=-1。参数个数须等于该函数 param_count-1。
+    var init_function_index: int = -1
+    var init_owner_class: String = ""
+    # kind=="new"：program.classes 下标与目标类名（callee_name 同值）。
+    # kind=="method"：target_class/method_index 指向解析到的类与方法；
+    # function_index 为该方法的 BYTECODE_FN 在 program.functions 中的下标。
+    var class_index: int = -1
+    var target_class: String = ""
+    var method_index: int = -1
+    var receiver: HirExpr? = null
+    var method_name: String = ""
+    var callee_expr: HirExpr? = null
+    var args: Array[HirExpr] = []
+    # 项目模式跨模块引用：
+    #   kind=="function"：function_index 属于 callee_module 的 program.functions；
+    #   kind=="method"：function_index 属于 callee_module；target_class 在
+    #     target_class_module 的 program.classes 中；
+    #   kind=="new"：class_index 属于 class_module 的 program.classes；
+    #     init_function_index 属于 callee_module（有 _init 时）。
+    var callee_module: String = ""
+    var class_module: String = ""
+    var target_class_module: String = ""
+    var target_symbol_id: String = ""
+    # 直接函数调用的实参按源码顺序存放；arg_slots[参数槽] = 源码实参下标。
+    # 关键字实参乱序时需要先求值到临时 local，再按参数槽压栈。
+    var arg_slots: Array[int] = []
+    var needs_arg_reorder: bool = false
+    # 关键字实参无法重排 / spread / out / 默认参数缺参时置位；
+    # 发射器遇到时记录 error 并拒绝输出，避免静默误编译。
+    var unsupported_args: bool = false
+
+# std.fs 字节 API 的专用调用节点：只有 `from std.fs import read_bytes, write_bytes`
+# （含 as 别名）绑定出的名字才会降到这里。std_name 是标准库原名，builtin_name 是
+# 要写进 HOST_BUILTIN 常量池的规范 RN-J 名字（"fs.read_bytes" / "fs.write_bytes"）。
+# 实参保持源码/位置顺序（标准库参数 positional-only，不做重排）。
+class HirStdFsBytesCallExpr:
+    extends HirExpr
+    var std_name: String = ""
+    var builtin_name: String = ""
+    var args: Array[HirExpr] = []
+    # 关键字 / spread / out 实参：Sema 已诊断；发射器遇到也拒绝输出。
+    var unsupported_args: bool = false
+
+# 自举阶段 2：直接发往 RN-J HOST_BUILTIN 表的标准库/内建方法调用。
+#   - std.fs.read_text/write_text → "fs.read_text"/"fs.write_text"
+#   - std.env.args() → "proc.args"
+#   - std.text.utf8_bytes → "str.utf8_bytes"
+#   - std.num.float_bits → "num.float_bits"
+#   - std.bytes.concat / std.bytes.fnv1a64 → "bytes.concat" / "bytes.fnv1a64"（均 CALL 1）
+#   - String.starts_with/ends_with → "str.starts_with"/"str.ends_with"
+# 实参按源码位置顺序保存（标准库/内建方法均为 positional-only）。
+# std_name 只用于诊断（如 "std.fs.read_text" / "String.starts_with"）；
+# builtin_name 是要写进 HOST_BUILTIN 常量池的规范 RN-J 名字。
+class HirHostBuiltinCallExpr:
+    extends HirExpr
+    var std_name: String = ""
+    var builtin_name: String = ""
+    var args: Array[HirExpr] = []
+    # 关键字 / spread / out 实参：Sema 已诊断；发射器遇到也拒绝输出。
+    var unsupported_args: bool = false
+
+class HirMemberExpr:
+    extends HirExpr
+    var object: HirExpr? = null
+    var member_name: String = ""
+
+# 已解析的实例字段访问：class_name/slot 直接对应 native 类字段表下标。
+class HirFieldExpr:
+    extends HirExpr
+    var object: HirExpr? = null
+    var field_name: String = ""
+    var class_name: String = ""
+    var slot: int = -1
+    var field_module: String = ""
+    var field_symbol_id: String = ""
+
+class HirIndexExpr:
+    extends HirExpr
+    var object: HirExpr? = null
+    var index: HirExpr? = null
+
+class HirArrayExpr:
+    extends HirExpr
+    var elements: Array[HirExpr] = []
+
+class HirErrorExpr:
+    extends HirExpr
+
+# ---------------------------------------------------------------------------
+# Places / lvalues
+# ---------------------------------------------------------------------------
+
+class HirLValue:
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class HirLocalTarget:
+    extends HirLValue
+    var index: int = 0
+    var name: String = ""
+
+class HirGlobalTarget:
+    extends HirLValue
+    var index: int = 0
+    var name: String = ""
+    var module_name: String = ""
+    var symbol_id: String = ""
+    var type_name: String = ""
+
+class HirMemberTarget:
+    extends HirLValue
+    var object: HirExpr? = null
+    var member_name: String = ""
+
+# 已解析的实例字段赋值目标：SET_FIELD slot。
+class HirFieldTarget:
+    extends HirLValue
+    var object: HirExpr? = null
+    var field_name: String = ""
+    var class_name: String = ""
+    var slot: int = -1
+    var type_name: String = ""
+    var field_module: String = ""
+    var field_symbol_id: String = ""
+
+class HirIndexTarget:
+    extends HirLValue
+    var object: HirExpr? = null
+    var index: HirExpr? = null
+
+class HirErrorTarget:
+    extends HirLValue
+
+# ---------------------------------------------------------------------------
+# Statements / blocks
+# ---------------------------------------------------------------------------
+
+class HirStmt:
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class HirBlock:
+    var stmts: Array[HirStmt] = []
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class HirExprStmt:
+    extends HirStmt
+    var expr: HirExpr? = null
+
+class HirVarInitStmt:
+    extends HirStmt
+    var local_index: int = 0
+    var name: String = ""
+    var type_name: String = ""
+    var is_const: bool = false
+    var value: HirExpr? = null
+
+class HirAssignStmt:
+    extends HirStmt
+    var target: HirLValue? = null
+    var value: HirExpr? = null
+
+class HirAugAssignStmt:
+    extends HirStmt
+    var op: BinaryOp = BinaryOp.Add
+    var target: HirLValue? = null
+    var value: HirExpr? = null
+    # `s += "b"` 必须走 JO_STR_CONCAT 而不是 JO_ADD。
+    var is_string_concat: bool = false
+    var target_type: String = ""
+
+class HirIfBranch:
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var condition: HirExpr? = null
+    var body: HirBlock = HirBlock.new()
+
+class HirIfStmt:
+    extends HirStmt
+    var branches: Array[HirIfBranch] = []
+    var else_body: HirBlock? = null
+
+class HirWhileStmt:
+    extends HirStmt
+    var condition: HirExpr? = null
+    var body: HirBlock = HirBlock.new()
+
+class HirForStmt:
+    extends HirStmt
+    var target_index: int = 0
+    var target_name: String = ""
+    var target_type: String = ""
+    var iterable: HirExpr? = null
+    var body: HirBlock = HirBlock.new()
+
+class HirReturnStmt:
+    extends HirStmt
+    var value: HirExpr? = null
+
+class HirBreakStmt:
+    extends HirStmt
+
+class HirContinueStmt:
+    extends HirStmt
+
+class HirPassStmt:
+    extends HirStmt

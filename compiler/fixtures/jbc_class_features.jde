@@ -1,0 +1,57 @@
+# jbc_class_features.jde - class/object 最小垂直切片的扩展回归 fixture。
+#
+# 覆盖（Point fixture 之外）：
+#   - 字段默认初始化（new 之后未赋值即可读到默认值）；
+#   - 带参数的实例方法（self 占 local slot 0，参数从 slot 1 开始）；
+#   - 方法内 self 字段赋值（self.value = ... 与 self.value += ...）；
+#   - 外部字段赋值与 +=（GET_FIELD/SET_FIELD，对象只求值一次）；
+#   - 方法调用方法（self.total()）、方法返回值参与比较；
+#   - 多实例：a 的字段修改不影响 b 的同名字段。
+#
+# 预期（jadeer-vm）：stdout 恰为一行 `features ok`，exit 0。
+
+class Counter:
+    var value: int = 10
+    var step: int = 2
+
+    func bump(delta: int) -> int:
+        self.value = self.value + delta
+        return self.value
+
+    func total() -> int:
+        return self.value + self.step
+
+    func describe() -> int:
+        return self.total()
+
+func main() -> void:
+    var a: Counter = Counter.new()
+    var b: Counter = Counter.new()
+    if a.value != 10:
+        print("bad default a.value")
+    elif a.step != 2:
+        print("bad default a.step")
+    elif b.value != 10:
+        print("bad default b.value")
+    elif a.bump(5) != 15:
+        print("bad bump return")
+    elif a.value != 15:
+        print("bad self field assignment")
+    elif b.value != 10:
+        print("bad instance isolation b")
+    else:
+        a.value = a.value + 1
+        if a.value != 16:
+            print("bad external field assignment")
+        elif b.value != 10:
+            print("bad instance isolation after write")
+        elif a.describe() != 18:
+            print("bad method to method call")
+        elif a.total() != 18:
+            print("bad method with two fields")
+        else:
+            a.value += 2
+            if a.value != 18:
+                print("bad augmented field assignment")
+            else:
+                print("features ok")

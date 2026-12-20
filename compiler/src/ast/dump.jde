@@ -1,0 +1,699 @@
+# Jadeer 前端：AST 文本 dump。
+#
+# 目标：
+#   - 输出稳定、可读、可做黄金测试的树形文本；
+#   - 覆盖 ast.jde 中全部节点（包括 Parser 暂时还未生成的 class/enum 等节点占位）；
+#   - 不依赖 Span 文本格式；Span 留给独立的位置测试。
+#
+# 用法：
+#   var text: String = dump_module(module)
+#   print(text)
+
+from ..lexer.token import Radix
+from .ast import *
+
+# ---------------------------------------------------------------------------
+# 基础文本工具
+# ---------------------------------------------------------------------------
+
+func int_text(n: int) -> String:
+    if n == 0:
+        return "0"
+    var negative: bool = n < 0
+    var x: int = n
+    if negative:
+        x = -x
+    var result: String = ""
+    while x > 0:
+        var d: int = x % 10
+        var ch: String = "?"
+        if d == 0:
+            ch = "0"
+        elif d == 1:
+            ch = "1"
+        elif d == 2:
+            ch = "2"
+        elif d == 3:
+            ch = "3"
+        elif d == 4:
+            ch = "4"
+        elif d == 5:
+            ch = "5"
+        elif d == 6:
+            ch = "6"
+        elif d == 7:
+            ch = "7"
+        elif d == 8:
+            ch = "8"
+        elif d == 9:
+            ch = "9"
+        result = ch + result
+        x = x // 10
+    if negative:
+        result = "-" + result
+    return result
+
+func bool_text(value: bool) -> String:
+    if value:
+        return "true"
+    return "false"
+
+func quote_text(s: String) -> String:
+    var result: String = "\""
+    var i: int = 0
+    while i < len(s):
+        var ch: String = s[i]
+        if ch == "\\":
+            result = result + "\\\\"
+        elif ch == "\"":
+            result = result + "\\\""
+        elif ch == "\n":
+            result = result + "\\n"
+        elif ch == "\r":
+            result = result + "\\r"
+        elif ch == "\t":
+            result = result + "\\t"
+        else:
+            result = result + ch
+        i = i + 1
+    return result + "\""
+
+func indent_text(level: int) -> String:
+    var result: String = ""
+    var i: int = 0
+    while i < level:
+        result = result + "  "
+        i = i + 1
+    return result
+
+# ---------------------------------------------------------------------------
+# 共享叶子 / 枚举文本
+# ---------------------------------------------------------------------------
+
+func ident_text(id: Ident) -> String:
+    return "Ident(" + quote_text(id.name) + ")"
+
+func name_path_text(path: NamePath) -> String:
+    var result: String = ""
+    var i: int = 0
+    while i < len(path.segments):
+        if i > 0:
+            result = result + "."
+        result = result + path.segments[i].name
+        i = i + 1
+    if result == "":
+        return "<empty-path>"
+    return result
+
+func radix_text(radix: Radix) -> String:
+    if radix == Radix.Binary:
+        return "Binary"
+    if radix == Radix.Octal:
+        return "Octal"
+    if radix == Radix.Hex:
+        return "Hex"
+    return "Decimal"
+
+func import_kind_text(kind: ImportKind) -> String:
+    if kind == ImportKind.Module:
+        return "Module"
+    if kind == ImportKind.From:
+        return "From"
+    return "None"
+
+func param_kind_text(kind: ParamKind) -> String:
+    if kind == ParamKind.VarArgs:
+        return "VarArgs"
+    if kind == ParamKind.KwArgs:
+        return "KwArgs"
+    return "Normal"
+
+func unary_op_text(op: UnaryOp) -> String:
+    if op == UnaryOp.Minus:
+        return "Minus"
+    if op == UnaryOp.BitNot:
+        return "BitNot"
+    if op == UnaryOp.Not:
+        return "Not"
+    return "Plus"
+
+func binary_op_text(op: BinaryOp) -> String:
+    if op == BinaryOp.Sub:
+        return "Sub"
+    if op == BinaryOp.Mul:
+        return "Mul"
+    if op == BinaryOp.Div:
+        return "Div"
+    if op == BinaryOp.FloorDiv:
+        return "FloorDiv"
+    if op == BinaryOp.Modulo:
+        return "Modulo"
+    if op == BinaryOp.Power:
+        return "Power"
+    if op == BinaryOp.BitAnd:
+        return "BitAnd"
+    if op == BinaryOp.BitOr:
+        return "BitOr"
+    if op == BinaryOp.BitXor:
+        return "BitXor"
+    if op == BinaryOp.ShiftLeft:
+        return "ShiftLeft"
+    if op == BinaryOp.ShiftRight:
+        return "ShiftRight"
+    if op == BinaryOp.Equal:
+        return "Equal"
+    if op == BinaryOp.NotEqual:
+        return "NotEqual"
+    if op == BinaryOp.Less:
+        return "Less"
+    if op == BinaryOp.LessEqual:
+        return "LessEqual"
+    if op == BinaryOp.Greater:
+        return "Greater"
+    if op == BinaryOp.GreaterEqual:
+        return "GreaterEqual"
+    if op == BinaryOp.In:
+        return "In"
+    if op == BinaryOp.NotIn:
+        return "NotIn"
+    if op == BinaryOp.And:
+        return "And"
+    if op == BinaryOp.Or:
+        return "Or"
+    return "Add"
+
+func aug_op_text(op: AugOp) -> String:
+    if op == AugOp.Sub:
+        return "Sub"
+    if op == AugOp.Mul:
+        return "Mul"
+    if op == AugOp.Div:
+        return "Div"
+    if op == AugOp.FloorDiv:
+        return "FloorDiv"
+    if op == AugOp.Modulo:
+        return "Modulo"
+    if op == AugOp.Power:
+        return "Power"
+    if op == AugOp.BitAnd:
+        return "BitAnd"
+    if op == AugOp.BitOr:
+        return "BitOr"
+    if op == AugOp.BitXor:
+        return "BitXor"
+    if op == AugOp.ShiftLeft:
+        return "ShiftLeft"
+    if op == AugOp.ShiftRight:
+        return "ShiftRight"
+    return "Add"
+
+# ---------------------------------------------------------------------------
+# 注解 / 文档注释
+# ---------------------------------------------------------------------------
+
+func dump_annotation(a: Annotation, level: int) -> String:
+    var result: String = indent_text(level) + "Annotation(" + ident_text(a.name) + ", args=" + int_text(len(a.args)) + ")"
+    for arg in a.args:
+        result = result + "\n" + indent_text(level + 1) + "arg:\n" + dump_expr(arg, level + 2)
+    return result
+
+func decl_meta_text(decl: Decl, level: int) -> String:
+    var result: String = ""
+    for a in decl.annotations:
+        result = result + "\n" + dump_annotation(a, level)
+    if decl.doc != null:
+        var doc: DocComment = decl.doc as DocComment
+        result = result + "\n" + indent_text(level) + "doc: " + quote_text(doc.text)
+    return result
+
+# ---------------------------------------------------------------------------
+# Module / imports
+# ---------------------------------------------------------------------------
+
+func dump_import_item(item: ImportItem, level: int) -> String:
+    var result: String = indent_text(level) + "ImportItem(name=" + ident_text(item.name)
+    if item.alias != null:
+        var alias: Ident = item.alias as Ident
+        result = result + ", alias=" + ident_text(alias)
+    result = result + ")"
+    return result
+
+func dump_import(imp: ImportDecl, level: int) -> String:
+    var result: String = indent_text(level) + "ImportDecl(kind=" + import_kind_text(imp.kind)
+    result = result + ", level=" + int_text(imp.level)
+    result = result + ", path=" + name_path_text(imp.path)
+    result = result + ", wildcard=" + bool_text(imp.is_wildcard)
+    if imp.alias != null:
+        var alias: Ident = imp.alias as Ident
+        result = result + ", alias=" + ident_text(alias)
+    result = result + ")"
+    for item in imp.items:
+        result = result + "\n" + dump_import_item(item, level + 1)
+    return result
+
+func dump_module(module: Module) -> String:
+    var result: String = "Module(imports=" + int_text(len(module.imports)) + ", decls=" + int_text(len(module.decls)) + ")"
+    for imp in module.imports:
+        result = result + "\n" + dump_import(imp, 1)
+    for decl in module.decls:
+        result = result + "\n" + dump_decl(decl, 1)
+    return result
+
+# ---------------------------------------------------------------------------
+# Types
+# ---------------------------------------------------------------------------
+
+func dump_type_arg(arg: TypeArg, level: int) -> String:
+    var result: String = indent_text(level) + "TypeArg(ellipsis=" + bool_text(arg.is_ellipsis) + ")"
+    if arg.ty != null:
+        var ty: TypeExpr = arg.ty as TypeExpr
+        result = result + "\n" + dump_type(ty, level + 1)
+    return result
+
+func dump_type(ty: TypeExpr, level: int) -> String:
+    if ty is NamedType:
+        var named: NamedType = ty as NamedType
+        return indent_text(level) + "NamedType(" + name_path_text(named.name) + ")"
+    if ty is AppliedType:
+        var applied: AppliedType = ty as AppliedType
+        var result: String = indent_text(level) + "AppliedType(base=" + name_path_text(applied.base)
+        result = result + ", args=" + int_text(len(applied.args)) + ")"
+        for arg in applied.args:
+            result = result + "\n" + dump_type_arg(arg, level + 1)
+        return result
+    if ty is NullableType:
+        var nullable: NullableType = ty as NullableType
+        var result2: String = indent_text(level) + "NullableType"
+        if nullable.inner != null:
+            var inner: TypeExpr = nullable.inner as TypeExpr
+            result2 = result2 + "\n" + dump_type(inner, level + 1)
+        return result2
+    return indent_text(level) + "TypeExpr"
+
+func dump_type_param(tp: TypeParam, level: int) -> String:
+    var result: String = indent_text(level) + "TypeParam(name=" + ident_text(tp.name) + ")"
+    if tp.bound != null:
+        var bound: TypeExpr = tp.bound as TypeExpr
+        result = result + "\n" + dump_type(bound, level + 1)
+    return result
+
+# ---------------------------------------------------------------------------
+# Parameters
+# ---------------------------------------------------------------------------
+
+func dump_param(param: Param, level: int) -> String:
+    var result: String = indent_text(level) + "Param(name=" + ident_text(param.name)
+    result = result + ", kind=" + param_kind_text(param.kind)
+    result = result + ", out=" + bool_text(param.is_out) + ")"
+    if param.ty != null:
+        var ty: TypeExpr = param.ty as TypeExpr
+        result = result + "\n" + indent_text(level + 1) + "ty:\n" + dump_type(ty, level + 2)
+    if param.default != null:
+        var default_expr: Expr = param.default as Expr
+        result = result + "\n" + indent_text(level + 1) + "default:\n" + dump_expr(default_expr, level + 2)
+    return result
+
+# ---------------------------------------------------------------------------
+# Declarations
+# ---------------------------------------------------------------------------
+
+func dump_var_decl(decl: VarDecl, level: int) -> String:
+    var result: String = indent_text(level) + "VarDecl(name=" + ident_text(decl.name)
+    result = result + ", static=" + bool_text(decl.is_static) + ")"
+    if decl.ty != null:
+        var ty: TypeExpr = decl.ty as TypeExpr
+        result = result + "\n" + indent_text(level + 1) + "ty:\n" + dump_type(ty, level + 2)
+    if decl.init != null:
+        var init: Expr = decl.init as Expr
+        result = result + "\n" + indent_text(level + 1) + "init:\n" + dump_expr(init, level + 2)
+    result = result + decl_meta_text(decl, level + 1)
+    return result
+
+func dump_const_decl(decl: ConstDecl, level: int) -> String:
+    var result: String = indent_text(level) + "ConstDecl(name=" + ident_text(decl.name) + ")"
+    if decl.ty != null:
+        var ty: TypeExpr = decl.ty as TypeExpr
+        result = result + "\n" + indent_text(level + 1) + "ty:\n" + dump_type(ty, level + 2)
+    if decl.init != null:
+        var init: Expr = decl.init as Expr
+        result = result + "\n" + indent_text(level + 1) + "init:\n" + dump_expr(init, level + 2)
+    result = result + decl_meta_text(decl, level + 1)
+    return result
+
+func dump_func_decl(decl: FuncDecl, level: int) -> String:
+    var result: String = indent_text(level) + "FuncDecl(name=" + ident_text(decl.name)
+    result = result + ", static=" + bool_text(decl.is_static)
+    result = result + ", async=" + bool_text(decl.is_async)
+    result = result + ", params=" + int_text(len(decl.params))
+    result = result + ", type_params=" + int_text(len(decl.type_params)) + ")"
+    for tp in decl.type_params:
+        result = result + "\n" + dump_type_param(tp, level + 1)
+    for param in decl.params:
+        result = result + "\n" + dump_param(param, level + 1)
+    if decl.ret_ty != null:
+        var ret: TypeExpr = decl.ret_ty as TypeExpr
+        result = result + "\n" + indent_text(level + 1) + "ret_ty:\n" + dump_type(ret, level + 2)
+    if decl.body != null:
+        var body: Block = decl.body as Block
+        result = result + "\n" + dump_block(body, level + 1)
+    result = result + decl_meta_text(decl, level + 1)
+    return result
+
+func dump_member(member: Member, level: int) -> String:
+    if member is VarMember:
+        var vm: VarMember = member as VarMember
+        return indent_text(level) + "VarMember\n" + dump_var_decl(vm.decl, level + 1)
+    if member is ConstMember:
+        var cm: ConstMember = member as ConstMember
+        return indent_text(level) + "ConstMember\n" + dump_const_decl(cm.decl, level + 1)
+    if member is FuncMember:
+        var fm: FuncMember = member as FuncMember
+        return indent_text(level) + "FuncMember\n" + dump_func_decl(fm.decl, level + 1)
+    if member is ErrorMember:
+        var em: ErrorMember = member as ErrorMember
+        return indent_text(level) + "ErrorMember(message=" + quote_text(em.message) + ")"
+    return indent_text(level) + "Member"
+
+func dump_enum_variant(variant: EnumVariant, level: int) -> String:
+    var result: String = indent_text(level) + "EnumVariant(name=" + ident_text(variant.name) + ")"
+    if variant.value != null:
+        var value: Expr = variant.value as Expr
+        result = result + "\n" + indent_text(level + 1) + "value:\n" + dump_expr(value, level + 2)
+    return result
+
+func dump_enum_decl(decl: EnumDecl, level: int) -> String:
+    var result: String = indent_text(level) + "EnumDecl(name=" + ident_text(decl.name)
+    result = result + ", variants=" + int_text(len(decl.variants)) + ")"
+    for variant in decl.variants:
+        result = result + "\n" + dump_enum_variant(variant, level + 1)
+    result = result + decl_meta_text(decl, level + 1)
+    return result
+
+func dump_class_decl(decl: ClassDecl, level: int) -> String:
+    var result: String = indent_text(level) + "ClassDecl(name=" + ident_text(decl.name)
+    result = result + ", abstract=" + bool_text(decl.is_abstract)
+    result = result + ", type_params=" + int_text(len(decl.type_params))
+    result = result + ", members=" + int_text(len(decl.members)) + ")"
+    if decl.extends_type != null:
+        var base: TypeExpr = decl.extends_type as TypeExpr
+        result = result + "\n" + indent_text(level + 1) + "extends:\n" + dump_type(base, level + 2)
+    for tp in decl.type_params:
+        result = result + "\n" + dump_type_param(tp, level + 1)
+    for member in decl.members:
+        result = result + "\n" + dump_member(member, level + 1)
+    result = result + decl_meta_text(decl, level + 1)
+    return result
+
+func dump_interface_member(member: InterfaceMember, level: int) -> String:
+    if member is InterfacePropertyMember:
+        var prop: InterfacePropertyMember = member as InterfacePropertyMember
+        var result_p: String = indent_text(level) + "InterfacePropertyMember(name=" + ident_text(prop.name) + ")"
+        if prop.ty != null:
+            var ty: TypeExpr = prop.ty as TypeExpr
+            result_p = result_p + "\n" + indent_text(level + 1) + "ty:\n" + dump_type(ty, level + 2)
+        return result_p
+    if member is InterfaceMethodMember:
+        var im: InterfaceMethodMember = member as InterfaceMethodMember
+        return indent_text(level) + "InterfaceMethodMember\n" + dump_func_decl(im.decl, level + 1)
+    return indent_text(level) + "InterfaceMember"
+
+func dump_interface_decl(decl: InterfaceDecl, level: int) -> String:
+    var result: String = indent_text(level) + "InterfaceDecl(name=" + ident_text(decl.name)
+    result = result + ", type_params=" + int_text(len(decl.type_params))
+    result = result + ", extends=" + int_text(len(decl.extends_types))
+    result = result + ", members=" + int_text(len(decl.members)) + ")"
+    for ext in decl.extends_types:
+        result = result + "\n" + indent_text(level + 1) + "extends:\n" + dump_type(ext, level + 2)
+    for tp in decl.type_params:
+        result = result + "\n" + dump_type_param(tp, level + 1)
+    for member in decl.members:
+        result = result + "\n" + dump_interface_member(member, level + 1)
+    result = result + decl_meta_text(decl, level + 1)
+    return result
+
+func dump_decl(decl: Decl, level: int) -> String:
+    if decl is FuncDecl:
+        return dump_func_decl(decl as FuncDecl, level)
+    if decl is VarDecl:
+        return dump_var_decl(decl as VarDecl, level)
+    if decl is ConstDecl:
+        return dump_const_decl(decl as ConstDecl, level)
+    if decl is ClassDecl:
+        return dump_class_decl(decl as ClassDecl, level)
+    if decl is InterfaceDecl:
+        return dump_interface_decl(decl as InterfaceDecl, level)
+    if decl is EnumDecl:
+        return dump_enum_decl(decl as EnumDecl, level)
+    if decl is ErrorDecl:
+        var err: ErrorDecl = decl as ErrorDecl
+        var result: String = indent_text(level) + "ErrorDecl(message=" + quote_text(err.message) + ")"
+        result = result + decl_meta_text(decl, level + 1)
+        return result
+    return indent_text(level) + "Decl"
+
+# ---------------------------------------------------------------------------
+# Statements
+# ---------------------------------------------------------------------------
+
+func dump_block(block: Block, level: int) -> String:
+    var result: String = indent_text(level) + "Block(stmts=" + int_text(len(block.stmts)) + ")"
+    for stmt in block.stmts:
+        result = result + "\n" + dump_stmt(stmt, level + 1)
+    return result
+
+func dump_if_branch(branch: IfBranch, level: int) -> String:
+    var result: String = indent_text(level) + "IfBranch"
+    if branch.cond != null:
+        var cond: Expr = branch.cond as Expr
+        result = result + "\n" + indent_text(level + 1) + "cond:\n" + dump_expr(cond, level + 2)
+    if branch.body != null:
+        var body: Block = branch.body as Block
+        result = result + "\n" + dump_block(body, level + 1)
+    return result
+
+func dump_stmt(stmt: Stmt, level: int) -> String:
+    if stmt is VarStmt:
+        var vs: VarStmt = stmt as VarStmt
+        return indent_text(level) + "VarStmt\n" + dump_var_decl(vs.decl, level + 1)
+    if stmt is ConstStmt:
+        var cs: ConstStmt = stmt as ConstStmt
+        return indent_text(level) + "ConstStmt\n" + dump_const_decl(cs.decl, level + 1)
+    if stmt is AssignStmt:
+        var assign: AssignStmt = stmt as AssignStmt
+        var result_a: String = indent_text(level) + "AssignStmt"
+        if assign.target != null:
+            var target: Expr = assign.target as Expr
+            result_a = result_a + "\n" + indent_text(level + 1) + "target:\n" + dump_expr(target, level + 2)
+        if assign.value != null:
+            var value: Expr = assign.value as Expr
+            result_a = result_a + "\n" + indent_text(level + 1) + "value:\n" + dump_expr(value, level + 2)
+        return result_a
+    if stmt is AugAssignStmt:
+        var aug: AugAssignStmt = stmt as AugAssignStmt
+        var result_au: String = indent_text(level) + "AugAssignStmt(op=" + aug_op_text(aug.op) + ")"
+        if aug.target != null:
+            var target2: Expr = aug.target as Expr
+            result_au = result_au + "\n" + indent_text(level + 1) + "target:\n" + dump_expr(target2, level + 2)
+        if aug.value != null:
+            var value2: Expr = aug.value as Expr
+            result_au = result_au + "\n" + indent_text(level + 1) + "value:\n" + dump_expr(value2, level + 2)
+        return result_au
+    if stmt is ExprStmt:
+        var es: ExprStmt = stmt as ExprStmt
+        var result_e: String = indent_text(level) + "ExprStmt"
+        if es.expr != null:
+            var expr: Expr = es.expr as Expr
+            result_e = result_e + "\n" + dump_expr(expr, level + 1)
+        return result_e
+    if stmt is IfStmt:
+        var ifs: IfStmt = stmt as IfStmt
+        var result_if: String = indent_text(level) + "IfStmt(branches=" + int_text(len(ifs.branches)) + ")"
+        for branch in ifs.branches:
+            result_if = result_if + "\n" + dump_if_branch(branch, level + 1)
+        if ifs.else_body != null:
+            var else_body: Block = ifs.else_body as Block
+            result_if = result_if + "\n" + indent_text(level + 1) + "else_body:\n" + dump_block(else_body, level + 2)
+        return result_if
+    if stmt is WhileStmt:
+        var ws: WhileStmt = stmt as WhileStmt
+        var result_w: String = indent_text(level) + "WhileStmt"
+        if ws.cond != null:
+            var cond_w: Expr = ws.cond as Expr
+            result_w = result_w + "\n" + indent_text(level + 1) + "cond:\n" + dump_expr(cond_w, level + 2)
+        if ws.body != null:
+            var body_w: Block = ws.body as Block
+            result_w = result_w + "\n" + dump_block(body_w, level + 1)
+        return result_w
+    if stmt is ForStmt:
+        var fs: ForStmt = stmt as ForStmt
+        var result_f: String = indent_text(level) + "ForStmt(target=" + ident_text(fs.target) + ")"
+        if fs.target_ty != null:
+            var target_ty: TypeExpr = fs.target_ty as TypeExpr
+            result_f = result_f + "\n" + indent_text(level + 1) + "target_ty:\n" + dump_type(target_ty, level + 2)
+        if fs.iterable != null:
+            var iterable: Expr = fs.iterable as Expr
+            result_f = result_f + "\n" + indent_text(level + 1) + "iterable:\n" + dump_expr(iterable, level + 2)
+        if fs.body != null:
+            var body_f: Block = fs.body as Block
+            result_f = result_f + "\n" + dump_block(body_f, level + 1)
+        return result_f
+    if stmt is ReturnStmt:
+        var rs: ReturnStmt = stmt as ReturnStmt
+        var result_r: String = indent_text(level) + "ReturnStmt"
+        if rs.value != null:
+            var value_r: Expr = rs.value as Expr
+            result_r = result_r + "\n" + dump_expr(value_r, level + 1)
+        return result_r
+    if stmt is BreakStmt:
+        return indent_text(level) + "BreakStmt"
+    if stmt is ContinueStmt:
+        return indent_text(level) + "ContinueStmt"
+    if stmt is PassStmt:
+        return indent_text(level) + "PassStmt"
+    if stmt is ErrorStmt:
+        var err_s: ErrorStmt = stmt as ErrorStmt
+        return indent_text(level) + "ErrorStmt(message=" + quote_text(err_s.message) + ")"
+    return indent_text(level) + "Stmt"
+
+# ---------------------------------------------------------------------------
+# Expressions
+# ---------------------------------------------------------------------------
+
+func dump_call_arg(arg: CallArg, level: int) -> String:
+    var result: String = indent_text(level) + "CallArg("
+    var first: bool = true
+    if arg.name != null:
+        var name: Ident = arg.name as Ident
+        result = result + "name=" + ident_text(name)
+        first = false
+    if arg.is_out:
+        if not first:
+            result = result + ", "
+        result = result + "out=true"
+        first = false
+    if arg.is_spread:
+        if not first:
+            result = result + ", "
+        result = result + "spread=true"
+        first = false
+    if arg.is_keyword_spread:
+        if not first:
+            result = result + ", "
+        result = result + "keyword_spread=true"
+        first = false
+    if first:
+        result = result + "positional"
+    result = result + ")"
+    if arg.value != null:
+        var value: Expr = arg.value as Expr
+        result = result + "\n" + dump_expr(value, level + 1)
+    return result
+
+func dump_expr(expr: Expr, level: int) -> String:
+    if expr is IntLiteralExpr:
+        var ie: IntLiteralExpr = expr as IntLiteralExpr
+        return indent_text(level) + "IntLiteralExpr(radix=" + radix_text(ie.value.radix) + ", digits=" + quote_text(ie.value.digits) + ", raw=" + quote_text(ie.raw) + ")"
+    if expr is FloatLiteralExpr:
+        var fe: FloatLiteralExpr = expr as FloatLiteralExpr
+        return indent_text(level) + "FloatLiteralExpr(raw=" + quote_text(fe.raw) + ")"
+    if expr is StringLiteralExpr:
+        var se: StringLiteralExpr = expr as StringLiteralExpr
+        return indent_text(level) + "StringLiteralExpr(value=" + quote_text(se.value) + ", raw=" + quote_text(se.raw) + ")"
+    if expr is BoolLiteralExpr:
+        var be: BoolLiteralExpr = expr as BoolLiteralExpr
+        return indent_text(level) + "BoolLiteralExpr(value=" + bool_text(be.value) + ")"
+    if expr is NullLiteralExpr:
+        return indent_text(level) + "NullLiteralExpr"
+    if expr is NameExpr:
+        var ne: NameExpr = expr as NameExpr
+        return indent_text(level) + "NameExpr(name=" + ident_text(ne.name) + ")"
+    if expr is SelfExpr:
+        return indent_text(level) + "SelfExpr"
+    if expr is SuperExpr:
+        return indent_text(level) + "SuperExpr"
+    if expr is UnaryExpr:
+        var ue: UnaryExpr = expr as UnaryExpr
+        var result_u: String = indent_text(level) + "UnaryExpr(op=" + unary_op_text(ue.op) + ")"
+        if ue.operand != null:
+            var operand: Expr = ue.operand as Expr
+            result_u = result_u + "\n" + indent_text(level + 1) + "operand:\n" + dump_expr(operand, level + 2)
+        return result_u
+    if expr is BinaryExpr:
+        var bin: BinaryExpr = expr as BinaryExpr
+        var result_b: String = indent_text(level) + "BinaryExpr(op=" + binary_op_text(bin.op) + ")"
+        if bin.left != null:
+            var left: Expr = bin.left as Expr
+            result_b = result_b + "\n" + indent_text(level + 1) + "left:\n" + dump_expr(left, level + 2)
+        if bin.right != null:
+            var right: Expr = bin.right as Expr
+            result_b = result_b + "\n" + indent_text(level + 1) + "right:\n" + dump_expr(right, level + 2)
+        return result_b
+    if expr is ConditionalExpr:
+        var ce: ConditionalExpr = expr as ConditionalExpr
+        var result_c: String = indent_text(level) + "ConditionalExpr"
+        if ce.then_branch != null:
+            var then_branch: Expr = ce.then_branch as Expr
+            result_c = result_c + "\n" + indent_text(level + 1) + "then:\n" + dump_expr(then_branch, level + 2)
+        if ce.condition != null:
+            var condition: Expr = ce.condition as Expr
+            result_c = result_c + "\n" + indent_text(level + 1) + "condition:\n" + dump_expr(condition, level + 2)
+        if ce.else_branch != null:
+            var else_branch: Expr = ce.else_branch as Expr
+            result_c = result_c + "\n" + indent_text(level + 1) + "else:\n" + dump_expr(else_branch, level + 2)
+        return result_c
+    if expr is IsExpr:
+        var ise: IsExpr = expr as IsExpr
+        var result_is: String = indent_text(level) + "IsExpr(negated=" + bool_text(ise.negated) + ")"
+        if ise.expr != null:
+            var inner_is: Expr = ise.expr as Expr
+            result_is = result_is + "\n" + indent_text(level + 1) + "expr:\n" + dump_expr(inner_is, level + 2)
+        if ise.ty != null:
+            var ty_is: TypeExpr = ise.ty as TypeExpr
+            result_is = result_is + "\n" + indent_text(level + 1) + "ty:\n" + dump_type(ty_is, level + 2)
+        return result_is
+    if expr is AsExpr:
+        var ase: AsExpr = expr as AsExpr
+        var result_as: String = indent_text(level) + "AsExpr"
+        if ase.expr != null:
+            var inner_as: Expr = ase.expr as Expr
+            result_as = result_as + "\n" + indent_text(level + 1) + "expr:\n" + dump_expr(inner_as, level + 2)
+        if ase.ty != null:
+            var ty_as: TypeExpr = ase.ty as TypeExpr
+            result_as = result_as + "\n" + indent_text(level + 1) + "ty:\n" + dump_type(ty_as, level + 2)
+        return result_as
+    if expr is CallExpr:
+        var call: CallExpr = expr as CallExpr
+        var result_call: String = indent_text(level) + "CallExpr(args=" + int_text(len(call.args)) + ")"
+        if call.callee != null:
+            var callee: Expr = call.callee as Expr
+            result_call = result_call + "\n" + indent_text(level + 1) + "callee:\n" + dump_expr(callee, level + 2)
+        for arg in call.args:
+            result_call = result_call + "\n" + dump_call_arg(arg, level + 1)
+        return result_call
+    if expr is MemberExpr:
+        var member: MemberExpr = expr as MemberExpr
+        var result_m: String = indent_text(level) + "MemberExpr(member=" + ident_text(member.member) + ")"
+        if member.object != null:
+            var object: Expr = member.object as Expr
+            result_m = result_m + "\n" + indent_text(level + 1) + "object:\n" + dump_expr(object, level + 2)
+        return result_m
+    if expr is IndexExpr:
+        var index_expr: IndexExpr = expr as IndexExpr
+        var result_ix: String = indent_text(level) + "IndexExpr"
+        if index_expr.object != null:
+            var base_expr: Expr = index_expr.object as Expr
+            result_ix = result_ix + "\n" + indent_text(level + 1) + "object:\n" + dump_expr(base_expr, level + 2)
+        if index_expr.index != null:
+            var index_value: Expr = index_expr.index as Expr
+            result_ix = result_ix + "\n" + indent_text(level + 1) + "index:\n" + dump_expr(index_value, level + 2)
+        return result_ix
+    if expr is ArrayExpr:
+        var arr: ArrayExpr = expr as ArrayExpr
+        var result_arr: String = indent_text(level) + "ArrayExpr(elements=" + int_text(len(arr.elements)) + ")"
+        for elem in arr.elements:
+            result_arr = result_arr + "\n" + dump_expr(elem, level + 1)
+        return result_arr
+    if expr is ErrorExpr:
+        var err_e: ErrorExpr = expr as ErrorExpr
+        return indent_text(level) + "ErrorExpr(message=" + quote_text(err_e.message) + ")"
+    return indent_text(level) + "Expr"

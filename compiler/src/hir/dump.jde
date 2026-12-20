@@ -1,0 +1,374 @@
+# Jadeer 前端：HIR 文本 dump（调试/测试用，不是字节码发射桥）。
+
+from ..ast.dump import int_text, bool_text, quote_text
+from ..lexer.token import Radix, Span
+from .hir import *
+from ..ast.ast import UnaryOp, BinaryOp
+
+func indent_text(level: int) -> String:
+    var result: String = ""
+    var i: int = 0
+    while i < level:
+        result = result + "  "
+        i = i + 1
+    return result
+
+func radix_text(r: Radix) -> String:
+    if r == Radix.Binary:
+        return "Binary"
+    if r == Radix.Octal:
+        return "Octal"
+    if r == Radix.Hex:
+        return "Hex"
+    return "Decimal"
+
+func unary_text(op: UnaryOp) -> String:
+    if op == UnaryOp.Minus:
+        return "Minus"
+    if op == UnaryOp.BitNot:
+        return "BitNot"
+    if op == UnaryOp.Not:
+        return "Not"
+    return "Plus"
+
+func binary_text(op: BinaryOp) -> String:
+    if op == BinaryOp.Sub:
+        return "Sub"
+    if op == BinaryOp.Mul:
+        return "Mul"
+    if op == BinaryOp.Div:
+        return "Div"
+    if op == BinaryOp.FloorDiv:
+        return "FloorDiv"
+    if op == BinaryOp.Modulo:
+        return "Modulo"
+    if op == BinaryOp.Power:
+        return "Power"
+    if op == BinaryOp.BitAnd:
+        return "BitAnd"
+    if op == BinaryOp.BitOr:
+        return "BitOr"
+    if op == BinaryOp.BitXor:
+        return "BitXor"
+    if op == BinaryOp.ShiftLeft:
+        return "ShiftLeft"
+    if op == BinaryOp.ShiftRight:
+        return "ShiftRight"
+    if op == BinaryOp.Equal:
+        return "Equal"
+    if op == BinaryOp.NotEqual:
+        return "NotEqual"
+    if op == BinaryOp.Less:
+        return "Less"
+    if op == BinaryOp.LessEqual:
+        return "LessEqual"
+    if op == BinaryOp.Greater:
+        return "Greater"
+    if op == BinaryOp.GreaterEqual:
+        return "GreaterEqual"
+    if op == BinaryOp.In:
+        return "In"
+    if op == BinaryOp.NotIn:
+        return "NotIn"
+    if op == BinaryOp.And:
+        return "And"
+    if op == BinaryOp.Or:
+        return "Or"
+    return "Add"
+
+func dump_hir_expr(expr: HirExpr, level: int) -> String:
+    if expr is HirIntLiteral:
+        var ie: HirIntLiteral = expr as HirIntLiteral
+        return indent_text(level) + "IntLiteral(radix=" + radix_text(ie.radix) + ", digits=" + quote_text(ie.digits) + ")"
+    if expr is HirFloatLiteral:
+        var fe: HirFloatLiteral = expr as HirFloatLiteral
+        return indent_text(level) + "FloatLiteral(raw=" + quote_text(fe.raw) + ")"
+    if expr is HirStringLiteral:
+        var se: HirStringLiteral = expr as HirStringLiteral
+        return indent_text(level) + "StringLiteral(value=" + quote_text(se.value) + ")"
+    if expr is HirBoolLiteral:
+        var be: HirBoolLiteral = expr as HirBoolLiteral
+        return indent_text(level) + "BoolLiteral(value=" + bool_text(be.value) + ")"
+    if expr is HirNullLiteral:
+        return indent_text(level) + "NullLiteral"
+    if expr is HirLocalExpr:
+        var le: HirLocalExpr = expr as HirLocalExpr
+        return indent_text(level) + "Local(index=" + int_text(le.index) + ", name=" + quote_text(le.name) + ", type=" + quote_text(le.type_name) + ")"
+    if expr is HirGlobalExpr:
+        var ge: HirGlobalExpr = expr as HirGlobalExpr
+        return indent_text(level) + "Global(index=" + int_text(ge.index) + ", name=" + quote_text(ge.name) + ", type=" + quote_text(ge.type_name) + ")"
+    if expr is HirFunctionRefExpr:
+        var fr: HirFunctionRefExpr = expr as HirFunctionRefExpr
+        return indent_text(level) + "FunctionRef(index=" + int_text(fr.function_index) + ", name=" + quote_text(fr.name) + ")"
+    if expr is HirNameExpr:
+        var ne: HirNameExpr = expr as HirNameExpr
+        return indent_text(level) + "Name(name=" + quote_text(ne.name) + ")"
+    if expr is HirEnumValueExpr:
+        var ev: HirEnumValueExpr = expr as HirEnumValueExpr
+        return indent_text(level) + "EnumValue(enum=" + quote_text(ev.enum_name) + ", enum_index=" + int_text(ev.enum_index) + ", member=" + quote_text(ev.member_name) + ", member_index=" + int_text(ev.member_index) + ", value=" + int_text(ev.value) + ", type=" + quote_text(ev.type_name) + ")"
+    if expr is HirSelfExpr:
+        return indent_text(level) + "SelfExpr"
+    if expr is HirUnaryExpr:
+        var ue: HirUnaryExpr = expr as HirUnaryExpr
+        var result_u: String = indent_text(level) + "Unary(op=" + unary_text(ue.op) + ", type=" + quote_text(ue.type_name) + ")"
+        if ue.operand != null:
+            var oe: HirExpr = ue.operand as HirExpr
+            result_u = result_u + "\n" + dump_hir_expr(oe, level + 1)
+        return result_u
+    if expr is HirBinaryExpr:
+        var be2: HirBinaryExpr = expr as HirBinaryExpr
+        var result_b: String = indent_text(level) + "Binary(op=" + binary_text(be2.op) + ", type=" + quote_text(be2.type_name) + ")"
+        if be2.left != null:
+            var le2: HirExpr = be2.left as HirExpr
+            result_b = result_b + "\n" + indent_text(level + 1) + "left:\n" + dump_hir_expr(le2, level + 2)
+        if be2.right != null:
+            var re2: HirExpr = be2.right as HirExpr
+            result_b = result_b + "\n" + indent_text(level + 1) + "right:\n" + dump_hir_expr(re2, level + 2)
+        return result_b
+    if expr is HirConditionalExpr:
+        var ce: HirConditionalExpr = expr as HirConditionalExpr
+        var result_c: String = indent_text(level) + "Conditional(type=" + quote_text(ce.type_name) + ")"
+        if ce.condition != null:
+            var cc: HirExpr = ce.condition as HirExpr
+            result_c = result_c + "\n" + indent_text(level + 1) + "condition:\n" + dump_hir_expr(cc, level + 2)
+        if ce.then_branch != null:
+            var ct: HirExpr = ce.then_branch as HirExpr
+            result_c = result_c + "\n" + indent_text(level + 1) + "then:\n" + dump_hir_expr(ct, level + 2)
+        if ce.else_branch != null:
+            var cb: HirExpr = ce.else_branch as HirExpr
+            result_c = result_c + "\n" + indent_text(level + 1) + "else:\n" + dump_hir_expr(cb, level + 2)
+        return result_c
+    if expr is HirIsExpr:
+        var ise: HirIsExpr = expr as HirIsExpr
+        var result_is: String = indent_text(level) + "Is(target=" + quote_text(ise.target_type) + ", negated=" + bool_text(ise.negated) + ")"
+        if ise.expr != null:
+            var ie2: HirExpr = ise.expr as HirExpr
+            result_is = result_is + "\n" + dump_hir_expr(ie2, level + 1)
+        return result_is
+    if expr is HirAsExpr:
+        var ase: HirAsExpr = expr as HirAsExpr
+        var result_as: String = indent_text(level) + "As(target=" + quote_text(ase.target_type) + ")"
+        if ase.expr != null:
+            var ae2: HirExpr = ase.expr as HirExpr
+            result_as = result_as + "\n" + dump_hir_expr(ae2, level + 1)
+        return result_as
+    if expr is HirCallExpr:
+        var call: HirCallExpr = expr as HirCallExpr
+        var result_call: String = indent_text(level) + "Call(kind=" + quote_text(call.kind) + ", name=" + quote_text(call.callee_name) + ", function_index=" + int_text(call.function_index) + ", method=" + quote_text(call.method_name) + ", type=" + quote_text(call.type_name) + ", class_index=" + int_text(call.class_index) + ", target_class=" + quote_text(call.target_class) + ", method_index=" + int_text(call.method_index) + ", init_function_index=" + int_text(call.init_function_index) + ", init_owner_class=" + quote_text(call.init_owner_class) + ", unsupported_args=" + bool_text(call.unsupported_args) + ", needs_arg_reorder=" + bool_text(call.needs_arg_reorder) + ", arg_slots=" + int_text(len(call.arg_slots)) + ")"
+        if call.receiver != null:
+            var rev: HirExpr = call.receiver as HirExpr
+            result_call = result_call + "\n" + indent_text(level + 1) + "receiver:\n" + dump_hir_expr(rev, level + 2)
+        if call.callee_expr != null:
+            var cee: HirExpr = call.callee_expr as HirExpr
+            result_call = result_call + "\n" + indent_text(level + 1) + "callee:\n" + dump_hir_expr(cee, level + 2)
+        for arg in call.args:
+            result_call = result_call + "\n" + indent_text(level + 1) + "arg:\n" + dump_hir_expr(arg, level + 2)
+        return result_call
+    if expr is HirStdFsBytesCallExpr:
+        var fs_call: HirStdFsBytesCallExpr = expr as HirStdFsBytesCallExpr
+        var fs_span: Span = fs_call.span as Span
+        var result_fs: String = indent_text(level) + "StdFsBytesCall(std=" + quote_text(fs_call.std_name) + ", builtin=" + quote_text(fs_call.builtin_name) + ", type=" + quote_text(fs_call.type_name) + ", unsupported_args=" + bool_text(fs_call.unsupported_args) + ", line=" + int_text(fs_span.start_line) + ", offset=" + int_text(fs_span.start) + ")"
+        for fs_arg in fs_call.args:
+            result_fs = result_fs + "\n" + indent_text(level + 1) + "arg:\n" + dump_hir_expr(fs_arg, level + 2)
+        return result_fs
+    if expr is HirHostBuiltinCallExpr:
+        var hb_call: HirHostBuiltinCallExpr = expr as HirHostBuiltinCallExpr
+        var result_hb: String = indent_text(level) + "HostBuiltinCall(std=" + quote_text(hb_call.std_name) + ", builtin=" + quote_text(hb_call.builtin_name) + ", type=" + quote_text(hb_call.type_name) + ", unsupported_args=" + bool_text(hb_call.unsupported_args) + ")"
+        for hb_arg in hb_call.args:
+            result_hb = result_hb + "\n" + indent_text(level + 1) + "arg:\n" + dump_hir_expr(hb_arg, level + 2)
+        return result_hb
+    if expr is HirMemberExpr:
+        var me: HirMemberExpr = expr as HirMemberExpr
+        var result_m: String = indent_text(level) + "Member(name=" + quote_text(me.member_name) + ")"
+        if me.object != null:
+            var mo: HirExpr = me.object as HirExpr
+            result_m = result_m + "\n" + dump_hir_expr(mo, level + 1)
+        return result_m
+    if expr is HirFieldExpr:
+        var fe: HirFieldExpr = expr as HirFieldExpr
+        var result_fe: String = indent_text(level) + "FieldAccess(class=" + quote_text(fe.class_name) + ", field=" + quote_text(fe.field_name) + ", slot=" + int_text(fe.slot) + ", type=" + quote_text(fe.type_name) + ")"
+        if fe.object != null:
+            var feo: HirExpr = fe.object as HirExpr
+            result_fe = result_fe + "\n" + indent_text(level + 1) + "object:\n" + dump_hir_expr(feo, level + 2)
+        return result_fe
+    if expr is HirIndexExpr:
+        var ix: HirIndexExpr = expr as HirIndexExpr
+        var result_ix: String = indent_text(level) + "Index"
+        if ix.object != null:
+            var io: HirExpr = ix.object as HirExpr
+            result_ix = result_ix + "\n" + indent_text(level + 1) + "object:\n" + dump_hir_expr(io, level + 2)
+        if ix.index != null:
+            var ii: HirExpr = ix.index as HirExpr
+            result_ix = result_ix + "\n" + indent_text(level + 1) + "index:\n" + dump_hir_expr(ii, level + 2)
+        return result_ix
+    if expr is HirArrayExpr:
+        var arr: HirArrayExpr = expr as HirArrayExpr
+        var result_arr: String = indent_text(level) + "Array(type=" + quote_text(arr.type_name) + ")"
+        for elem in arr.elements:
+            result_arr = result_arr + "\n" + dump_hir_expr(elem, level + 1)
+        return result_arr
+    if expr is HirErrorExpr:
+        return indent_text(level) + "ErrorExpr"
+    return indent_text(level) + "Expr"
+
+func dump_lvalue(target: HirLValue, level: int) -> String:
+    if target is HirLocalTarget:
+        var lt: HirLocalTarget = target as HirLocalTarget
+        return indent_text(level) + "LocalTarget(index=" + int_text(lt.index) + ", name=" + quote_text(lt.name) + ")"
+    if target is HirGlobalTarget:
+        var gt: HirGlobalTarget = target as HirGlobalTarget
+        return indent_text(level) + "GlobalTarget(index=" + int_text(gt.index) + ", name=" + quote_text(gt.name) + ")"
+    if target is HirMemberTarget:
+        var mt: HirMemberTarget = target as HirMemberTarget
+        var result_mt: String = indent_text(level) + "MemberTarget(name=" + quote_text(mt.member_name) + ")"
+        if mt.object != null:
+            var mo: HirExpr = mt.object as HirExpr
+            result_mt = result_mt + "\n" + dump_hir_expr(mo, level + 1)
+        return result_mt
+    if target is HirFieldTarget:
+        var ft: HirFieldTarget = target as HirFieldTarget
+        var result_ft: String = indent_text(level) + "FieldTarget(class=" + quote_text(ft.class_name) + ", field=" + quote_text(ft.field_name) + ", slot=" + int_text(ft.slot) + ", type=" + quote_text(ft.type_name) + ")"
+        if ft.object != null:
+            var fto: HirExpr = ft.object as HirExpr
+            result_ft = result_ft + "\n" + indent_text(level + 1) + "object:\n" + dump_hir_expr(fto, level + 2)
+        return result_ft
+    if target is HirIndexTarget:
+        var it: HirIndexTarget = target as HirIndexTarget
+        var result_it: String = indent_text(level) + "IndexTarget"
+        if it.object != null:
+            var io: HirExpr = it.object as HirExpr
+            result_it = result_it + "\n" + dump_hir_expr(io, level + 1)
+        if it.index != null:
+            var ii: HirExpr = it.index as HirExpr
+            result_it = result_it + "\n" + dump_hir_expr(ii, level + 1)
+        return result_it
+    return indent_text(level) + "ErrorTarget"
+
+func dump_hir_block(block: HirBlock, level: int) -> String:
+    var result: String = indent_text(level) + "Block(stmts=" + int_text(len(block.stmts)) + ")"
+    for stmt in block.stmts:
+        result = result + "\n" + dump_hir_stmt(stmt, level + 1)
+    return result
+
+func dump_hir_stmt(stmt: HirStmt, level: int) -> String:
+    if stmt is HirExprStmt:
+        var es: HirExprStmt = stmt as HirExprStmt
+        var result: String = indent_text(level) + "ExprStmt"
+        if es.expr != null:
+            var ee: HirExpr = es.expr as HirExpr
+            result = result + "\n" + dump_hir_expr(ee, level + 1)
+        return result
+    if stmt is HirVarInitStmt:
+        var vi: HirVarInitStmt = stmt as HirVarInitStmt
+        var result_v: String = indent_text(level) + "VarInit(local=" + int_text(vi.local_index) + ", name=" + quote_text(vi.name) + ", type=" + quote_text(vi.type_name) + ", const=" + bool_text(vi.is_const) + ")"
+        if vi.value != null:
+            var ve: HirExpr = vi.value as HirExpr
+            result_v = result_v + "\n" + dump_hir_expr(ve, level + 1)
+        return result_v
+    if stmt is HirAssignStmt:
+        var asg: HirAssignStmt = stmt as HirAssignStmt
+        var result_a: String = indent_text(level) + "Assign"
+        if asg.target != null:
+            var at: HirLValue = asg.target as HirLValue
+            result_a = result_a + "\n" + indent_text(level + 1) + "target:\n" + dump_lvalue(at, level + 2)
+        if asg.value != null:
+            var av: HirExpr = asg.value as HirExpr
+            result_a = result_a + "\n" + indent_text(level + 1) + "value:\n" + dump_hir_expr(av, level + 2)
+        return result_a
+    if stmt is HirAugAssignStmt:
+        var aug: HirAugAssignStmt = stmt as HirAugAssignStmt
+        var result_au: String = indent_text(level) + "AugAssign(op=" + binary_text(aug.op) + ", target_type=" + quote_text(aug.target_type) + ", string_concat=" + bool_text(aug.is_string_concat) + ")"
+        if aug.target != null:
+            var at2: HirLValue = aug.target as HirLValue
+            result_au = result_au + "\n" + indent_text(level + 1) + "target:\n" + dump_lvalue(at2, level + 2)
+        if aug.value != null:
+            var av2: HirExpr = aug.value as HirExpr
+            result_au = result_au + "\n" + indent_text(level + 1) + "value:\n" + dump_hir_expr(av2, level + 2)
+        return result_au
+    if stmt is HirIfStmt:
+        var ifs: HirIfStmt = stmt as HirIfStmt
+        var result_if: String = indent_text(level) + "If(branches=" + int_text(len(ifs.branches)) + ")"
+        for branch in ifs.branches:
+            var br: String = indent_text(level + 1) + "branch"
+            if branch.condition != null:
+                var bc: HirExpr = branch.condition as HirExpr
+                br = br + "\n" + dump_hir_expr(bc, level + 2)
+            br = br + "\n" + dump_hir_block(branch.body, level + 2)
+            result_if = result_if + "\n" + br
+        if ifs.else_body != null:
+            var eb: HirBlock = ifs.else_body as HirBlock
+            result_if = result_if + "\n" + indent_text(level + 1) + "else:\n" + dump_hir_block(eb, level + 2)
+        return result_if
+    if stmt is HirWhileStmt:
+        var ws: HirWhileStmt = stmt as HirWhileStmt
+        var result_w: String = indent_text(level) + "While"
+        if ws.condition != null:
+            var wc: HirExpr = ws.condition as HirExpr
+            result_w = result_w + "\n" + dump_hir_expr(wc, level + 1)
+        result_w = result_w + "\n" + dump_hir_block(ws.body, level + 1)
+        return result_w
+    if stmt is HirForStmt:
+        var fs: HirForStmt = stmt as HirForStmt
+        var result_f: String = indent_text(level) + "For(target_index=" + int_text(fs.target_index) + ", target=" + quote_text(fs.target_name) + ", target_type=" + quote_text(fs.target_type) + ")"
+        if fs.iterable != null:
+            var fi: HirExpr = fs.iterable as HirExpr
+            result_f = result_f + "\n" + indent_text(level + 1) + "iterable:\n" + dump_hir_expr(fi, level + 2)
+        result_f = result_f + "\n" + dump_hir_block(fs.body, level + 1)
+        return result_f
+    if stmt is HirReturnStmt:
+        var rs: HirReturnStmt = stmt as HirReturnStmt
+        var result_r: String = indent_text(level) + "Return"
+        if rs.value != null:
+            var rv: HirExpr = rs.value as HirExpr
+            result_r = result_r + "\n" + dump_hir_expr(rv, level + 1)
+        return result_r
+    if stmt is HirBreakStmt:
+        return indent_text(level) + "Break"
+    if stmt is HirContinueStmt:
+        return indent_text(level) + "Continue"
+    if stmt is HirPassStmt:
+        return indent_text(level) + "Pass"
+    return indent_text(level) + "Stmt"
+
+func dump_hir(program: HirProgram) -> String:
+    var result: String = "HirProgram(functions=" + int_text(len(program.functions)) + ", globals=" + int_text(len(program.globals)) + ", classes=" + int_text(len(program.classes)) + ", enums=" + int_text(len(program.enums)) + ", main_index=" + int_text(program.main_index) + ")"
+    var gi: int = 0
+    while gi < len(program.globals):
+        var g: HirGlobal = program.globals[gi]
+        result = result + "\nGlobal[" + int_text(gi) + "](name=" + quote_text(g.name) + ", type=" + quote_text(g.type_name) + ", const=" + bool_text(g.is_const) + ")"
+        if g.init != null:
+            var gie: HirExpr = g.init as HirExpr
+            result = result + "\n" + dump_hir_expr(gie, 1)
+        gi = gi + 1
+    var ci: int = 0
+    while ci < len(program.classes):
+        var cls: HirClass = program.classes[ci]
+        result = result + "\nClass[" + int_text(ci) + "](name=" + quote_text(cls.name) + ", base=" + quote_text(cls.base_name) + ", base_index=" + int_text(cls.base_index) + ", own_field_base=" + int_text(cls.own_field_base) + ", total_fields=" + int_text(cls.total_fields) + ", fields=" + int_text(len(cls.fields)) + ", methods=" + int_text(len(cls.methods)) + ", line=" + int_text(cls.span.start_line) + ", offset=" + int_text(cls.span.start) + ")"
+        for fld in cls.fields:
+            result = result + "\n" + indent_text(1) + "Field(name=" + quote_text(fld.name) + ", slot=" + int_text(fld.slot) + ", type=" + quote_text(fld.type_name) + ", static=" + bool_text(fld.is_static) + ", const=" + bool_text(fld.is_const) + ")"
+            if fld.init != null:
+                var fld_init: HirExpr = fld.init as HirExpr
+                result = result + "\n" + indent_text(2) + "init:\n" + dump_hir_expr(fld_init, 3)
+        for mth in cls.methods:
+            result = result + "\n" + indent_text(1) + "Method(name=" + quote_text(mth.name) + ", function_index=" + int_text(mth.function_index) + ", arity=" + int_text(mth.arity) + ", declared_params=" + int_text(mth.declared_param_count) + ", self_index=" + int_text(mth.self_index) + ", self_type=" + quote_text(mth.self_type) + ", static=" + bool_text(mth.is_static) + ", unsupported=" + quote_text(mth.unsupported_reason) + ")"
+        for reason in cls.unsupported_reasons:
+            result = result + "\n" + indent_text(1) + "Unsupported(reason=" + quote_text(reason) + ")"
+        ci = ci + 1
+    var ei: int = 0
+    while ei < len(program.enums):
+        var en: HirEnum = program.enums[ei]
+        result = result + "\nEnum[" + int_text(ei) + "](name=" + quote_text(en.name) + ", members=" + int_text(len(en.members)) + ", line=" + int_text(en.span.start_line) + ", offset=" + int_text(en.span.start) + ")"
+        for mem in en.members:
+            result = result + "\n" + indent_text(1) + "EnumMember(name=" + quote_text(mem.name) + ", value=" + int_text(mem.value) + ")"
+        ei = ei + 1
+    for decl_reason in program.unsupported_decls:
+        result = result + "\nUnsupportedDecl(reason=" + quote_text(decl_reason) + ")"
+    var fi: int = 0
+    while fi < len(program.functions):
+        var fn: HirFunction = program.functions[fi]
+        result = result + "\nFunction[" + int_text(fi) + "](name=" + quote_text(fn.name) + ", is_method=" + bool_text(fn.is_method) + ", owner=" + quote_text(fn.owner_class) + ", method=" + quote_text(fn.method_name) + ", self_type=" + quote_text(fn.self_type) + ", self_index=" + int_text(fn.self_index) + ", params=" + int_text(fn.param_count) + ", locals=" + int_text(len(fn.locals)) + ", return=" + quote_text(fn.return_type) + ", unsupported_params=" + bool_text(fn.has_unsupported_params) + ")"
+        for loc in fn.locals:
+            result = result + "\n" + indent_text(1) + "Local(index=" + int_text(loc.index) + ", name=" + quote_text(loc.name) + ", type=" + quote_text(loc.type_name) + ", param=" + bool_text(loc.is_param) + ", const=" + bool_text(loc.is_const) + ")"
+        result = result + "\n" + dump_hir_block(fn.body, 1)
+        fi = fi + 1
+    return result

@@ -1,0 +1,494 @@
+# Jadeer 前端：项目级 HIR 合并/链接器（阶段 3B）。
+#
+# 输入：hir/project.jde 的 lower_project() 结果。每个模块是一个 HirProgram，模块内
+#       functions/globals/classes/enums 下标从 0 起；跨模块引用节点上记录了目标模块名
+#       （module_name/callee_module/class_module/base_module/field_module 等）。
+# 输出：HirLinkResult：
+#   - program：整个 import 图的单一 HirProgram，所有索引已重定位到合并后的全局数组，
+#              可直接交给 BytecodeEmitter.emit_program() 发射单个 .jbc；
+#   - errors：链接期错误（数组为空 = 可发射；调用方遇到非空不应写镜像）；
+#   - module_order/function_base/global_base/class_base/enum_base：合并布局，
+#     base 是各模块在合并数组中的起始下标（与 project.modules 一一对应）。
+#
+# 合并策略（确定性）：
+#   - 模块顺序 = project.modules 顺序 = 依赖在前的 post-order（ProjectSema 加载顺序），
+#     functions/globals/classes/enums 各自按该顺序拼接模块内原顺序，模块内相对次序不变；
+#   - 顶层符号名在 3A lowering 中已 mangling 为稳定 ID：`<module>::<name>`、
+#     方法 `<module>::<Class>.<member>`、枚举成员 `<module>::<Enum>.<Variant>`；
+#     class/enum 规范名与类型文本同样带模块前缀，所以合并后不存在跨模块重名，
+#     也不需要生成新名字。同一个模块在 ProjectSema.loaded_modules 中只出现一次，
+#     多个模块重复 import 同一目标不会重复拼接（跨模块符号去重）；
+#   - globals 的依赖在前顺序 = emitter 在 main 开头逐个初始化 globals 的顺序，
+#     所以依赖模块的顶层初始化先于使用方（模块初始化顺序）；
+#   - main_index 重定位到入口模块的 main；入口模块的顶层 main 在合并程序里改用裸名
+#     "main"，使 `jadeer-vm` 的默认入口查找（entry="main"）仍能命中；其余模块的 main
+#     保持 `<module>::main` 普通函数。合并程序的模块记录名 = 入口模块名
+#     （单文件路径 program.module_name 为空，emitter 仍写 "main"，字节不变）。
+#
+# 索引重定位：
+#   - HirGlobalExpr/HirGlobalTarget.index：按 module_name 找到目标模块 globals 起始；
+#   - HirFunctionRefExpr.function_index、HirCallExpr.function_index、
+#     HirCallExpr.init_function_index、HirMethod.function_index：按所在模块 functions 起始；
+#   - HirCallExpr.class_index、HirClass.base_index：按所在模块 classes 起始；
+#   - HirEnumValueExpr.enum_index：按所在模块 enums 起始（member_index 保持模块内下标）；
+#   - 方法名、字段 slot（类层次内已全局化）、局部 slot、method_index（类内方法表位置）
+#     不随合并改变。HirCallExpr/HirFieldExpr 等节点上的 module_name/field_module/
+#     symbol_id 保留为诊断信息，emitter 此时只使用已重定位的整数下标。
+#   - 模块名缺失（""）时回退到当前节点所在模块（3A lowering 在项目模式下都会写入，
+#     这里只是防御）。目标模块不存在或下标越界会记录 errors，并把该下标置 -1。
+#   - 各 HirModuleUnit.exports 的 local_index 仍是模块内下标（导出元数据，仅供 Sema/HIR
+#     查询，不参与发射）；需要合并后下标时用 result 的 base 表加 local_index。
+#
+# 链接方式（就地重定位）：link_project 会把 project.modules[*].program 里各 HIR 节点
+# 的模块内下标改写为合并后的全局下标。链接后原模块 HirProgram 只应通过
+# result.program 使用；同一 HirProject 只能链接一次（HirProject.link_state 守卫）。
+# 有 Sema 诊断（如循环导入 ImportCycle）的项目会被拒绝链接（errors 非空）。
+#
+# 已知限制：沿用 3A/emitter 的既有切片（generic/interface/static/const 成员/默认参数等
+# 仍由 emitter 报错拒绝发射）；入口模块没有 main 时与单文件行为一致（main_index=-1，
+# 不发射全局初始化入口）；其余模块的 main 不会自动执行（只是普通函数）。
+
+from .hir import *
+
+func link_int_text(n: int) -> String:
+    if n == 0:
+        return "0"
+    var negative: bool = n < 0
+    var x: int = n
+    if negative:
+        x = -x
+    var result: String = ""
+    while x > 0:
+        var d: int = x % 10
+        var ch: String = "0"
+        if d == 1:
+            ch = "1"
+        elif d == 2:
+            ch = "2"
+        elif d == 3:
+            ch = "3"
+        elif d == 4:
+            ch = "4"
+        elif d == 5:
+            ch = "5"
+        elif d == 6:
+            ch = "6"
+        elif d == 7:
+            ch = "7"
+        elif d == 8:
+            ch = "8"
+        elif d == 9:
+            ch = "9"
+        result = ch + result
+        x = x // 10
+    if negative:
+        result = "-" + result
+    return result
+
+# 链接结果：合并后的单一 HirProgram + 布局表 + 链接错误。
+class HirLinkResult:
+    var program: HirProgram = HirProgram.new()
+    var errors: Array[String] = []
+    var module_order: Array[String] = []
+    var function_base: Array[int] = []
+    var global_base: Array[int] = []
+    var class_base: Array[int] = []
+    var enum_base: Array[int] = []
+    var entry_main_index: int = -1
+
+# 链接器本体：一次 link_project 调用对应一个 ProjectLinker。
+class ProjectLinker:
+    var project: HirProject = HirProject.new()
+    var result: HirLinkResult = HirLinkResult.new()
+    var merged: HirProgram = HirProgram.new()
+    # 当前正在重定位的模块（模块名为空的引用回退到这里）。
+    var current_module: String = ""
+    var current_module_index: int = -1
+
+    func add_error(message: String) -> void:
+        self.result.errors.append(message)
+
+    # ------------------------------------------------------------------ 目标模块/下标映射
+
+    func target_module_index(module_name: String, what: String) -> int:
+        if module_name == "":
+            return self.current_module_index
+        var mi: int = self.project.find_module_index(module_name)
+        if mi < 0:
+            self.add_error(what + ": reference to unknown module '" + module_name + "'")
+        return mi
+
+    func map_function_index(module_name: String, local_index: int, what: String) -> int:
+        if local_index < 0:
+            return -1
+        var mi: int = self.target_module_index(module_name, what)
+        if mi < 0:
+            return -1
+        var unit: HirModuleUnit = self.project.modules[mi]
+        if local_index >= len(unit.program.functions):
+            self.add_error(what + ": function index " + link_int_text(local_index) + " out of range in module '" + unit.name + "'")
+            return -1
+        return self.result.function_base[mi] + local_index
+
+    func map_global_index(module_name: String, local_index: int, what: String) -> int:
+        if local_index < 0:
+            return -1
+        var mi: int = self.target_module_index(module_name, what)
+        if mi < 0:
+            return -1
+        var unit: HirModuleUnit = self.project.modules[mi]
+        if local_index >= len(unit.program.globals):
+            self.add_error(what + ": global index " + link_int_text(local_index) + " out of range in module '" + unit.name + "'")
+            return -1
+        return self.result.global_base[mi] + local_index
+
+    func map_class_index(module_name: String, local_index: int, what: String) -> int:
+        if local_index < 0:
+            return -1
+        var mi: int = self.target_module_index(module_name, what)
+        if mi < 0:
+            return -1
+        var unit: HirModuleUnit = self.project.modules[mi]
+        if local_index >= len(unit.program.classes):
+            self.add_error(what + ": class index " + link_int_text(local_index) + " out of range in module '" + unit.name + "'")
+            return -1
+        return self.result.class_base[mi] + local_index
+
+    func map_enum_index(module_name: String, local_index: int, what: String) -> int:
+        if local_index < 0:
+            return -1
+        var mi: int = self.target_module_index(module_name, what)
+        if mi < 0:
+            return -1
+        var unit: HirModuleUnit = self.project.modules[mi]
+        if local_index >= len(unit.program.enums):
+            self.add_error(what + ": enum index " + link_int_text(local_index) + " out of range in module '" + unit.name + "'")
+            return -1
+        return self.result.enum_base[mi] + local_index
+
+    # ------------------------------------------------------------------ 合并布局
+
+    func append_module_arrays() -> void:
+        var mi: int = 0
+        while mi < len(self.project.modules):
+            var unit: HirModuleUnit = self.project.modules[mi]
+            self.result.module_order.append(unit.name)
+            self.result.function_base.append(len(self.merged.functions))
+            self.result.global_base.append(len(self.merged.globals))
+            self.result.class_base.append(len(self.merged.classes))
+            self.result.enum_base.append(len(self.merged.enums))
+            for fn in unit.program.functions:
+                self.merged.functions.append(fn)
+            for g in unit.program.globals:
+                self.merged.globals.append(g)
+            for cls in unit.program.classes:
+                self.merged.classes.append(cls)
+            for en in unit.program.enums:
+                self.merged.enums.append(en)
+            for ud in unit.program.unsupported_decls:
+                self.merged.unsupported_decls.append(ud)
+            mi = mi + 1
+
+    func setup_entry() -> void:
+        var ei: int = self.project.entry_index
+        if ei < 0 or ei >= len(self.project.modules):
+            self.add_error("entry module '" + self.project.entry_module + "' is not part of the project module graph")
+            return
+        var entry_prog: HirProgram = self.project.modules[ei].program
+        if entry_prog.main_index < 0:
+            self.merged.main_index = -1
+            self.result.entry_main_index = -1
+            return
+        if entry_prog.main_index >= len(entry_prog.functions):
+            self.add_error("entry module '" + self.project.entry_module + "': main_index out of range")
+            self.merged.main_index = -1
+            self.result.entry_main_index = -1
+            return
+        self.merged.main_index = self.result.function_base[ei] + entry_prog.main_index
+        self.result.entry_main_index = self.merged.main_index
+        var main_idx: int = self.merged.main_index
+        var main_fn: HirFunction = self.merged.functions[main_idx]
+        # 入口 main 暴露为裸名 "main"，保持 jadeer-vm 默认 entry="main" 可命中；
+        # 其余顶层函数/方法都带模块限定名，不会与裸名冲突。
+        if main_fn.owner_class == "" and main_fn.name == hir_symbol_id(self.project.entry_module, "main"):
+            main_fn.name = "main"
+
+    # ------------------------------------------------------------------ 表达式 / 左值 / 语句重定位
+
+    func relink_call(call: HirCallExpr) -> void:
+        if call.kind == "function":
+            call.function_index = self.map_function_index(call.callee_module, call.function_index, "call '" + call.callee_name + "'")
+        elif call.kind == "method":
+            call.function_index = self.map_function_index(call.callee_module, call.function_index, "method call '" + call.method_name + "'")
+        elif call.kind == "new":
+            call.class_index = self.map_class_index(call.class_module, call.class_index, "constructor '" + call.callee_name + "'")
+            if call.init_function_index >= 0:
+                call.init_function_index = self.map_function_index(call.callee_module, call.init_function_index, "constructor '" + call.callee_name + "'._init")
+        if call.receiver != null:
+            var recv: HirExpr = call.receiver as HirExpr
+            self.relink_expr(recv)
+        if call.callee_expr != null:
+            var cal: HirExpr = call.callee_expr as HirExpr
+            self.relink_expr(cal)
+        for arg in call.args:
+            self.relink_expr(arg)
+
+    func relink_expr(expr: HirExpr) -> void:
+        if expr is HirGlobalExpr:
+            var ge: HirGlobalExpr = expr as HirGlobalExpr
+            ge.index = self.map_global_index(ge.module_name, ge.index, "global reference '" + ge.name + "'")
+            return
+        if expr is HirFunctionRefExpr:
+            var fr: HirFunctionRefExpr = expr as HirFunctionRefExpr
+            fr.function_index = self.map_function_index(fr.module_name, fr.function_index, "function reference '" + fr.name + "'")
+            return
+        if expr is HirEnumValueExpr:
+            var ev: HirEnumValueExpr = expr as HirEnumValueExpr
+            ev.enum_index = self.map_enum_index(ev.module_name, ev.enum_index, "enum value '" + ev.symbol_id + "'")
+            return
+        if expr is HirUnaryExpr:
+            var ue: HirUnaryExpr = expr as HirUnaryExpr
+            if ue.operand != null:
+                var uo: HirExpr = ue.operand as HirExpr
+                self.relink_expr(uo)
+            return
+        if expr is HirBinaryExpr:
+            var be: HirBinaryExpr = expr as HirBinaryExpr
+            if be.left != null:
+                var bl: HirExpr = be.left as HirExpr
+                self.relink_expr(bl)
+            if be.right != null:
+                var br: HirExpr = be.right as HirExpr
+                self.relink_expr(br)
+            return
+        if expr is HirConditionalExpr:
+            var ce: HirConditionalExpr = expr as HirConditionalExpr
+            if ce.condition != null:
+                var cc: HirExpr = ce.condition as HirExpr
+                self.relink_expr(cc)
+            if ce.then_branch != null:
+                var ct: HirExpr = ce.then_branch as HirExpr
+                self.relink_expr(ct)
+            if ce.else_branch != null:
+                var cb: HirExpr = ce.else_branch as HirExpr
+                self.relink_expr(cb)
+            return
+        if expr is HirIsExpr:
+            var ise: HirIsExpr = expr as HirIsExpr
+            if ise.expr != null:
+                var ie: HirExpr = ise.expr as HirExpr
+                self.relink_expr(ie)
+            return
+        if expr is HirAsExpr:
+            var ase: HirAsExpr = expr as HirAsExpr
+            if ase.expr != null:
+                var ae: HirExpr = ase.expr as HirExpr
+                self.relink_expr(ae)
+            return
+        if expr is HirCallExpr:
+            self.relink_call(expr as HirCallExpr)
+            return
+        if expr is HirStdFsBytesCallExpr:
+            var sfb: HirStdFsBytesCallExpr = expr as HirStdFsBytesCallExpr
+            for arg in sfb.args:
+                self.relink_expr(arg)
+            return
+        if expr is HirHostBuiltinCallExpr:
+            var hbc: HirHostBuiltinCallExpr = expr as HirHostBuiltinCallExpr
+            for arg in hbc.args:
+                self.relink_expr(arg)
+            return
+        if expr is HirMemberExpr:
+            var me: HirMemberExpr = expr as HirMemberExpr
+            if me.object != null:
+                var mo: HirExpr = me.object as HirExpr
+                self.relink_expr(mo)
+            return
+        if expr is HirFieldExpr:
+            var fe: HirFieldExpr = expr as HirFieldExpr
+            if fe.object != null:
+                var fo: HirExpr = fe.object as HirExpr
+                self.relink_expr(fo)
+            return
+        if expr is HirIndexExpr:
+            var ix: HirIndexExpr = expr as HirIndexExpr
+            if ix.object != null:
+                var io: HirExpr = ix.object as HirExpr
+                self.relink_expr(io)
+            if ix.index != null:
+                var ii: HirExpr = ix.index as HirExpr
+                self.relink_expr(ii)
+            return
+        if expr is HirArrayExpr:
+            var arr: HirArrayExpr = expr as HirArrayExpr
+            for elem in arr.elements:
+                self.relink_expr(elem)
+            return
+        # 字面量 / 局部 / self / error 表达式不含项目下标。
+
+    func relink_lvalue(target: HirLValue) -> void:
+        if target is HirGlobalTarget:
+            var gt: HirGlobalTarget = target as HirGlobalTarget
+            gt.index = self.map_global_index(gt.module_name, gt.index, "global assignment '" + gt.name + "'")
+            return
+        if target is HirFieldTarget:
+            var ft: HirFieldTarget = target as HirFieldTarget
+            if ft.object != null:
+                var fo: HirExpr = ft.object as HirExpr
+                self.relink_expr(fo)
+            return
+        if target is HirMemberTarget:
+            var mt: HirMemberTarget = target as HirMemberTarget
+            if mt.object != null:
+                var mo: HirExpr = mt.object as HirExpr
+                self.relink_expr(mo)
+            return
+        if target is HirIndexTarget:
+            var it: HirIndexTarget = target as HirIndexTarget
+            if it.object != null:
+                var io: HirExpr = it.object as HirExpr
+                self.relink_expr(io)
+            if it.index != null:
+                var ii: HirExpr = it.index as HirExpr
+                self.relink_expr(ii)
+            return
+        # HirLocalTarget / HirErrorTarget：无项目下标。
+
+    func relink_block(block: HirBlock) -> void:
+        for stmt in block.stmts:
+            self.relink_stmt(stmt)
+
+    func relink_stmt(stmt: HirStmt) -> void:
+        if stmt is HirExprStmt:
+            var es: HirExprStmt = stmt as HirExprStmt
+            if es.expr != null:
+                var ee: HirExpr = es.expr as HirExpr
+                self.relink_expr(ee)
+            return
+        if stmt is HirVarInitStmt:
+            var vi: HirVarInitStmt = stmt as HirVarInitStmt
+            if vi.value != null:
+                var vv: HirExpr = vi.value as HirExpr
+                self.relink_expr(vv)
+            return
+        if stmt is HirAssignStmt:
+            var asg: HirAssignStmt = stmt as HirAssignStmt
+            if asg.target != null:
+                var at: HirLValue = asg.target as HirLValue
+                self.relink_lvalue(at)
+            if asg.value != null:
+                var av: HirExpr = asg.value as HirExpr
+                self.relink_expr(av)
+            return
+        if stmt is HirAugAssignStmt:
+            var aug: HirAugAssignStmt = stmt as HirAugAssignStmt
+            if aug.target != null:
+                var aut: HirLValue = aug.target as HirLValue
+                self.relink_lvalue(aut)
+            if aug.value != null:
+                var auv: HirExpr = aug.value as HirExpr
+                self.relink_expr(auv)
+            return
+        if stmt is HirIfStmt:
+            var ifs: HirIfStmt = stmt as HirIfStmt
+            for branch in ifs.branches:
+                if branch.condition != null:
+                    var bc: HirExpr = branch.condition as HirExpr
+                    self.relink_expr(bc)
+                self.relink_block(branch.body)
+            if ifs.else_body != null:
+                var eb: HirBlock = ifs.else_body as HirBlock
+                self.relink_block(eb)
+            return
+        if stmt is HirWhileStmt:
+            var ws: HirWhileStmt = stmt as HirWhileStmt
+            if ws.condition != null:
+                var wc: HirExpr = ws.condition as HirExpr
+                self.relink_expr(wc)
+            self.relink_block(ws.body)
+            return
+        if stmt is HirForStmt:
+            var fs: HirForStmt = stmt as HirForStmt
+            if fs.iterable != null:
+                var fi: HirExpr = fs.iterable as HirExpr
+                self.relink_expr(fi)
+            self.relink_block(fs.body)
+            return
+        if stmt is HirReturnStmt:
+            var rs: HirReturnStmt = stmt as HirReturnStmt
+            if rs.value != null:
+                var rv: HirExpr = rs.value as HirExpr
+                self.relink_expr(rv)
+            return
+        # HirBreakStmt / HirContinueStmt / HirPassStmt：无下标。
+
+    # ------------------------------------------------------------------ 类 / 模块
+
+    func relink_class(cls: HirClass) -> void:
+        if cls.base_index >= 0:
+            var bm: String = cls.base_module
+            if bm == "":
+                bm = self.current_module
+            cls.base_index = self.map_class_index(bm, cls.base_index, "base class of '" + cls.name + "'")
+        for fld in cls.fields:
+            if fld.init != null:
+                var fi: HirExpr = fld.init as HirExpr
+                self.relink_expr(fi)
+        for m in cls.methods:
+            if m.function_index >= 0:
+                m.function_index = self.map_function_index(m.module_name, m.function_index, "method '" + m.symbol_id + "'")
+
+    func relink_unit(unit: HirModuleUnit, module_index: int) -> void:
+        self.current_module = unit.name
+        self.current_module_index = module_index
+        var prog: HirProgram = unit.program
+        # 函数体（包含顶层函数与全部实例方法）。
+        for fn in prog.functions:
+            self.relink_block(fn.body)
+        # 顶层全局/常量初始化器。
+        for g in prog.globals:
+            if g.init != null:
+                var gi: HirExpr = g.init as HirExpr
+                self.relink_expr(gi)
+        # 类：base_index / 方法 function_index / 字段默认初始化器。
+        for cls in prog.classes:
+            self.relink_class(cls)
+        # 枚举：成员没有跨模块下标字段（enum_index 在 HirEnumValueExpr 上已重定位）。
+
+    # ------------------------------------------------------------------ 入口
+
+    func link(project: HirProject) -> HirLinkResult:
+        self.project = project
+        if project.link_state != 0:
+            self.add_error("project has already been linked; refusing to relink in place")
+            return self.result
+        if len(project.diagnostics) > 0:
+            self.add_error("project has " + link_int_text(len(project.diagnostics)) + " semantic diagnostic(s); refusing to link")
+            return self.result
+        if len(project.modules) == 0:
+            self.add_error("project has no modules to link")
+            return self.result
+        project.link_state = 1
+
+        self.merged = HirProgram.new()
+        self.merged.module_name = project.entry_module
+        self.result.program = self.merged
+        self.append_module_arrays()
+        var entry_idx: int = project.entry_index
+        if entry_idx >= 0 and entry_idx < len(project.modules):
+            var entry_unit: HirModuleUnit = project.modules[entry_idx]
+            var entry_prog: HirProgram = entry_unit.program
+            self.merged.span = entry_prog.span
+        self.setup_entry()
+
+        var mi: int = 0
+        while mi < len(project.modules):
+            self.relink_unit(project.modules[mi], mi)
+            mi = mi + 1
+        return self.result
+
+# 顶层入口：把 lower_project(root, entry) 的结果合并为一个可直接发射的 HirProgram。
+# 参数 project 会被就地重定位（只可链接一次）；返回值同时携带 program/errors/布局表。
+func link_project(project: HirProject) -> HirLinkResult:
+    var linker: ProjectLinker = ProjectLinker.new()
+    return linker.link(project)

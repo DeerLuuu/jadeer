@@ -1,0 +1,2035 @@
+# Jadeer 前端：最小 Sema（Semantic Analysis，第一版）。
+#
+# 输入：Parser 产出的 AST（Module）。
+# 输出：SemaDiagnostic 列表 + 顶层 Scope/Symbol 语义模型（供后续 HIR/字节码使用）。
+#
+# 第一版范围（与当前 AST/Parser 子集对齐）：
+#   - 顶层声明/导入符号表；
+#   - 函数、参数、局部作用域；
+#   - 类、字段、方法、self、成员访问；
+#   - 枚举与枚举成员访问；
+#   - 基础类型检查、表达式/语句检查、break/continue/return 检查；
+#   - 错误恢复诊断。
+#
+# 已知限制（后续迭代）：
+#   - 当前为单文件分析：显式导入的名字视为 unknown；出现通配符导入时，未解析名字
+#     也视为 unknown（避免在自解析阶段产生级联误报）；
+#   - 泛型参数、trait/interface、match/try 等语法尚未纳入；
+#   - 不追求与 Rust Sema 诊断逐字 parity。
+
+from ..lexer.token import Span
+from ..ast.ast import *
+
+enum SymbolKind {
+    Variable, Constant, Function, Parameter, Class, Interface, Enum, EnumVariant,
+    Field, Method, Builtin, Unknown
+}
+
+enum TypeKind {
+    Unknown, Error, Int, Float, String, Bool, Void, Null, Any,
+    Class, Interface, Enum, Array, Dictionary, Tuple, Set, Task, Function, TypeParam
+}
+
+# ---------------------------------------------------------------------------
+# 类型表示
+# ---------------------------------------------------------------------------
+
+class SemaType:
+    var kind: TypeKind = TypeKind.Unknown
+    var name: String = ""
+    var is_nullable: bool = false
+    var element: SemaType? = null
+    var key_type: SemaType? = null
+    var value_type: SemaType? = null
+    var params: Array[SemaType] = []
+    var param_names: Array[String] = []
+    var required_params: int = 0
+    var variadic: bool = false
+    var return_type: SemaType? = null
+    # 标准库冻结签名没有 out 参数：带 out 的实参报 InvalidOutArgument。
+    var rejects_out: bool = false
+
+class Symbol:
+    var name: String = ""
+    var kind: SymbolKind = SymbolKind.Unknown
+    var type: SemaType = SemaType.new()
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var members: Array[Symbol] = []
+    var base_name: String = ""
+    var type_param_names: Array[String] = []
+    var base_names: Array[String] = []
+    var interface_names: Array[String] = []
+    var is_abstract: bool = false
+    var is_static: bool = false
+
+class Scope:
+    var parent: Scope? = null
+    var symbols: Array[Symbol] = []
+
+    func lookup_local(name: String) -> Symbol?:
+        var i: int = 0
+        while i < len(self.symbols):
+            if self.symbols[i].name == name:
+                return self.symbols[i]
+            i = i + 1
+        return null
+
+    func lookup(name: String) -> Symbol?:
+        var local: Symbol? = self.lookup_local(name)
+        if local != null:
+            return local
+        if self.parent != null:
+            var p: Scope = self.parent as Scope
+            return p.lookup(name)
+        return null
+
+class SemaDiagnostic:
+    var code: String = ""
+    var message: String = ""
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var severity: int = 1
+    var module: String = ""
+
+class ModuleExports:
+    var name: String = ""
+    var symbols: Array[Symbol] = []
+
+# ---------------------------------------------------------------------------
+# 模块路径 / 导入目标工具（供 Sema 与 ProjectSema 共用）
+# ---------------------------------------------------------------------------
+
+func split_dot(s: String) -> Array[String]:
+    var parts: Array[String] = []
+    var current: String = ""
+    var i: int = 0
+    while i < len(s):
+        var ch: String = s[i]
+        if ch == ".":
+            parts.append(current)
+            current = ""
+        else:
+            current = current + ch
+        i = i + 1
+    if current != "" or len(parts) > 0:
+        parts.append(current)
+    return parts
+
+func join_dot(parts: Array[String]) -> String:
+    var result: String = ""
+    var i: int = 0
+    while i < len(parts):
+        if i > 0:
+            result = result + "."
+        result = result + parts[i]
+        i = i + 1
+    return result
+
+func name_path_dotted(path: NamePath) -> String:
+    var parts: Array[String] = []
+    for seg in path.segments:
+        parts.append(seg.name)
+    return join_dot(parts)
+
+# 小型非负/负整数转文本（仅用于诊断消息中的实参个数）。
+func sema_int_text(n: int) -> String:
+    if n == 0:
+        return "0"
+    var negative: bool = n < 0
+    var x: int = n
+    if negative:
+        x = -x
+    var result: String = ""
+    while x > 0:
+        var d: int = x % 10
+        var ch: String = "0"
+        if d == 1:
+            ch = "1"
+        elif d == 2:
+            ch = "2"
+        elif d == 3:
+            ch = "3"
+        elif d == 4:
+            ch = "4"
+        elif d == 5:
+            ch = "5"
+        elif d == 6:
+            ch = "6"
+        elif d == 7:
+            ch = "7"
+        elif d == 8:
+            ch = "8"
+        elif d == 9:
+            ch = "9"
+        result = ch + result
+        x = x // 10
+    if negative:
+        result = "-" + result
+    return result
+
+func is_external_module(name: String) -> bool:
+    return name == "std" or name == "py" or name.starts_with("std.") or name.starts_with("py.")
+
+func import_target_name(module_name: String, imp: ImportDecl) -> String:
+    if imp.kind == ImportKind.Module:
+        return name_path_dotted(imp.path)
+    if imp.kind != ImportKind.From:
+        return ""
+    var path_text: String = name_path_dotted(imp.path)
+    if imp.level == 0:
+        return path_text
+    var current_parts: Array[String] = split_dot(module_name)
+    if len(current_parts) == 0:
+        return path_text
+    var dir_count: int = len(current_parts) - 1
+    var drop: int = imp.level - 1
+    if drop > dir_count:
+        return ""
+    var target_parts: Array[String] = []
+    var i: int = 0
+    while i < dir_count - drop:
+        target_parts.append(current_parts[i])
+        i = i + 1
+    for seg in imp.path.segments:
+        target_parts.append(seg.name)
+    return join_dot(target_parts)
+
+# ---------------------------------------------------------------------------
+# Sema 实现
+# ---------------------------------------------------------------------------
+
+class Sema:
+    var module: Module = Module.new()
+    var diagnostics: Array[SemaDiagnostic] = []
+    var top_scope: Scope = Scope.new()
+    var current_scope: Scope = Scope.new()
+    var allow_unknown: bool = false
+    var module_name: String = ""
+    var project_exports: Array[ModuleExports] = []
+    var has_project_context: bool = false
+    var active_type_params: Array[String] = []
+
+    var current_function: FuncDecl? = null
+    var current_return_type: SemaType = SemaType.new()
+    var current_class: Symbol? = null
+    # 只在实例方法（含 _init）体内为 true：未限定名先找实例成员，再落到模块作用域；
+    # 字段初始化器 / static 方法 / 顶层函数为 false（字段初始化器里的 self 必须报 InvalidSelfUse）。
+    var in_instance_method: bool = false
+    var loop_depth: int = 0
+
+    var type_unknown: SemaType = SemaType.new()
+    var type_error: SemaType = SemaType.new()
+    var type_int: SemaType = SemaType.new()
+    var type_float: SemaType = SemaType.new()
+    var type_string: SemaType = SemaType.new()
+    var type_bool: SemaType = SemaType.new()
+    var type_void: SemaType = SemaType.new()
+    var type_null: SemaType = SemaType.new()
+    var type_any: SemaType = SemaType.new()
+
+    func _init(module: Module) -> void:
+        self.module = module
+        self.top_scope = Scope.new()
+        self.current_scope = self.top_scope
+        self.init_types()
+        self.init_builtins()
+
+    # ------------------------------------------------------------------ 基础工具
+
+    func make_type(kind: TypeKind, name: String) -> SemaType:
+        var t: SemaType = SemaType.new()
+        t.kind = kind
+        t.name = name
+        return t
+
+    func init_types() -> void:
+        self.type_unknown = self.make_type(TypeKind.Unknown, "unknown")
+        self.type_error = self.make_type(TypeKind.Error, "error")
+        self.type_int = self.make_type(TypeKind.Int, "int")
+        self.type_float = self.make_type(TypeKind.Float, "float")
+        self.type_string = self.make_type(TypeKind.String, "String")
+        self.type_bool = self.make_type(TypeKind.Bool, "bool")
+        self.type_void = self.make_type(TypeKind.Void, "void")
+        self.type_null = self.make_type(TypeKind.Null, "null")
+        self.type_any = self.make_type(TypeKind.Any, "any")
+        self.current_return_type = self.type_void
+
+    func init_builtins() -> void:
+        var names: Array[String] = []
+        names.append("print")
+        names.append("len")
+        names.append("assert")
+        names.append("range")
+        names.append("int")
+        names.append("float")
+        names.append("bool")
+        names.append("String")
+        names.append("abs")
+        names.append("min")
+        names.append("max")
+        for name in names:
+            var sym: Symbol = Symbol.new()
+            sym.name = name
+            sym.kind = SymbolKind.Builtin
+            sym.type = self.type_any
+            self.top_scope.symbols.append(sym)
+
+    func set_project_context(name: String, exports: Array[ModuleExports]) -> void:
+        self.module_name = name
+        self.project_exports = exports
+        self.has_project_context = true
+
+    func find_project_exports(name: String) -> ModuleExports?:
+        var i: int = 0
+        while i < len(self.project_exports):
+            if self.project_exports[i].name == name:
+                return self.project_exports[i]
+            i = i + 1
+        return null
+
+    func add_error(code: String, message: String, span: Span) -> void:
+        var d: SemaDiagnostic = SemaDiagnostic.new()
+        d.code = code
+        d.message = message
+        d.span = span
+        d.module = self.module_name
+        self.diagnostics.append(d)
+
+    func make_symbol(name: String, kind: SymbolKind, ty: SemaType, span: Span) -> Symbol:
+        var sym: Symbol = Symbol.new()
+        sym.name = name
+        sym.kind = kind
+        sym.type = ty
+        sym.span = span
+        return sym
+
+    func insert_symbol(scope: Scope, sym: Symbol) -> bool:
+        if scope.lookup_local(sym.name) != null:
+            self.add_error("DuplicateName", "duplicate declaration '" + sym.name + "'", sym.span)
+            return false
+        scope.symbols.append(sym)
+        return true
+
+    func pop_scope() -> void:
+        if self.current_scope.parent != null:
+            self.current_scope = self.current_scope.parent as Scope
+
+    func push_scope() -> void:
+        var s: Scope = Scope.new()
+        s.parent = self.current_scope
+        self.current_scope = s
+
+    func lookup_symbol(name: String) -> Symbol?:
+        return self.current_scope.lookup(name)
+
+    # 只查模块顶层作用域以内的局部链（方法体/块/参数）；不查模块顶层 globals/functions/builtins。
+    func lookup_non_module_symbol(name: String) -> Symbol?:
+        var scope: Scope? = self.current_scope
+        while scope != null:
+            var s: Scope = scope as Scope
+            if s == self.top_scope:
+                return null
+            var found: Symbol? = s.lookup_local(name)
+            if found != null:
+                return found
+            scope = s.parent
+        return null
+
+    # 实例方法体内的隐式成员（字段或方法）；局部变量/参数不在此处，由调用方先查。
+    func lookup_instance_member(name: String) -> Symbol?:
+        if not self.in_instance_method:
+            return null
+        if self.current_class == null:
+            return null
+        var cs: Symbol = self.current_class as Symbol
+        return self.find_member_inherited(cs, name)
+
+    # oracle 名称解析优先级：局部/参数 > 实例成员 > 模块顶层（globals/functions/builtins/imports）。
+    func lookup_value_symbol(name: String) -> Symbol?:
+        var local_sym: Symbol? = self.lookup_non_module_symbol(name)
+        if local_sym != null:
+            return local_sym
+        var member_sym: Symbol? = self.lookup_instance_member(name)
+        if member_sym != null:
+            return member_sym
+        return self.top_scope.lookup_local(name)
+
+    func type_param_names_of(params: Array[TypeParam]) -> Array[String]:
+        var names: Array[String] = []
+        for p in params:
+            names.append(p.name.name)
+        return names
+
+    func combine_type_param_names(a: Array[String], b: Array[String]) -> Array[String]:
+        var names: Array[String] = []
+        for n in a:
+            names.append(n)
+        for n2 in b:
+            names.append(n2)
+        return names
+
+    func is_active_type_param(name: String) -> bool:
+        var i: int = 0
+        while i < len(self.active_type_params):
+            if self.active_type_params[i] == name:
+                return true
+            i = i + 1
+        return false
+
+    func current_span(tok_span: Span) -> Span:
+        return tok_span
+
+    # ------------------------------------------------------------------ 类型工具
+
+    func type_name(t: SemaType) -> String:
+        var base: String = self.type_name_base(t)
+        if t.is_nullable:
+            return base + "?"
+        return base
+
+    func type_name_base(t: SemaType) -> String:
+        if t.kind == TypeKind.Int:
+            return "int"
+        if t.kind == TypeKind.Float:
+            return "float"
+        if t.kind == TypeKind.String:
+            return "String"
+        if t.kind == TypeKind.Bool:
+            return "bool"
+        if t.kind == TypeKind.Void:
+            return "void"
+        if t.kind == TypeKind.Null:
+            return "null"
+        if t.kind == TypeKind.Any:
+            return "any"
+        if t.kind == TypeKind.Unknown:
+            return "<unknown>"
+        if t.kind == TypeKind.Error:
+            return "<error>"
+        if t.kind == TypeKind.Class or t.kind == TypeKind.Interface or t.kind == TypeKind.Enum:
+            return t.name
+        if t.kind == TypeKind.TypeParam:
+            return t.name
+        if t.kind == TypeKind.Array:
+            if t.element != null:
+                var e: SemaType = t.element as SemaType
+                return "Array[" + self.type_name(e) + "]"
+            return "Array[?]"
+        if t.kind == TypeKind.Set:
+            if t.element != null:
+                var se: SemaType = t.element as SemaType
+                return "Set[" + self.type_name(se) + "]"
+            return "Set[?]"
+        if t.kind == TypeKind.Task:
+            if t.element != null:
+                var te: SemaType = t.element as SemaType
+                return "Task[" + self.type_name(te) + "]"
+            return "Task[?]"
+        if t.kind == TypeKind.Dictionary:
+            var ks: String = "?"
+            var vs: String = "?"
+            if t.key_type != null:
+                var kt: SemaType = t.key_type as SemaType
+                ks = self.type_name(kt)
+            if t.value_type != null:
+                var vt: SemaType = t.value_type as SemaType
+                vs = self.type_name(vt)
+            return "Dictionary[" + ks + ", " + vs + "]"
+        if t.kind == TypeKind.Tuple:
+            return "Tuple"
+        if t.kind == TypeKind.Function:
+            return "Function"
+        return "type"
+
+    func clone_type(t: SemaType) -> SemaType:
+        var c: SemaType = SemaType.new()
+        c.kind = t.kind
+        c.name = t.name
+        c.is_nullable = t.is_nullable
+        c.element = t.element
+        c.key_type = t.key_type
+        c.value_type = t.value_type
+        c.params = t.params
+        c.param_names = t.param_names
+        c.required_params = t.required_params
+        c.variadic = t.variadic
+        c.return_type = t.return_type
+        c.rejects_out = t.rejects_out
+        return c
+
+    func nullable_type(t: SemaType) -> SemaType:
+        if t.is_nullable:
+            return t
+        var c: SemaType = self.clone_type(t)
+        c.is_nullable = true
+        return c
+
+    func is_numeric(t: SemaType) -> bool:
+        return t.kind == TypeKind.Int or t.kind == TypeKind.Float
+
+    func is_errorish(t: SemaType) -> bool:
+        return t.kind == TypeKind.Unknown or t.kind == TypeKind.Error or t.kind == TypeKind.TypeParam
+
+    func same_nonnull(a: SemaType, b: SemaType) -> bool:
+        # Unknown/Error 是错误恢复占位：嵌套在数组/字典/函数类型中时也不产生级联误报。
+        if self.is_errorish(a) or self.is_errorish(b):
+            return true
+        if a.kind != b.kind:
+            return false
+        if a.kind == TypeKind.Class or a.kind == TypeKind.Interface or a.kind == TypeKind.Enum or a.kind == TypeKind.Tuple or a.kind == TypeKind.Function:
+            if a.kind == TypeKind.Function:
+                if len(a.params) != len(b.params):
+                    return false
+                var pi: int = 0
+                while pi < len(a.params):
+                    if not self.same_nonnull(a.params[pi], b.params[pi]):
+                        return false
+                    pi = pi + 1
+                # oracle 的覆写签名还要求参数名逐项一致（OverrideSignatureMismatch）。
+                if len(a.param_names) != len(b.param_names):
+                    return false
+                var pni: int = 0
+                while pni < len(a.param_names):
+                    if a.param_names[pni] != b.param_names[pni]:
+                        return false
+                    pni = pni + 1
+                if a.return_type == null or b.return_type == null:
+                    return a.return_type == null and b.return_type == null
+                var ar: SemaType = a.return_type as SemaType
+                var br: SemaType = b.return_type as SemaType
+                return self.same_nonnull(ar, br)
+            return a.name == b.name
+        if a.kind == TypeKind.Array or a.kind == TypeKind.Set or a.kind == TypeKind.Task:
+            if a.element == null or b.element == null:
+                return a.element == null and b.element == null
+            var ae: SemaType = a.element as SemaType
+            var be: SemaType = b.element as SemaType
+            return self.same_nonnull(ae, be)
+        if a.kind == TypeKind.Dictionary:
+            if a.key_type == null or b.key_type == null or a.value_type == null or b.value_type == null:
+                return a.key_type == null and b.key_type == null and a.value_type == null and b.value_type == null
+            var ak: SemaType = a.key_type as SemaType
+            var bk: SemaType = b.key_type as SemaType
+            var av: SemaType = a.value_type as SemaType
+            var bv: SemaType = b.value_type as SemaType
+            return self.same_nonnull(ak, bk) and self.same_nonnull(av, bv)
+        return true
+
+    func class_is_subclass(child: String, base: String) -> bool:
+        if child == base:
+            return true
+        var symbol: Symbol? = self.top_scope.lookup_local(child)
+        var depth: int = 0
+        while symbol != null and depth < 64:
+            var s: Symbol = symbol as Symbol
+            if s.kind != SymbolKind.Class:
+                return false
+            if s.base_name == base:
+                return true
+            if s.base_name == "":
+                return false
+            symbol = self.top_scope.lookup_local(s.base_name)
+            depth = depth + 1
+        return false
+
+    func class_implements(class_name: String, interface_name: String) -> bool:
+        var symbol: Symbol? = self.top_scope.lookup_local(class_name)
+        var depth: int = 0
+        while symbol != null and depth < 64:
+            var s: Symbol = symbol as Symbol
+            var i: int = 0
+            while i < len(s.interface_names):
+                if s.interface_names[i] == interface_name:
+                    return true
+                i = i + 1
+            if s.base_name == "":
+                return false
+            symbol = self.top_scope.lookup_local(s.base_name)
+            depth = depth + 1
+        return false
+
+    func is_assignable(src: SemaType, dst: SemaType) -> bool:
+        if self.is_errorish(src) or self.is_errorish(dst):
+            return true
+        if dst.kind == TypeKind.Any or src.kind == TypeKind.Any:
+            return true
+        if src.kind == TypeKind.Null:
+            return dst.kind == TypeKind.Null or dst.is_nullable or dst.kind == TypeKind.Any
+        if dst.is_nullable:
+            if src.is_nullable:
+                var src_non: SemaType = self.clone_type(src)
+                src_non.is_nullable = false
+                var dst_non: SemaType = self.clone_type(dst)
+                dst_non.is_nullable = false
+                return self.same_nonnull(src_non, dst_non)
+            var dst_non2: SemaType = self.clone_type(dst)
+            dst_non2.is_nullable = false
+            return self.is_assignable(src, dst_non2)
+        if src.is_nullable:
+            return false
+        if src.kind == TypeKind.Class and dst.kind == TypeKind.Class:
+            return self.class_is_subclass(src.name, dst.name)
+        if src.kind == TypeKind.Class and dst.kind == TypeKind.Interface:
+            return self.class_implements(src.name, dst.name)
+        return self.same_nonnull(src, dst)
+
+    func unify(a: SemaType, b: SemaType) -> SemaType:
+        if self.is_errorish(a):
+            return b
+        if self.is_errorish(b):
+            return a
+        if self.is_assignable(a, b):
+            return b
+        if self.is_assignable(b, a):
+            return a
+        if a.kind == TypeKind.Null:
+            return self.nullable_type(b)
+        if b.kind == TypeKind.Null:
+            return self.nullable_type(a)
+        if self.is_numeric(a) and self.is_numeric(b):
+            return self.type_float
+        return self.type_any
+
+    func expect_bool(t: SemaType, span: Span) -> void:
+        if t.kind == TypeKind.Bool or t.kind == TypeKind.Any or self.is_errorish(t):
+            return
+        self.add_error("InvalidCondition", "condition must be bool, got " + self.type_name(t), span)
+
+    # ------------------------------------------------------------------ 类型解析
+
+    func path_name(path: NamePath) -> String:
+        var s: String = ""
+        var i: int = 0
+        while i < len(path.segments):
+            if i > 0:
+                s = s + "."
+            s = s + path.segments[i].name
+            i = i + 1
+        return s
+
+    func named_type(name: String, span: Span) -> SemaType:
+        if name == "int":
+            return self.type_int
+        if name == "float":
+            return self.type_float
+        if name == "String":
+            return self.type_string
+        if name == "bool":
+            return self.type_bool
+        if name == "void":
+            return self.type_void
+        if name == "any":
+            return self.type_any
+        if self.is_active_type_param(name):
+            return self.make_type(TypeKind.TypeParam, name)
+        var symbol: Symbol? = self.top_scope.lookup_local(name)
+        if symbol != null:
+            var s: Symbol = symbol as Symbol
+            if s.kind == SymbolKind.Class or s.kind == SymbolKind.Interface:
+                return self.clone_type(s.type)
+            if s.kind == SymbolKind.Enum:
+                return self.clone_type(s.type)
+            if s.kind == SymbolKind.Unknown:
+                return self.type_unknown
+        if self.allow_unknown:
+            return self.type_unknown
+        self.add_error("UnknownType", "unknown type '" + name + "'", span)
+        return self.type_unknown
+
+    func resolve_type_arg(arg: TypeArg) -> SemaType:
+        if arg.ty != null:
+            var t: TypeExpr = arg.ty as TypeExpr
+            return self.resolve_type(t)
+        return self.type_unknown
+
+    func resolve_type(ty: TypeExpr) -> SemaType:
+        if ty is NamedType:
+            var named: NamedType = ty as NamedType
+            return self.named_type(self.path_name(named.name), ty.span)
+        if ty is AppliedType:
+            var applied: AppliedType = ty as AppliedType
+            var base: String = self.path_name(applied.base)
+            if base == "Array" and len(applied.args) == 1:
+                var t_arr: SemaType = SemaType.new()
+                t_arr.kind = TypeKind.Array
+                t_arr.element = self.resolve_type_arg(applied.args[0])
+                return t_arr
+            if base == "Set" and len(applied.args) == 1:
+                var t_set: SemaType = SemaType.new()
+                t_set.kind = TypeKind.Set
+                t_set.element = self.resolve_type_arg(applied.args[0])
+                return t_set
+            if base == "Task" and len(applied.args) == 1:
+                var t_task: SemaType = SemaType.new()
+                t_task.kind = TypeKind.Task
+                t_task.element = self.resolve_type_arg(applied.args[0])
+                return t_task
+            if base == "Dictionary" and len(applied.args) == 2:
+                var t_dict: SemaType = SemaType.new()
+                t_dict.kind = TypeKind.Dictionary
+                t_dict.key_type = self.resolve_type_arg(applied.args[0])
+                t_dict.value_type = self.resolve_type_arg(applied.args[1])
+                return t_dict
+            if base == "Tuple":
+                var t_tuple: SemaType = SemaType.new()
+                t_tuple.kind = TypeKind.Tuple
+                return t_tuple
+            var generic_opt: Symbol? = self.top_scope.lookup_local(base)
+            if generic_opt != null and len(applied.args) > 0:
+                var gs: Symbol = generic_opt as Symbol
+                if gs.kind == SymbolKind.Class or gs.kind == SymbolKind.Interface or gs.kind == SymbolKind.Enum:
+                    if len(applied.args) != len(gs.type_param_names):
+                        self.add_error("TypeArgumentCount", "type argument count mismatch for '" + base + "'", ty.span)
+                    return self.clone_type(gs.type)
+            if self.allow_unknown:
+                return self.type_unknown
+            self.add_error("UnknownType", "unknown generic type '" + base + "'", ty.span)
+            return self.type_unknown
+        if ty is NullableType:
+            var nullable: NullableType = ty as NullableType
+            if nullable.inner == null:
+                return self.nullable_type(self.type_unknown)
+            var inner: TypeExpr = nullable.inner as TypeExpr
+            var it: SemaType = self.resolve_type(inner)
+            return self.nullable_type(it)
+        return self.type_unknown
+
+    # ------------------------------------------------------------------ 函数签名
+
+    func make_function_type(params: Array[Param], ret_ty: TypeExpr?) -> SemaType:
+        var ft: SemaType = SemaType.new()
+        ft.kind = TypeKind.Function
+        ft.required_params = 0
+        for p in params:
+            var pt: SemaType = self.type_unknown
+            if p.ty != null:
+                var pty: TypeExpr = p.ty as TypeExpr
+                pt = self.resolve_type(pty)
+            ft.params.append(pt)
+            ft.param_names.append(p.name.name)
+            if p.kind == ParamKind.Normal:
+                if p.default == null:
+                    ft.required_params = ft.required_params + 1
+            else:
+                ft.variadic = true
+        var rt: SemaType = self.type_void
+        if ret_ty != null:
+            var rty: TypeExpr = ret_ty as TypeExpr
+            rt = self.resolve_type(rty)
+        ft.return_type = rt
+        return ft
+
+    func array_type(element: SemaType) -> SemaType:
+        var arr: SemaType = SemaType.new()
+        arr.kind = TypeKind.Array
+        arr.element = element
+        return arr
+
+    func make_method_type(params: Array[SemaType], ret: SemaType) -> SemaType:
+        var ft: SemaType = SemaType.new()
+        ft.kind = TypeKind.Function
+        ft.params = params
+        ft.required_params = len(params)
+        ft.return_type = ret
+        ft.rejects_out = true
+        return ft
+
+    # 标准库合成模块（std.fs/std.env/std.text/std.num/std.bytes）的冻结签名表。
+    # 返回 null 表示该模块/名字不在表内（调用方负责报 UnresolvedImportName）。
+    # 标准库参数一律 positional-only：param_names 保持为空，关键字实参会被
+    # check_call_args 以 UnknownKeywordArg 拒绝。
+    func standard_module_function_type(module_name: String, original: String) -> SemaType?:
+        var params: Array[SemaType] = []
+        var ret: SemaType = self.type_void
+        if module_name == "std.fs":
+            if original == "read_text":
+                params.append(self.type_string)
+                ret = self.type_string
+            elif original == "write_text":
+                params.append(self.type_string)
+                params.append(self.type_string)
+            elif original == "read_bytes":
+                params.append(self.type_string)
+                ret = self.array_type(self.type_int)
+            elif original == "write_bytes":
+                params.append(self.type_string)
+                params.append(self.array_type(self.type_int))
+            else:
+                return null
+        elif module_name == "std.env":
+            if original == "args":
+                ret = self.array_type(self.type_string)
+            else:
+                return null
+        elif module_name == "std.text":
+            if original == "utf8_bytes":
+                params.append(self.type_string)
+                ret = self.array_type(self.type_int)
+            else:
+                return null
+        elif module_name == "std.num":
+            if original == "float_bits":
+                params.append(self.type_float)
+                ret = self.array_type(self.type_int)
+            else:
+                return null
+        elif module_name == "std.bytes":
+            if original == "concat":
+                # 批量拼接：Array[Array[int]] -> Array[int]（按片段顺序）。
+                params.append(self.array_type(self.array_type(self.type_int)))
+                ret = self.array_type(self.type_int)
+            elif original == "fnv1a64":
+                # FNV-1a 64：Array[int] -> int（64 位无符号值）。
+                params.append(self.array_type(self.type_int))
+                ret = self.type_int
+            else:
+                return null
+        else:
+            return null
+        var ft: SemaType = SemaType.new()
+        ft.kind = TypeKind.Function
+        ft.params = params
+        ft.required_params = len(params)
+        ft.return_type = ret
+        ft.rejects_out = true
+        return ft
+
+    func is_standard_signature_module(name: String) -> bool:
+        return name == "std.fs" or name == "std.env" or name == "std.text" or name == "std.num" or name == "std.bytes"
+
+    # 阶段 2 内建方法签名：只覆盖本前端会发射的方法。其它成员名返回 null，
+    # 由调用方保留既有行为（未知/由 emitter 明确拒绝）。
+    func builtin_method_type(obj_t: SemaType, member_name: String) -> SemaType?:
+        if obj_t.is_nullable:
+            return null
+        if obj_t.kind == TypeKind.String:
+            if member_name == "starts_with" or member_name == "ends_with":
+                var sp: Array[SemaType] = []
+                sp.append(self.type_string)
+                return self.make_method_type(sp, self.type_bool)
+            return null
+        if obj_t.kind == TypeKind.Array:
+            var elem: SemaType = self.type_unknown
+            if obj_t.element != null:
+                elem = obj_t.element as SemaType
+            if member_name == "append":
+                var ap: Array[SemaType] = []
+                ap.append(elem)
+                return self.make_method_type(ap, self.type_void)
+            if member_name == "pop":
+                var pp: Array[SemaType] = []
+                return self.make_method_type(pp, elem)
+            return null
+        return null
+
+    # `is`/`as` 目标支持范围：仅是类类型与枚举类型（native JO_IS_KIND 可检查的对象种类）。
+    # 其它目标（int/String/Array/接口/nullable/generic 实参等）前端明确报错，不发射。
+    func is_supported_type_test_target(t: SemaType) -> bool:
+        if t.is_nullable:
+            return false
+        return t.kind == TypeKind.Class or t.kind == TypeKind.Enum
+
+    # ------------------------------------------------------------------ 声明预处理
+
+    func clone_import_symbol(source: Symbol, name: String) -> Symbol:
+        var s: Symbol = Symbol.new()
+        s.name = name
+        s.kind = source.kind
+        s.type = source.type
+        s.span = source.span
+        s.members = source.members
+        s.base_name = source.base_name
+        s.type_param_names = source.type_param_names
+        s.base_names = source.base_names
+        s.interface_names = source.interface_names
+        s.is_abstract = source.is_abstract
+        return s
+
+    func find_export_symbol(exports: ModuleExports, name: String) -> Symbol?:
+        var i: int = 0
+        while i < len(exports.symbols):
+            if exports.symbols[i].name == name:
+                return exports.symbols[i]
+            i = i + 1
+        return null
+
+    func declare_imports(imports: Array[ImportDecl]) -> void:
+        for imp in imports:
+            if imp.kind == ImportKind.Module:
+                # 修复 F5：与 oracle 一致，`import std.*`（模块命名空间形式）不合法——
+                # 合成标准库只能经 `from std.<mod> import <name>` 导入。否则未使用的
+                # `import std.text` / `import std.num` 会被静默接受而 oracle 报 StdNamespace。
+                var mod_path: String = self.path_name(imp.path)
+                if mod_path == "std" or mod_path.starts_with("std."):
+                    self.add_error("UnsupportedSemanticFeature(StdNamespace)", "unsupported semantic feature in Stage 1: StdNamespace", imp.span)
+                    continue
+                # 模块别名成员语义尚未接入；先注册为 unknown，避免误报未定义。
+                var module_alias: String = ""
+                if imp.alias != null:
+                    var malias: Ident = imp.alias as Ident
+                    module_alias = malias.name
+                elif len(imp.path.segments) > 0:
+                    module_alias = imp.path.segments[len(imp.path.segments) - 1].name
+                if module_alias != "":
+                    var as_sym: Symbol = self.make_symbol(module_alias, SymbolKind.Unknown, self.type_unknown, imp.span)
+                    self.insert_symbol(self.top_scope, as_sym)
+                continue
+            if imp.kind != ImportKind.From:
+                continue
+            var target: String = import_target_name(self.module_name, imp)
+            var external: bool = target == "" or is_external_module(target)
+            var exports_opt: ModuleExports? = null
+            if not external and self.has_project_context:
+                exports_opt = self.find_project_exports(target)
+            var resolved: bool = exports_opt != null
+            if imp.is_wildcard:
+                if self.is_standard_signature_module(target):
+                    # 标准库通配符会把未知名字静默变成 unknown；显式签名的标准模块
+                    # （std.fs/std.env/std.text/std.num）明确拒绝，避免未支持名字被误认/漏报。
+                    self.add_error("UnresolvedImportName", "wildcard import from standard module '" + target + "' is not supported", imp.span)
+                    continue
+                if resolved:
+                    var ex: ModuleExports = exports_opt as ModuleExports
+                    for sym in ex.symbols:
+                        var cloned: Symbol = self.clone_import_symbol(sym, sym.name)
+                        self.insert_symbol(self.top_scope, cloned)
+                else:
+                    if self.has_project_context and not external:
+                        self.add_error("UnresolvedModule", "cannot resolve imported module '" + target + "'", imp.span)
+                    # 标准库/未知模块暂时用 unknown 名字容忍。
+                    self.allow_unknown = true
+                continue
+            for item in imp.items:
+                var original: String = item.name.name
+                var name: String = original
+                if item.alias != null:
+                    var alias: Ident = item.alias as Ident
+                    name = alias.name
+                var found: Symbol? = null
+                if resolved:
+                    var ex2: ModuleExports = exports_opt as ModuleExports
+                    found = self.find_export_symbol(ex2, original)
+                if found != null:
+                    var source_sym: Symbol = found as Symbol
+                    var imported_sym: Symbol = self.clone_import_symbol(source_sym, name)
+                    self.insert_symbol(self.top_scope, imported_sym)
+                elif self.is_standard_signature_module(target):
+                    # 合成标准模块只识别冻结签名表里的名字（含 as 别名，按原名解析）。
+                    # 表外名字显式报 UnresolvedImportName，不静默降级为 unknown。
+                    var std_ft_opt: SemaType? = self.standard_module_function_type(target, original)
+                    if std_ft_opt != null:
+                        var std_ft: SemaType = std_ft_opt as SemaType
+                        var std_sym: Symbol = self.make_symbol(name, SymbolKind.Function, std_ft, item.span)
+                        self.insert_symbol(self.top_scope, std_sym)
+                    else:
+                        self.add_error("UnresolvedImportName", "module '" + target + "' does not export '" + original + "'", item.span)
+                        var unknown_sym_fs: Symbol = self.make_symbol(name, SymbolKind.Unknown, self.type_unknown, item.span)
+                        self.insert_symbol(self.top_scope, unknown_sym_fs)
+                else:
+                    if self.has_project_context and not external and resolved:
+                        self.add_error("UnresolvedImportName", "module '" + target + "' does not export '" + original + "'", item.span)
+                    var unknown_sym: Symbol = self.make_symbol(name, SymbolKind.Unknown, self.type_unknown, item.span)
+                    self.insert_symbol(self.top_scope, unknown_sym)
+
+    func predeclare_type_names() -> void:
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var cls: ClassDecl = decl as ClassDecl
+                var ty: SemaType = self.make_type(TypeKind.Class, cls.name.name)
+                var sym: Symbol = self.make_symbol(cls.name.name, SymbolKind.Class, ty, cls.name.span)
+                sym.type_param_names = self.type_param_names_of(cls.type_params)
+                sym.is_abstract = cls.is_abstract
+                self.insert_symbol(self.top_scope, sym)
+            elif decl is EnumDecl:
+                var en: EnumDecl = decl as EnumDecl
+                var ety: SemaType = self.make_type(TypeKind.Enum, en.name.name)
+                var esym: Symbol = self.make_symbol(en.name.name, SymbolKind.Enum, ety, en.name.span)
+                self.insert_symbol(self.top_scope, esym)
+            elif decl is InterfaceDecl:
+                var iface: InterfaceDecl = decl as InterfaceDecl
+                var ity: SemaType = self.make_type(TypeKind.Interface, iface.name.name)
+                var isym: Symbol = self.make_symbol(iface.name.name, SymbolKind.Interface, ity, iface.name.span)
+                isym.type_param_names = self.type_param_names_of(iface.type_params)
+                self.insert_symbol(self.top_scope, isym)
+
+    func predeclare_values() -> void:
+        for decl in self.module.decls:
+            if decl is FuncDecl:
+                var fn: FuncDecl = decl as FuncDecl
+                var prev_active: Array[String] = self.active_type_params
+                self.active_type_params = self.type_param_names_of(fn.type_params)
+                var fty: SemaType = self.make_function_type(fn.params, fn.ret_ty)
+                self.active_type_params = prev_active
+                var fsym: Symbol = self.make_symbol(fn.name.name, SymbolKind.Function, fty, fn.name.span)
+                self.insert_symbol(self.top_scope, fsym)
+            elif decl is VarDecl:
+                var vd: VarDecl = decl as VarDecl
+                var vt: SemaType = self.type_unknown
+                if vd.ty != null:
+                    var vty: TypeExpr = vd.ty as TypeExpr
+                    vt = self.resolve_type(vty)
+                var vsym: Symbol = self.make_symbol(vd.name.name, SymbolKind.Variable, vt, vd.name.span)
+                self.insert_symbol(self.top_scope, vsym)
+            elif decl is ConstDecl:
+                var cd: ConstDecl = decl as ConstDecl
+                var ct: SemaType = self.type_unknown
+                if cd.ty != null:
+                    var cty: TypeExpr = cd.ty as TypeExpr
+                    ct = self.resolve_type(cty)
+                var csym: Symbol = self.make_symbol(cd.name.name, SymbolKind.Constant, ct, cd.name.span)
+                self.insert_symbol(self.top_scope, csym)
+
+    func find_symbol_in(scope: Scope, name: String) -> Symbol?:
+        return scope.lookup_local(name)
+
+    func find_member(class_sym: Symbol, name: String) -> Symbol?:
+        var i: int = 0
+        while i < len(class_sym.members):
+            if class_sym.members[i].name == name:
+                return class_sym.members[i]
+            i = i + 1
+        return null
+
+    func find_member_inherited(class_sym: Symbol, name: String) -> Symbol?:
+        var current: Symbol? = class_sym
+        var depth: int = 0
+        while current != null and depth < 64:
+            var cs: Symbol = current as Symbol
+            var direct: Symbol? = self.find_member(cs, name)
+            if direct != null:
+                return direct
+            if cs.base_name == "":
+                return null
+            current = self.top_scope.lookup_local(cs.base_name)
+            depth = depth + 1
+        return null
+
+    func check_class_overrides(class_sym: Symbol, cls: ClassDecl) -> void:
+        if class_sym.base_name == "":
+            return
+        var base_opt: Symbol? = self.top_scope.lookup_local(class_sym.base_name)
+        if base_opt == null:
+            return
+        var base: Symbol = base_opt as Symbol
+        for member in class_sym.members:
+            if member.name == "_init":
+                continue
+            var inherited: Symbol? = self.find_member_inherited(base, member.name)
+            if inherited == null:
+                continue
+            var old: Symbol = inherited as Symbol
+            var old_is_method: bool = old.kind == SymbolKind.Method
+            var new_is_method: bool = member.kind == SymbolKind.Method
+            if old_is_method != new_is_method:
+                self.add_error("MemberKindMismatch", "member '" + member.name + "' changes field/method kind from base class", member.span)
+            elif new_is_method:
+                if not self.same_nonnull(member.type, old.type):
+                    self.add_error("OverrideSignatureMismatch", "method '" + member.name + "' does not match base signature", member.span)
+
+    func check_interface_impls(class_sym: Symbol) -> void:
+        for iface_name in class_sym.interface_names:
+            var iface_opt: Symbol? = self.top_scope.lookup_local(iface_name)
+            if iface_opt == null:
+                continue
+            var iface_sym: Symbol = iface_opt as Symbol
+            if iface_sym.kind != SymbolKind.Interface:
+                continue
+            for imem in iface_sym.members:
+                var cmem_opt: Symbol? = self.find_member_inherited(class_sym, imem.name)
+                if cmem_opt == null:
+                    self.add_error("MissingInterfaceMember", "class '" + class_sym.name + "' does not implement member '" + imem.name + "' of interface '" + iface_name + "'", class_sym.span)
+                    continue
+                var cmem: Symbol = cmem_opt as Symbol
+                var imem_is_method: bool = imem.kind == SymbolKind.Method
+                var cmem_is_method: bool = cmem.kind == SymbolKind.Method
+                if imem_is_method != cmem_is_method:
+                    self.add_error("InterfaceMemberMismatch", "member '" + imem.name + "' has wrong kind for interface '" + iface_name + "'", cmem.span)
+                elif imem_is_method:
+                    if not self.same_nonnull(cmem.type, imem.type):
+                        self.add_error("InterfaceMemberMismatch", "method '" + imem.name + "' signature does not match interface '" + iface_name + "'", cmem.span)
+                else:
+                    if not self.is_assignable(cmem.type, imem.type) and not self.is_assignable(imem.type, cmem.type):
+                        self.add_error("InterfaceMemberMismatch", "property '" + imem.name + "' type does not match interface '" + iface_name + "'", cmem.span)
+
+    func class_has_inheritance_cycle(class_sym: Symbol) -> bool:
+        var current: Symbol? = class_sym
+        var depth: int = 0
+        while current != null and depth < 64:
+            var cs: Symbol = current as Symbol
+            if cs.base_name == "":
+                return false
+            var next_opt: Symbol? = self.top_scope.lookup_local(cs.base_name)
+            if next_opt == null:
+                return false
+            var next_sym: Symbol = next_opt as Symbol
+            if next_sym.name == class_sym.name:
+                return true
+            current = next_opt
+            depth = depth + 1
+        return false
+
+    func add_member(class_sym: Symbol, member_sym: Symbol) -> void:
+        if self.find_member(class_sym, member_sym.name) != null:
+            self.add_error("DuplicateMember", "duplicate member '" + member_sym.name + "'", member_sym.span)
+            return
+        class_sym.members.append(member_sym)
+
+    # oracle `is_reserved_member`：类成员（字段/const/方法）不得使用保留名；文案保持 oracle 原文。
+    func is_reserved_member_name(name: String) -> bool:
+        if name == "_" or name == "prompt" or name == "new":
+            return true
+        return false
+
+    func prepare_classes() -> void:
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var cls: ClassDecl = decl as ClassDecl
+                var found: Symbol? = self.top_scope.lookup_local(cls.name.name)
+                if found == null:
+                    continue
+                var class_sym: Symbol = found as Symbol
+                var prev_active_class: Array[String] = self.active_type_params
+                self.active_type_params = class_sym.type_param_names
+                if cls.extends_type != null:
+                    var base_ty_expr: TypeExpr = cls.extends_type as TypeExpr
+                    var base_ty: SemaType = self.resolve_type(base_ty_expr)
+                    if base_ty.kind == TypeKind.Class:
+                        class_sym.base_name = base_ty.name
+                    elif not self.is_errorish(base_ty):
+                        self.add_error("InvalidInheritance", "base type is not a class", base_ty_expr.span)
+                for impl_expr in cls.implements_types:
+                    var impl_ty: SemaType = self.resolve_type(impl_expr)
+                    if impl_ty.kind == TypeKind.Interface:
+                        class_sym.interface_names.append(impl_ty.name)
+                    elif not self.is_errorish(impl_ty):
+                        self.add_error("InvalidInheritance", "implemented type is not an interface", impl_expr.span)
+                for member in cls.members:
+                    if member is VarMember:
+                        var vm: VarMember = member as VarMember
+                        if self.is_reserved_member_name(vm.decl.name.name):
+                            self.add_error("ReservedName", "'" + vm.decl.name.name + "' is a reserved member name", vm.decl.name.span)
+                        var mty: SemaType = self.type_unknown
+                        if vm.decl.ty != null:
+                            var mty_expr: TypeExpr = vm.decl.ty as TypeExpr
+                            mty = self.resolve_type(mty_expr)
+                        var msym: Symbol = self.make_symbol(vm.decl.name.name, SymbolKind.Field, mty, vm.decl.name.span)
+                        msym.is_static = vm.decl.is_static
+                        self.add_member(class_sym, msym)
+                    elif member is ConstMember:
+                        var cm: ConstMember = member as ConstMember
+                        if self.is_reserved_member_name(cm.decl.name.name):
+                            self.add_error("ReservedName", "'" + cm.decl.name.name + "' is a reserved member name", cm.decl.name.span)
+                        var cmty: SemaType = self.type_unknown
+                        if cm.decl.ty != null:
+                            var cmty_expr: TypeExpr = cm.decl.ty as TypeExpr
+                            cmty = self.resolve_type(cmty_expr)
+                        var cmsym: Symbol = self.make_symbol(cm.decl.name.name, SymbolKind.Field, cmty, cm.decl.name.span)
+                        self.add_member(class_sym, cmsym)
+                    elif member is FuncMember:
+                        var fm: FuncMember = member as FuncMember
+                        if self.is_reserved_member_name(fm.decl.name.name):
+                            self.add_error("ReservedName", "'" + fm.decl.name.name + "' is a reserved member name", fm.decl.name.span)
+                        self.active_type_params = self.combine_type_param_names(class_sym.type_param_names, self.type_param_names_of(fm.decl.type_params))
+                        var fmty: SemaType = self.make_function_type(fm.decl.params, fm.decl.ret_ty)
+                        # oracle：`_init` 构造器必须返回 void；否则在发射前由 Sema 拒绝。
+                        if fm.decl.name.name == "_init" and fm.decl.ret_ty != null:
+                            var ctor_ret_expr: TypeExpr = fm.decl.ret_ty as TypeExpr
+                            var ctor_ret: SemaType = self.resolve_type(ctor_ret_expr)
+                            if not (ctor_ret.kind == TypeKind.Void or self.is_errorish(ctor_ret)):
+                                self.add_error("ReturnTypeMismatch", "constructor '_init' must have a void return type", ctor_ret_expr.span)
+                        self.active_type_params = class_sym.type_param_names
+                        var fmsym: Symbol = self.make_symbol(fm.decl.name.name, SymbolKind.Method, fmty, fm.decl.name.span)
+                        fmsym.is_static = fm.decl.is_static
+                        self.add_member(class_sym, fmsym)
+                    elif member is ErrorMember:
+                        pass
+                self.active_type_params = prev_active_class
+            elif decl is InterfaceDecl:
+                var iface: InterfaceDecl = decl as InterfaceDecl
+                var ifound: Symbol? = self.top_scope.lookup_local(iface.name.name)
+                if ifound == null:
+                    continue
+                var isym: Symbol = ifound as Symbol
+                var prev_active_if: Array[String] = self.active_type_params
+                self.active_type_params = isym.type_param_names
+                for ext_expr in iface.extends_types:
+                    var ext_ty: SemaType = self.resolve_type(ext_expr)
+                    if ext_ty.kind == TypeKind.Interface:
+                        isym.base_names.append(ext_ty.name)
+                    elif not self.is_errorish(ext_ty):
+                        self.add_error("InvalidInheritance", "interface can only extend interfaces", ext_expr.span)
+                for member in iface.members:
+                    if member is InterfacePropertyMember:
+                        var prop: InterfacePropertyMember = member as InterfacePropertyMember
+                        var pty: SemaType = self.type_unknown
+                        if prop.ty != null:
+                            var pty_expr: TypeExpr = prop.ty as TypeExpr
+                            pty = self.resolve_type(pty_expr)
+                        var psym: Symbol = self.make_symbol(prop.name.name, SymbolKind.Field, pty, prop.name.span)
+                        self.add_member(isym, psym)
+                    elif member is InterfaceMethodMember:
+                        var im: InterfaceMethodMember = member as InterfaceMethodMember
+                        self.active_type_params = self.combine_type_param_names(isym.type_param_names, self.type_param_names_of(im.decl.type_params))
+                        var imty: SemaType = self.make_function_type(im.decl.params, im.decl.ret_ty)
+                        self.active_type_params = isym.type_param_names
+                        var imsym: Symbol = self.make_symbol(im.decl.name.name, SymbolKind.Method, imty, im.decl.name.span)
+                        self.add_member(isym, imsym)
+                self.active_type_params = prev_active_if
+            elif decl is EnumDecl:
+                var en: EnumDecl = decl as EnumDecl
+                var esym_found: Symbol? = self.top_scope.lookup_local(en.name.name)
+                if esym_found == null:
+                    continue
+                var esym: Symbol = esym_found as Symbol
+                for variant in en.variants:
+                    var vsym: Symbol = self.make_symbol(variant.name.name, SymbolKind.EnumVariant, esym.type, variant.name.span)
+                    self.add_member(esym, vsym)
+        # 所有类成员就绪后，再检查继承链上的覆写兼容性。
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var cls2: ClassDecl = decl as ClassDecl
+                var found_cls: Symbol? = self.top_scope.lookup_local(cls2.name.name)
+                if found_cls != null:
+                    var fcs: Symbol = found_cls as Symbol
+                    self.check_class_overrides(fcs, cls2)
+                    self.check_interface_impls(fcs)
+                    if self.class_has_inheritance_cycle(fcs):
+                        self.add_error("InheritanceCycle", "class '" + fcs.name + "' participates in an inheritance cycle", cls2.span)
+
+    # ------------------------------------------------------------------ 表达式检查
+
+    func check_expr(expr: Expr) -> SemaType:
+        if expr is IntLiteralExpr:
+            return self.type_int
+        if expr is FloatLiteralExpr:
+            return self.type_float
+        if expr is StringLiteralExpr:
+            return self.type_string
+        if expr is BoolLiteralExpr:
+            return self.type_bool
+        if expr is NullLiteralExpr:
+            return self.type_null
+        if expr is NameExpr:
+            var ne: NameExpr = expr as NameExpr
+            # oracle：字段初始化器 / static 方法等静态上下文里，裸的实例成员名（字段或方法）
+            # 即使存在同名模块全局/顶层函数也必须报 InstanceMemberInStaticContext，不能被抢走。
+            if self.current_class != null and not self.in_instance_method:
+                var scls: Symbol = self.current_class as Symbol
+                var scm_opt: Symbol? = self.find_member_inherited(scls, ne.name.name)
+                if scm_opt != null:
+                    var scm: Symbol = scm_opt as Symbol
+                    if not scm.is_static:
+                        self.add_error("InstanceMemberInStaticContext", "instance member '" + scm.name + "' cannot be referenced from a static context", ne.name.span)
+                        return scm.type
+            var symbol: Symbol? = self.lookup_value_symbol(ne.name.name)
+            if symbol != null:
+                var sym: Symbol = symbol as Symbol
+                if sym.kind == SymbolKind.Class:
+                    return sym.type
+                if sym.kind == SymbolKind.Enum:
+                    return sym.type
+                return sym.type
+            if self.allow_unknown:
+                return self.type_unknown
+            self.add_error("UndefinedName", "undefined name '" + ne.name.name + "'", ne.name.span)
+            return self.type_unknown
+        if expr is SelfExpr:
+            if self.in_instance_method and self.current_class != null:
+                var cs: Symbol = self.current_class as Symbol
+                return cs.type
+            # oracle：字段初始化器、static 方法与顶层函数中 self 都是 InvalidSelfUse（与是否 new 无关）。
+            self.add_error("InvalidSelfUse", "'self' is only available in instance methods and '_init'", expr.span)
+            return self.type_unknown
+        if expr is SuperExpr:
+            if self.current_class != null:
+                var cs2: Symbol = self.current_class as Symbol
+                if cs2.base_name != "":
+                    return self.make_type(TypeKind.Class, cs2.base_name)
+            if self.allow_unknown:
+                return self.type_unknown
+            self.add_error("InvalidSuper", "'super' used without a base class", expr.span)
+            return self.type_unknown
+        if expr is UnaryExpr:
+            var ue: UnaryExpr = expr as UnaryExpr
+            var ot: SemaType = self.type_unknown
+            if ue.operand != null:
+                var op_expr: Expr = ue.operand as Expr
+                ot = self.check_expr(op_expr)
+            if ue.op == UnaryOp.Not:
+                if not (ot.kind == TypeKind.Bool or ot.kind == TypeKind.Any or self.is_errorish(ot)):
+                    self.add_error("InvalidOperator", "operand of 'not' must be bool", expr.span)
+                return self.type_bool
+            if ue.op == UnaryOp.BitNot:
+                if not (ot.kind == TypeKind.Int or self.is_errorish(ot)):
+                    self.add_error("InvalidOperator", "operand of '~' must be int", expr.span)
+                return self.type_int
+            if not (self.is_numeric(ot) or ot.kind == TypeKind.Any or self.is_errorish(ot)):
+                self.add_error("InvalidOperator", "unary +/- requires numeric operand", expr.span)
+                return self.type_unknown
+            return ot
+        if expr is BinaryExpr:
+            var be: BinaryExpr = expr as BinaryExpr
+            var lt: SemaType = self.type_unknown
+            var rt: SemaType = self.type_unknown
+            if be.left != null:
+                var le: Expr = be.left as Expr
+                lt = self.check_expr(le)
+            if be.right != null:
+                var re: Expr = be.right as Expr
+                rt = self.check_expr(re)
+            return self.check_binary(be.op, lt, rt, expr.span)
+        if expr is ConditionalExpr:
+            var ce: ConditionalExpr = expr as ConditionalExpr
+            var tt: SemaType = self.type_unknown
+            var ct: SemaType = self.type_unknown
+            var et: SemaType = self.type_unknown
+            if ce.then_branch != null:
+                var te: Expr = ce.then_branch as Expr
+                tt = self.check_expr(te)
+            if ce.condition != null:
+                var cexpr: Expr = ce.condition as Expr
+                ct = self.check_expr(cexpr)
+                self.expect_bool(ct, expr.span)
+            if ce.else_branch != null:
+                var ee: Expr = ce.else_branch as Expr
+                et = self.check_expr(ee)
+            # oracle：条件表达式不做 int/float 数值统一（两分支必须同型）；
+            # 混合 int/float 分支报 ConditionalTypeMismatch 并拒绝发射（V9）。
+            if (tt.kind == TypeKind.Int and et.kind == TypeKind.Float) or (tt.kind == TypeKind.Float and et.kind == TypeKind.Int):
+                self.add_error("ConditionalTypeMismatch", "conditional expression branches have different types: " + self.type_name(tt) + " and " + self.type_name(et), expr.span)
+            return self.unify(tt, et)
+        if expr is IsExpr:
+            var ise: IsExpr = expr as IsExpr
+            if ise.expr != null:
+                var ie: Expr = ise.expr as Expr
+                self.check_expr(ie)
+            if ise.ty != null:
+                var ity: TypeExpr = ise.ty as TypeExpr
+                var is_target: SemaType = self.resolve_type(ity)
+                if not self.is_errorish(is_target) and not self.is_supported_type_test_target(is_target):
+                    self.add_error("InvalidTypeTest", "'" + self.type_name(is_target) + "' is not a supported 'is' target type by the bootstrap emitter (only class and enum types are supported)", ity.span)
+                    return self.type_error
+            return self.type_bool
+        if expr is AsExpr:
+            var ase: AsExpr = expr as AsExpr
+            var as_src: SemaType = self.type_unknown
+            if ase.expr != null:
+                var ae: Expr = ase.expr as Expr
+                as_src = self.check_expr(ae)
+            if ase.ty != null:
+                var aty: TypeExpr = ase.ty as TypeExpr
+                var as_target: SemaType = self.resolve_type(aty)
+                if not self.is_errorish(as_target) and not self.is_supported_type_test_target(as_target):
+                    self.add_error("InvalidTypeTest", "'" + self.type_name(as_target) + "' is not a supported 'as' target type by the bootstrap emitter (only class and enum types are supported)", aty.span)
+                    return self.type_error
+                # oracle：源与目标必须同型/一方可赋给另一方（或源是 any），否则 InvalidTypeTest。
+                var as_related: bool = self.is_errorish(as_src) or as_src.kind == TypeKind.Any or self.is_assignable(as_src, as_target) or self.is_assignable(as_target, as_src)
+                if not as_related:
+                    self.add_error("InvalidTypeTest", "the source and target types of 'as' are unrelated", expr.span)
+                    return self.type_error
+                return as_target
+            return self.type_unknown
+        if expr is CallExpr:
+            return self.check_call(expr as CallExpr)
+        if expr is MemberExpr:
+            return self.check_member(expr as MemberExpr)
+        if expr is IndexExpr:
+            var ix: IndexExpr = expr as IndexExpr
+            var obj_t: SemaType = self.type_unknown
+            if ix.object != null:
+                var oe: Expr = ix.object as Expr
+                obj_t = self.check_expr(oe)
+            if ix.index != null:
+                var idxe: Expr = ix.index as Expr
+                var idx_t: SemaType = self.check_expr(idxe)
+                if obj_t.kind == TypeKind.Dictionary:
+                    if obj_t.key_type != null:
+                        var key_t: SemaType = obj_t.key_type as SemaType
+                        if not self.is_assignable(idx_t, key_t) and not (idx_t.kind == TypeKind.Any or self.is_errorish(idx_t)):
+                            self.add_error("InvalidIndexType", "dictionary key type must be " + self.type_name(key_t), idxe.span)
+                elif not (idx_t.kind == TypeKind.Int or idx_t.kind == TypeKind.Any or self.is_errorish(idx_t)):
+                    self.add_error("InvalidIndexType", "index must be int", idxe.span)
+            if obj_t.kind == TypeKind.Dictionary:
+                if obj_t.value_type != null:
+                    return obj_t.value_type as SemaType
+                return self.type_unknown
+            if obj_t.kind == TypeKind.Array:
+                if obj_t.element != null:
+                    return obj_t.element as SemaType
+                return self.type_unknown
+            if obj_t.kind == TypeKind.String:
+                return self.type_string
+            if obj_t.kind == TypeKind.Tuple:
+                return self.type_unknown
+            if obj_t.kind == TypeKind.Any or self.is_errorish(obj_t):
+                return self.type_unknown
+            self.add_error("NotIndexable", "value of type " + self.type_name(obj_t) + " is not indexable", expr.span)
+            return self.type_unknown
+        if expr is ArrayExpr:
+            var arr: ArrayExpr = expr as ArrayExpr
+            var element: SemaType = self.type_unknown
+            var first_elem: bool = true
+            for item in arr.elements:
+                var item_t: SemaType = self.check_expr(item)
+                if first_elem:
+                    element = item_t
+                    first_elem = false
+                else:
+                    element = self.unify(element, item_t)
+            var arr_t: SemaType = SemaType.new()
+            arr_t.kind = TypeKind.Array
+            arr_t.element = element
+            return arr_t
+        if expr is ErrorExpr:
+            return self.type_error
+        return self.type_unknown
+
+    func check_binary(op: BinaryOp, lt: SemaType, rt: SemaType, span: Span) -> SemaType:
+        if op == BinaryOp.And or op == BinaryOp.Or:
+            self.expect_bool(lt, span)
+            self.expect_bool(rt, span)
+            return self.type_bool
+        if op == BinaryOp.Equal or op == BinaryOp.NotEqual:
+            var eq_ok: bool = (lt.kind == TypeKind.Any or rt.kind == TypeKind.Any or self.is_errorish(lt) or self.is_errorish(rt))
+            if not eq_ok and self.is_numeric(lt) and self.is_numeric(rt):
+                eq_ok = true
+            # oracle：枚举相等只在同一枚举类型内成立（不同 enum 即使底层值相同也不相等/不可比较）。
+            if not eq_ok and lt.kind == rt.kind and not (lt.kind == TypeKind.Enum and lt.name != rt.name):
+                eq_ok = true
+            if not eq_ok and (self.is_assignable(lt, rt) or self.is_assignable(rt, lt)):
+                eq_ok = true
+            if not eq_ok:
+                self.add_error("InvalidOperator", "equality comparison cannot be applied to " + self.type_name(lt) + " and " + self.type_name(rt), span)
+            return self.type_bool
+        if op == BinaryOp.Less or op == BinaryOp.LessEqual or op == BinaryOp.Greater or op == BinaryOp.GreaterEqual:
+            # oracle：任何 nullable 操作数的排序比较都非法（即使两侧同为 nullable 数值）。
+            if lt.is_nullable or rt.is_nullable:
+                var ord_msg: String = "invalid operand types for binary operator: nullable and " + self.type_name(rt)
+                if not lt.is_nullable:
+                    ord_msg = "invalid operand types for binary operator: " + self.type_name(lt) + " and nullable"
+                self.add_error("InvalidOperator", ord_msg, span)
+                return self.type_bool
+            var ord_ok: bool = (lt.kind == TypeKind.Any or rt.kind == TypeKind.Any or self.is_errorish(lt) or self.is_errorish(rt))
+            if not ord_ok and self.is_numeric(lt) and self.is_numeric(rt):
+                ord_ok = true
+            if not ord_ok and lt.kind == TypeKind.String and rt.kind == TypeKind.String:
+                ord_ok = true
+            if not ord_ok:
+                self.add_error("InvalidOperator", "ordering comparison cannot be applied to " + self.type_name(lt) + " and " + self.type_name(rt), span)
+            return self.type_bool
+        if op == BinaryOp.In or op == BinaryOp.NotIn:
+            return self.type_bool
+        if lt.is_nullable or rt.is_nullable:
+            self.add_error("InvalidOperator", "operator cannot be applied to nullable operands", span)
+            return self.type_unknown
+        if op == BinaryOp.BitAnd or op == BinaryOp.BitOr or op == BinaryOp.BitXor or op == BinaryOp.ShiftLeft or op == BinaryOp.ShiftRight:
+            if not ((lt.kind == TypeKind.Int or lt.kind == TypeKind.Any or self.is_errorish(lt)) and (rt.kind == TypeKind.Int or rt.kind == TypeKind.Any or self.is_errorish(rt))):
+                self.add_error("InvalidOperator", "bitwise operation requires int operands", span)
+            return self.type_int
+        if self.is_numeric(lt) and self.is_numeric(rt):
+            if op == BinaryOp.Div:
+                return self.type_float
+            if lt.kind == TypeKind.Float or rt.kind == TypeKind.Float:
+                return self.type_float
+            return self.type_int
+        if (lt.kind == TypeKind.Any or self.is_errorish(lt)) or (rt.kind == TypeKind.Any or self.is_errorish(rt)):
+            return self.type_unknown
+        if op == BinaryOp.Add and lt.kind == TypeKind.String and rt.kind == TypeKind.String:
+            return self.type_string
+        self.add_error("InvalidOperator", "operator cannot be applied to " + self.type_name(lt) + " and " + self.type_name(rt), span)
+        return self.type_unknown
+
+    func check_call(call: CallExpr) -> SemaType:
+        var callee_t: SemaType = self.type_unknown
+        if call.callee != null:
+            var ce: Expr = call.callee as Expr
+            callee_t = self.check_expr(ce)
+        if callee_t.kind == TypeKind.Function:
+            self.check_call_args(callee_t, call.args, call.span)
+            if callee_t.return_type != null:
+                return callee_t.return_type as SemaType
+            return self.type_void
+        if callee_t.kind == TypeKind.Any or self.is_errorish(callee_t):
+            var builtin_name: String = self.builtin_callee_name(call)
+            var builtin_arg_types: Array[SemaType] = []
+            for arg in call.args:
+                var at: SemaType = self.type_unknown
+                if arg.value != null:
+                    var ae: Expr = arg.value as Expr
+                    at = self.check_expr(ae)
+                    if builtin_name == "print" and (ae is NullLiteralExpr):
+                        # F3：与 oracle 对齐——裸 null 字面量在 print 的 any 形参位置没有
+                        # nullable 期望类型 → NullLiteralNotAllowed（nullable 变量仍可打印）。
+                        self.add_error("NullLiteralNotAllowed", "null literal requires a nullable expected type", ae.span)
+                builtin_arg_types.append(at)
+            if builtin_name == "len":
+                self.check_len_call_args(call, builtin_arg_types)
+            return self.type_unknown
+        self.add_error("NotCallable", "value of type " + self.type_name(callee_t) + " is not callable", call.span)
+        for arg in call.args:
+            if arg.value != null:
+                var ae2: Expr = arg.value as Expr
+                self.check_expr(ae2)
+        return self.type_unknown
+
+    # 修复 F3/F4：仅当 callee 是 NameExpr 且名字解析到内建（Builtin 符号）时返回名字；
+    # 用户同名函数/方法/局部变量不在此列。
+    func builtin_callee_name(call: CallExpr) -> String:
+        if call.callee == null:
+            return ""
+        if not (call.callee is NameExpr):
+            return ""
+        var ne: NameExpr = call.callee as NameExpr
+        var sym_opt: Symbol? = self.lookup_value_symbol(ne.name.name)
+        if sym_opt == null:
+            return ""
+        var sym: Symbol = sym_opt as Symbol
+        if sym.kind != SymbolKind.Builtin:
+            return ""
+        return ne.name.name
+
+    # len(x) 的 oracle 语义：恰好 1 个位置实参；实参不得为 nullable/any/int/bool/float；
+    # 允许类型为 Array/Dictionary/Set/Tuple/String（未知/错误的恢复类型不追加级联诊断）。
+    func check_len_call_args(call: CallExpr, arg_types: Array[SemaType]) -> void:
+        if len(call.args) != 1:
+            var err_span_len: Span = call.span
+            if len(call.args) > 0:
+                err_span_len = call.args[0].span
+            self.add_error("CallArgumentCount", "len expects 1 positional argument, found " + sema_int_text(len(call.args)), err_span_len)
+            return
+        var larg: CallArg = call.args[0]
+        if larg.name != null or larg.is_spread or larg.is_keyword_spread or larg.is_out:
+            self.add_error("CallArgumentCount", "len expects 1 positional argument, found " + sema_int_text(len(call.args)), call.span)
+            return
+        if len(arg_types) == 0:
+            return
+        var t: SemaType = arg_types[0]
+        if self.is_errorish(t):
+            return
+        if t.is_nullable:
+            self.add_error("CallArgumentType", "len expects an Array, Tuple, Dictionary, Set, String or Range operand, found nullable", larg.span)
+            return
+        if t.kind == TypeKind.Array or t.kind == TypeKind.Dictionary or t.kind == TypeKind.Tuple or t.kind == TypeKind.Set or t.kind == TypeKind.String:
+            return
+        self.add_error("CallArgumentType", "len expects an Array, Tuple, Dictionary, Set, String or Range operand, found " + self.type_name(t), larg.span)
+
+    func check_call_args(ft: SemaType, args: Array[CallArg], call_span: Span) -> void:
+        var positional: int = 0
+        var supplied: int = 0
+        var total: int = len(ft.params)
+        for arg in args:
+            var is_pos: bool = arg.name == null and not arg.is_spread and not arg.is_keyword_spread
+            if is_pos:
+                positional = positional + 1
+            if not arg.is_spread and not arg.is_keyword_spread:
+                supplied = supplied + 1
+        var err_span: Span = call_span
+        if len(args) > 0:
+            err_span = args[0].span
+        if supplied < ft.required_params:
+            self.add_error("CallArity", "too few arguments", err_span)
+        if not ft.variadic and supplied > total:
+            self.add_error("CallArity", "too many positional arguments", err_span)
+        var seen_keyword: bool = false
+        var seen_keyword_names: Array[String] = []
+        for arg in args:
+            var arg_t: SemaType = self.type_unknown
+            if arg.value != null:
+                var ve: Expr = arg.value as Expr
+                arg_t = self.check_expr(ve)
+            if arg.is_out and ft.rejects_out:
+                self.add_error("InvalidOutArgument", "explicit 'out' argument requires an 'out' parameter", arg.span)
+                continue
+            if arg.is_spread or arg.is_keyword_spread:
+                continue
+            var param_index: int = -1
+            if arg.name != null:
+                var nn: Ident = arg.name as Ident
+                var duplicate: bool = false
+                var di: int = 0
+                while di < len(seen_keyword_names):
+                    if seen_keyword_names[di] == nn.name:
+                        duplicate = true
+                        break
+                    di = di + 1
+                if duplicate:
+                    self.add_error("DuplicateKeywordArg", "duplicate keyword argument '" + nn.name + "'", arg.span)
+                    continue
+                seen_keyword_names.append(nn.name)
+                seen_keyword = true
+                var ni: int = 0
+                while ni < len(ft.param_names):
+                    if ft.param_names[ni] == nn.name:
+                        param_index = ni
+                        break
+                    ni = ni + 1
+                if param_index < 0:
+                    self.add_error("UnknownKeywordArg", "unknown keyword argument '" + nn.name + "'", arg.span)
+                    continue
+            else:
+                if seen_keyword:
+                    self.add_error("PositionalAfterKeyword", "positional argument after keyword argument", arg.span)
+                param_index = self.positional_index(args, arg)
+            if param_index >= 0 and param_index < len(ft.params):
+                if not self.is_assignable(arg_t, ft.params[param_index]):
+                    self.add_error("CallArgType", "argument type " + self.type_name(arg_t) + " does not match parameter " + self.type_name(ft.params[param_index]), arg.span)
+
+    func positional_index(args: Array[CallArg], target: CallArg) -> int:
+        var index: int = 0
+        for arg in args:
+            if arg == target:
+                return index
+            if arg.name == null and not arg.is_spread and not arg.is_keyword_spread:
+                index = index + 1
+        return -1
+
+    func check_member(member: MemberExpr) -> SemaType:
+        var obj_t: SemaType = self.type_unknown
+        if member.object != null:
+            var oe: Expr = member.object as Expr
+            obj_t = self.check_expr(oe)
+        if obj_t.kind == TypeKind.Class or obj_t.kind == TypeKind.Interface:
+            var csym_opt: Symbol? = self.top_scope.lookup_local(obj_t.name)
+            if csym_opt != null:
+                var csym: Symbol = csym_opt as Symbol
+                var msym: Symbol? = null
+                if obj_t.kind == TypeKind.Class:
+                    msym = self.find_member_inherited(csym, member.member.name)
+                else:
+                    msym = self.find_member(csym, member.member.name)
+                if msym != null:
+                    var ms: Symbol = msym as Symbol
+                    return ms.type
+                if member.member.name == "new" and obj_t.kind == TypeKind.Class:
+                    if csym.is_abstract:
+                        self.add_error("InstantiateAbstractClass", "cannot instantiate abstract class '" + csym.name + "'", member.span)
+                    var ctor: SemaType = SemaType.new()
+                    ctor.kind = TypeKind.Function
+                    ctor.return_type = self.clone_type(csym.type)
+                    var init_opt: Symbol? = self.find_member_inherited(csym, "_init")
+                    if init_opt != null:
+                        var init_sym: Symbol = init_opt as Symbol
+                        if init_sym.type.kind == TypeKind.Function:
+                            var init_ft: SemaType = init_sym.type
+                            ctor.params = init_ft.params
+                            ctor.param_names = init_ft.param_names
+                            ctor.required_params = init_ft.required_params
+                            ctor.variadic = init_ft.variadic
+                    return ctor
+                if self.allow_unknown:
+                    return self.type_unknown
+                self.add_error("UnknownMember", "class '" + obj_t.name + "' has no member '" + member.member.name + "'", member.member.span)
+                return self.type_unknown
+        if obj_t.kind == TypeKind.Enum:
+            var esym_opt: Symbol? = self.top_scope.lookup_local(obj_t.name)
+            if esym_opt != null:
+                var esym: Symbol = esym_opt as Symbol
+                var evsym: Symbol? = self.find_member(esym, member.member.name)
+                if evsym != null:
+                    var ev: Symbol = evsym as Symbol
+                    return ev.type
+            if self.allow_unknown:
+                return self.type_unknown
+            self.add_error("UnknownMember", "enum '" + obj_t.name + "' has no member '" + member.member.name + "'", member.member.span)
+            return self.type_unknown
+        if obj_t.kind == TypeKind.Any or self.is_errorish(obj_t):
+            return self.type_unknown
+        if obj_t.kind == TypeKind.String:
+            var sig_s: SemaType? = self.builtin_method_type(obj_t, member.member.name)
+            if sig_s != null:
+                return sig_s as SemaType
+            return self.type_any
+        if obj_t.kind == TypeKind.Array:
+            var sig_a: SemaType? = self.builtin_method_type(obj_t, member.member.name)
+            if sig_a != null:
+                return sig_a as SemaType
+            return self.type_any
+        if self.allow_unknown:
+            return self.type_unknown
+        self.add_error("UnknownMember", "type " + self.type_name(obj_t) + " has no member '" + member.member.name + "'", member.member.span)
+        return self.type_unknown
+
+    # ------------------------------------------------------------------ 语句检查
+
+    func check_block(block: Block, open_scope: bool) -> void:
+        if open_scope:
+            self.push_scope()
+        for stmt in block.stmts:
+            self.check_stmt(stmt)
+        if open_scope:
+            self.pop_scope()
+
+    func check_var_decl_local(decl: Decl, is_const: bool, span: Span) -> SemaType:
+        var dty: TypeExpr? = null
+        var dinit: Expr? = null
+        if decl is VarDecl:
+            var vd: VarDecl = decl as VarDecl
+            dty = vd.ty
+            dinit = vd.init
+        elif decl is ConstDecl:
+            var cd: ConstDecl = decl as ConstDecl
+            dty = cd.ty
+            dinit = cd.init
+        var declared: SemaType = self.type_unknown
+        var has_annotation: bool = dty != null
+        if has_annotation:
+            var ty_expr: TypeExpr = dty as TypeExpr
+            declared = self.resolve_type(ty_expr)
+        var init_t: SemaType = self.type_unknown
+        if dinit != null:
+            var init_expr: Expr = dinit as Expr
+            init_t = self.check_expr(init_expr)
+        else:
+            if not has_annotation:
+                if is_const:
+                    self.add_error("ConstMissingInit", "const requires an initializer", span)
+                else:
+                    self.add_error("MissingType", "variable needs a type annotation or initializer", span)
+        if has_annotation and dinit != null:
+            if not self.is_assignable(init_t, declared):
+                self.add_error("TypeMismatch", "cannot assign " + self.type_name(init_t) + " to " + self.type_name(declared), span)
+            return declared
+        if has_annotation:
+            return declared
+        return init_t
+
+    func check_stmt(stmt: Stmt) -> void:
+        if stmt is VarStmt:
+            var vs: VarStmt = stmt as VarStmt
+            var vt: SemaType = self.check_var_decl_local(vs.decl, false, vs.decl.span)
+            var vsym: Symbol = self.make_symbol(vs.decl.name.name, SymbolKind.Variable, vt, vs.decl.name.span)
+            self.insert_symbol(self.current_scope, vsym)
+            return
+        if stmt is ConstStmt:
+            var cs: ConstStmt = stmt as ConstStmt
+            var ct: SemaType = self.check_var_decl_local(cs.decl, true, cs.decl.span)
+            var csym: Symbol = self.make_symbol(cs.decl.name.name, SymbolKind.Constant, ct, cs.decl.name.span)
+            self.insert_symbol(self.current_scope, csym)
+            return
+        if stmt is AssignStmt:
+            var asg: AssignStmt = stmt as AssignStmt
+            var target_t: SemaType = self.type_unknown
+            if asg.target != null:
+                var te: Expr = asg.target as Expr
+                target_t = self.check_expr(te)
+                self.check_assign_target(te)
+            var value_t: SemaType = self.type_unknown
+            if asg.value != null:
+                var ve: Expr = asg.value as Expr
+                value_t = self.check_expr(ve)
+            if not self.is_assignable(value_t, target_t):
+                self.add_error("TypeMismatch", "cannot assign " + self.type_name(value_t) + " to " + self.type_name(target_t), stmt.span)
+            return
+        if stmt is AugAssignStmt:
+            var aug: AugAssignStmt = stmt as AugAssignStmt
+            var target_t2: SemaType = self.type_unknown
+            if aug.target != null:
+                var te2: Expr = aug.target as Expr
+                target_t2 = self.check_expr(te2)
+                self.check_assign_target(te2)
+            var value_t2: SemaType = self.type_unknown
+            if aug.value != null:
+                var ve2: Expr = aug.value as Expr
+                value_t2 = self.check_expr(ve2)
+            var op_map: BinaryOp = self.aug_to_binary(aug.op)
+            var result_t: SemaType = self.check_binary(op_map, target_t2, value_t2, stmt.span)
+            if not self.is_assignable(result_t, target_t2):
+                self.add_error("TypeMismatch", "augmented assignment result " + self.type_name(result_t) + " is not assignable to " + self.type_name(target_t2), stmt.span)
+            return
+        if stmt is ExprStmt:
+            var es: ExprStmt = stmt as ExprStmt
+            if es.expr != null:
+                var ee: Expr = es.expr as Expr
+                self.check_expr(ee)
+            return
+        if stmt is IfStmt:
+            var ifs: IfStmt = stmt as IfStmt
+            for branch in ifs.branches:
+                if branch.cond != null:
+                    var ce: Expr = branch.cond as Expr
+                    var cty: SemaType = self.check_expr(ce)
+                    self.expect_bool(cty, ce.span)
+                if branch.body != null:
+                    var b: Block = branch.body as Block
+                    self.check_block(b, true)
+            if ifs.else_body != null:
+                var eb: Block = ifs.else_body as Block
+                self.check_block(eb, true)
+            return
+        if stmt is WhileStmt:
+            var ws: WhileStmt = stmt as WhileStmt
+            if ws.cond != null:
+                var wce: Expr = ws.cond as Expr
+                var wct: SemaType = self.check_expr(wce)
+                self.expect_bool(wct, wce.span)
+            self.loop_depth = self.loop_depth + 1
+            if ws.body != null:
+                var wb: Block = ws.body as Block
+                self.check_block(wb, true)
+            self.loop_depth = self.loop_depth - 1
+            return
+        if stmt is ForStmt:
+            var fs: ForStmt = stmt as ForStmt
+            var iter_t: SemaType = self.type_unknown
+            if fs.iterable != null:
+                var ie: Expr = fs.iterable as Expr
+                iter_t = self.check_expr(ie)
+            if iter_t.is_nullable or not (iter_t.kind == TypeKind.Array or iter_t.kind == TypeKind.Set or iter_t.kind == TypeKind.String or iter_t.kind == TypeKind.Tuple or iter_t.kind == TypeKind.Dictionary or iter_t.kind == TypeKind.Any or self.is_errorish(iter_t)):
+                self.add_error("InvalidForIterable", "value of type " + self.type_name(iter_t) + " is not iterable", stmt.span)
+            var target_t: SemaType = self.type_unknown
+            var has_target_ty: bool = fs.target_ty != null
+            if has_target_ty:
+                var tte: TypeExpr = fs.target_ty as TypeExpr
+                target_t = self.resolve_type(tte)
+            elif iter_t.kind == TypeKind.Array and iter_t.element != null:
+                target_t = iter_t.element as SemaType
+            elif iter_t.kind == TypeKind.Set and iter_t.element != null:
+                target_t = iter_t.element as SemaType
+            elif iter_t.kind == TypeKind.String:
+                target_t = self.type_string
+            self.loop_depth = self.loop_depth + 1
+            self.push_scope()
+            var target_sym: Symbol = self.make_symbol(fs.target.name, SymbolKind.Variable, target_t, fs.target.span)
+            self.insert_symbol(self.current_scope, target_sym)
+            if fs.body != null:
+                var fb: Block = fs.body as Block
+                self.check_block(fb, false)
+            self.pop_scope()
+            self.loop_depth = self.loop_depth - 1
+            return
+        if stmt is ReturnStmt:
+            var rs: ReturnStmt = stmt as ReturnStmt
+            var ret_expected: SemaType = self.current_return_type
+            var ret_is_void: bool = ret_expected.kind == TypeKind.Void
+            if rs.value == null:
+                if not ret_is_void and not (ret_expected.kind == TypeKind.Any or self.is_errorish(ret_expected)):
+                    self.add_error("MissingReturnValue", "non-void function must return a value", stmt.span)
+                return
+            var re: Expr = rs.value as Expr
+            var rt: SemaType = self.check_expr(re)
+            if ret_is_void:
+                self.add_error("ReturnTypeMismatch", "void function cannot return a value", stmt.span)
+                return
+            if not self.is_assignable(rt, ret_expected):
+                self.add_error("ReturnTypeMismatch", "return type " + self.type_name(rt) + " does not match declared " + self.type_name(ret_expected), stmt.span)
+            return
+        if stmt is BreakStmt:
+            if self.loop_depth == 0:
+                self.add_error("InvalidBreak", "'break' outside loop", stmt.span)
+            return
+        if stmt is ContinueStmt:
+            if self.loop_depth == 0:
+                self.add_error("InvalidContinue", "'continue' outside loop", stmt.span)
+            return
+        if stmt is PassStmt:
+            return
+        if stmt is ErrorStmt:
+            return
+        return
+
+    func check_assign_target(expr: Expr) -> void:
+        if expr is NameExpr:
+            var ne: NameExpr = expr as NameExpr
+            var sym_opt: Symbol? = self.lookup_value_symbol(ne.name.name)
+            if sym_opt != null:
+                var s: Symbol = sym_opt as Symbol
+                if s.kind == SymbolKind.Constant:
+                    self.add_error("AssignToConstant", "cannot assign to constant '" + s.name + "'", ne.name.span)
+            return
+        if expr is MemberExpr or expr is IndexExpr:
+            return
+        self.add_error("InvalidAssignmentTarget", "invalid assignment target", expr.span)
+
+    # ------------------------------------------------------------------ 声明/函数分析
+
+    func analyze_function(fn: FuncDecl, owner: Symbol?) -> void:
+        var old_scope: Scope = self.current_scope
+        var old_return: SemaType = self.current_return_type
+        var old_class: Symbol? = self.current_class
+        var old_instance: bool = self.in_instance_method
+        var old_loop: int = self.loop_depth
+        var old_active: Array[String] = self.active_type_params
+        self.current_function = fn
+        self.current_class = owner
+        self.in_instance_method = owner != null and not fn.is_static
+        self.loop_depth = 0
+        var owner_params: Array[String] = []
+        if owner != null:
+            var owner_sym: Symbol = owner as Symbol
+            owner_params = owner_sym.type_param_names
+        self.active_type_params = self.combine_type_param_names(owner_params, self.type_param_names_of(fn.type_params))
+        var ft: SemaType = self.make_function_type(fn.params, fn.ret_ty)
+        if ft.return_type != null:
+            self.current_return_type = ft.return_type as SemaType
+        else:
+            self.current_return_type = self.type_void
+        self.push_scope()
+        if owner != null and not fn.is_static:
+            var self_sym: Symbol = self.make_symbol("self", SymbolKind.Parameter, owner.type, fn.name.span)
+            self.insert_symbol(self.current_scope, self_sym)
+        for p in fn.params:
+            var pt: SemaType = self.type_unknown
+            if p.ty != null:
+                var pty: TypeExpr = p.ty as TypeExpr
+                pt = self.resolve_type(pty)
+            var psym: Symbol = self.make_symbol(p.name.name, SymbolKind.Parameter, pt, p.name.span)
+            self.insert_symbol(self.current_scope, psym)
+            if p.default != null:
+                var de: Expr = p.default as Expr
+                var dt: SemaType = self.check_expr(de)
+                if not self.is_assignable(dt, pt):
+                    self.add_error("TypeMismatch", "default value type " + self.type_name(dt) + " does not match " + self.type_name(pt), de.span)
+        if fn.body != null:
+            var body: Block = fn.body as Block
+            for stmt in body.stmts:
+                self.check_stmt(stmt)
+        self.pop_scope()
+        self.current_scope = old_scope
+        self.current_return_type = old_return
+        self.current_class = old_class
+        self.in_instance_method = old_instance
+        self.loop_depth = old_loop
+        self.active_type_params = old_active
+        self.current_function = null
+
+    func analyze_class_decl(cls: ClassDecl) -> void:
+        var found: Symbol? = self.top_scope.lookup_local(cls.name.name)
+        if found == null:
+            return
+        var class_sym: Symbol = found as Symbol
+        var old_class: Symbol? = self.current_class
+        var old_scope: Scope = self.current_scope
+        var old_active_cls: Array[String] = self.active_type_params
+        self.current_class = class_sym
+        self.active_type_params = class_sym.type_param_names
+        for member in cls.members:
+            if member is VarMember:
+                var vm: VarMember = member as VarMember
+                if vm.decl.init == null and not vm.decl.is_static:
+                    self.add_error("UninitializedField", "instance fields without initializers are not supported in Stage 2", vm.decl.name.span)
+                self.current_scope = self.top_scope
+                self.push_scope()
+                var init_t: SemaType = self.type_unknown
+                if vm.decl.init != null:
+                    var ie: Expr = vm.decl.init as Expr
+                    init_t = self.check_expr(ie)
+                if vm.decl.ty != null:
+                    var vty: TypeExpr = vm.decl.ty as TypeExpr
+                    var decl_t: SemaType = self.resolve_type(vty)
+                    if vm.decl.init != null and not self.is_assignable(init_t, decl_t):
+                        self.add_error("TypeMismatch", "field initializer type " + self.type_name(init_t) + " does not match " + self.type_name(decl_t), vm.decl.span)
+                else:
+                    var msym: Symbol? = self.find_member(class_sym, vm.decl.name.name)
+                    if msym != null and vm.decl.init != null:
+                        var ms: Symbol = msym as Symbol
+                        ms.type = init_t
+                self.pop_scope()
+            elif member is ConstMember:
+                var cm: ConstMember = member as ConstMember
+                self.current_scope = self.top_scope
+                self.push_scope()
+                if cm.decl.init == null:
+                    self.add_error("ConstMissingInit", "const member requires an initializer", cm.decl.span)
+                else:
+                    var cie: Expr = cm.decl.init as Expr
+                    self.check_expr(cie)
+                self.pop_scope()
+            elif member is FuncMember:
+                var fm: FuncMember = member as FuncMember
+                self.analyze_function(fm.decl, class_sym)
+        self.current_class = old_class
+        self.current_scope = old_scope
+        self.active_type_params = old_active_cls
+
+    func analyze_enum_decl(en: EnumDecl) -> void:
+        for variant in en.variants:
+            if variant.value != null:
+                var ve: Expr = variant.value as Expr
+                self.check_expr(ve)
+
+    func analyze_decls() -> void:
+        for decl in self.module.decls:
+            if decl is FuncDecl:
+                var fn: FuncDecl = decl as FuncDecl
+                self.analyze_function(fn, null)
+            elif decl is VarDecl:
+                var vd: VarDecl = decl as VarDecl
+                var init_t: SemaType = self.type_unknown
+                if vd.init != null:
+                    var ie: Expr = vd.init as Expr
+                    init_t = self.check_expr(ie)
+                var sym_opt: Symbol? = self.top_scope.lookup_local(vd.name.name)
+                if vd.ty != null:
+                    var vty_expr: TypeExpr = vd.ty as TypeExpr
+                    var declared: SemaType = self.resolve_type(vty_expr)
+                    if vd.init != null and not self.is_assignable(init_t, declared):
+                        self.add_error("TypeMismatch", "cannot assign " + self.type_name(init_t) + " to " + self.type_name(declared), vd.span)
+                else:
+                    if vd.init == null:
+                        self.add_error("MissingType", "variable needs a type annotation or initializer", vd.span)
+                    if sym_opt != null:
+                        var sym_v: Symbol = sym_opt as Symbol
+                        sym_v.type = init_t
+            elif decl is ConstDecl:
+                var cd: ConstDecl = decl as ConstDecl
+                if cd.init == null:
+                    self.add_error("ConstMissingInit", "const requires an initializer", cd.span)
+                else:
+                    var cie2: Expr = cd.init as Expr
+                    var cinit_t: SemaType = self.check_expr(cie2)
+                    if cd.ty != null:
+                        var cty_expr: TypeExpr = cd.ty as TypeExpr
+                        var cdecl: SemaType = self.resolve_type(cty_expr)
+                        if not self.is_assignable(cinit_t, cdecl):
+                            self.add_error("TypeMismatch", "cannot assign " + self.type_name(cinit_t) + " to " + self.type_name(cdecl), cd.span)
+                if cd.ty == null:
+                    var sym_c: Symbol? = self.top_scope.lookup_local(cd.name.name)
+                    if sym_c != null and cd.init != null:
+                        var sc: Symbol = sym_c as Symbol
+                        var cie3: Expr = cd.init as Expr
+                        sc.type = self.check_expr(cie3)
+            elif decl is ClassDecl:
+                self.analyze_class_decl(decl as ClassDecl)
+            elif decl is EnumDecl:
+                self.analyze_enum_decl(decl as EnumDecl)
+            elif decl is ErrorDecl:
+                pass
+
+    # ------------------------------------------------------------------ 入口
+
+    func analyze() -> Array[SemaDiagnostic]:
+        self.declare_imports(self.module.imports)
+        self.predeclare_type_names()
+        self.predeclare_values()
+        self.prepare_classes()
+        self.analyze_decls()
+        return self.diagnostics
+
+    func aug_to_binary(op: AugOp) -> BinaryOp:
+        if op == AugOp.Sub:
+            return BinaryOp.Sub
+        if op == AugOp.Mul:
+            return BinaryOp.Mul
+        if op == AugOp.Div:
+            return BinaryOp.Div
+        if op == AugOp.FloorDiv:
+            return BinaryOp.FloorDiv
+        if op == AugOp.Modulo:
+            return BinaryOp.Modulo
+        if op == AugOp.Power:
+            return BinaryOp.Power
+        if op == AugOp.BitAnd:
+            return BinaryOp.BitAnd
+        if op == AugOp.BitOr:
+            return BinaryOp.BitOr
+        if op == AugOp.BitXor:
+            return BinaryOp.BitXor
+        if op == AugOp.ShiftLeft:
+            return BinaryOp.ShiftLeft
+        if op == AugOp.ShiftRight:
+            return BinaryOp.ShiftRight
+        return BinaryOp.Add
+
+# 便捷入口：分析一个 Module，返回诊断列表。
+func analyze_module(module: Module) -> Array[SemaDiagnostic]:
+    var sema: Sema = Sema.new(module)
+    return sema.analyze()

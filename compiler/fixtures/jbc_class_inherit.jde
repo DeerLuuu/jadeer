@@ -1,0 +1,84 @@
+# jbc_class_inherit.jde - 前端 class 继承 + 前缀字段布局 + 继承方法/字段 + 覆写分派回归。
+#
+# 覆盖：
+#   - `class Dog:` 内 `extends Animal`（Jadeer 当前语法的类头子句）；
+#   - 基类字段为前缀 slot（legs=0, weight=1），派生类自有字段 tail=2；
+#   - 构造时字段默认初始化先基类后派生（mark() 记录的 trace == 12）；
+#   - 继承方法可调用（describe/bump/label）、继承字段可读写（d.legs）；
+#   - 子类自有方法可调用、通过隐式 self 调用继承方法（total -> describe）；
+#   - 覆写 label()：直接调用与基类引用动态分派都命中子类覆写。
+# 预期（jadeer-vm 与 Rust oracle）：stdout 恰为一行 `inherit ok`，exit 0。
+var trace: int = 0
+
+func mark(n: int) -> int:
+    trace = trace * 10 + n
+    return n
+
+class Animal:
+    var legs: int = 4
+    var weight: int = mark(1)
+
+    func describe() -> int:
+        return self.legs + self.weight
+
+    func bump() -> int:
+        self.legs += 1
+        return self.legs
+
+    func label() -> String:
+        return "animal"
+
+class Dog:
+    extends Animal
+    var tail: int = mark(2)
+
+    func wag() -> int:
+        return self.legs + self.tail
+
+    func label() -> String:
+        return "dog"
+
+    func total() -> int:
+        return self.describe() + self.tail
+
+func main() -> void:
+    var d: Dog = Dog.new()
+    if trace != 12:
+        print("bad init order")
+    elif d.legs != 4:
+        print("bad base default")
+    elif d.weight != 1:
+        print("bad base field init value")
+    elif d.tail != 2:
+        print("bad derived default")
+    elif d.describe() != 5:
+        print("bad inherited method")
+    elif d.wag() != 6:
+        print("bad derived uses inherited field")
+    elif d.total() != 7:
+        print("bad implicit inherited method call")
+    elif d.label() != "dog":
+        print("bad override direct")
+    elif d.bump() != 5:
+        print("bad inherited method mutation")
+    elif d.legs != 5:
+        print("bad inherited field read")
+    else:
+        d.legs = 7
+        if d.describe() != 8:
+            print("bad inherited field write")
+        elif d.wag() != 9:
+            print("bad derived after base field write")
+        else:
+            var a: Animal = Animal.new()
+            var p: Animal = d
+            if a.label() != "animal":
+                print("bad base label")
+            elif p.label() != "dog":
+                print("bad virtual dispatch")
+            elif p.describe() != 8:
+                print("bad base ref base field")
+            elif d.tail != 2:
+                print("bad second instance isolation")
+            else:
+                print("inherit ok")

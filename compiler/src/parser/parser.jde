@@ -1,0 +1,997 @@
+# Jadeer 前端：最小 Parser（bootstrap 第一版）。
+#
+# 输入：Lexer.tokenize() 产生的 Token 流（含 Newline / Indent / Dedent / Eof）。
+# 输出：ast/ast.jde 中定义的 Module。
+#
+# 覆盖范围（最小垂直切片）：
+#   - import / from import；
+#   - func / var / const 顶层声明（支持 async/static/abstract 前缀）；
+#   - class（含 extends/uses/implements 类头子句与字段/const/方法成员）、interface、enum 声明；
+#   - 类型：NamedType、AppliedType、NullableType、TypeArg、TypeParam 占位；
+#   - 语句：var/const、赋值/复合赋值、表达式、if/elif/else、while、for、
+#           return、break、continue、pass；
+#   - 表达式：字面量、Name/Self/Super、unary、binary、conditional、is/as、
+#             call、member、array、括号分组；
+#   - 错误恢复：ErrorDecl / ErrorStmt / ErrorExpr 与 ParseDiagnostic。
+#
+# 尚未实现：trait 声明、match、try/except、with、raise、tuple/brace/prompt 字面量等。
+
+from ..lexer.token import Token, TokenKind, Span, TokenValue
+from ..lexer.token import IntLiteral as LexIntLiteral
+from ..lexer.token import token_value_none
+from ..ast.ast import *
+
+# Parser 自己的诊断类型（后续可迁移为全前端共享 Diagnostic）。
+class ParseDiagnostic:
+    var code: String = ""
+    var message: String = ""
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var severity: int = 1
+
+class Parser:
+    var tokens: Array[Token] = []
+    var pos: int = 0
+    var errors: Array[ParseDiagnostic] = []
+
+    func _init(tokens: Array[Token]) -> void:
+        self.tokens = tokens
+        if len(self.tokens) == 0:
+            self.tokens.append(Token.new(
+                TokenKind.Eof,
+                "",
+                token_value_none(),
+                Span.new(0, 0, 1, 1, 1, 1)
+            ))
+
+    # ------------------------------------------------------------------ token 工具
+
+    func current() -> Token:
+        if self.pos < len(self.tokens):
+            return self.tokens[self.pos]
+        return self.tokens[len(self.tokens) - 1]
+
+    func peek(offset: int) -> Token:
+        var i: int = self.pos + offset
+        if i < 0:
+            i = 0
+        if i >= len(self.tokens):
+            return self.tokens[len(self.tokens) - 1]
+        return self.tokens[i]
+
+    func previous() -> Token:
+        if self.pos > 0:
+            return self.tokens[self.pos - 1]
+        return self.tokens[0]
+
+    func check(kind: TokenKind) -> bool:
+        return self.current().kind == kind
+
+    func advance() -> Token:
+        var tok: Token = self.current()
+        if not tok.is_eof():
+            self.pos = self.pos + 1
+        return tok
+
+    func accept(kind: TokenKind) -> bool:
+        if self.check(kind):
+            self.advance()
+            return true
+        return false
+
+    func expect(kind: TokenKind) -> Token:
+        if self.check(kind):
+            return self.advance()
+        var tok: Token = self.current()
+        self.add_error("ExpectedToken", "expected token", tok)
+        return tok
+
+    func add_error(code: String, message: String, tok: Token) -> void:
+        var d: ParseDiagnostic = ParseDiagnostic.new()
+        d.code = code
+        d.message = message
+        d.span = tok.span
+        self.errors.append(d)
+
+    func skip_newlines() -> void:
+        while self.check(TokenKind.Newline):
+            self.advance()
+
+    # ------------------------------------------------------------------ 基础节点
+
+    func parse_ident() -> Ident:
+        var tok: Token = self.current()
+        if tok.kind != TokenKind.Identifier:
+            self.add_error("ExpectedIdentifier", "expected identifier", tok)
+            var empty: Ident = Ident.new()
+            empty.span = tok.span
+            return empty
+        self.advance()
+        var id: Ident = Ident.new()
+        id.name = tok.lexeme
+        id.span = tok.span
+        return id
+
+    func parse_name_path() -> NamePath:
+        var path: NamePath = NamePath.new()
+        var start_tok: Token = self.current()
+        path.segments.append(self.parse_ident())
+        while self.accept(TokenKind.Dot):
+            path.segments.append(self.parse_ident())
+        path.span = start_tok.span.merge(self.previous().span)
+        return path
+
+    # ------------------------------------------------------------------ 类型
+
+    func parse_type() -> TypeExpr:
+        var start_tok: Token = self.current()
+        var path: NamePath = self.parse_name_path()
+        var named: NamedType = NamedType.new()
+        named.name = path
+        named.span = start_tok.span.merge(self.previous().span)
+        var result: TypeExpr = named
+
+        if self.accept(TokenKind.LBracket):
+            var applied: AppliedType = AppliedType.new()
+            applied.base = path
+            while not self.check(TokenKind.RBracket) and not self.check(TokenKind.Eof):
+                var arg: TypeArg = TypeArg.new()
+                var arg_start: Token = self.current()
+                if self.accept(TokenKind.Ellipsis):
+                    arg.is_ellipsis = true
+                else:
+                    arg.ty = self.parse_type()
+                arg.span = arg_start.span.merge(self.previous().span)
+                applied.args.append(arg)
+                if not self.accept(TokenKind.Comma):
+                    break
+            var close_tok: Token = self.expect(TokenKind.RBracket)
+            applied.span = start_tok.span.merge(close_tok.span)
+            result = applied
+
+        while self.accept(TokenKind.Question):
+            var nullable: NullableType = NullableType.new()
+            nullable.inner = result
+            nullable.span = start_tok.span.merge(self.previous().span)
+            result = nullable
+        return result
+
+    # 解析可选的泛型声明参数：[T] / [T: Bound, U]。
+    func parse_type_params() -> Array[TypeParam]:
+        var result: Array[TypeParam] = []
+        if not self.accept(TokenKind.LBracket):
+            return result
+        while not self.check(TokenKind.RBracket) and not self.check(TokenKind.Eof):
+            var tp: TypeParam = TypeParam.new()
+            var tp_start: Token = self.current()
+            tp.name = self.parse_ident()
+            if self.accept(TokenKind.Colon):
+                tp.bound = self.parse_type()
+            tp.span = tp_start.span.merge(self.previous().span)
+            result.append(tp)
+            if not self.accept(TokenKind.Comma):
+                break
+        self.expect(TokenKind.RBracket)
+        return result
+
+    # ------------------------------------------------------------------ 导入
+
+    func parse_import() -> ImportDecl:
+        var start_tok: Token = self.current()
+        var imp: ImportDecl = ImportDecl.new()
+        if self.accept(TokenKind.From):
+            imp.kind = ImportKind.From
+            while self.accept(TokenKind.Dot):
+                imp.level = imp.level + 1
+            if self.check(TokenKind.Identifier):
+                imp.path = self.parse_name_path()
+            self.expect(TokenKind.Import)
+            if self.accept(TokenKind.Star):
+                imp.is_wildcard = true
+            else:
+                var keep_going: bool = true
+                while keep_going and not self.check(TokenKind.Eof) and not self.check(TokenKind.Newline):
+                    var item_start: Token = self.current()
+                    var item: ImportItem = ImportItem.new()
+                    item.name = self.parse_ident()
+                    if self.accept(TokenKind.As):
+                        item.alias = self.parse_ident()
+                    item.span = item_start.span.merge(self.previous().span)
+                    imp.items.append(item)
+                    if not self.accept(TokenKind.Comma):
+                        keep_going = false
+        else:
+            self.expect(TokenKind.Import)
+            imp.kind = ImportKind.Module
+            imp.path = self.parse_name_path()
+            if self.accept(TokenKind.As):
+                imp.alias = self.parse_ident()
+        imp.span = start_tok.span.merge(self.previous().span)
+        return imp
+
+    # ------------------------------------------------------------------ 声明
+
+    func parse_module() -> Module:
+        var module: Module = Module.new()
+        var first_tok: Token = self.current()
+        while not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            var before_pos: int = self.pos
+            if self.check(TokenKind.From) or self.check(TokenKind.Import):
+                module.imports.append(self.parse_import())
+            else:
+                module.decls.append(self.parse_decl())
+            if self.pos == before_pos:
+                var bad: Token = self.current()
+                self.add_error("UnexpectedToken", "unexpected token", bad)
+                if not self.check(TokenKind.Eof):
+                    self.advance()
+        var last_tok: Token = self.tokens[len(self.tokens) - 1]
+        module.span = first_tok.span.merge(last_tok.span)
+        return module
+
+    func parse_decl() -> Decl:
+        var start_tok: Token = self.current()
+        var is_async: bool = false
+        var is_static: bool = false
+        var is_abstract: bool = false
+        while self.check(TokenKind.Async) or self.check(TokenKind.Static) or self.check(TokenKind.Abstract):
+            if self.check(TokenKind.Async):
+                self.advance()
+                is_async = true
+            elif self.check(TokenKind.Static):
+                self.advance()
+                is_static = true
+            else:
+                self.advance()
+                is_abstract = true
+
+        if self.accept(TokenKind.Func):
+            return self.parse_func_after_keyword(start_tok, is_static, is_async)
+        if self.accept(TokenKind.Var):
+            return self.parse_var_decl_after_keyword(start_tok, is_static)
+        if self.accept(TokenKind.Const):
+            return self.parse_const_decl_after_keyword(start_tok)
+        if self.accept(TokenKind.Class):
+            return self.parse_class_after_keyword(start_tok, is_abstract)
+        if self.accept(TokenKind.Enum):
+            return self.parse_enum_after_keyword(start_tok)
+        if self.accept(TokenKind.Interface):
+            return self.parse_interface_after_keyword(start_tok)
+
+        var bad: Token = self.current()
+        self.add_error("ExpectedDeclaration", "expected declaration", bad)
+        if not self.current().is_layout():
+            self.advance()
+        var err: ErrorDecl = ErrorDecl.new()
+        err.message = "expected declaration"
+        err.span = start_tok.span.merge(self.previous().span)
+        return err
+
+    func parse_class_after_keyword(start_tok: Token, is_abstract: bool) -> ClassDecl:
+        var cls: ClassDecl = ClassDecl.new()
+        cls.is_abstract = is_abstract
+        cls.name = self.parse_ident()
+        cls.type_params = self.parse_type_params()
+        self.expect(TokenKind.Colon)
+        self.expect(TokenKind.Newline)
+        if not self.accept(TokenKind.Indent):
+            self.add_error("ExpectedIndent", "expected indented class body", self.current())
+            cls.span = start_tok.span.merge(self.previous().span)
+            return cls
+
+        # 类头子句（当前支持 extends / uses / implements）位于类体缩进块开头。
+        var in_header: bool = true
+        while in_header and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            if self.accept(TokenKind.Extends):
+                cls.extends_type = self.parse_type()
+            elif self.accept(TokenKind.Uses):
+                while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    var path: NamePath = self.parse_name_path()
+                    if len(path.segments) > 0:
+                        cls.trait_uses.append(path.segments[len(path.segments) - 1])
+                    if not self.accept(TokenKind.Comma):
+                        break
+            elif self.accept(TokenKind.Implements):
+                while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    cls.implements_types.append(self.parse_type())
+                    if not self.accept(TokenKind.Comma):
+                        break
+            else:
+                in_header = false
+
+        while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            var before_pos: int = self.pos
+            cls.members.append(self.parse_member())
+            if self.pos == before_pos:
+                self.advance()
+        self.expect(TokenKind.Dedent)
+        cls.span = start_tok.span.merge(self.previous().span)
+        return cls
+
+    func parse_member() -> Member:
+        var start_tok: Token = self.current()
+        var is_static: bool = false
+        var is_async: bool = false
+        while self.check(TokenKind.Async) or self.check(TokenKind.Static) or self.check(TokenKind.Abstract):
+            if self.check(TokenKind.Async):
+                self.advance()
+                is_async = true
+            elif self.check(TokenKind.Static):
+                self.advance()
+                is_static = true
+            else:
+                self.advance()
+
+        if self.accept(TokenKind.Var):
+            var vd: VarDecl = self.parse_var_decl_after_keyword(start_tok, is_static)
+            var vm: VarMember = VarMember.new()
+            vm.decl = vd
+            vm.span = start_tok.span.merge(self.previous().span)
+            return vm
+        if self.accept(TokenKind.Const):
+            var cd: ConstDecl = self.parse_const_decl_after_keyword(start_tok)
+            var cm: ConstMember = ConstMember.new()
+            cm.decl = cd
+            cm.span = start_tok.span.merge(self.previous().span)
+            return cm
+        if self.accept(TokenKind.Func):
+            var fd: FuncDecl = self.parse_func_after_keyword(start_tok, is_static, is_async)
+            var fm: FuncMember = FuncMember.new()
+            fm.decl = fd
+            fm.span = start_tok.span.merge(self.previous().span)
+            return fm
+
+        var bad: Token = self.current()
+        self.add_error("ExpectedMember", "expected class member", bad)
+        if not self.current().is_layout():
+            self.advance()
+        var em: ErrorMember = ErrorMember.new()
+        em.message = "expected class member"
+        em.span = start_tok.span.merge(self.previous().span)
+        return em
+
+    func parse_enum_after_keyword(start_tok: Token) -> EnumDecl:
+        var decl: EnumDecl = EnumDecl.new()
+        decl.name = self.parse_ident()
+        self.expect(TokenKind.LBrace)
+        while not self.check(TokenKind.RBrace) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            var variant: EnumVariant = EnumVariant.new()
+            var vstart: Token = self.current()
+            variant.name = self.parse_ident()
+            if self.accept(TokenKind.Assign):
+                variant.value = self.parse_expr()
+            variant.span = vstart.span.merge(self.previous().span)
+            decl.variants.append(variant)
+            if not self.accept(TokenKind.Comma):
+                break
+        self.expect(TokenKind.RBrace)
+        decl.span = start_tok.span.merge(self.previous().span)
+        return decl
+
+    func parse_interface_after_keyword(start_tok: Token) -> InterfaceDecl:
+        var iface: InterfaceDecl = InterfaceDecl.new()
+        iface.name = self.parse_ident()
+        iface.type_params = self.parse_type_params()
+        self.expect(TokenKind.Colon)
+        self.expect(TokenKind.Newline)
+        if not self.accept(TokenKind.Indent):
+            self.add_error("ExpectedIndent", "expected indented interface body", self.current())
+            iface.span = start_tok.span.merge(self.previous().span)
+            return iface
+
+        var in_header: bool = true
+        while in_header and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            if self.accept(TokenKind.Extends):
+                while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    iface.extends_types.append(self.parse_type())
+                    if not self.accept(TokenKind.Comma):
+                        break
+            else:
+                in_header = false
+
+        while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            var mstart: Token = self.current()
+            if self.accept(TokenKind.Func):
+                var fd: FuncDecl = FuncDecl.new()
+                fd.name = self.parse_ident()
+                fd.type_params = self.parse_type_params()
+                self.expect(TokenKind.LParen)
+                if not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+                    var more: bool = true
+                    while more and not self.check(TokenKind.Eof):
+                        fd.params.append(self.parse_param())
+                        if not self.accept(TokenKind.Comma):
+                            more = false
+                self.expect(TokenKind.RParen)
+                if self.accept(TokenKind.Arrow):
+                    fd.ret_ty = self.parse_type()
+                fd.span = mstart.span.merge(self.previous().span)
+                var mm: InterfaceMethodMember = InterfaceMethodMember.new()
+                mm.decl = fd
+                mm.span = fd.span
+                iface.members.append(mm)
+            elif self.accept(TokenKind.Var):
+                var prop: InterfacePropertyMember = InterfacePropertyMember.new()
+                prop.name = self.parse_ident()
+                if self.accept(TokenKind.Colon):
+                    prop.ty = self.parse_type()
+                prop.span = mstart.span.merge(self.previous().span)
+                iface.members.append(prop)
+            else:
+                var bad: Token = self.current()
+                self.add_error("ExpectedMember", "expected interface member", bad)
+                if not self.current().is_layout():
+                    self.advance()
+        self.expect(TokenKind.Dedent)
+        iface.span = start_tok.span.merge(self.previous().span)
+        return iface
+
+    func parse_var_decl_after_keyword(start_tok: Token, is_static: bool) -> VarDecl:
+        var decl: VarDecl = VarDecl.new()
+        decl.is_static = is_static
+        decl.name = self.parse_ident()
+        if self.accept(TokenKind.Colon):
+            decl.ty = self.parse_type()
+        if self.accept(TokenKind.Assign):
+            decl.init = self.parse_expr()
+        decl.span = start_tok.span.merge(self.previous().span)
+        return decl
+
+    func parse_const_decl_after_keyword(start_tok: Token) -> ConstDecl:
+        var decl: ConstDecl = ConstDecl.new()
+        decl.name = self.parse_ident()
+        if self.accept(TokenKind.Colon):
+            decl.ty = self.parse_type()
+        if self.accept(TokenKind.Assign):
+            decl.init = self.parse_expr()
+        decl.span = start_tok.span.merge(self.previous().span)
+        return decl
+
+    func parse_func_after_keyword(start_tok: Token, is_static: bool, is_async: bool) -> FuncDecl:
+        var fn: FuncDecl = FuncDecl.new()
+        fn.is_static = is_static
+        fn.is_async = is_async
+        fn.name = self.parse_ident()
+        fn.type_params = self.parse_type_params()
+        self.expect(TokenKind.LParen)
+        if not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+            var more: bool = true
+            while more and not self.check(TokenKind.Eof):
+                fn.params.append(self.parse_param())
+                if not self.accept(TokenKind.Comma):
+                    more = false
+        self.expect(TokenKind.RParen)
+        if self.accept(TokenKind.Arrow):
+            fn.ret_ty = self.parse_type()
+        self.expect(TokenKind.Colon)
+        fn.body = self.parse_suite()
+        fn.span = start_tok.span.merge(self.previous().span)
+        return fn
+
+    func parse_param() -> Param:
+        var start_tok: Token = self.current()
+        var p: Param = Param.new()
+        p.kind = ParamKind.Normal
+        if self.accept(TokenKind.Out):
+            p.is_out = true
+        if self.accept(TokenKind.Star):
+            p.kind = ParamKind.VarArgs
+        elif self.accept(TokenKind.StarStar):
+            p.kind = ParamKind.KwArgs
+        if self.accept(TokenKind.Out):
+            p.is_out = true
+        p.name = self.parse_ident()
+        if self.accept(TokenKind.Colon):
+            if not self.check(TokenKind.Comma) and not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+                p.ty = self.parse_type()
+        if self.accept(TokenKind.Assign):
+            p.default = self.parse_expr()
+        p.span = start_tok.span.merge(self.previous().span)
+        return p
+
+    # ------------------------------------------------------------------ 语句
+
+    func parse_suite() -> Block:
+        var start_tok: Token = self.current()
+        var block: Block = Block.new()
+        if self.accept(TokenKind.Newline):
+            if self.accept(TokenKind.Indent):
+                while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    if self.accept(TokenKind.Newline):
+                        continue
+                    var before_pos: int = self.pos
+                    var stmt: Stmt = self.parse_stmt()
+                    block.stmts.append(stmt)
+                    if self.pos == before_pos:
+                        self.advance()
+                self.expect(TokenKind.Dedent)
+            else:
+                # 空块（或语法错误）；保持空 Block，交给后续诊断。
+                self.add_error("ExpectedIndent", "expected indented block", self.current())
+        else:
+            # 单行 suite：if x: return x
+            if not self.check(TokenKind.Eof):
+                block.stmts.append(self.parse_stmt())
+        block.span = start_tok.span.merge(self.previous().span)
+        return block
+
+    func parse_stmt() -> Stmt:
+        var start_tok: Token = self.current()
+        var kind: TokenKind = start_tok.kind
+        if kind == TokenKind.Var:
+            self.advance()
+            var decl: VarDecl = self.parse_var_decl_after_keyword(start_tok, false)
+            var st: VarStmt = VarStmt.new()
+            st.decl = decl
+            st.span = start_tok.span.merge(self.previous().span)
+            return st
+        if kind == TokenKind.Const:
+            self.advance()
+            var cdecl: ConstDecl = self.parse_const_decl_after_keyword(start_tok)
+            var cst: ConstStmt = ConstStmt.new()
+            cst.decl = cdecl
+            cst.span = start_tok.span.merge(self.previous().span)
+            return cst
+        if kind == TokenKind.If:
+            self.advance()
+            return self.parse_if_after_keyword(start_tok)
+        if kind == TokenKind.While:
+            self.advance()
+            return self.parse_while_after_keyword(start_tok)
+        if kind == TokenKind.For:
+            self.advance()
+            return self.parse_for_after_keyword(start_tok)
+        if kind == TokenKind.Return:
+            self.advance()
+            var rs: ReturnStmt = ReturnStmt.new()
+            if not self.current().is_layout():
+                rs.value = self.parse_expr()
+            rs.span = start_tok.span.merge(self.previous().span)
+            return rs
+        if kind == TokenKind.Break:
+            self.advance()
+            var bs: BreakStmt = BreakStmt.new()
+            bs.span = start_tok.span.merge(self.previous().span)
+            return bs
+        if kind == TokenKind.Continue:
+            self.advance()
+            var cs: ContinueStmt = ContinueStmt.new()
+            cs.span = start_tok.span.merge(self.previous().span)
+            return cs
+        if kind == TokenKind.Pass:
+            self.advance()
+            var ps: PassStmt = PassStmt.new()
+            ps.span = start_tok.span.merge(self.previous().span)
+            return ps
+        return self.parse_expr_stmt_or_assign(start_tok)
+
+    func parse_if_after_keyword(start_tok: Token) -> IfStmt:
+        var st: IfStmt = IfStmt.new()
+        var cond: Expr = self.parse_expr()
+        self.expect(TokenKind.Colon)
+        var body: Block = self.parse_suite()
+        var br: IfBranch = IfBranch.new()
+        br.cond = cond
+        br.body = body
+        br.span = start_tok.span.merge(self.previous().span)
+        st.branches.append(br)
+
+        while self.accept(TokenKind.Elif):
+            var elif_tok: Token = self.previous()
+            var c: Expr = self.parse_expr()
+            self.expect(TokenKind.Colon)
+            var b: Block = self.parse_suite()
+            var eb: IfBranch = IfBranch.new()
+            eb.cond = c
+            eb.body = b
+            eb.span = elif_tok.span.merge(self.previous().span)
+            st.branches.append(eb)
+
+        if self.accept(TokenKind.Else):
+            self.expect(TokenKind.Colon)
+            st.else_body = self.parse_suite()
+        st.span = start_tok.span.merge(self.previous().span)
+        return st
+
+    func parse_while_after_keyword(start_tok: Token) -> WhileStmt:
+        var st: WhileStmt = WhileStmt.new()
+        st.cond = self.parse_expr()
+        self.expect(TokenKind.Colon)
+        st.body = self.parse_suite()
+        st.span = start_tok.span.merge(self.previous().span)
+        return st
+
+    func parse_for_after_keyword(start_tok: Token) -> ForStmt:
+        var st: ForStmt = ForStmt.new()
+        st.target = self.parse_ident()
+        if self.accept(TokenKind.Colon):
+            st.target_ty = self.parse_type()
+        self.expect(TokenKind.In)
+        st.iterable = self.parse_expr()
+        self.expect(TokenKind.Colon)
+        st.body = self.parse_suite()
+        st.span = start_tok.span.merge(self.previous().span)
+        return st
+
+    func parse_expr_stmt_or_assign(start_tok: Token) -> Stmt:
+        var expr: Expr = self.parse_expr()
+        if self.accept(TokenKind.Assign):
+            var value: Expr = self.parse_expr()
+            var st: AssignStmt = AssignStmt.new()
+            st.target = expr
+            st.value = value
+            st.span = start_tok.span.merge(self.previous().span)
+            return st
+        var aug_kind: TokenKind = self.current().kind
+        var aug_op: AugOp? = self.aug_op_for(aug_kind)
+        if aug_op != null:
+            self.advance()
+            var value2: Expr = self.parse_expr()
+            var ast: AugAssignStmt = AugAssignStmt.new()
+            ast.op = aug_op as AugOp
+            ast.target = expr
+            ast.value = value2
+            ast.span = start_tok.span.merge(self.previous().span)
+            return ast
+        var es: ExprStmt = ExprStmt.new()
+        es.expr = expr
+        es.span = start_tok.span.merge(self.previous().span)
+        return es
+
+    # ------------------------------------------------------------------ 表达式
+
+    func parse_expr() -> Expr:
+        var left: Expr = self.parse_binary(1)
+        if self.accept(TokenKind.If):
+            var cond: Expr = self.parse_expr()
+            self.expect(TokenKind.Else)
+            var els: Expr = self.parse_expr()
+            var ce: ConditionalExpr = ConditionalExpr.new()
+            ce.then_branch = left
+            ce.condition = cond
+            ce.else_branch = els
+            ce.span = left.span.merge(els.span)
+            return ce
+        return left
+
+    func parse_binary(min_prec: int) -> Expr:
+        var left: Expr = self.parse_unary()
+        while true:
+            var kind: TokenKind = self.current().kind
+
+            # is / is not T：类型测试
+            if kind == TokenKind.Is and min_prec <= 3:
+                self.advance()
+                var negated: bool = false
+                if self.accept(TokenKind.Not):
+                    negated = true
+                var ty: TypeExpr = self.parse_type()
+                var ise: IsExpr = IsExpr.new()
+                ise.expr = left
+                ise.ty = ty
+                ise.negated = negated
+                ise.span = left.span.merge(ty.span)
+                left = ise
+                continue
+
+            # as T：检查式转换
+            if kind == TokenKind.As and min_prec <= 3:
+                self.advance()
+                var ty2: TypeExpr = self.parse_type()
+                var ase: AsExpr = AsExpr.new()
+                ase.expr = left
+                ase.ty = ty2
+                ase.span = left.span.merge(ty2.span)
+                left = ase
+                continue
+
+            # not in：成员测试的否定形式
+            if kind == TokenKind.Not and self.peek(1).kind == TokenKind.In and min_prec <= 3:
+                self.advance()
+                self.advance()
+                var right_ni: Expr = self.parse_binary(4)
+                var bni: BinaryExpr = BinaryExpr.new()
+                bni.op = BinaryOp.NotIn
+                bni.left = left
+                bni.right = right_ni
+                bni.span = left.span.merge(right_ni.span)
+                left = bni
+                continue
+
+            var prec: int = self.bin_prec(kind)
+            if prec == 0 or prec < min_prec:
+                break
+            self.advance()
+            var next_min: int = prec + 1
+            if kind == TokenKind.StarStar:
+                next_min = prec
+            var right: Expr = self.parse_binary(next_min)
+            var be: BinaryExpr = BinaryExpr.new()
+            be.op = self.token_to_bin_op(kind)
+            be.left = left
+            be.right = right
+            be.span = left.span.merge(right.span)
+            left = be
+        return left
+
+    func parse_unary() -> Expr:
+        var start_tok: Token = self.current()
+        var kind: TokenKind = start_tok.kind
+        if kind == TokenKind.Plus or kind == TokenKind.Minus or kind == TokenKind.Tilde or kind == TokenKind.Not:
+            self.advance()
+            var operand: Expr = self.parse_unary()
+            var ue: UnaryExpr = UnaryExpr.new()
+            if kind == TokenKind.Plus:
+                ue.op = UnaryOp.Plus
+            elif kind == TokenKind.Minus:
+                ue.op = UnaryOp.Minus
+            elif kind == TokenKind.Tilde:
+                ue.op = UnaryOp.BitNot
+            else:
+                ue.op = UnaryOp.Not
+            ue.operand = operand
+            ue.span = start_tok.span.merge(operand.span)
+            return ue
+        return self.parse_postfix()
+
+    func parse_postfix() -> Expr:
+        var start_tok: Token = self.current()
+        var expr: Expr = self.parse_primary()
+        while true:
+            if self.accept(TokenKind.LParen):
+                var args: Array[CallArg] = self.parse_call_args()
+                var close_tok: Token = self.expect(TokenKind.RParen)
+                var call: CallExpr = CallExpr.new()
+                call.callee = expr
+                call.args = args
+                call.span = start_tok.span.merge(close_tok.span)
+                expr = call
+            elif self.accept(TokenKind.Dot):
+                var member: Ident = self.parse_ident()
+                var me: MemberExpr = MemberExpr.new()
+                me.object = expr
+                me.member = member
+                me.span = start_tok.span.merge(self.previous().span)
+                expr = me
+            elif self.accept(TokenKind.LBracket):
+                var index: Expr = self.parse_expr()
+                var close_index: Token = self.expect(TokenKind.RBracket)
+                var ix: IndexExpr = IndexExpr.new()
+                ix.object = expr
+                ix.index = index
+                ix.span = start_tok.span.merge(close_index.span)
+                expr = ix
+            else:
+                break
+        return expr
+
+    func parse_call_args() -> Array[CallArg]:
+        var args: Array[CallArg] = []
+        while not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+            var arg_start: Token = self.current()
+            var arg: CallArg = CallArg.new()
+            if self.accept(TokenKind.Star):
+                arg.is_spread = true
+                arg.value = self.parse_expr()
+            elif self.accept(TokenKind.StarStar):
+                arg.is_keyword_spread = true
+                arg.value = self.parse_expr()
+            else:
+                if self.accept(TokenKind.Out):
+                    arg.is_out = true
+                if self.check(TokenKind.Identifier) and self.peek(1).kind == TokenKind.Assign:
+                    var name_tok: Token = self.advance()
+                    var nm: Ident = Ident.new()
+                    nm.name = name_tok.lexeme
+                    nm.span = name_tok.span
+                    arg.name = nm
+                    self.expect(TokenKind.Assign)
+                    arg.value = self.parse_expr()
+                else:
+                    arg.value = self.parse_expr()
+            arg.span = arg_start.span.merge(self.previous().span)
+            args.append(arg)
+            if not self.accept(TokenKind.Comma):
+                break
+        return args
+
+    func parse_primary() -> Expr:
+        var tok: Token = self.current()
+        var kind: TokenKind = tok.kind
+
+        if kind == TokenKind.Integer:
+            self.advance()
+            var ie: IntLiteralExpr = IntLiteralExpr.new()
+            ie.raw = tok.lexeme
+            var il: IntLiteral = IntLiteral.new()
+            var tv: TokenValue = tok.value
+            if tv.is_int() and tv.int_value != null:
+                var lex: LexIntLiteral = tv.int_value as LexIntLiteral
+                il.radix = lex.radix
+                il.digits = lex.digits
+            ie.value = il
+            ie.span = tok.span
+            return ie
+
+        if kind == TokenKind.Float:
+            self.advance()
+            var fe: FloatLiteralExpr = FloatLiteralExpr.new()
+            fe.raw = tok.lexeme
+            fe.value = tok.value.float_value
+            fe.span = tok.span
+            return fe
+
+        if kind == TokenKind.String:
+            self.advance()
+            var se: StringLiteralExpr = StringLiteralExpr.new()
+            se.raw = tok.lexeme
+            se.value = tok.value.string_value
+            se.span = tok.span
+            return se
+
+        if kind == TokenKind.True or kind == TokenKind.False:
+            self.advance()
+            var be: BoolLiteralExpr = BoolLiteralExpr.new()
+            be.value = kind == TokenKind.True
+            be.span = tok.span
+            return be
+
+        if kind == TokenKind.Null:
+            self.advance()
+            var ne: NullLiteralExpr = NullLiteralExpr.new()
+            ne.span = tok.span
+            return ne
+
+        if kind == TokenKind.Identifier:
+            self.advance()
+            var name: Ident = Ident.new()
+            name.name = tok.lexeme
+            name.span = tok.span
+            var name_expr: NameExpr = NameExpr.new()
+            name_expr.name = name
+            name_expr.span = tok.span
+            return name_expr
+
+        if kind == TokenKind.SelfKw:
+            self.advance()
+            var self_expr: SelfExpr = SelfExpr.new()
+            self_expr.span = tok.span
+            return self_expr
+
+        if kind == TokenKind.Super:
+            self.advance()
+            var super_expr: SuperExpr = SuperExpr.new()
+            super_expr.span = tok.span
+            return super_expr
+
+        if kind == TokenKind.LParen:
+            self.advance()
+            var inner: Expr = self.parse_expr()
+            self.expect(TokenKind.RParen)
+            return inner
+
+        if kind == TokenKind.LBracket:
+            self.advance()
+            var arr: ArrayExpr = ArrayExpr.new()
+            while not self.check(TokenKind.RBracket) and not self.check(TokenKind.Eof):
+                arr.elements.append(self.parse_expr())
+                if not self.accept(TokenKind.Comma):
+                    break
+            var close_b: Token = self.expect(TokenKind.RBracket)
+            arr.span = tok.span.merge(close_b.span)
+            return arr
+
+        # 错误恢复：不消费当前 token（由外层循环的 progress 保护推进）。
+        self.add_error("ExpectedExpression", "expected expression", tok)
+        var err: ErrorExpr = ErrorExpr.new()
+        err.message = "expected expression"
+        err.span = tok.span
+        return err
+
+    # ------------------------------------------------------------------ 运算符映射
+
+    func bin_prec(kind: TokenKind) -> int:
+        if kind == TokenKind.Or:
+            return 1
+        if kind == TokenKind.And:
+            return 2
+        if kind == TokenKind.Eq or kind == TokenKind.NotEq or kind == TokenKind.Lt or kind == TokenKind.Le or kind == TokenKind.Gt or kind == TokenKind.Ge or kind == TokenKind.In:
+            return 3
+        if kind == TokenKind.Pipe:
+            return 4
+        if kind == TokenKind.Caret:
+            return 5
+        if kind == TokenKind.Amp:
+            return 6
+        if kind == TokenKind.ShiftLeft or kind == TokenKind.ShiftRight:
+            return 7
+        if kind == TokenKind.Plus or kind == TokenKind.Minus:
+            return 8
+        if kind == TokenKind.Star or kind == TokenKind.Slash or kind == TokenKind.FloorDiv or kind == TokenKind.Percent:
+            return 9
+        if kind == TokenKind.StarStar:
+            return 10
+        return 0
+
+    func token_to_bin_op(kind: TokenKind) -> BinaryOp:
+        if kind == TokenKind.Plus:
+            return BinaryOp.Add
+        if kind == TokenKind.Minus:
+            return BinaryOp.Sub
+        if kind == TokenKind.Star:
+            return BinaryOp.Mul
+        if kind == TokenKind.Slash:
+            return BinaryOp.Div
+        if kind == TokenKind.FloorDiv:
+            return BinaryOp.FloorDiv
+        if kind == TokenKind.Percent:
+            return BinaryOp.Modulo
+        if kind == TokenKind.StarStar:
+            return BinaryOp.Power
+        if kind == TokenKind.Amp:
+            return BinaryOp.BitAnd
+        if kind == TokenKind.Pipe:
+            return BinaryOp.BitOr
+        if kind == TokenKind.Caret:
+            return BinaryOp.BitXor
+        if kind == TokenKind.ShiftLeft:
+            return BinaryOp.ShiftLeft
+        if kind == TokenKind.ShiftRight:
+            return BinaryOp.ShiftRight
+        if kind == TokenKind.Eq:
+            return BinaryOp.Equal
+        if kind == TokenKind.NotEq:
+            return BinaryOp.NotEqual
+        if kind == TokenKind.Lt:
+            return BinaryOp.Less
+        if kind == TokenKind.Le:
+            return BinaryOp.LessEqual
+        if kind == TokenKind.Gt:
+            return BinaryOp.Greater
+        if kind == TokenKind.Ge:
+            return BinaryOp.GreaterEqual
+        if kind == TokenKind.In:
+            return BinaryOp.In
+        if kind == TokenKind.And:
+            return BinaryOp.And
+        if kind == TokenKind.Or:
+            return BinaryOp.Or
+        return BinaryOp.Add
+
+    func aug_op_for(kind: TokenKind) -> AugOp?:
+        if kind == TokenKind.PlusEq:
+            return AugOp.Add
+        if kind == TokenKind.MinusEq:
+            return AugOp.Sub
+        if kind == TokenKind.StarEq:
+            return AugOp.Mul
+        if kind == TokenKind.SlashEq:
+            return AugOp.Div
+        if kind == TokenKind.FloorDivEq:
+            return AugOp.FloorDiv
+        if kind == TokenKind.PercentEq:
+            return AugOp.Modulo
+        if kind == TokenKind.StarStarEq:
+            return AugOp.Power
+        if kind == TokenKind.AmpEq:
+            return AugOp.BitAnd
+        if kind == TokenKind.PipeEq:
+            return AugOp.BitOr
+        if kind == TokenKind.CaretEq:
+            return AugOp.BitXor
+        if kind == TokenKind.ShiftLeftEq:
+            return AugOp.ShiftLeft
+        if kind == TokenKind.ShiftRightEq:
+            return AugOp.ShiftRight
+        return null

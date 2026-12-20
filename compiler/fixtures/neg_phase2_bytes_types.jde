@@ -1,0 +1,19 @@
+# neg_phase2_bytes_types.jde - std.bytes.concat / std.bytes.fnv1a64 类型错误回归。
+#
+# 预期：自写前端 --emit-jbc 报 SEMA ERROR：
+#   concat(Array[int])、fnv1a64(Array[Array[int]]) 及别名等价调用 → CallArgType；
+#   `var wrong_type: int = concat(parts)` → TypeMismatch。
+# 不写 .jbc。
+
+from std.bytes import concat, fnv1a64
+from std.bytes import concat as join_bytes, fnv1a64 as hash_bytes
+
+func main() -> void:
+    var raw: Array[int] = [1, 2, 3]
+    var parts: Array[Array[int]] = [[1], [2, 3]]
+    var wrong_flat: Array[int] = concat(raw)
+    var wrong_hash: int = hash_bytes(parts)
+    var wrong_join: Array[int] = join_bytes(raw)
+    var wrong_fn: int = fnv1a64(parts)
+    var wrong_type: int = concat(parts)
+    print(len(wrong_flat), wrong_hash, len(wrong_join), wrong_fn, wrong_type)

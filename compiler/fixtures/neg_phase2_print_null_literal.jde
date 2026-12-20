@@ -1,0 +1,8 @@
+# neg_phase2_print_null_literal.jde - 自举阶段 2 F3 修复回归：裸 null 字面量传给 print 必须被 Sema 拒绝。
+#
+# oracle：semantic[NullLiteralNotAllowed]: null literal requires a nullable expected type
+# （print 的 any 形参位置不提供 nullable 期望类型；nullable 变量仍可打印）。
+# 预期：自写前端 --emit-jbc 报 SEMA ERROR（NullLiteralNotAllowed），不写 .jbc。
+
+func main() -> void:
+    print(null)

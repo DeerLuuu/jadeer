@@ -1,0 +1,294 @@
+# 词法 Token 类型定义（Jadeer 语法）。
+
+# TokenKind：词法单元类型。
+enum TokenKind {
+    Identifier, Integer, Float, String,
+
+    And, Or, Not, In, Is, As,
+    If, Elif, Else, For, While, Break, Continue, Return, Pass,
+    Match, Case, Try, Except, Finally, Raise, With,
+    Class, Extends, Signal, Var, Const, Static, Enum, Func,
+    Trait, Uses, Abstract, Async, Out, Interface, Implements,
+    SelfKw, Super, True, False, Null,
+    Await, Import, From,
+
+    Newline, Indent, Dedent, Eof,
+
+    Plus, Minus, Star, StarStar, Slash, FloorDiv, Percent,
+    Amp, Pipe, Caret, Tilde, ShiftLeft, ShiftRight,
+    Lt, Le, Gt, Ge, Eq, NotEq,
+    Assign,
+    PlusEq, MinusEq, StarEq, StarStarEq, SlashEq, FloorDivEq, PercentEq,
+    AmpEq, PipeEq, CaretEq, ShiftLeftEq, ShiftRightEq,
+    LParen, RParen, LBracket, RBracket, LBrace, RBrace,
+    Comma, Colon, Dot, Ellipsis, Arrow, Question, At,
+
+    Invalid
+}
+
+# 整数字面量的进制类型。
+enum Radix { Binary, Octal, Decimal, Hex }
+
+# TokenValue 的 kind 标签。
+# Jadeer enum 不支持带 payload 的变体（如 Int(IntLiteral) 不合法），
+# 因此用「标签 enum + 单独的数据字段」模拟 tagged union。
+enum TokenValueKind { None, Int, Float, String }
+
+# 源码中的位置范围（字节偏移 0-based，行列 1-based）。
+class Span:
+    var start: int = 0
+    var end: int = 0
+    var start_line: int = 1
+    var start_col: int = 1
+    var end_line: int = 1
+    var end_col: int = 1
+
+    func _init(start: int, end: int, start_line: int, start_col: int, end_line: int, end_col: int) -> void:
+        self.start = start
+        self.end = end
+        self.start_line = start_line
+        self.start_col = start_col
+        self.end_line = end_line
+        self.end_col = end_col
+
+    # 合并两个 Span：取更早的起点与更晚的终点（不要求调用顺序）。
+    func merge(other: Span) -> Span:
+        var s: int = self.start
+        var sl: int = self.start_line
+        var sc: int = self.start_col
+        var e: int = other.end
+        var el: int = other.end_line
+        var ec: int = other.end_col
+        if other.start < s:
+            s = other.start
+            sl = other.start_line
+            sc = other.start_col
+        if self.end > e:
+            e = self.end
+            el = self.end_line
+            ec = self.end_col
+        return Span.new(s, e, sl, sc, el, ec)
+
+    func contains(offset: int) -> bool:
+        return offset >= self.start and offset < self.end
+
+    func is_empty() -> bool:
+        return self.start == self.end
+
+    func byte_len() -> int:
+        return self.end - self.start
+
+# 整数字面量：保存 radix 与去除前缀/下划线后的 digits。
+class IntLiteral:
+    var radix: Radix = Radix.Decimal
+    var digits: String = ""
+
+    func _init(radix: Radix, digits: String) -> void:
+        self.radix = radix
+        self.digits = digits
+
+# Token 附带的值。
+# 只有与 kind 对应的字段有效：
+#   TokenValueKind.Int   -> int_value
+#   TokenValueKind.Float -> float_value
+#   TokenValueKind.String -> string_value
+class TokenValue:
+    var kind: TokenValueKind = TokenValueKind.None
+    var int_value: IntLiteral? = null
+    var float_value: float = 0.0
+    var string_value: String = ""
+
+    func is_none() -> bool:
+        return self.kind == TokenValueKind.None
+
+    func is_int() -> bool:
+        return self.kind == TokenValueKind.Int
+
+    func is_float() -> bool:
+        return self.kind == TokenValueKind.Float
+
+    func is_string() -> bool:
+        return self.kind == TokenValueKind.String
+
+# 构造 TokenValue 的辅助函数。
+func token_value_none() -> TokenValue:
+    return TokenValue.new()
+
+func token_value_int(radix: Radix, digits: String) -> TokenValue:
+    var v: TokenValue = TokenValue.new()
+    v.kind = TokenValueKind.Int
+    v.int_value = IntLiteral.new(radix, digits)
+    return v
+
+func token_value_float(value: float) -> TokenValue:
+    var v: TokenValue = TokenValue.new()
+    v.kind = TokenValueKind.Float
+    v.float_value = value
+    return v
+
+func token_value_string(value: String) -> TokenValue:
+    var v: TokenValue = TokenValue.new()
+    v.kind = TokenValueKind.String
+    v.string_value = value
+    return v
+
+# 词法单元。
+class Token:
+    var kind: TokenKind = TokenKind.Invalid
+    var lexeme: String = ""
+    var value: TokenValue = TokenValue.new()
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+    func _init(kind: TokenKind, lexeme: String, value: TokenValue, span: Span) -> void:
+        self.kind = kind
+        self.lexeme = lexeme
+        self.value = value
+        self.span = span
+
+    func is_eof() -> bool:
+        return self.kind == TokenKind.Eof
+
+    func is_layout() -> bool:
+        if self.kind == TokenKind.Newline:
+            return true
+        if self.kind == TokenKind.Indent:
+            return true
+        if self.kind == TokenKind.Dedent:
+            return true
+        if self.kind == TokenKind.Eof:
+            return true
+        return false
+
+    func is_identifier() -> bool:
+        return self.kind == TokenKind.Identifier
+
+    func is_literal() -> bool:
+        if self.kind == TokenKind.Integer:
+            return true
+        if self.kind == TokenKind.Float:
+            return true
+        if self.kind == TokenKind.String:
+            return true
+        if self.kind == TokenKind.True:
+            return true
+        if self.kind == TokenKind.False:
+            return true
+        if self.kind == TokenKind.Null:
+            return true
+        return false
+
+    func is_keyword() -> bool:
+        if self.kind == TokenKind.And:
+            return true
+        if self.kind == TokenKind.Or:
+            return true
+        if self.kind == TokenKind.Not:
+            return true
+        if self.kind == TokenKind.In:
+            return true
+        if self.kind == TokenKind.Is:
+            return true
+        if self.kind == TokenKind.As:
+            return true
+        if self.kind == TokenKind.If:
+            return true
+        if self.kind == TokenKind.Elif:
+            return true
+        if self.kind == TokenKind.Else:
+            return true
+        if self.kind == TokenKind.For:
+            return true
+        if self.kind == TokenKind.While:
+            return true
+        if self.kind == TokenKind.Break:
+            return true
+        if self.kind == TokenKind.Continue:
+            return true
+        if self.kind == TokenKind.Return:
+            return true
+        if self.kind == TokenKind.Pass:
+            return true
+        if self.kind == TokenKind.Match:
+            return true
+        if self.kind == TokenKind.Case:
+            return true
+        if self.kind == TokenKind.Try:
+            return true
+        if self.kind == TokenKind.Except:
+            return true
+        if self.kind == TokenKind.Finally:
+            return true
+        if self.kind == TokenKind.Raise:
+            return true
+        if self.kind == TokenKind.With:
+            return true
+        if self.kind == TokenKind.Class:
+            return true
+        if self.kind == TokenKind.Extends:
+            return true
+        if self.kind == TokenKind.Signal:
+            return true
+        if self.kind == TokenKind.Var:
+            return true
+        if self.kind == TokenKind.Const:
+            return true
+        if self.kind == TokenKind.Static:
+            return true
+        if self.kind == TokenKind.Enum:
+            return true
+        if self.kind == TokenKind.Func:
+            return true
+        if self.kind == TokenKind.Trait:
+            return true
+        if self.kind == TokenKind.Uses:
+            return true
+        if self.kind == TokenKind.Abstract:
+            return true
+        if self.kind == TokenKind.Async:
+            return true
+        if self.kind == TokenKind.Out:
+            return true
+        if self.kind == TokenKind.Interface:
+            return true
+        if self.kind == TokenKind.Implements:
+            return true
+        if self.kind == TokenKind.SelfKw:
+            return true
+        if self.kind == TokenKind.Super:
+            return true
+        if self.kind == TokenKind.True:
+            return true
+        if self.kind == TokenKind.False:
+            return true
+        if self.kind == TokenKind.Null:
+            return true
+        if self.kind == TokenKind.Await:
+            return true
+        if self.kind == TokenKind.Import:
+            return true
+        if self.kind == TokenKind.From:
+            return true
+        return false
+
+# 注释 trivia：普通行注释 / 文档注释（##）都保留，供 parser/工具使用。
+class Comment:
+    var text: String = ""
+    var is_doc: bool = false
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+    func _init(text: String, is_doc: bool, span: Span) -> void:
+        self.text = text
+        self.is_doc = is_doc
+        self.span = span
+
+# 词法诊断（后续与 sema/parser 共享统一 Diagnostic 结构时再迁移）。
+class LexDiagnostic:
+    var code: String = ""
+    var message: String = ""
+    var severity: int = 1
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+    func _init(code: String, message: String, span: Span) -> void:
+        self.code = code
+        self.message = message
+        self.span = span

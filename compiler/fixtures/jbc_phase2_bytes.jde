@@ -1,0 +1,58 @@
+# jbc_phase2_bytes.jde - std.bytes.concat / std.bytes.fnv1a64 的前端/HIR/发射 fixture。
+#
+# 覆盖：
+#   - from std.bytes import concat, fnv1a64（含 as 别名）；
+#   - Sema 冻结签名：concat(Array[Array[int]]) -> Array[int]，fnv1a64(Array[int]) -> int；
+#   - HIR/emitter 生成 HOST_BUILTIN "bytes.concat"/"bytes.fnv1a64" 的 CALL 1；
+#   - 空片段、空输入、嵌套片段拼接（返回新数组，不改动输入片段）；
+#   - FNV-1a 64 空输入 / "a" / "foobar" / 含 0 与 255 的已知向量。
+# 预期：jadeer-vm 与 Rust oracle 的 stdout 逐字节一致、exit 0；jadeer-jbc validate 0。
+
+from std.bytes import concat, fnv1a64
+from std.bytes import concat as join_bytes, fnv1a64 as hash_bytes
+
+func bytes_equal(data: Array[int], expected: Array[int]) -> bool:
+    if len(data) != len(expected):
+        return false
+    var i: int = 0
+    while i < len(data):
+        if data[i] != expected[i]:
+            return false
+        i = i + 1
+    return true
+
+func main() -> void:
+    var parts: Array[Array[int]] = []
+    parts.append([74, 65, 68, 69, 69, 82])
+    parts.append([])
+    parts.append([66, 67, 0, 255])
+    var image: Array[int] = join_bytes(parts)
+    var expected: Array[int] = [74, 65, 68, 69, 69, 82, 66, 67, 0, 255]
+    if not bytes_equal(image, expected):
+        print("concat bad")
+        return
+    # 结果数组是新的：改写结果不影响输入片段。
+    image[0] = 0
+    if parts[0][0] != 74:
+        print("concat alias bad")
+        return
+    var none: Array[Array[int]] = []
+    var empty: Array[int] = concat(none)
+    if len(empty) != 0:
+        print("concat empty bad")
+        return
+    var empty_bytes: Array[int] = []
+    if hash_bytes(empty_bytes) != 14695981039346656037:
+        print("fnv empty bad")
+        return
+    if fnv1a64([97]) != 12638187200555641996:
+        print("fnv a bad")
+        return
+    if fnv1a64([102, 111, 111, 98, 97, 114]) != 9625390261332436968:
+        print("fnv foobar bad")
+        return
+    var raw: Array[int] = [0, 1, 127, 128, 255]
+    if hash_bytes(raw) != 11942651007565006006:
+        print("fnv bytes bad")
+        return
+    print("std bytes ok")

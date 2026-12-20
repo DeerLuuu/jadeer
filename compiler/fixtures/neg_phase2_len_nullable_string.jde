@@ -1,0 +1,8 @@
+# neg_phase2_len_nullable_string.jde - 自举阶段 2 F4 修复回归：len(String?) 必须被 Sema 拒绝。
+#
+# oracle：semantic[CallArgumentType]: len expects an Array, Tuple, Dictionary, Set, String or Range operand, found nullable
+# 预期：自写前端 --emit-jbc 报 SEMA ERROR（CallArgumentType），不写 .jbc；不得发射 JO_LEN 的字节长度。
+
+func main() -> void:
+    var s: String? = "héllo世界"
+    print(len(s))

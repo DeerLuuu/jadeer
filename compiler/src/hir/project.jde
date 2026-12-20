@@ -1,0 +1,270 @@
+# Jadeer 前端：项目级（跨模块）HIR lowering 驱动。
+#
+# 输入：source root + 入口模块名（如 "main"、"lexer.lexer"）。
+# 行为：
+#   1. 复用 ProjectSema 的模块图加载（Lex/Parse/Sema 只做一次）：modules 按
+#      “依赖在前”的 post-order 排列；
+#   2. 按该顺序逐模块建立 HirModuleUnit，并用 import 声明构造 from-import 绑定表
+#      （显式、别名 as、通配 *、相对导入；标准库/外部模块仍由 std 导入 lowering 处理）；
+#   3. 对每个模块构造项目模式 Lowerer 并调用 lower_program()：
+#        - class/enum 规范名 = "<module>::<Name>"，类型文本同步规范化；
+#        - 跨模块函数/全局/类/枚举引用按绑定表解析到目标模块的 program 下标，
+#          并在节点上记录 module 属性与稳定 symbol_id；
+#        - 目标模块一定先于使用方 lowering（后序），因此解析可直接使用目标 program；
+#   4. lowering 后收集模块导出表（name → kind/symbol_id/local_index）。
+#
+# 结果 HirProject 不合并各模块 HirProgram；合并/链接（生成单一可发射 HirProgram）
+# 由阶段 3B 的 linker（hir/link.jde 的 link_project）消费本模块的模块单元与节点上的
+# 跨模块引用字段完成。
+# 链接约定：
+#   - project.modules 的顺序即模块初始化顺序（依赖在前）；合并后的 globals 也按该
+#     顺序拼接，使依赖模块的顶层初始化先于使用方；
+#   - 引用下标含义：HirGlobalExpr/HirGlobalTarget.module_name；HirFunctionRefExpr.module_name；
+#     HirEnumValueExpr.module_name；HirCallExpr.callee_module/class_module/
+#     target_class_module；HirClass.base_module；HirFieldExpr/HirFieldTarget.field_module；
+#     单文件模式这些字段为空串，下标即当前 program 下标；
+#   - 稳定 ID：顶层 symbol_id = "<module>::<name>"，类成员 = "<module>::<Class>.<member>"，
+#     枚举成员 = "<module>::<Enum>.<Variant>"。
+#
+# 循环依赖：ProjectSema 已报告 ImportCycle；lowering 仍会终止并给出确定顺序，
+# 但回边模块的绑定/引用可能不完整（诊断非空；调用方不得发射该项目的 .jbc）。
+
+from ..ast.ast import *
+from ..sema.sema import SemaDiagnostic, import_target_name, is_external_module
+from ..sema.project import ProjectSema, ProjectModule
+from .hir import *
+from .lower import Lowerer
+
+# ---------------------------------------------------------------------------
+# 小工具
+# ---------------------------------------------------------------------------
+
+func hir_project_decl_kind(decl: Decl) -> String:
+    if decl is FuncDecl:
+        return "function"
+    if decl is VarDecl:
+        return "global"
+    if decl is ConstDecl:
+        return "global"
+    if decl is ClassDecl:
+        return "class"
+    if decl is EnumDecl:
+        return "enum"
+    return ""
+
+func hir_project_decl_name(decl: Decl) -> String:
+    if decl is FuncDecl:
+        var f: FuncDecl = decl as FuncDecl
+        return f.name.name
+    if decl is VarDecl:
+        var v: VarDecl = decl as VarDecl
+        return v.name.name
+    if decl is ConstDecl:
+        var c: ConstDecl = decl as ConstDecl
+        return c.name.name
+    if decl is ClassDecl:
+        var cl: ClassDecl = decl as ClassDecl
+        return cl.name.name
+    if decl is EnumDecl:
+        var e: EnumDecl = decl as EnumDecl
+        return e.name.name
+    return ""
+
+func hir_project_contains(items: Array[String], value: String) -> bool:
+    var i: int = 0
+    while i < len(items):
+        if items[i] == value:
+            return true
+        i = i + 1
+    return false
+
+func hir_project_find_export(exports: Array[HirExport], name: String) -> HirExport?:
+    var i: int = 0
+    while i < len(exports):
+        if exports[i].name == name:
+            return exports[i]
+        i = i + 1
+    return null
+
+func hir_project_find_binding(bindings: Array[HirImportBinding], local_name: String) -> HirImportBinding?:
+    var i: int = 0
+    while i < len(bindings):
+        if bindings[i].local_name == local_name:
+            return bindings[i]
+        i = i + 1
+    return null
+
+func hir_project_add_binding(unit: HirModuleUnit, local_name: String, kind: String, target_module: String, target_name: String, symbol_id: String) -> void:
+    var b: HirImportBinding = HirImportBinding.new()
+    b.local_name = local_name
+    b.binding_kind = kind
+    b.target_module = target_module
+    b.target_name = target_name
+    b.symbol_id = symbol_id
+    unit.import_bindings.append(b)
+
+# ---------------------------------------------------------------------------
+# 单元依赖 / 导入绑定
+# ---------------------------------------------------------------------------
+
+func hir_project_build_unit_graph(proj: HirProject, unit: HirModuleUnit) -> void:
+    # 1) 直接项目依赖（按 import 声明顺序去重）。
+    var di: int = 0
+    while di < len(unit.ast.imports):
+        var imp_dep: ImportDecl = unit.ast.imports[di]
+        var dep_target: String = import_target_name(unit.name, imp_dep)
+        if dep_target != "" and not is_external_module(dep_target) and proj.find_module_index(dep_target) >= 0 and not hir_project_contains(unit.dependencies, dep_target):
+            unit.dependencies.append(dep_target)
+        di = di + 1
+    # 2) from-import 绑定表（与 Sema.declare_imports 的顺序/先到先得一致）。
+    var ii: int = 0
+    while ii < len(unit.ast.imports):
+        var imp: ImportDecl = unit.ast.imports[ii]
+        if imp.kind == ImportKind.Module:
+            # `import a.b [as ns]`：记录模块别名，不产生裸名绑定（成员访问仍不支持）。
+            var alias_name: String = ""
+            if imp.alias != null:
+                var aid: Ident = imp.alias as Ident
+                alias_name = aid.name
+            elif len(imp.path.segments) > 0:
+                alias_name = imp.path.segments[len(imp.path.segments) - 1].name
+            var mal: HirModuleAlias = HirModuleAlias.new()
+            mal.local_name = alias_name
+            mal.target_module = import_target_name(unit.name, imp)
+            unit.module_aliases.append(mal)
+            ii = ii + 1
+            continue
+        if imp.kind != ImportKind.From:
+            ii = ii + 1
+            continue
+        var target: String = import_target_name(unit.name, imp)
+        if target == "" or is_external_module(target):
+            ii = ii + 1
+            continue
+        var tmod_opt: HirModuleUnit? = proj.find_module(target)
+        if tmod_opt == null:
+            ii = ii + 1
+            continue
+        var tmod: HirModuleUnit = tmod_opt as HirModuleUnit
+        if imp.is_wildcard:
+            var wi: int = 0
+            while wi < len(tmod.exports):
+                var wex: HirExport = tmod.exports[wi]
+                if hir_project_find_binding(unit.import_bindings, wex.name) == null:
+                    hir_project_add_binding(unit, wex.name, wex.kind, target, wex.name, wex.symbol_id)
+                wi = wi + 1
+        else:
+            var iti: int = 0
+            while iti < len(imp.items):
+                var item: ImportItem = imp.items[iti]
+                var original: String = item.name.name
+                var local_name: String = original
+                if item.alias != null:
+                    var alid: Ident = item.alias as Ident
+                    local_name = alid.name
+                var found_opt: HirExport? = hir_project_find_export(tmod.exports, original)
+                if found_opt != null:
+                    var fx: HirExport = found_opt as HirExport
+                    if hir_project_find_binding(unit.import_bindings, local_name) == null:
+                        hir_project_add_binding(unit, local_name, fx.kind, target, original, fx.symbol_id)
+                iti = iti + 1
+        ii = ii + 1
+
+# ---------------------------------------------------------------------------
+# 导出表
+# ---------------------------------------------------------------------------
+
+func hir_project_export_local_index(unit: HirModuleUnit, kind: String, decl_name: String) -> int:
+    var canonical_name: String = hir_symbol_id(unit.name, decl_name)
+    var prog: HirProgram = unit.program
+    if kind == "function":
+        var fi: int = 0
+        while fi < len(prog.functions):
+            if (prog.functions[fi].name == canonical_name or prog.functions[fi].name == decl_name) and prog.functions[fi].owner_class == "":
+                return fi
+            fi = fi + 1
+        return -1
+    if kind == "global":
+        var gi: int = 0
+        while gi < len(prog.globals):
+            if prog.globals[gi].name == canonical_name or prog.globals[gi].name == decl_name:
+                return gi
+            gi = gi + 1
+        return -1
+    if kind == "class":
+        var ci: int = 0
+        while ci < len(prog.classes):
+            if prog.classes[ci].name == canonical_name:
+                return ci
+            ci = ci + 1
+        return -1
+    if kind == "enum":
+        var ei: int = 0
+        while ei < len(prog.enums):
+            if prog.enums[ei].name == canonical_name:
+                return ei
+            ei = ei + 1
+        return -1
+    return -1
+
+func hir_project_collect_exports(unit: HirModuleUnit) -> void:
+    var di: int = 0
+    while di < len(unit.ast.decls):
+        var decl: Decl = unit.ast.decls[di]
+        var kind: String = hir_project_decl_kind(decl)
+        if kind != "":
+            var dname: String = hir_project_decl_name(decl)
+            var exp: HirExport = HirExport.new()
+            exp.name = dname
+            exp.kind = kind
+            exp.module_name = unit.name
+            exp.symbol_id = hir_symbol_id(unit.name, dname)
+            exp.local_index = hir_project_export_local_index(unit, kind, dname)
+            unit.exports.append(exp)
+        di = di + 1
+
+# ---------------------------------------------------------------------------
+# 入口
+# ---------------------------------------------------------------------------
+
+# 项目级 lowering：加载入口模块及其全部项目依赖，按依赖在前顺序 lower 每个模块，
+# 返回 HirProject（模块顺序 = 初始化顺序；诊断保留 ProjectSema 结果）。
+func lower_project(root: String, entry_module: String) -> HirProject:
+    var proj: HirProject = HirProject.new()
+    proj.root = root
+    proj.entry_module = entry_module
+
+    var ps: ProjectSema = ProjectSema.new(root, entry_module)
+    var diags: Array[SemaDiagnostic] = ps.analyze()
+    proj.diagnostics = diags
+
+    # 1) 按 ProjectSema 加载完成顺序（依赖在前）建立模块单元。
+    var mi: int = 0
+    while mi < len(ps.loaded_modules):
+        var pm: ProjectModule = ps.loaded_modules[mi]
+        var unit: HirModuleUnit = HirModuleUnit.new()
+        unit.name = pm.name
+        unit.file_path = pm.file_path
+        unit.ast = pm.ast
+        unit.program.module_name = pm.name
+        unit.program.span = pm.ast.span
+        proj.modules.append(unit)
+        proj.init_order.append(pm.name)
+        mi = mi + 1
+    proj.entry_index = proj.find_module_index(entry_module)
+
+    # 2) 逐模块 lowering（目标依赖已先完成）。
+    var li: int = 0
+    while li < len(proj.modules):
+        var unit2: HirModuleUnit = proj.modules[li]
+        hir_project_build_unit_graph(proj, unit2)
+        var l: Lowerer = Lowerer.new(unit2.ast)
+        l.project = proj
+        l.module_name = unit2.name
+        l.program = unit2.program
+        l.bindings = unit2.import_bindings
+        l.lower_program()
+        hir_project_collect_exports(unit2)
+        li = li + 1
+
+    return proj

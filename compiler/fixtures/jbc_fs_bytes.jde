@@ -1,0 +1,44 @@
+# jbc_fs_bytes.jde - std.fs 字节 API 的最小前端/发射 fixture。
+#
+# 覆盖：
+#   - 显式导入（原名 + as 别名）：read_bytes/write_bytes 与 rb/wb；
+#   - write_bytes(path, Array[int]) 写入 0/1/127/128/255 原始字节；
+#   - read_bytes(path) -> Array[int] 读回并逐项校验；
+#   - 嵌套调用 write_bytes(copy_path, read_bytes(path)) 的求值顺序；
+#   - 发射路径：HOST_BUILTIN "fs.read_bytes"/"fs.write_bytes" + CALL 1/2。
+#
+# 预期（jadeer-vm）：stdout 恰为一行 `fs bytes ok`，exit 0。
+# 文件写到 C:/temp/jadeer_fs_bytes_fixture*.bin（jadeer-vm 的工作目录无关）。
+
+from std.fs import read_bytes, write_bytes
+from std.fs import read_bytes as rb, write_bytes as wb
+
+func is_payload(data: Array[int]) -> bool:
+    if len(data) != 5:
+        return false
+    if data[0] != 0:
+        return false
+    if data[1] != 1:
+        return false
+    if data[2] != 127:
+        return false
+    if data[3] != 128:
+        return false
+    if data[4] != 255:
+        return false
+    return true
+
+func main() -> void:
+    var path: String = "C:/temp/jadeer_fs_bytes_fixture.bin"
+    var copy_path: String = "C:/temp/jadeer_fs_bytes_fixture_copy.bin"
+    wb(path, [0, 1, 127, 128, 255])
+    var data: Array[int] = rb(path)
+    if not is_payload(data):
+        print("fs bytes bad")
+        return
+    write_bytes(copy_path, read_bytes(path))
+    var copy: Array[int] = read_bytes(copy_path)
+    if is_payload(copy):
+        print("fs bytes ok")
+    else:
+        print("fs bytes bad")

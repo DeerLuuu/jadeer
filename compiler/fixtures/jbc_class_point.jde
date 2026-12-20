@@ -1,0 +1,18 @@
+# class/object 最小垂直切片：字段默认初始化 + .new() + 字段读写 + 实例方法。
+# 期望：--sema 0 诊断，--emit-jbc 成功，native jadeer-vm stdout 恰为 "class ok\n"。
+
+class Point:
+    var x: int = 0
+    var y: int = 0
+
+    func sum() -> int:
+        return self.x + self.y
+
+func main() -> void:
+    var p: Point = Point.new()
+    p.x = 3
+    p.y = 4
+    if p.sum() == 7:
+        print("class ok")
+    else:
+        print("class bad")

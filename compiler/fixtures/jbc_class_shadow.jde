@@ -1,0 +1,73 @@
+# jbc_class_shadow.jde - class/object oracle 语义对齐回归（t4：V1/V2/V3）。
+#
+# 覆盖：
+#   - V1 普通字段赋值 `pick(p).x = rhs()`：oracle 先求 RHS（trace=2），再求 receiver（trace=21）；
+#     复合赋值 `x += delta` 仍按 receiver → 旧字段 → RHS；
+#   - V2 方法体内未限定字段名 `x` 优先解析为 self 字段（读/写/+=），不被同名模块全局 `x` 抢走，
+#     全局 x 保持 100；
+#   - V3 方法体内未限定调用优先解析为实例方法：`value(n)` 命中 Box.value 而非顶层 value，
+#     `len(10)` 命中 Box.len 而非内建 len。
+#
+# 预期（jadeer-vm 与 Rust oracle 均）：stdout 恰为一行 `shadow ok`，exit 0。
+
+var x: int = 100
+var trace: int = 0
+
+func value(n: int) -> int:
+    return n * 100
+
+func pick(b: Box) -> Box:
+    trace = trace * 10 + 1
+    return b
+
+func rhs() -> int:
+    trace = trace * 10 + 2
+    return 5
+
+class Box:
+    var x: int = 1
+
+    func bump(delta: int) -> int:
+        x += delta
+        return x
+
+    func value(n: int) -> int:
+        return n * 2
+
+    func call_value(n: int) -> int:
+        return value(n)
+
+    func len(n: int) -> int:
+        return self.x + n
+
+    func call_len() -> int:
+        return len(10)
+
+    func read() -> int:
+        return x
+
+    func write(v: int) -> int:
+        x = v
+        return x
+
+func main() -> void:
+    var p: Box = Box.new()
+    pick(p).x = rhs()
+    if p.x != 5:
+        print("bad assign value")
+    elif trace != 21:
+        print("bad assign order")
+    elif p.read() != 5:
+        print("bad implicit read")
+    elif p.write(8) != 8:
+        print("bad implicit write")
+    elif x != 100:
+        print("bad global x")
+    elif p.bump(2) != 10:
+        print("bad implicit aug")
+    elif p.call_value(4) != 8:
+        print("bad method shadow top-level")
+    elif p.call_len() != 20:
+        print("bad method shadow len")
+    else:
+        print("shadow ok")

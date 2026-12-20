@@ -1,0 +1,30 @@
+# jbc_phase2_std.jde - 自举阶段 2：std.fs 文本 API 与 std.env.args 的前端/HIR/发射 fixture。
+#
+# 覆盖：
+#   - from std.fs import read_text, write_text（Sema 冻结签名：String → String、String,String → void）；
+#   - from std.env import args（签名 Array[String]，0 参）；
+#   - HIR/emitter 生成 HOST_BUILTIN "fs.write_text"/"fs.read_text"/"proc.args" 的 CALL 2/1/0；
+#   - 写文本再读回（含换行与 CJK），len(String) 用 Unicode 标量计数；
+#   - args 为空或给定（经 `jadeer-vm <module.jbc> -- <args...>` 传入）时逐项打印。
+#
+# 预期：jadeer-vm 与 Rust oracle 的 stdout 逐字节一致、exit 0；jadeer-jbc validate 0。
+# 临时文件固定写 C:/temp/jadeer_phase2_std_fixture.txt（与工作目录无关）。
+
+from std.fs import read_text, write_text
+from std.env import args
+
+func main() -> void:
+    var path: String = "C:/temp/jadeer_phase2_std_fixture.txt"
+    var content: String = "line1: hello\nline2: 文本"
+    write_text(path, content)
+    var back: String = read_text(path)
+    print("same:", back == content)
+    print("rlen:", len(back))
+    print("read:", back)
+    var av: Array[String] = args()
+    print("argc:", len(av))
+    var i: int = 0
+    while i < len(av):
+        print("arg:", av[i])
+        i = i + 1
+    print("std ok")

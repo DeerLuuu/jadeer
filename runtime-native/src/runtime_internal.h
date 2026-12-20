@@ -1,0 +1,417 @@
+#ifndef JADEER_RUNTIME_INTERNAL_H
+#define JADEER_RUNTIME_INTERNAL_H
+
+#include "jadeer_rt.h"
+
+#if defined(_MSC_VER)
+/* RN-E freezes the JTask field names (args/argc/result/exception/error...).
+ * MSVC C mode treats those member names as file-scope declarations and
+ * raises C4459 at every local variable with the same name in every
+ * translation unit that includes this internal header. They are harmless
+ * separate-namespace names, so suppress that diagnostic here. */
+#pragma warning(disable: 4459)
+#endif
+
+/* GC object kinds. Stored in JGcObject.kind. */
+typedef enum JObjKind {
+    OBJ_BIGINT = 1,
+    OBJ_STRING,
+    OBJ_ARRAY,
+    OBJ_TUPLE,
+    OBJ_DICT,
+    OBJ_SET,
+    OBJ_OBJECT,
+    OBJ_FUNCTION,
+    OBJ_CALLABLE,
+    OBJ_TASK,
+    OBJ_CLASS = 11,
+    OBJ_BYTECODE_FN = 12,
+    OBJ_MODULE = 13,
+    OBJ_THROWABLE = 14,
+    OBJ_METHOD = 15          /* RN-I-A: JBoundMethod */
+} JObjKind;
+
+/* Common header at the beginning of every GC-managed object. */
+typedef struct JGcObject {
+    struct JGcObject* next;
+    uint32_t kind;
+    uint32_t size;
+    uint8_t mark;
+} JGcObject;
+
+/* Minimal array object used by the first GC tests. */
+typedef struct JArray {
+    JGcObject header;   /* must be the first member */
+    size_t len;
+    size_t cap;
+    JValue* items;
+} JArray;
+
+/* Arbitrary-precision integer (RN-A). Magnitude limbs are little-endian and
+ * allocated with malloc; capacity is always exactly nlimbs. */
+typedef struct JBigInt {
+    JGcObject header;      /* must be the first member; kind == OBJ_BIGINT */
+    int32_t sign;          /* 0 = non-negative (including zero), 1 = negative */
+    size_t nlimbs;         /* >= 1 */
+    uint32_t* limbs;       /* limbs[0] is the least significant 32 bits */
+} JBigInt;
+
+/* UTF-8 string (RN-A). data is a malloc buffer of byte_len bytes. */
+typedef struct JString {
+    JGcObject header;      /* must be the first member; kind == OBJ_STRING */
+    size_t byte_len;       /* byte count, not including a trailing NUL */
+    char* data;
+} JString;
+
+/* Immutable fixed-length tuple (RN-B). Items follow the header in the same
+ * allocation; the object is freed with a single free(). */
+#if defined(_MSC_VER)
+/* MSVC in C mode implements a C11 flexible array member as a zero-sized
+ * array extension and warns C4200 at /W4; the layout is the frozen one. */
+#pragma warning(push)
+#pragma warning(disable: 4200)
+#endif
+typedef struct JTuple {
+    JGcObject header;      /* must be the first member; kind == OBJ_TUPLE */
+    size_t len;
+    JValue items[];        /* C11 flexible array member */
+} JTuple;
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
+/* Insertion-ordered hash dictionary (RN-B). entries[0..len) are dense in
+ * insertion order. index is an open-addressing bucket array of power-of-two
+ * size; a slot holds an entries index or SIZE_MAX for an empty slot. */
+typedef struct JDictEntry {
+    JValue key;
+    JValue value;
+    uint64_t hash;         /* cached j_value_hash of key */
+} JDictEntry;
+
+typedef struct JDict {
+    JGcObject header;      /* must be the first member; kind == OBJ_DICT */
+    size_t len;            /* active entries */
+    size_t cap;            /* entries capacity: 0 -> 4 -> x2 */
+    JDictEntry* entries;   /* dense array in insertion order */
+    size_t* index;         /* bucket array; SIZE_MAX = empty slot */
+    size_t index_cap;      /* initial 8; always a power of two */
+} JDict;
+
+/* Insertion-ordered hash set (RN-B); same hashing / probing rules as JDict. */
+typedef struct JSetEntry {
+    JValue key;
+    uint64_t hash;
+} JSetEntry;
+
+typedef struct JSet {
+    JGcObject header;      /* must be the first member; kind == OBJ_SET */
+    size_t len;
+    size_t cap;            /* entries capacity: 0 -> 4 -> x2 */
+    JSetEntry* entries;    /* dense array in insertion order */
+    size_t* index;         /* bucket array; SIZE_MAX = empty slot */
+    size_t index_cap;      /* initial 8; always a power of two */
+} JSet;
+
+/* ---- RN-C runtime objects ---- */
+
+/* Immutable class metadata. The layout is frozen by the RN-C contract
+ * (section 1.1): inherited fields precede own fields in the global index
+ * space, so an instance described by a derived class is a prefix extension
+ * of its base's layout. */
+typedef struct JClass {
+    JGcObject header;          /* must be first; kind == OBJ_CLASS */
+    JString*  name;            /* GC-managed class name */
+    struct JClass* base;       /* base class; NULL when there is none */
+    size_t    field_count;     /* total fields = inherited + own */
+    size_t    own_field_base;  /* == base != NULL ? base->field_count : 0 */
+    size_t    own_field_count; /* number of own fields */
+    JString** own_field_names; /* malloc buffer; index i maps to global
+                                  index own_field_base + i */
+    /* ---- RN-I-A appended (after own_field_names) ---- */
+    JString** method_names;    /* own method table names (method_count) */
+    JValue*   method_fns;      /* parallel method implementations */
+    size_t    method_count;    /* number of own method table entries */
+    JString** static_names;    /* own static field names */
+    JValue*   static_values;   /* parallel static slots (initially JV_NULL) */
+    size_t    static_count;    /* number of own static fields */
+    JString** trait_names;     /* directly used trait names */
+    size_t    trait_count;
+    struct JClass** interfaces; /* directly implemented interface classes */
+    size_t    interface_count;
+    bool      is_abstract;     /* abstract class: NEW_OBJECT refused */
+    bool      is_interface;    /* interface declaration: NEW_OBJECT refused */
+} JClass;
+
+/* Instance of a JClass (RN-C). fields is a malloc buffer of
+ * class->field_count JValue slots, all JV_NULL at creation. */
+typedef struct JObject {
+    JGcObject header;   /* must be first; kind == OBJ_OBJECT */
+    JClass*   class;    /* owning class; never NULL */
+    JValue*   fields;   /* malloc buffer of class->field_count slots */
+} JObject;
+
+/* Native function description (RN-C). */
+typedef struct JFunction {
+    JGcObject header;   /* must be first; kind == OBJ_FUNCTION */
+    JString*  name;     /* GC-managed function name */
+    size_t    arity;    /* fixed required argument count */
+    bool      variadic; /* true: accepts argc >= arity */
+    JNativeFn fn;       /* host callback; never NULL */
+} JFunction;
+
+/* Callable reference (RN-C): either a plain reference to a native function
+ * (receiver.tag == JV_NULL) or a bound method carrying a receiver. */
+typedef struct JCallable {
+    JGcObject header;   /* must be first; kind == OBJ_CALLABLE */
+    JFunction* fn;      /* referenced native function; never NULL */
+    JValue     receiver;/* bound receiver; JV_NULL when unbound */
+} JCallable;
+
+/* Immutable exception object (RN-D). cls is always a non-NULL JClass;
+ * message is NULL or a GC-managed JString; cause is JV_NULL or another
+ * throwable handle. */
+typedef struct JThrowable {
+    JGcObject header;    /* must be first; kind == OBJ_THROWABLE */
+    JClass*   cls;       /* exception class; never NULL */
+    JString*  message;   /* NULL = no message */
+    JValue    cause;     /* root cause; JV_NULL or throwable handle */
+} JThrowable;
+
+/* ---- VM-0 bytecode functions, modules and VM state (frozen layouts) ---- */
+
+typedef struct JBytecodeFunction {
+    JGcObject header;        /* must be first; kind == OBJ_BYTECODE_FN */
+    JString*  name;          /* GC-managed function name */
+    size_t    arity;         /* fixed parameter count */
+    size_t    local_count;   /* total local slots >= arity; [0,arity) args */
+    JValue*   constants;     /* malloc buffer, const_count JValue slots */
+    size_t    const_count;
+    uint32_t* code;          /* malloc buffer, code_len instruction units */
+    size_t    code_len;
+    uint32_t* line_table;    /* optional: code_len entries, NULL = none */
+    bool      validated;     /* structural validation cache */
+    JVmExEntry* ex_table;    /* RN-D: exception table (malloc buffer) */
+    size_t    ex_count;      /* RN-D: number of entries */
+    /* ---- RN-I-A appended (after ex_count) ---- */
+    JValue    home;          /* owning module handle or JV_NULL */
+    bool      variadic;      /* tail slot [arity-1] receives a packed JTuple */
+    /* Internal one-time setter markers for the nullable handles above; they
+     * live in the pre-existing tail padding so the frozen offsets and
+     * sizeof(JBytecodeFunction) == 152 are unchanged. */
+    bool      home_set;
+    bool      super_set;
+    JValue    super_target;  /* LOAD_SUPER lookup start class or JV_NULL */
+} JBytecodeFunction;
+
+typedef struct JModule {
+    JGcObject header;         /* must be first; kind == OBJ_MODULE */
+    JString*  name;           /* GC-managed module name */
+    JValue*   functions;      /* malloc buffer, function_count bytecode handles */
+    size_t    function_count;
+    size_t    function_cap;   /* 0 -> 4 -> x2 */
+    /* ---- RN-I-A appended (after function_cap) ---- */
+    JValue*   globals;        /* global value slots (global_count) */
+    JString** global_names;   /* parallel global names in registration order */
+    size_t    global_count;
+    size_t    global_cap;     /* 0 -> 4 -> x2 */
+} JModule;
+
+/* RN-I-A bound method (kind == OBJ_METHOD), carried as a JV_OBJECT handle.
+ * fn is a JV_BYTECODE_FN or JV_FUNCTION table entry; receiver is never
+ * JV_NULL. */
+typedef struct JBoundMethod {
+    JGcObject header;        /* must be first; kind == OBJ_METHOD */
+    JValue    fn;            /* bound implementation */
+    JValue    receiver;      /* bound receiver; never JV_NULL */
+} JBoundMethod;
+
+/* ---- RN-F suspending tasks: snapshot and resume context ---- */
+
+typedef struct JVmFrame JVmFrame;
+
+typedef enum JTaskResumeKind {
+    JTRK_NONE   = 0,   /* yield-style resume / never suspended: no delivery */
+    JTRK_RESULT = 1,   /* await target COMPLETED: push resume_value */
+    JTRK_THROW  = 2,   /* await target FAILED-UNCAUGHT: dispatch resume_value */
+    JTRK_ERROR  = 3    /* await target FAILED-internal / CANCELLED: vm_fail */
+} JTaskResumeKind;
+
+typedef struct JTaskSnapshot {
+    JValue*   stack;        /* suspended value buffer (fn slots/locals/operands) */
+    size_t    stack_len;    /* in-use slots at suspension time */
+    size_t    stack_cap;    /* capacity of that buffer */
+    JVmFrame* frames;       /* frame array (base/ip/ret_pending) */
+    size_t    frame_len;
+    size_t    frame_cap;
+    JValue*   pending_ex;   /* frame-parallel suspended exceptions */
+    JValue*   pending_ret;  /* frame-parallel suspended returns */
+    size_t    scan_frame;   /* saved dispatch cursor (RN-D three cursors) */
+    size_t    scan_entry;
+    size_t    scan_ip;
+    size_t    stack_root;   /* buffer-root handle for stack while suspended */
+    size_t    ex_root;      /* buffer-root handle for pending_ex */
+    size_t    ret_root;     /* buffer-root handle for pending_ret */
+} JTaskSnapshot;
+
+/* Cooperative task object (RN-E), extended by RN-F. */
+typedef struct JTask {
+    JGcObject header;          /* must be first; kind == OBJ_TASK */
+    JBytecodeFunction* fn;     /* entry function; never NULL */
+    JValue*   args;            /* malloc copy of argc arguments (or NULL) */
+    size_t    argc;            /* == fn->arity */
+    JTaskState state;          /* current state */
+    JValue    result;          /* COMPLETED value; otherwise JV_NULL */
+    JValue    exception;       /* FAILED language exception; otherwise JV_NULL */
+    JResult   error;           /* terminal error code */
+    JTaskSnapshot* snap;       /* RN-F: suspension snapshot; NULL = none */
+    JValue    wait_target;     /* RN-F: awaited target while WAITING */
+    JValue*   waiters;         /* RN-F: FIFO of task handles awaiting us */
+    size_t    waiter_len;      /* registered waiters */
+    size_t    waiter_cap;      /* 0 -> 4 -> x2 */
+    size_t    waiter_root;     /* buffer-root handle for waiters (0 = none) */
+    JValue    resume_value;    /* RN-F: wake delivery value/throwable */
+    JResult   resume_error;    /* RN-F: wake delivery internal error code */
+    JTaskResumeKind resume_kind; /* RN-F: wake delivery shape */
+} JTask;
+
+/* Per-runtime ready FIFO (RN-E). */
+typedef struct JTaskQueue {
+    JValue* items;   /* dense queue; items[0] is the head */
+    size_t  len;
+    size_t  cap;     /* 0 -> 4 -> x2 */
+    size_t  root;    /* buffer-root handle for items (0 = not registered) */
+} JTaskQueue;
+
+struct JVmFrame {
+    size_t base;   /* index of this frame's fn slot in vm.stack */
+    size_t ip;     /* next instruction unit to execute */
+    bool   ret_pending; /* a return suspended in a finally handler */
+};
+
+typedef struct JVm {
+    JValue*   stack;           /* single value buffer: fn + locals + operands */
+    size_t    stack_len;
+    size_t    stack_cap;       /* 0 -> 64 -> x2; bounded by max_stack_slots */
+    JVmFrame* frames;          /* 0 -> 8 -> x2; malloc buffer */
+    size_t    frame_len;
+    size_t    frame_cap;
+    uint64_t  steps_left;      /* reset to the effective budget on each run */
+    uint64_t  max_steps;       /* 0 = default 10,000,000; UINT64_MAX = unlimited */
+    size_t    max_depth;       /* 0 = default 256; SIZE_MAX = unlimited */
+    size_t    max_stack_slots; /* 0 = default 1<<20; SIZE_MAX = unlimited */
+    bool      running;         /* nested entry guard */
+    JVmErrorInfo last_error;   /* last run / validation diagnostics */
+    size_t    stack_root;      /* active stack buffer-root handle (0 = none) */
+    JValue*   pending_ex;      /* per-frame pending exception (JV_NULL = none) */
+    JValue*   pending_ret;     /* per-frame suspended return value */
+    size_t    ex_root;         /* pending_ex buffer-root handle (0 = none) */
+    size_t    ret_root;        /* pending_ret buffer-root handle (0 = none) */
+    size_t    scan_frame;      /* dispatch cursor: frame being scanned */
+    size_t    scan_entry;      /* dispatch cursor: next table entry */
+    size_t    scan_ip;         /* dispatch cursor: covered instruction unit */
+    struct JTask* owner;       /* RN-F: task of the active slice (NULL for j_vm_run) */
+} JVm;
+
+/* GC root bookkeeping shared between gc.c and the VM implementation.  The
+ * JState definition lives here (instead of being private to gc.c) so that
+ * VM-0 white-box tests and vm.c can observe the embedded JVm state. */
+typedef struct JRootStack {
+    JValue** items;
+    size_t len;
+    size_t cap;
+} JRootStack;
+
+typedef struct JRootBuffer {
+    JValue** base;  /* address of a host buffer pointer variable */
+    size_t count;   /* number of in-use slots to mark */
+    bool used;      /* slot in the registry is active */
+    /* RN-F conditional root: when non-NULL the buffer's values are marked
+     * only while this owning GC object is itself marked.  NULL = a normal
+     * unconditional buffer root.  Task snapshot/waiter roots use this so an
+     * unreachable wait graph (including waiter/wait_target cycles) can be
+     * reclaimed by sweep. */
+    JGcObject* owner;
+} JRootBuffer;
+
+/* ---- RN-G: per-JState stdout/stderr sink registry (frozen layout) ----
+ * The contract freezes the four sink fields at byte offsets 0/8/16/24 and
+ * sizeof(JPlatform) == 40 on x64. Four pointer-sized members only occupy 32
+ * bytes, so a trailing reserved pointer slot keeps the frozen total size
+ * while leaving the four named fields at their frozen offsets. */
+typedef struct JPlatform {
+    JIoSinkFn stdout_fn;   /* @0  : NULL = default real stdout */
+    void*     stdout_ctx;  /* @8  */
+    JIoSinkFn stderr_fn;   /* @16 : NULL = default real stderr */
+    void*     stderr_ctx;  /* @24 */
+    void*     reserved;    /* @32 : reserved; keeps x64 sizeof == 40 */
+} JPlatform;
+
+/* ---- RN-J: per-JState host builtin registry (internal layout) ----
+ * Zero-initialization by calloc is the valid "never configured" state.
+ * slots[0..25] hold the lazily created JV_FUNCTION bindings of the core
+ * builtin table (rows 1..14 are the frozen RN-J set; rows 15 and 16 are the
+ * appended raw-byte FS builtins; rows 17..22 are the appended pure
+ * string/format builtins; rows 23..24 are the appended pure UTF-8-bytes /
+ * float-bits builtins; rows 25 and 26 are the appended pure byte-sequence
+ * builtins); slots[26..33] hold the lazily created Host class
+ * handles.  slots is rooted through the buffer-root registry
+ * (base == &slots). */
+#define J_HOST_BUILTIN_COUNT 26u
+#define J_HOST_CLASS_COUNT 8u
+#define J_HOST_REGISTRY_SLOTS (J_HOST_BUILTIN_COUNT + J_HOST_CLASS_COUNT)
+
+typedef struct JHostRegistry {
+    bool    configured;                     /* j_host_builtins_set ran */
+    bool    core;                           /* J_HOST_SET_CORE installed */
+    JValue* slots;                          /* == inline_slots once configured */
+    JValue  inline_slots[J_HOST_REGISTRY_SLOTS]; /* bindings then Host classes */
+    size_t  slots_root;                     /* buffer-root handle (0 = none) */
+} JHostRegistry;
+
+struct JState {
+    JGcObject* object;      /* head of the GC object list */
+    size_t object_count;
+    bool gc_stress;
+    JRootStack roots;
+    JVm vm;                 /* VM-0 state; calloc zero-init is a valid start */
+    JRootBuffer* buffers;   /* buffer-root registry */
+    size_t buffer_len;
+    size_t buffer_cap;
+    JTaskQueue tasks;       /* RN-E: the single cooperative ready FIFO */
+    JPlatform platform;     /* RN-G: per-state stdout/stderr sinks (zero-init = default) */
+    JHostRegistry builtins; /* RN-J: host builtin registry (zero-init = unconfigured) */
+};
+
+/* Allocate an object, link it at the head of s->object, and increment
+ * s->object_count. Implemented in gc.c. */
+JGcObject* gc_alloc_object(JState* s, JObjKind kind, size_t size);
+
+/* Report an out-of-memory condition on stderr and abort. Implemented in gc.c. */
+void j_rt_oom(void);
+
+/* ---- RN-F internal entry points shared between vm.c and task.c ---- */
+
+/* Append a task handle to the ready FIFO tail (task.c). */
+void task_enqueue_ready(JState* s, JValue task);
+
+/* Append a waiter task handle to a target task's waiter FIFO (task.c). */
+void task_waiter_append(JState* s, JValue target, JValue waiter);
+
+/* Execute one slice of a dequeued RUNNING task: first slice or snapshot
+ * resume. Only task.c calls this. Implemented in vm.c. */
+JResult j_vm_task_slice(JState* s, JValue task, JValue* out);
+
+/* ---- RN-I-A internal helpers shared between vm.c and lang_ops.c ---- */
+
+/* Allocate a fresh OBJ_METHOD bound-method object (both inputs stay rooted
+ * through the caller's stack; this helper does not allocate anything else). */
+JValue j_lang_bound_method_new(JState* s, JValue fn, JValue receiver);
+
+/* Deep structural value equality used by JO_VALUE_EQ and JO_SEQ_CONTAINS.
+ * depth starts at 0; *out is written only on JR_OK (JR_ERR_RANGE when the
+ * recursion exceeds J_VALUE_EQ_MAX_DEPTH). Pure read-only recursion. */
+JResult j_lang_value_eq(JState* s, JValue a, JValue b, size_t depth,
+                        bool* out);
+
+#endif /* JADEER_RUNTIME_INTERNAL_H */

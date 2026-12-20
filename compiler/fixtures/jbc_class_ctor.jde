@@ -1,0 +1,132 @@
+# jbc_class_ctor.jde - 前端 `_init` 构造器 + 带参 Class.new(args) 回归。
+#
+# 覆盖：
+#   - 带参 `_init(kind, start, end)`；self slot 0，字段先默认初始化（mark(1)）再进入 _init（trace == 1212）；
+#   - 多实参、零实参 `_init()`、无 `_init` 的类、构造表达式直接作为 receiver；
+#   - 多实例字段隔离；构造后字段赋值 / 方法内字段赋值；
+#   - 继承 `_init`：子类未声明 _init 时沿基类链使用基类的构造器。
+#     （子类覆写基类 _init 需要 super._init；本发射器对此明确报错、不写 .jbc，不在本 fixture 中。）
+# 预期（jadeer-vm 与 Rust oracle）：stdout 恰为一行 `ctor ok`，exit 0。
+var trace: int = 0
+
+func mark(n: int) -> int:
+    trace = trace * 10 + n
+    return n
+
+class Token:
+    var kind: int = mark(1)
+    var start: int = 0
+    var end: int = 0
+    var label: String = "none"
+
+    func _init(kind: int, start: int, end: int) -> void:
+        self.kind = kind
+        self.start = start
+        self.end = end
+        trace = trace * 10 + 2
+
+    func length() -> int:
+        return self.end - self.start
+
+    func set_end(v: int) -> void:
+        self.end = v
+
+class Point:
+    var x: int = 0
+    var y: int = 0
+
+    func _init(x: int, y: int) -> void:
+        self.x = x
+        self.y = y
+
+    func sum() -> int:
+        return self.x + self.y
+
+class Zero:
+    var value: int = 7
+
+    func _init() -> void:
+        self.value = self.value + 1
+
+    func get() -> int:
+        return self.value
+
+class Tagged:
+    var base: int = 5
+
+    func _init(v: int) -> void:
+        self.base = self.base * 10 + v
+
+    func get() -> int:
+        return self.base
+
+class SubTagged:
+    extends Tagged
+    var extra: int = 3
+
+    func total() -> int:
+        return self.base + self.extra
+
+func main() -> void:
+    var a: Token = Token.new(4, 10, 25)
+    var b: Token = Token.new(9, 0, 5)
+    if trace != 1212:
+        print("bad ctor order")
+    elif a.kind != 4:
+        print("bad first arg")
+    elif a.start != 10:
+        print("bad second arg")
+    elif a.end != 25:
+        print("bad third arg")
+    elif a.length() != 15:
+        print("bad method after ctor")
+    elif b.kind != 9:
+        print("bad second instance kind")
+    elif b.start != 0:
+        print("bad second instance start")
+    elif b.end != 5:
+        print("bad second instance end")
+    elif b.length() != 5:
+        print("bad second instance length")
+    elif a.length() != 15:
+        print("bad isolation")
+    elif a.label != "none":
+        print("bad field default before init")
+    else:
+        a.end = 30
+        if a.length() != 20:
+            print("bad field assign")
+        elif b.length() != 5:
+            print("bad isolation after assign")
+        else:
+            a.set_end(40)
+            if a.length() != 30:
+                print("bad setter")
+            elif b.end != 5:
+                print("bad isolation after setter")
+            elif a.start != 10:
+                print("bad start after setter")
+            else:
+                var p: Point = Point.new(3, 4)
+                if p.sum() != 7:
+                    print("bad point ctor")
+                else:
+                    p.x = 10
+                    if p.sum() != 14:
+                        print("bad point assign")
+                    else:
+                        p.y = 20
+                        if p.sum() != 30:
+                            print("bad point assign y")
+                        elif Point.new(1, 2).sum() != 3:
+                            print("bad constructor result")
+                        elif Zero.new().get() != 8:
+                            print("bad zero arg ctor")
+                        elif Tagged.new(7).get() != 57:
+                            print("bad base ctor")
+                        elif SubTagged.new(7).total() != 60:
+                            print("bad inherited ctor")
+                        elif SubTagged.new(8).total() != 61:
+                            print("bad inherited ctor second")
+                        else:
+                            print("ctor ok")

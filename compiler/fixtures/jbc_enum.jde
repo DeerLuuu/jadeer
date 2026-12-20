@@ -1,0 +1,143 @@
+# jbc_enum.jde - 顶层简单 enum（无 payload/方法）回归。
+#
+# 覆盖：
+#   - 隐式 0,1,2... 与显式/负值/别名值；`EnumType.Variant` 访问；
+#   - 枚举类型字段默认值/赋值/构造器传参、参数、返回值、全局初始化、局部变量；
+#   - 同 enum 值比较 ==/!=；别名成员（相同底层值）相等；不同值不等；
+#   - 枚举值按 (enum 身份, 底层 value) 表示（每枚举每值一个单例实例，与 oracle 相等语义一致）。
+# 预期（jadeer-vm 与 Rust oracle）：stdout 恰为一行 `enum ok`，exit 0。
+enum Color { Red, Green, Blue }
+enum Mode { Off, On }
+enum TokenKind { Identifier, Integer, Float, String, Eof }
+enum Alias { A, B = 10, C, E = 11, A2 = 10, D = -1 }
+
+var global_color: Color = Color.Green
+
+class Token:
+    var kind: TokenKind = TokenKind.Identifier
+    var color: Color = Color.Blue
+
+    func _init(kind: TokenKind, color: Color) -> void:
+        self.kind = kind
+        self.color = color
+
+    func is_eof() -> bool:
+        return self.kind == TokenKind.Eof
+
+    func kind_of() -> TokenKind:
+        return self.kind
+
+    func color_of() -> Color:
+        return self.color
+
+class Defaults:
+    var kind: TokenKind = TokenKind.Identifier
+    var color: Color = Color.Blue
+
+    func get_kind() -> TokenKind:
+        return self.kind
+
+func next_color(c: Color) -> Color:
+    if c == Color.Red:
+        return Color.Green
+    elif c == Color.Green:
+        return Color.Blue
+    return Color.Red
+
+func is_ident(k: TokenKind) -> bool:
+    return k == TokenKind.Identifier
+
+func pick(flag: bool) -> Mode:
+    if flag:
+        return Mode.On
+    return Mode.Off
+
+func accept_color(c: Color) -> int:
+    if c == Color.Red:
+        return 1
+    elif c == Color.Green:
+        return 2
+    elif c == Color.Blue:
+        return 3
+    return 0
+
+func main() -> void:
+    var c: Color = Color.Red
+    if c != Color.Red:
+        print("bad enum equality")
+    elif c == Color.Blue:
+        print("bad enum inequality")
+    elif next_color(c) != Color.Green:
+        print("bad enum return")
+    elif next_color(Color.Green) != Color.Blue:
+        print("bad enum arg/return 2")
+    elif next_color(Color.Blue) != Color.Red:
+        print("bad enum wrap")
+    elif accept_color(Color.Green) != 2:
+        print("bad enum parameter")
+    elif accept_color(c) != 1:
+        print("bad enum parameter var")
+    elif is_ident(TokenKind.Identifier) != true:
+        print("bad tokenkind equality")
+    elif is_ident(TokenKind.Integer) != false:
+        print("bad tokenkind neq")
+    elif pick(true) != Mode.On:
+        print("bad mode on")
+    elif pick(false) != Mode.Off:
+        print("bad mode off")
+    elif Mode.On == Mode.Off:
+        print("bad mode equality")
+    elif global_color != Color.Green:
+        print("bad global enum init")
+    elif Alias.B != Alias.A2:
+        print("bad alias equality")
+    elif Alias.A == Alias.B:
+        print("bad alias inequality")
+    elif Alias.C != Alias.E:
+        print("bad implicit/explicit enum value")
+    elif Alias.D == Alias.A:
+        print("bad negative enum value")
+    else:
+        var t: Token = Token.new(TokenKind.Integer, Color.Green)
+        if t.kind != TokenKind.Integer:
+            print("bad enum field ctor arg")
+        elif t.color != Color.Green:
+            print("bad enum second field")
+        elif t.is_eof() != false:
+            print("bad enum field compare")
+        elif t.kind_of() != TokenKind.Integer:
+            print("bad enum field pass")
+        elif t.color_of() != Color.Green:
+            print("bad enum field return")
+        elif accept_color(t.color_of()) != 2:
+            print("bad enum return arg")
+        else:
+            t.kind = TokenKind.Eof
+            t.color = Color.Red
+            if t.is_eof() != true:
+                print("bad enum field assign")
+            elif t.color != Color.Red:
+                print("bad enum field assign color")
+            elif t.color_of() != Color.Red:
+                print("bad enum field assign method")
+            else:
+                var d: Token = Token.new(TokenKind.Eof, Color.Blue)
+                var z: Defaults = Defaults.new()
+                if d.kind != TokenKind.Eof:
+                    print("bad enum multi instance")
+                elif d.color != Color.Blue:
+                    print("bad enum multi instance color")
+                elif t.kind != TokenKind.Eof:
+                    print("bad enum instance isolation")
+                elif Token.new(TokenKind.Float, Color.Blue).kind_of() != TokenKind.Float:
+                    print("bad enum new expr receiver")
+                elif z.kind != TokenKind.Identifier:
+                    print("bad enum default field")
+                elif z.color != Color.Blue:
+                    print("bad enum default color")
+                elif z.get_kind() != TokenKind.Identifier:
+                    print("bad enum default field return")
+                elif Color.Red != Color.Red:
+                    print("bad enum reflexive")
+                else:
+                    print("enum ok")

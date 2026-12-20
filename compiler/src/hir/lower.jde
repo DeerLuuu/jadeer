@@ -1,0 +1,2233 @@
+# Jadeer 前端：AST → 最小 HIR 的 Lowering。
+#
+# 目标：把当前 Parser/Sema 支持的核心语法降成“可直接发射字节码”的 HirProgram。
+# 当前覆盖：函数、全局/局部变量、表达式、调用、if/while/for/return/break/continue/pass；
+# 实例类（字段/方法/self/字段访问与赋值/方法调用/Class.new/字段默认初始化）、
+# 类继承（基类字段前缀布局、继承字段/方法解析、base→derived 初始化、就近 _init 构造器），
+# 以及顶层简单 enum（E.V 变体值）。
+# implements/abstract/generic/trait/static/const 成员等未实现类特性
+# 不做降级假设，而是把原因写入 HirClass/HirMethod，由 emitter 明确报错并拒绝写 .jbc。
+#
+# 项目模式（阶段 3A）：由 hir/project.jde 驱动，Lowerer.project/module_name/bindings
+# 非空。此时 class/enum（以及顶层函数/全局）名使用 `<module>::<Name>` 规范名，
+# 跨模块引用按导入绑定解析，并在节点上记录所属模块与稳定 symbol_id。
+# project == null 时仍走原来的单文件路径：名字、索引与函数预声明顺序完全不变。
+
+from ..lexer.token import Span, Radix
+from ..ast.ast import *
+from .hir import *
+
+# ---------------------------------------------------------------------------
+# 小型局部作用域（按局部 slot 序号解析变量）
+# ---------------------------------------------------------------------------
+
+class LowerScope:
+    var parent: LowerScope? = null
+    var locals: Array[HirLocal] = []
+
+    func find(name: String) -> HirLocal?:
+        var i: int = 0
+        while i < len(self.locals):
+            if self.locals[i].name == name:
+                return self.locals[i]
+            i = i + 1
+        if self.parent != null:
+            var p: LowerScope = self.parent as LowerScope
+            return p.find(name)
+        return null
+
+class Lowerer:
+    var module: Module = Module.new()
+    var program: HirProgram = HirProgram.new()
+    var current_scope: LowerScope = LowerScope.new()
+    var current_function: HirFunction? = null
+    # `from std.<mod> import ...`（含 as 别名）的本地绑定名 → 标准模块名/标准库原名。
+    # std.fs 的 read_bytes/write_bytes 降为 HirStdFsBytesCallExpr（既有路径）；
+    # 阶段 2 的 std.fs 文本 API、std.env.args、std.text.utf8_bytes、std.num.float_bits
+    # 以及 std.bytes.concat/fnv1a64 降为 HirHostBuiltinCallExpr（HOST_BUILTIN 规范名 + CALL）。
+    var std_import_locals: Array[String] = []
+    var std_import_modules: Array[String] = []
+    var std_import_originals: Array[String] = []
+    # 字段默认初始化器里 `self` 没有 local slot 可绑定：仅记录所属类名用于 HIR 解析；
+    # emitter 遇到这种 HirSelfExpr 会明确报错（不发射字段初始化器中的 self 访问）。
+    var field_init_class: String = ""
+    var field_init_used_self: bool = false
+    # 显式 enum 变体值表达式求值失败标记（仅 lowering 内部使用）。
+    var enum_value_error: bool = false
+    # ------------------------------------------------------------------ 项目（跨模块）上下文
+    # 单文件 lowering 时 project == null / module_name == "" / bindings 为空，
+    # 所有名字仍只在本模块内解析，保持既有行为与发射顺序不变。
+    var project: HirProject? = null
+    var module_name: String = ""
+    var bindings: Array[HirImportBinding] = []
+
+    func _init(module: Module) -> void:
+        self.module = module
+
+    # ------------------------------------------------------------------ 类型/名字工具
+
+    # 项目模式下跨模块实体名带所属模块前缀（稳定 ID）：`<module>::<Name>`；
+    # 单文件模式返回裸名。
+    func canonical_top_name(name: String) -> String:
+        if self.project == null:
+            return name
+        return hir_symbol_id(self.module_name, name)
+
+    func find_binding(name: String) -> HirImportBinding?:
+        var i: int = 0
+        while i < len(self.bindings):
+            if self.bindings[i].local_name == name:
+                return self.bindings[i]
+            i = i + 1
+        return null
+
+    # 目标模块的 HirProgram；本模块/单文件模式返回 self.program。
+    func program_for(module_name: String) -> HirProgram:
+        if self.project != null and module_name != "":
+            var proj: HirProject = self.project as HirProject
+            var mod_opt: HirModuleUnit? = proj.find_module(module_name)
+            if mod_opt != null:
+                return (mod_opt as HirModuleUnit).program
+        return self.program
+
+    func function_at(module_name: String, index: int) -> HirFunction?:
+        var prog: HirProgram = self.program_for(module_name)
+        if index >= 0 and index < len(prog.functions):
+            return prog.functions[index]
+        return null
+
+    func global_at(module_name: String, index: int) -> HirGlobal?:
+        var prog: HirProgram = self.program_for(module_name)
+        if index >= 0 and index < len(prog.globals):
+            return prog.globals[index]
+        return null
+
+    func find_enum(name: String) -> HirEnum?:
+        if self.project != null:
+            var proj: HirProject = self.project as HirProject
+            var mi: int = 0
+            while mi < len(proj.modules):
+                var ep: HirProgram = proj.modules[mi].program
+                var ei: int = 0
+                while ei < len(ep.enums):
+                    if ep.enums[ei].name == name:
+                        return ep.enums[ei]
+                    ei = ei + 1
+                mi = mi + 1
+            return null
+        var li: int = self.find_enum_index(name)
+        if li >= 0:
+            return self.program.enums[li]
+        return null
+
+    func enum_local_index(he: HirEnum) -> int:
+        var prog: HirProgram = self.program_for(he.module_name)
+        var i: int = 0
+        while i < len(prog.enums):
+            if prog.enums[i].name == he.name:
+                return i
+            i = i + 1
+        return -1
+
+    # 类型文本 → 项目模式规范名：本模块/导入绑定中的 class、enum 加模块前缀；
+    # 基础类型、容器名、类型参数等未命中声明表的名字原样返回。
+    func resolve_type_name(raw: String) -> String:
+        if self.project == null or raw == "":
+            return raw
+        var cname: String = self.canonical_top_name(raw)
+        var cci: int = 0
+        while cci < len(self.program.classes):
+            if self.program.classes[cci].name == cname:
+                return cname
+            cci = cci + 1
+        var cei: int = 0
+        while cei < len(self.program.enums):
+            if self.program.enums[cei].name == cname:
+                return cname
+            cei = cei + 1
+        var b_opt: HirImportBinding? = self.find_binding(raw)
+        if b_opt != null:
+            var b: HirImportBinding = b_opt as HirImportBinding
+            if b.binding_kind == "class" or b.binding_kind == "enum":
+                return hir_symbol_id(b.target_module, b.target_name)
+        return raw
+
+    # `Class.new` / 类型位置的源码类名 → 项目模式规范类名。
+    func resolve_class_ref_name(name: String) -> String:
+        if self.project == null:
+            return name
+        var cname: String = self.canonical_top_name(name)
+        if self.find_class(cname) != null:
+            return cname
+        var b_opt: HirImportBinding? = self.find_binding(name)
+        if b_opt != null:
+            var b: HirImportBinding = b_opt as HirImportBinding
+            if b.binding_kind == "class":
+                return hir_symbol_id(b.target_module, b.target_name)
+        return cname
+
+    func module_global_index(module_name: String, name: String) -> int:
+        var prog: HirProgram = self.program_for(module_name)
+        var cname: String = hir_symbol_id(module_name, name)
+        var i: int = 0
+        while i < len(prog.globals):
+            if prog.globals[i].name == cname or prog.globals[i].name == name:
+                return i
+            i = i + 1
+        return -1
+
+    func module_function_index(module_name: String, name: String) -> int:
+        var prog: HirProgram = self.program_for(module_name)
+        var cname: String = hir_symbol_id(module_name, name)
+        var i: int = 0
+        while i < len(prog.functions):
+            if (prog.functions[i].name == cname or prog.functions[i].name == name) and prog.functions[i].owner_class == "":
+                return i
+            i = i + 1
+        return -1
+
+    # 类对象在其声明模块 program.classes 内的下标。
+    func class_local_index(hc: HirClass) -> int:
+        var prog: HirProgram = self.program_for(hc.module_name)
+        var i: int = 0
+        while i < len(prog.classes):
+            if prog.classes[i].name == hc.name:
+                return i
+            i = i + 1
+        return -1
+
+    # 继承链上的基类。项目模式用 base_module + base_index 跨模块解析。
+    func base_class_of(cls: HirClass) -> HirClass?:
+        if cls.base_index < 0:
+            return null
+        var bm: String = cls.base_module
+        if bm == "" and self.project != null:
+            bm = cls.module_name
+        var prog: HirProgram = self.program_for(bm)
+        var bi: int = cls.base_index
+        if bi >= 0 and bi < len(prog.classes):
+            return prog.classes[bi]
+        return null
+
+    # `Enum.Variant` 里 Enum 名字实际绑定的枚举（项目模式含 from-import / 通配导入）。
+    # 局部/参数（current_scope）、当前实例字段、模块 global 都能遮蔽枚举类型名。
+    func enum_type_candidate(name: String) -> HirEnum?:
+        if self.current_scope.find(name) != null:
+            return null
+        var imcls_opt: HirClass? = self.current_method_class()
+        if imcls_opt != null:
+            var imcls: HirClass = imcls_opt as HirClass
+            var imf_opt: HirField? = self.find_field_in_hierarchy(imcls, name)
+            if imf_opt != null:
+                var imf: HirField = imf_opt as HirField
+                if not imf.is_static:
+                    return null
+        if self.find_global_index(name) >= 0:
+            return null
+        if self.project != null:
+            var local_enum_opt: HirEnum? = self.find_enum(self.canonical_top_name(name))
+            if local_enum_opt != null:
+                return local_enum_opt
+            var b_opt: HirImportBinding? = self.find_binding(name)
+            if b_opt != null:
+                var b: HirImportBinding = b_opt as HirImportBinding
+                if b.binding_kind == "enum":
+                    return self.find_enum(hir_symbol_id(b.target_module, b.target_name))
+            return null
+        var ei: int = self.find_enum_index(name)
+        if ei >= 0:
+            return self.program.enums[ei]
+        return null
+
+    func path_text(path: NamePath) -> String:
+        var result: String = ""
+        var i: int = 0
+        while i < len(path.segments):
+            if i > 0:
+                result = result + "."
+            result = result + path.segments[i].name
+            i = i + 1
+        return result
+
+    func type_text(ty: TypeExpr) -> String:
+        if ty is NamedType:
+            var named: NamedType = ty as NamedType
+            return self.resolve_type_name(self.path_text(named.name))
+        if ty is AppliedType:
+            var applied: AppliedType = ty as AppliedType
+            var result: String = self.resolve_type_name(self.path_text(applied.base)) + "["
+            var i: int = 0
+            while i < len(applied.args):
+                if i > 0:
+                    result = result + ", "
+                var arg: TypeArg = applied.args[i]
+                if arg.is_ellipsis:
+                    result = result + "..."
+                elif arg.ty != null:
+                    var aty: TypeExpr = arg.ty as TypeExpr
+                    result = result + self.type_text(aty)
+                i = i + 1
+            return result + "]"
+        if ty is NullableType:
+            var nullable: NullableType = ty as NullableType
+            if nullable.inner != null:
+                var inner: TypeExpr = nullable.inner as TypeExpr
+                return self.type_text(inner) + "?"
+            return "?"
+        return ""
+
+    func type_text_or(ty: TypeExpr?, fallback: String) -> String:
+        if ty != null:
+            var t: TypeExpr = ty as TypeExpr
+            return self.type_text(t)
+        return fallback
+
+    func find_function_index(name: String) -> int:
+        var cname: String = self.canonical_top_name(name)
+        var i: int = 0
+        while i < len(self.program.functions):
+            # 方法函数有自己的 owner_class；同名顶层函数/方法互不混淆。
+            if (self.program.functions[i].name == name or self.program.functions[i].name == cname) and self.program.functions[i].owner_class == "":
+                return i
+            i = i + 1
+        return -1
+
+    func find_global_index(name: String) -> int:
+        var cname: String = self.canonical_top_name(name)
+        var i: int = 0
+        while i < len(self.program.globals):
+            if self.program.globals[i].name == name or self.program.globals[i].name == cname:
+                return i
+            i = i + 1
+        return -1
+
+    func find_class_index(name: String) -> int:
+        var i: int = 0
+        while i < len(self.program.classes):
+            if self.program.classes[i].name == name:
+                return i
+            i = i + 1
+        return -1
+
+    func find_class(name: String) -> HirClass?:
+        if self.project != null:
+            # 项目模式：name 为规范名（<module>::<Class>），在全部模块中查找。
+            var proj: HirProject = self.project as HirProject
+            var mi: int = 0
+            while mi < len(proj.modules):
+                var prog: HirProgram = proj.modules[mi].program
+                var ci: int = 0
+                while ci < len(prog.classes):
+                    if prog.classes[ci].name == name:
+                        return prog.classes[ci]
+                    ci = ci + 1
+                mi = mi + 1
+            return null
+        var ci: int = self.find_class_index(name)
+        if ci >= 0:
+            return self.program.classes[ci]
+        return null
+
+    # 容错处理 nullable 类类型（如 owner: Symbol? 在非空判断后的 owner.type）：
+    # HIR lowering 没有完整的流敏感收窄，查找字段/方法时去掉尾部 '?' 再尝试一次。
+    func strip_nullable_type(t: String) -> String:
+        if t.ends_with("?"):
+            var result: String = ""
+            var i: int = 0
+            while i < len(t) - 1:
+                result = result + t[i]
+                i = i + 1
+            return result
+        return t
+
+    func find_field_index(cls: HirClass, name: String) -> int:
+        # 仅本类声明的字段（HirClass.fields 不重复保存基类字段）。
+        var i: int = 0
+        while i < len(cls.fields):
+            if cls.fields[i].name == name:
+                return i
+            i = i + 1
+        return -1
+
+    func find_method_index(cls: HirClass, name: String) -> int:
+        # 仅本类声明的方法（继承方法沿基类链查找，见 find_method_in_hierarchy）。
+        var i: int = 0
+        while i < len(cls.methods):
+            if cls.methods[i].name == name:
+                return i
+            i = i + 1
+        return -1
+
+    # 沿基类链查找实例字段（先本类、再逐级基类）；返回声明字段本身（带全局 slot）。
+    # 基类索引无效或链过长时停止，避免绕过 Sema 时在 lowering 内死循环。
+    func find_field_in_hierarchy(cls: HirClass, name: String) -> HirField?:
+        var current: HirClass = cls
+        var depth: int = 0
+        while depth < 256:
+            var own_i: int = self.find_field_index(current, name)
+            if own_i >= 0:
+                return current.fields[own_i]
+            var base_opt: HirClass? = self.base_class_of(current)
+            if base_opt == null:
+                return null
+            current = base_opt as HirClass
+            depth = depth + 1
+        return null
+
+    # 沿基类链查找方法（先本类、再逐级基类）；返回声明方法本身（带 function_index）。
+    func find_method_in_hierarchy(cls: HirClass, name: String) -> HirMethod?:
+        var current: HirClass = cls
+        var depth: int = 0
+        while depth < 256:
+            var own_i: int = self.find_method_index(current, name)
+            if own_i >= 0:
+                return current.methods[own_i]
+            var base_opt: HirClass? = self.base_class_of(current)
+            if base_opt == null:
+                return null
+            current = base_opt as HirClass
+            depth = depth + 1
+        return null
+
+    # 已解析方法的声明类名（由 BYTECODE_FN 的 owner_class 得出；无函数体返回 ""）。
+    func method_owner_name(m: HirMethod) -> String:
+        if m.owner_class != "":
+            return m.owner_class
+        var fi: int = m.function_index
+        if fi >= 0 and fi < len(self.program.functions):
+            return self.program.functions[fi].owner_class
+        return ""
+
+    func find_enum_index(name: String) -> int:
+        var i: int = 0
+        while i < len(self.program.enums):
+            if self.program.enums[i].name == name:
+                return i
+            i = i + 1
+        return -1
+
+    func find_enum_member_index(en: HirEnum, name: String) -> int:
+        var i: int = 0
+        while i < len(en.members):
+            if en.members[i].name == name:
+                return i
+            i = i + 1
+        return -1
+
+    # `EnumType.Variant` 的 object 名只有在 oracle/Sema 的解析顺序下确实绑定为枚举类型名时才成立：
+    # 局部/参数/循环变量（current_scope）优先，其次是当前实例方法类的继承链非静态实例字段，
+    # 最后才是模块 global；任一遮蔽存在都按普通成员表达式 lower（如局部对象字段 `Color.Red`）。
+    func enum_type_name_is_unshadowed(name: String) -> bool:
+        if self.current_scope.find(name) != null:
+            return false
+        var imcls_opt: HirClass? = self.current_method_class()
+        if imcls_opt != null:
+            var imcls: HirClass = imcls_opt as HirClass
+            var imf_opt: HirField? = self.find_field_in_hierarchy(imcls, name)
+            if imf_opt != null:
+                var imf: HirField = imf_opt as HirField
+                if not imf.is_static:
+                    return false
+        if self.find_global_index(name) >= 0:
+            return false
+        return true
+
+    # 当前正在 lower 的实例方法所属类；顶层函数/字段初始化器为 null。
+    func current_method_class() -> HirClass?:
+        if self.current_function != null:
+            var cf: HirFunction = self.current_function as HirFunction
+            if cf.is_method:
+                return self.find_class(cf.owner_class)
+        return null
+
+    # 实例方法内未限定成员/调用使用的隐式 receiver：local slot 0 的 self。
+    func implicit_self_expr(span: Span) -> HirExpr:
+        var cf2: HirFunction = self.current_function as HirFunction
+        var hle: HirLocalExpr = HirLocalExpr.new()
+        hle.span = span
+        hle.index = cf2.self_index
+        hle.name = "self"
+        hle.type_name = cf2.self_type
+        return hle
+
+    # 字段初始化器 lowering 上下文里的所属类（Sema 已报 InstanceMemberInStaticContext 时
+    # 这里仍记录 unsupported reason，作为绕过 Sema 时的第二道 emitter 拒绝）。
+    func current_field_init_class() -> HirClass?:
+        if self.field_init_class != "":
+            return self.find_class(self.field_init_class)
+        return null
+
+    func add_static_context_reason(cls: HirClass, member_name: String) -> void:
+        var reason: String = "instance member '" + member_name + "' cannot be referenced from a static context (InstanceMemberInStaticContext)"
+        var i: int = 0
+        while i < len(cls.unsupported_reasons):
+            if cls.unsupported_reasons[i] == reason:
+                return
+            i = i + 1
+        cls.unsupported_reasons.append(reason)
+
+    func is_builtin_name(name: String) -> bool:
+        if name == "print" or name == "len" or name == "assert" or name == "range":
+            return true
+        if name == "int" or name == "float" or name == "bool" or name == "String":
+            return true
+        if name == "abs" or name == "min" or name == "max":
+            return true
+        return false
+
+    func builtin_return_type(name: String) -> String:
+        if name == "print" or name == "assert":
+            return "void"
+        if name == "len":
+            return "int"
+        if name == "range":
+            return "Array[int]"
+        if name == "int":
+            return "int"
+        if name == "float":
+            return "float"
+        if name == "bool":
+            return "bool"
+        if name == "String":
+            return "String"
+        if name == "abs":
+            return "int"
+        return ""
+
+    # ------------------------------------------------------------------ scope / locals
+
+    func push_scope() -> void:
+        var s: LowerScope = LowerScope.new()
+        s.parent = self.current_scope
+        self.current_scope = s
+
+    func pop_scope() -> void:
+        if self.current_scope.parent != null:
+            self.current_scope = self.current_scope.parent as LowerScope
+
+    func add_local(name: String, type_name: String, is_param: bool, is_const: bool, span: Span) -> HirLocal:
+        var fn: HirFunction = self.current_function as HirFunction
+        var local: HirLocal = HirLocal.new()
+        local.name = name
+        local.type_name = type_name
+        local.index = len(fn.locals)
+        local.is_param = is_param
+        local.is_const = is_const
+        local.span = span
+        fn.locals.append(local)
+        self.current_scope.locals.append(local)
+        return local
+
+    # ------------------------------------------------------------------ std.fs 导入绑定
+
+    func collect_std_imports() -> void:
+        self.std_import_locals = []
+        self.std_import_modules = []
+        self.std_import_originals = []
+        for imp in self.module.imports:
+            if imp.kind != ImportKind.From:
+                continue
+            if imp.level != 0 or imp.is_wildcard:
+                continue
+            var mod_name: String = self.path_text(imp.path)
+            if mod_name != "std.fs" and mod_name != "std.env" and mod_name != "std.text" and mod_name != "std.num" and mod_name != "std.bytes":
+                continue
+            for item in imp.items:
+                var original: String = item.name.name
+                var known: bool = false
+                if mod_name == "std.fs":
+                    if original == "read_bytes" or original == "write_bytes" or original == "read_text" or original == "write_text":
+                        known = true
+                elif mod_name == "std.env":
+                    if original == "args":
+                        known = true
+                elif mod_name == "std.text":
+                    if original == "utf8_bytes":
+                        known = true
+                elif mod_name == "std.num":
+                    if original == "float_bits":
+                        known = true
+                elif mod_name == "std.bytes":
+                    if original == "concat" or original == "fnv1a64":
+                        known = true
+                if not known:
+                    continue
+                var local_name: String = original
+                if item.alias != null:
+                    var al: Ident = item.alias as Ident
+                    local_name = al.name
+                self.std_import_locals.append(local_name)
+                self.std_import_modules.append(mod_name)
+                self.std_import_originals.append(original)
+
+    func find_std_import_original(name: String) -> String:
+        var i: int = 0
+        while i < len(self.std_import_locals):
+            if self.std_import_locals[i] == name:
+                return self.std_import_originals[i]
+            i = i + 1
+        return ""
+
+    func find_std_import_module(name: String) -> String:
+        var i: int = 0
+        while i < len(self.std_import_locals):
+            if self.std_import_locals[i] == name:
+                return self.std_import_modules[i]
+            i = i + 1
+        return ""
+
+    # ------------------------------------------------------------------ program
+
+    func lower_program() -> HirProgram:
+        # 0) 标准库函数的显式导入绑定（别名在 lower 阶段必须仍可还原规范名）。
+        self.collect_std_imports()
+        self.program.module_name = self.module_name
+        # 1a) 先只声明所有类壳与 enum（保持声明顺序），使继承基类即使声明在后也可解析。
+        #     类的方法函数壳在下面的声明顺序遍历中填充，保持既有发射顺序/旧产物字节不变。
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var shell_cls: ClassDecl = decl as ClassDecl
+                self.predeclare_class_shell(shell_cls)
+            elif decl is EnumDecl:
+                var shell_enum: EnumDecl = decl as EnumDecl
+                self.predeclare_enum(shell_enum)
+        # 1b) 预声明函数壳、全局变量，并按声明顺序填充类成员（含方法函数壳）。
+        for decl in self.module.decls:
+            if decl is FuncDecl:
+                var fn_decl: FuncDecl = decl as FuncDecl
+                var fn: HirFunction = HirFunction.new()
+                fn.name = self.canonical_top_name(fn_decl.name.name)
+                fn.return_type = self.type_text_or(fn_decl.ret_ty, "void")
+                fn.span = fn_decl.span
+                fn.module_name = self.module_name
+                fn.symbol_id = self.canonical_top_name(fn_decl.name.name)
+                for p in fn_decl.params:
+                    fn.param_names.append(p.name.name)
+                    if p.default != null or p.kind != ParamKind.Normal or p.is_out:
+                        fn.has_unsupported_params = true
+                self.program.functions.append(fn)
+            elif decl is VarDecl:
+                var vd: VarDecl = decl as VarDecl
+                var g: HirGlobal = HirGlobal.new()
+                g.name = self.canonical_top_name(vd.name.name)
+                g.type_name = self.type_text_or(vd.ty, "")
+                g.is_const = false
+                g.span = vd.span
+                g.module_name = self.module_name
+                g.symbol_id = self.canonical_top_name(vd.name.name)
+                self.program.globals.append(g)
+            elif decl is ConstDecl:
+                var cd: ConstDecl = decl as ConstDecl
+                var gc: HirGlobal = HirGlobal.new()
+                gc.name = self.canonical_top_name(cd.name.name)
+                gc.type_name = self.type_text_or(cd.ty, "")
+                gc.is_const = true
+                gc.span = cd.span
+                gc.module_name = self.module_name
+                gc.symbol_id = self.canonical_top_name(cd.name.name)
+                self.program.globals.append(gc)
+            elif decl is ClassDecl:
+                var cls_decl: ClassDecl = decl as ClassDecl
+                self.populate_class(cls_decl)
+            elif decl is InterfaceDecl:
+                var iface_decl: InterfaceDecl = decl as InterfaceDecl
+                self.program.unsupported_decls.append("interface '" + iface_decl.name.name + "' is not supported by the minimal emitter")
+
+        # main 索引
+        var mi: int = self.find_function_index("main")
+        self.program.main_index = mi
+
+        # 2) 顶层变量/常量初始化器（不在函数体内）。
+        self.current_function = null
+        for decl in self.module.decls:
+            if decl is VarDecl:
+                var vd2: VarDecl = decl as VarDecl
+                if vd2.init != null:
+                    var gi: int = self.find_global_index(vd2.name.name)
+                    if gi >= 0:
+                        self.current_scope = LowerScope.new()
+                        var init_e: Expr = vd2.init as Expr
+                        self.program.globals[gi].init = self.lower_expr(init_e)
+                        if self.program.globals[gi].type_name == "":
+                            var he: HirExpr? = self.program.globals[gi].init
+                            if he != null:
+                                var hv: HirExpr = he as HirExpr
+                                self.program.globals[gi].type_name = hv.type_name
+            elif decl is ConstDecl:
+                var cd2: ConstDecl = decl as ConstDecl
+                if cd2.init != null:
+                    var gi2: int = self.find_global_index(cd2.name.name)
+                    if gi2 >= 0:
+                        self.current_scope = LowerScope.new()
+                        var init_e2: Expr = cd2.init as Expr
+                        self.program.globals[gi2].init = self.lower_expr(init_e2)
+                        if self.program.globals[gi2].type_name == "":
+                            var he2: HirExpr? = self.program.globals[gi2].init
+                            if he2 != null:
+                                var hv2: HirExpr = he2 as HirExpr
+                                self.program.globals[gi2].type_name = hv2.type_name
+
+        # 3a) 类字段默认初始化器（函数/全局都已预声明，可前向引用顶层函数）。
+        self.lower_class_field_initializers()
+        # 3b) 函数体。
+        for i in range(len(self.module.decls)):
+            var decl_i: Decl = self.module.decls[i]
+            if decl_i is FuncDecl:
+                var fd: FuncDecl = decl_i as FuncDecl
+                var fi: int = self.find_function_index(fd.name.name)
+                if fi >= 0:
+                    self.lower_function(fd, self.program.functions[fi])
+        # 3c) 类方法体（HirMethod.function_index 指回 program.functions）。
+        self.lower_class_method_bodies()
+
+        self.program.span = self.module.span
+        return self.program
+
+    # ------------------------------------------------------------------ classes
+
+    func predeclare_class_shell(cls: ClassDecl) -> void:
+        var hc: HirClass = HirClass.new()
+        hc.name = self.canonical_top_name(cls.name.name)
+        hc.module_name = self.module_name
+        hc.symbol_id = hc.name
+        hc.span = cls.span
+        if cls.is_abstract:
+            hc.unsupported_reasons.append("abstract class is not supported by the minimal emitter")
+        if len(cls.type_params) > 0:
+            hc.unsupported_reasons.append("generic class is not supported by the minimal emitter")
+        if cls.extends_type != null:
+            if cls.extends_type is NamedType:
+                var bnt: NamedType = cls.extends_type as NamedType
+                hc.base_name = self.resolve_type_name(self.path_text(bnt.name))
+            else:
+                hc.unsupported_reasons.append("class inheritance from a non-named/generic base type is not supported by the minimal emitter")
+        if len(cls.implements_types) > 0:
+            hc.unsupported_reasons.append("implements is not supported by the minimal emitter")
+        if len(cls.trait_uses) > 0:
+            hc.unsupported_reasons.append("trait use is not supported by the minimal emitter")
+        self.program.classes.append(hc)
+
+    func find_class_decl(name: String) -> ClassDecl?:
+        var i: int = 0
+        while i < len(self.module.decls):
+            var d: Decl = self.module.decls[i]
+            if d is ClassDecl:
+                var cd: ClassDecl = d as ClassDecl
+                if cd.name.name == name or self.canonical_top_name(cd.name.name) == name:
+                    return cd
+            i = i + 1
+        return null
+
+    # 填充一个类的布局与成员（递归先布局基类）。layout_state: 0=未布局 1=布局中 2=完成。
+    func populate_class(cls: ClassDecl) -> void:
+        var ci: int = self.find_class_index(self.canonical_top_name(cls.name.name))
+        if ci < 0:
+            return
+        var hc: HirClass = self.program.classes[ci]
+        if hc.layout_state == 2:
+            return
+        if hc.layout_state == 1:
+            hc.unsupported_reasons.append("class inheritance cycle involving '" + hc.name + "' is not supported by the minimal emitter")
+            return
+        hc.layout_state = 1
+        if hc.base_name != "":
+            var bhc_opt: HirClass? = self.find_class(hc.base_name)
+            if bhc_opt == null:
+                hc.unsupported_reasons.append("base class '" + hc.base_name + "' is not a supported class")
+            else:
+                var bhc: HirClass = bhc_opt as HirClass
+                hc.base_index = self.class_local_index(bhc)
+                hc.base_module = bhc.module_name
+                if bhc.layout_state != 2 and (self.project == null or bhc.module_name == self.module_name):
+                    # 基类可能声明在本类之后（同模块：单文件或项目模式）→ 递归先布局基类。
+                    var bdecl_opt: ClassDecl? = self.find_class_decl(hc.base_name)
+                    if bdecl_opt != null:
+                        var bdecl: ClassDecl = bdecl_opt as ClassDecl
+                        self.populate_class(bdecl)
+                if bhc.layout_state != 2:
+                    hc.unsupported_reasons.append("base class '" + hc.base_name + "' layout is unavailable (inheritance cycle or invalid base)")
+                else:
+                    hc.own_field_base = bhc.total_fields
+        var slot: int = hc.own_field_base
+        for member in cls.members:
+            if member is VarMember:
+                var vm: VarMember = member as VarMember
+                var hf: HirField = HirField.new()
+                hf.name = vm.decl.name.name
+                hf.type_name = self.type_text_or(vm.decl.ty, "")
+                hf.span = vm.decl.span
+                hf.owner_class = hc.name
+                hf.module_name = hc.module_name
+                hf.symbol_id = hc.symbol_id + "." + hf.name
+                if vm.decl.is_static:
+                    hf.is_static = true
+                    hf.slot = -1
+                    hc.unsupported_reasons.append("static field '" + hf.name + "' is not supported by the minimal emitter")
+                else:
+                    if vm.decl.init == null:
+                        # 与 oracle 对齐：实例字段必须有初始化器（Sema 也会报 UninitializedField）。
+                        hc.unsupported_reasons.append("instance field '" + hf.name + "' has no initializer (UninitializedField)")
+                    if self.find_field_index(hc, hf.name) >= 0:
+                        hc.unsupported_reasons.append("instance field '" + hf.name + "' is declared more than once")
+                    if hc.base_index >= 0:
+                        var bcls_opt: HirClass? = self.base_class_of(hc)
+                        if bcls_opt != null:
+                            var bcls_for_field: HirClass = bcls_opt as HirClass
+                            if self.find_field_in_hierarchy(bcls_for_field, hf.name) != null:
+                                hc.unsupported_reasons.append("instance field '" + hf.name + "' shadows an inherited field (not supported by the minimal emitter)")
+                    # 前缀布局：基类（含传递基类）字段占 [0, own_field_base)，自有字段从 own_field_base 起。
+                    hf.slot = slot
+                    slot = slot + 1
+                hc.fields.append(hf)
+            elif member is ConstMember:
+                var cm: ConstMember = member as ConstMember
+                hc.unsupported_reasons.append("const class member '" + cm.decl.name.name + "' is not supported by the minimal emitter")
+            elif member is FuncMember:
+                var fm: FuncMember = member as FuncMember
+                self.predeclare_method(hc, fm)
+            elif member is ErrorMember:
+                hc.unsupported_reasons.append("class body contains an error member")
+        hc.total_fields = slot
+        hc.layout_state = 2
+
+    # ------------------------------------------------------------------ enums
+
+    func predeclare_enum(en: EnumDecl) -> void:
+        var he: HirEnum = HirEnum.new()
+        he.name = self.canonical_top_name(en.name.name)
+        he.module_name = self.module_name
+        he.symbol_id = he.name
+        he.span = en.span
+        var next_value: int = 0
+        for variant in en.variants:
+            var hm: HirEnumMember = HirEnumMember.new()
+            hm.name = variant.name.name
+            hm.span = variant.span
+            hm.symbol_id = he.symbol_id + "." + hm.name
+            if variant.value != null:
+                self.enum_value_error = false
+                var ve: Expr = variant.value as Expr
+                var v: int = self.eval_enum_value_expr(ve, he)
+                if self.enum_value_error:
+                    self.program.unsupported_decls.append("enum '" + he.name + "' variant '" + hm.name + "' has an explicit value expression not supported by the minimal emitter")
+                    hm.value = 0
+                    next_value = 1
+                else:
+                    if not self.enum_value_fits_i64(v):
+                        self.program.unsupported_decls.append("enum '" + he.name + "' variant '" + hm.name + "' has an explicit value outside the signed 64-bit range")
+                    hm.value = v
+                    next_value = v + 1
+            else:
+                hm.value = next_value
+                if not self.enum_value_fits_i64(next_value):
+                    self.program.unsupported_decls.append("enum '" + he.name + "' variant '" + hm.name + "' has an implicit value outside the signed 64-bit range")
+                next_value = next_value + 1
+            he.members.append(hm)
+        self.program.enums.append(he)
+
+    func enum_digit_value(ch: String) -> int:
+        if ch == "0" or ch == "1" or ch == "2" or ch == "3" or ch == "4" or ch == "5" or ch == "6" or ch == "7" or ch == "8" or ch == "9":
+            if ch == "0":
+                return 0
+            if ch == "1":
+                return 1
+            if ch == "2":
+                return 2
+            if ch == "3":
+                return 3
+            if ch == "4":
+                return 4
+            if ch == "5":
+                return 5
+            if ch == "6":
+                return 6
+            if ch == "7":
+                return 7
+            if ch == "8":
+                return 8
+            return 9
+        if ch == "a" or ch == "A":
+            return 10
+        if ch == "b" or ch == "B":
+            return 11
+        if ch == "c" or ch == "C":
+            return 12
+        if ch == "d" or ch == "D":
+            return 13
+        if ch == "e" or ch == "E":
+            return 14
+        if ch == "f" or ch == "F":
+            return 15
+        return 0
+
+    func enum_int_literal_value(ie: IntLiteralExpr) -> int:
+        var base: int = 10
+        if ie.value.radix == Radix.Binary:
+            base = 2
+        elif ie.value.radix == Radix.Octal:
+            base = 8
+        elif ie.value.radix == Radix.Hex:
+            base = 16
+        var result: int = 0
+        var i: int = 0
+        while i < len(ie.value.digits):
+            result = result * base + self.enum_digit_value(ie.value.digits[i])
+            i = i + 1
+        return result
+
+    # oracle 的 enum 底层值是 checked i64；越界（含隐式递增溢出）不得发射镜像。
+    func enum_value_fits_i64(v: int) -> bool:
+        if v < -9223372036854775808:
+            return false
+        if v > 9223372036854775807:
+            return false
+        return true
+
+    func enum_pow(base: int, exp: int) -> int:
+        if exp < 0:
+            self.enum_value_error = true
+            return 0
+        if exp > 63:
+            self.enum_value_error = true
+            return 0
+        var result: int = 1
+        var i: int = 0
+        while i < exp:
+            result = result * base
+            i = i + 1
+        return result
+
+    # 显式 enum 变体值的常量表达式求值（整数子集：字面量/一元 +/-~ 与整数二元运算、
+    # 以及当前 enum 更早声明的变体引用）。超集需求以 unsupported_decls 明确拒绝。
+    func eval_enum_value_expr(expr: Expr, he: HirEnum) -> int:
+        if self.enum_value_error:
+            return 0
+        if expr is IntLiteralExpr:
+            return self.enum_int_literal_value(expr as IntLiteralExpr)
+        if expr is NameExpr:
+            var ne: NameExpr = expr as NameExpr
+            var mi: int = self.find_enum_member_index(he, ne.name.name)
+            if mi >= 0:
+                return he.members[mi].value
+            self.enum_value_error = true
+            return 0
+        if expr is MemberExpr:
+            var me: MemberExpr = expr as MemberExpr
+            if me.object is NameExpr:
+                var mo: NameExpr = me.object as NameExpr
+                if self.canonical_top_name(mo.name.name) == he.name:
+                    var mi2: int = self.find_enum_member_index(he, me.member.name)
+                    if mi2 >= 0:
+                        return he.members[mi2].value
+            self.enum_value_error = true
+            return 0
+        if expr is UnaryExpr:
+            var ue: UnaryExpr = expr as UnaryExpr
+            if ue.operand == null:
+                self.enum_value_error = true
+                return 0
+            var uo: Expr = ue.operand as Expr
+            var uv: int = self.eval_enum_value_expr(uo, he)
+            if self.enum_value_error:
+                return 0
+            if ue.op == UnaryOp.Plus:
+                return uv
+            if ue.op == UnaryOp.Minus:
+                return 0 - uv
+            if ue.op == UnaryOp.BitNot:
+                return 0 - uv - 1
+            self.enum_value_error = true
+            return 0
+        if expr is BinaryExpr:
+            var be: BinaryExpr = expr as BinaryExpr
+            if be.left == null or be.right == null:
+                self.enum_value_error = true
+                return 0
+            var le: Expr = be.left as Expr
+            var re: Expr = be.right as Expr
+            var lv: int = self.eval_enum_value_expr(le, he)
+            var rv: int = self.eval_enum_value_expr(re, he)
+            if self.enum_value_error:
+                return 0
+            if be.op == BinaryOp.Add:
+                return lv + rv
+            if be.op == BinaryOp.Sub:
+                return lv - rv
+            if be.op == BinaryOp.Mul:
+                return lv * rv
+            if be.op == BinaryOp.FloorDiv:
+                if rv == 0:
+                    self.enum_value_error = true
+                    return 0
+                return lv // rv
+            if be.op == BinaryOp.Modulo:
+                if rv == 0:
+                    self.enum_value_error = true
+                    return 0
+                return lv % rv
+            if be.op == BinaryOp.Power:
+                return self.enum_pow(lv, rv)
+            if be.op == BinaryOp.BitAnd:
+                return lv & rv
+            if be.op == BinaryOp.BitOr:
+                return lv | rv
+            if be.op == BinaryOp.BitXor:
+                return lv ^ rv
+            if be.op == BinaryOp.ShiftLeft:
+                if rv < 0:
+                    self.enum_value_error = true
+                    return 0
+                return lv << rv
+            if be.op == BinaryOp.ShiftRight:
+                if rv < 0:
+                    self.enum_value_error = true
+                    return 0
+                return lv >> rv
+            self.enum_value_error = true
+            return 0
+        self.enum_value_error = true
+        return 0
+
+    func predeclare_method(hc: HirClass, fm: FuncMember) -> void:
+        var fd: FuncDecl = fm.decl
+        var hm: HirMethod = HirMethod.new()
+        hm.name = fd.name.name
+        hm.span = fd.span
+        hm.declared_param_count = len(fd.params)
+        hm.self_type = hc.name
+        hm.self_index = 0
+        hm.owner_class = hc.name
+        hm.module_name = hc.module_name
+        hm.symbol_id = hc.symbol_id + "." + hm.name
+        if fd.is_static:
+            hm.is_static = true
+            hm.arity = len(fd.params)
+            hm.unsupported_reason = "static method '" + hm.name + "' is not supported by the minimal emitter"
+            hc.unsupported_reasons.append(hm.unsupported_reason)
+            hc.methods.append(hm)
+            return
+        if len(fd.type_params) > 0:
+            hc.unsupported_reasons.append("generic method '" + hm.name + "' is not supported by the minimal emitter")
+        if fd.is_async:
+            hc.unsupported_reasons.append("async method '" + hm.name + "' is not supported by the minimal emitter")
+        if fd.body == null:
+            hc.unsupported_reasons.append("method '" + hm.name + "' without a body is not supported by the minimal emitter")
+        if hm.name == "_init" and hc.base_index >= 0:
+            var ctor_base_opt: HirClass? = self.base_class_of(hc)
+            if ctor_base_opt != null:
+                var ctor_base_cls: HirClass = ctor_base_opt as HirClass
+                if self.find_method_in_hierarchy(ctor_base_cls, "_init") != null:
+                    hc.unsupported_reasons.append("subclass constructor '_init' overrides an inherited constructor (super._init is not supported by the minimal emitter)")
+        hm.arity = 1 + len(fd.params)
+        var fn: HirFunction = HirFunction.new()
+        # 方法 BYTECODE_FN 记录用 owner.method 限定名避免与顶层函数/其它类方法重名；
+        # HirMethod.name 与类记录方法表中的 name_ref 仍是不带限定的方法名。
+        fn.name = hc.name + "." + hm.name
+        fn.owner_class = hc.name
+        fn.method_name = hm.name
+        fn.is_method = true
+        fn.self_type = hc.name
+        fn.self_index = 0
+        fn.return_type = self.type_text_or(fd.ret_ty, "void")
+        fn.span = fd.span
+        fn.module_name = self.module_name
+        fn.symbol_id = hm.symbol_id
+        for p in fd.params:
+            fn.param_names.append(p.name.name)
+            if p.default != null or p.kind != ParamKind.Normal or p.is_out:
+                fn.has_unsupported_params = true
+        hm.function_index = len(self.program.functions)
+        self.program.functions.append(fn)
+        hc.methods.append(hm)
+
+    func lower_class_field_initializers() -> void:
+        var ci: int = 0
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var cls: ClassDecl = decl as ClassDecl
+                if ci < len(self.program.classes):
+                    var hc: HirClass = self.program.classes[ci]
+                    var field_i: int = 0
+                    for member in cls.members:
+                        if member is VarMember:
+                            var vm: VarMember = member as VarMember
+                            if field_i < len(hc.fields):
+                                var hf: HirField = hc.fields[field_i]
+                                if vm.decl.init != null and not hf.is_static:
+                                    self.current_function = null
+                                    self.current_scope = LowerScope.new()
+                                    var ie: Expr = vm.decl.init as Expr
+                                    self.field_init_class = hc.name
+                                    self.field_init_used_self = false
+                                    hf.init = self.lower_expr(ie)
+                                    if self.field_init_used_self:
+                                        hc.unsupported_reasons.append("field initializer uses self (InvalidSelfUse)")
+                                    self.field_init_class = ""
+                            field_i = field_i + 1
+                    ci = ci + 1
+
+    func lower_class_method_bodies() -> void:
+        var ci: int = 0
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var cls: ClassDecl = decl as ClassDecl
+                if ci < len(self.program.classes):
+                    var hc: HirClass = self.program.classes[ci]
+                    var method_i: int = 0
+                    for member in cls.members:
+                        if member is FuncMember:
+                            var fm: FuncMember = member as FuncMember
+                            if method_i < len(hc.methods):
+                                var hm: HirMethod = hc.methods[method_i]
+                                var mfi: int = hm.function_index
+                                if mfi >= 0 and mfi < len(self.program.functions):
+                                    self.lower_function(fm.decl, self.program.functions[mfi])
+                            method_i = method_i + 1
+                    ci = ci + 1
+
+    func lower_function(decl: FuncDecl, fn: HirFunction) -> void:
+        self.current_function = fn
+        self.current_scope = LowerScope.new()
+        fn.param_count = 0
+        fn.locals = []
+        if fn.is_method:
+            # native OBJ_METHOD 把 receiver 作为 prefix 放进 local slot 0；
+            # self 是第一个参数，声明参数紧随其后（slot 1..N）。
+            var self_local: HirLocal = self.add_local("self", fn.self_type, true, false, decl.span)
+            fn.self_index = self_local.index
+            fn.param_count = fn.param_count + 1
+        for p in decl.params:
+            var ptype: String = self.type_text_or(p.ty, "")
+            var local: HirLocal = self.add_local(p.name.name, ptype, true, false, p.span)
+            fn.param_count = fn.param_count + 1
+        if decl.body != null:
+            var body: Block = decl.body as Block
+            fn.body = self.lower_block(body, false)
+        else:
+            fn.body = HirBlock.new()
+            fn.body.span = decl.span
+
+    # ------------------------------------------------------------------ blocks / statements
+
+    func lower_block(block: Block, open_scope: bool) -> HirBlock:
+        if open_scope:
+            self.push_scope()
+        var hb: HirBlock = HirBlock.new()
+        hb.span = block.span
+        for stmt in block.stmts:
+            hb.stmts.append(self.lower_stmt(stmt))
+        if open_scope:
+            self.pop_scope()
+        return hb
+
+    func lower_stmt(stmt: Stmt) -> HirStmt:
+        if stmt is VarStmt:
+            var vs: VarStmt = stmt as VarStmt
+            var type_name: String = self.type_text_or(vs.decl.ty, "")
+            var value: HirExpr? = null
+            if vs.decl.init != null:
+                var ie: Expr = vs.decl.init as Expr
+                value = self.lower_expr(ie)
+                if type_name == "" and value != null:
+                    var hv: HirExpr = value as HirExpr
+                    type_name = hv.type_name
+            var local: HirLocal = self.add_local(vs.decl.name.name, type_name, false, false, vs.decl.name.span)
+            var init_stmt: HirVarInitStmt = HirVarInitStmt.new()
+            init_stmt.span = stmt.span
+            init_stmt.local_index = local.index
+            init_stmt.name = local.name
+            init_stmt.type_name = type_name
+            init_stmt.is_const = false
+            init_stmt.value = value
+            return init_stmt
+        if stmt is ConstStmt:
+            var cs: ConstStmt = stmt as ConstStmt
+            var type_name_c: String = self.type_text_or(cs.decl.ty, "")
+            var value_c: HirExpr? = null
+            if cs.decl.init != null:
+                var ie_c: Expr = cs.decl.init as Expr
+                value_c = self.lower_expr(ie_c)
+                if type_name_c == "" and value_c != null:
+                    var hvc: HirExpr = value_c as HirExpr
+                    type_name_c = hvc.type_name
+            var local_c: HirLocal = self.add_local(cs.decl.name.name, type_name_c, false, true, cs.decl.name.span)
+            var init_c: HirVarInitStmt = HirVarInitStmt.new()
+            init_c.span = stmt.span
+            init_c.local_index = local_c.index
+            init_c.name = local_c.name
+            init_c.type_name = type_name_c
+            init_c.is_const = true
+            init_c.value = value_c
+            return init_c
+        if stmt is AssignStmt:
+            var asg: AssignStmt = stmt as AssignStmt
+            var ha: HirAssignStmt = HirAssignStmt.new()
+            ha.span = stmt.span
+            if asg.target != null:
+                var te: Expr = asg.target as Expr
+                ha.target = self.lower_lvalue(te)
+            if asg.value != null:
+                var ve: Expr = asg.value as Expr
+                ha.value = self.lower_expr(ve)
+            return ha
+        if stmt is AugAssignStmt:
+            var aug: AugAssignStmt = stmt as AugAssignStmt
+            var hau: HirAugAssignStmt = HirAugAssignStmt.new()
+            hau.span = stmt.span
+            hau.op = self.aug_to_binary(aug.op)
+            if aug.target != null:
+                var te2: Expr = aug.target as Expr
+                hau.target = self.lower_lvalue(te2)
+                hau.target_type = self.lvalue_type(hau.target as HirLValue)
+                if aug.op == AugOp.Add and hau.target_type == "String":
+                    hau.is_string_concat = true
+            if aug.value != null:
+                var ve2: Expr = aug.value as Expr
+                hau.value = self.lower_expr(ve2)
+            return hau
+        if stmt is ExprStmt:
+            var es: ExprStmt = stmt as ExprStmt
+            var hes: HirExprStmt = HirExprStmt.new()
+            hes.span = stmt.span
+            if es.expr != null:
+                var ee: Expr = es.expr as Expr
+                hes.expr = self.lower_expr(ee)
+            return hes
+        if stmt is IfStmt:
+            return self.lower_if(stmt as IfStmt)
+        if stmt is WhileStmt:
+            var ws: WhileStmt = stmt as WhileStmt
+            var hw: HirWhileStmt = HirWhileStmt.new()
+            hw.span = stmt.span
+            if ws.cond != null:
+                var wc: Expr = ws.cond as Expr
+                hw.condition = self.lower_expr(wc)
+            if ws.body != null:
+                var wb: Block = ws.body as Block
+                hw.body = self.lower_block(wb, true)
+            return hw
+        if stmt is ForStmt:
+            return self.lower_for(stmt as ForStmt)
+        if stmt is ReturnStmt:
+            var rs: ReturnStmt = stmt as ReturnStmt
+            var hr: HirReturnStmt = HirReturnStmt.new()
+            hr.span = stmt.span
+            if rs.value != null:
+                var rv: Expr = rs.value as Expr
+                hr.value = self.lower_expr(rv)
+            return hr
+        if stmt is BreakStmt:
+            var hbr: HirBreakStmt = HirBreakStmt.new()
+            hbr.span = stmt.span
+            return hbr
+        if stmt is ContinueStmt:
+            var hco: HirContinueStmt = HirContinueStmt.new()
+            hco.span = stmt.span
+            return hco
+        if stmt is PassStmt:
+            var hpa: HirPassStmt = HirPassStmt.new()
+            hpa.span = stmt.span
+            return hpa
+        if stmt is ErrorStmt:
+            var he: HirPassStmt = HirPassStmt.new()
+            he.span = stmt.span
+            return he
+        var hp: HirPassStmt = HirPassStmt.new()
+        hp.span = stmt.span
+        return hp
+
+    func lower_if(stmt: IfStmt) -> HirIfStmt:
+        var hi: HirIfStmt = HirIfStmt.new()
+        hi.span = stmt.span
+        for branch in stmt.branches:
+            var hb: HirIfBranch = HirIfBranch.new()
+            hb.span = branch.span
+            if branch.cond != null:
+                var bc: Expr = branch.cond as Expr
+                hb.condition = self.lower_expr(bc)
+            if branch.body != null:
+                var bb: Block = branch.body as Block
+                hb.body = self.lower_block(bb, true)
+            hi.branches.append(hb)
+        if stmt.else_body != null:
+            var eb: Block = stmt.else_body as Block
+            hi.else_body = self.lower_block(eb, true)
+        return hi
+
+    func lower_for(stmt: ForStmt) -> HirForStmt:
+        var hf: HirForStmt = HirForStmt.new()
+        hf.span = stmt.span
+        var target_type: String = self.type_text_or(stmt.target_ty, "")
+        var iterable_type: String = ""
+        if stmt.iterable != null:
+            var it_expr: Expr = stmt.iterable as Expr
+            var hi_expr: HirExpr = self.lower_expr(it_expr)
+            hf.iterable = hi_expr
+            iterable_type = hi_expr.type_name
+        if target_type == "":
+            target_type = self.array_element_type(iterable_type)
+        self.push_scope()
+        var local: HirLocal = self.add_local(stmt.target.name, target_type, false, false, stmt.target.span)
+        hf.target_index = local.index
+        hf.target_name = local.name
+        hf.target_type = target_type
+        if stmt.body != null:
+            var body: Block = stmt.body as Block
+            hf.body = self.lower_block(body, false)
+        self.pop_scope()
+        return hf
+
+    func array_element_type(type_name: String) -> String:
+        var prefix: String = "Array["
+        if type_name.starts_with(prefix) and type_name.ends_with("]"):
+            var end_pos: int = len(type_name) - 1
+            var result: String = ""
+            var i: int = len(prefix)
+            while i < end_pos:
+                result = result + type_name[i]
+                i = i + 1
+            return result
+        return ""
+
+    # ------------------------------------------------------------------ lvalues
+
+    func expr_type_hint(expr: Expr) -> String:
+        if expr is NameExpr:
+            var ne: NameExpr = expr as NameExpr
+            var local: HirLocal? = self.current_scope.find(ne.name.name)
+            if local != null:
+                var l: HirLocal = local as HirLocal
+                return l.type_name
+            var gi: int = self.find_global_index(ne.name.name)
+            if gi >= 0:
+                return self.program.globals[gi].type_name
+            if self.project != null:
+                var hb_opt: HirImportBinding? = self.find_binding(ne.name.name)
+                if hb_opt != null:
+                    var hb: HirImportBinding = hb_opt as HirImportBinding
+                    if hb.binding_kind == "global":
+                        var hgi: int = self.module_global_index(hb.target_module, hb.target_name)
+                        var hprog: HirProgram = self.program_for(hb.target_module)
+                        if hgi >= 0 and hgi < len(hprog.globals):
+                            return hprog.globals[hgi].type_name
+        return ""
+
+    # lower 后的赋值目标类型（用于选择 += 等运算的指令变体，如 String concat）。
+    func lvalue_type(target: HirLValue) -> String:
+        if target is HirLocalTarget:
+            var lt: HirLocalTarget = target as HirLocalTarget
+            var local: HirLocal? = self.current_scope.find(lt.name)
+            if local != null:
+                var l: HirLocal = local as HirLocal
+                return l.type_name
+            return ""
+        if target is HirGlobalTarget:
+            var gt: HirGlobalTarget = target as HirGlobalTarget
+            if gt.type_name != "":
+                return gt.type_name
+            var gti: int = gt.index
+            var gprog: HirProgram = self.program_for(gt.module_name)
+            if gti >= 0 and gti < len(gprog.globals):
+                return gprog.globals[gti].type_name
+            return ""
+        if target is HirFieldTarget:
+            var ft: HirFieldTarget = target as HirFieldTarget
+            return ft.type_name
+        return ""
+
+    func param_name_index(names: Array[String], name: String) -> int:
+        var i: int = 0
+        while i < len(names):
+            if names[i] == name:
+                return i
+            i = i + 1
+        return -1
+
+    # 纯表达式在重排实参时不改变可观察语义，可直接按参数顺序写 HIR 以节省指令；
+    # 含调用（可能改变全局/IO）的参数则保留源码顺序，由 emitter 用临时局部求值。
+    func hir_expr_is_pure(expr: HirExpr) -> bool:
+        if expr is HirCallExpr:
+            return false
+        if expr is HirStdFsBytesCallExpr:
+            return false
+        if expr is HirIntLiteral or expr is HirFloatLiteral or expr is HirStringLiteral or expr is HirBoolLiteral or expr is HirNullLiteral:
+            return true
+        if expr is HirLocalExpr or expr is HirGlobalExpr or expr is HirFunctionRefExpr or expr is HirNameExpr or expr is HirEnumValueExpr or expr is HirSelfExpr:
+            return true
+        if expr is HirUnaryExpr:
+            var ue: HirUnaryExpr = expr as HirUnaryExpr
+            if ue.operand == null:
+                return true
+            var uo: HirExpr = ue.operand as HirExpr
+            return self.hir_expr_is_pure(uo)
+        if expr is HirBinaryExpr:
+            var be: HirBinaryExpr = expr as HirBinaryExpr
+            if be.left == null or be.right == null:
+                return true
+            var bl: HirExpr = be.left as HirExpr
+            var br: HirExpr = be.right as HirExpr
+            return self.hir_expr_is_pure(bl) and self.hir_expr_is_pure(br)
+        if expr is HirConditionalExpr:
+            var ce: HirConditionalExpr = expr as HirConditionalExpr
+            if ce.condition == null or ce.then_branch == null or ce.else_branch == null:
+                return true
+            var cc: HirExpr = ce.condition as HirExpr
+            var ct: HirExpr = ce.then_branch as HirExpr
+            var cb: HirExpr = ce.else_branch as HirExpr
+            return self.hir_expr_is_pure(cc) and self.hir_expr_is_pure(ct) and self.hir_expr_is_pure(cb)
+        if expr is HirIsExpr:
+            var ise: HirIsExpr = expr as HirIsExpr
+            if ise.expr == null:
+                return true
+            var ie: HirExpr = ise.expr as HirExpr
+            return self.hir_expr_is_pure(ie)
+        if expr is HirAsExpr:
+            var ase: HirAsExpr = expr as HirAsExpr
+            if ase.expr == null:
+                return true
+            var ae: HirExpr = ase.expr as HirExpr
+            return self.hir_expr_is_pure(ae)
+        if expr is HirMemberExpr:
+            var me: HirMemberExpr = expr as HirMemberExpr
+            if me.object == null:
+                return true
+            var mo: HirExpr = me.object as HirExpr
+            return self.hir_expr_is_pure(mo)
+        if expr is HirFieldExpr:
+            var fe_p: HirFieldExpr = expr as HirFieldExpr
+            if fe_p.object == null:
+                return true
+            var fo_p: HirExpr = fe_p.object as HirExpr
+            return self.hir_expr_is_pure(fo_p)
+        if expr is HirIndexExpr:
+            var ix: HirIndexExpr = expr as HirIndexExpr
+            if ix.object == null or ix.index == null:
+                return true
+            var io: HirExpr = ix.object as HirExpr
+            var ii: HirExpr = ix.index as HirExpr
+            return self.hir_expr_is_pure(io) and self.hir_expr_is_pure(ii)
+        if expr is HirArrayExpr:
+            var arr: HirArrayExpr = expr as HirArrayExpr
+            for el in arr.elements:
+                if not self.hir_expr_is_pure(el):
+                    return false
+            return true
+        if expr is HirErrorExpr:
+            return true
+        return false
+
+    func lower_lvalue(expr: Expr) -> HirLValue:
+        if expr is NameExpr:
+            var ne: NameExpr = expr as NameExpr
+            var local: HirLocal? = self.current_scope.find(ne.name.name)
+            if local != null:
+                var l: HirLocal = local as HirLocal
+                var target: HirLocalTarget = HirLocalTarget.new()
+                target.span = expr.span
+                target.index = l.index
+                target.name = l.name
+                return target
+            # 方法体内未限定字段赋值：实例成员优先于同名模块全局（写 self.x）。
+            var imcls_opt: HirClass? = self.current_method_class()
+            if imcls_opt != null:
+                var imcls: HirClass = imcls_opt as HirClass
+                var imf_opt: HirField? = self.find_field_in_hierarchy(imcls, ne.name.name)
+                if imf_opt != null:
+                    var imf: HirField = imf_opt as HirField
+                    if not imf.is_static and imf.slot >= 0:
+                        var imft: HirFieldTarget = HirFieldTarget.new()
+                        imft.span = expr.span
+                        imft.object = self.implicit_self_expr(expr.span)
+                        imft.field_name = imf.name
+                        imft.class_name = imcls.name
+                        imft.slot = imf.slot
+                        imft.type_name = imf.type_name
+                        imft.field_module = imf.module_name
+                        imft.field_symbol_id = imf.symbol_id
+                        return imft
+            var gi: int = self.find_global_index(ne.name.name)
+            if gi >= 0:
+                var gt: HirGlobalTarget = HirGlobalTarget.new()
+                gt.span = expr.span
+                gt.index = gi
+                gt.name = ne.name.name
+                gt.module_name = self.module_name
+                gt.symbol_id = self.program.globals[gi].symbol_id
+                gt.type_name = self.program.globals[gi].type_name
+                return gt
+            if self.project != null:
+                var b_lv_opt: HirImportBinding? = self.find_binding(ne.name.name)
+                if b_lv_opt != null:
+                    var b_lv: HirImportBinding = b_lv_opt as HirImportBinding
+                    if b_lv.binding_kind == "global":
+                        var bgi: int = self.module_global_index(b_lv.target_module, b_lv.target_name)
+                        if bgi >= 0:
+                            var gt2: HirGlobalTarget = HirGlobalTarget.new()
+                            gt2.span = expr.span
+                            gt2.index = bgi
+                            gt2.name = ne.name.name
+                            gt2.module_name = b_lv.target_module
+                            gt2.symbol_id = b_lv.symbol_id
+                            var tprog_lv: HirProgram = self.program_for(b_lv.target_module)
+                            gt2.type_name = tprog_lv.globals[bgi].type_name
+                            return gt2
+            var et: HirErrorTarget = HirErrorTarget.new()
+            et.span = expr.span
+            return et
+        if expr is MemberExpr:
+            var me: MemberExpr = expr as MemberExpr
+            var mt: HirMemberTarget = HirMemberTarget.new()
+            mt.span = expr.span
+            mt.member_name = me.member.name
+            var obj_type: String = ""
+            if me.object != null:
+                var mo: Expr = me.object as Expr
+                var lho: HirExpr = self.lower_expr(mo)
+                mt.object = lho
+                obj_type = lho.type_name
+            # 已解析的实例字段 → HirFieldTarget(class/slot)；其它成员保留错误目标。
+            var cls_opt: HirClass? = self.find_class(obj_type)
+            if cls_opt == null:
+                cls_opt = self.find_class(self.strip_nullable_type(obj_type))
+            if cls_opt != null:
+                var cls: HirClass = cls_opt as HirClass
+                var fld_opt: HirField? = self.find_field_in_hierarchy(cls, me.member.name)
+                if fld_opt != null:
+                    var fld: HirField = fld_opt as HirField
+                    if not fld.is_static and fld.slot >= 0:
+                        var ft: HirFieldTarget = HirFieldTarget.new()
+                        ft.span = expr.span
+                        ft.object = mt.object
+                        ft.field_name = fld.name
+                        ft.class_name = cls.name
+                        ft.slot = fld.slot
+                        ft.type_name = fld.type_name
+                        ft.field_module = fld.module_name
+                        ft.field_symbol_id = fld.symbol_id
+                        return ft
+            return mt
+        if expr is IndexExpr:
+            var ix: IndexExpr = expr as IndexExpr
+            var it: HirIndexTarget = HirIndexTarget.new()
+            it.span = expr.span
+            if ix.object != null:
+                var io: Expr = ix.object as Expr
+                it.object = self.lower_expr(io)
+            if ix.index != null:
+                var ii: Expr = ix.index as Expr
+                it.index = self.lower_expr(ii)
+            return it
+        var err_t: HirErrorTarget = HirErrorTarget.new()
+        err_t.span = expr.span
+        return err_t
+
+    # ------------------------------------------------------------------ expressions
+
+    func lower_expr(expr: Expr) -> HirExpr:
+        if expr is IntLiteralExpr:
+            var ie: IntLiteralExpr = expr as IntLiteralExpr
+            var hi: HirIntLiteral = HirIntLiteral.new()
+            hi.span = expr.span
+            hi.radix = ie.value.radix
+            hi.digits = ie.value.digits
+            hi.raw = ie.raw
+            hi.type_name = "int"
+            return hi
+        if expr is FloatLiteralExpr:
+            var fe: FloatLiteralExpr = expr as FloatLiteralExpr
+            var hf: HirFloatLiteral = HirFloatLiteral.new()
+            hf.span = expr.span
+            hf.value = fe.value
+            hf.raw = fe.raw
+            hf.type_name = "float"
+            return hf
+        if expr is StringLiteralExpr:
+            var se: StringLiteralExpr = expr as StringLiteralExpr
+            var hs: HirStringLiteral = HirStringLiteral.new()
+            hs.span = expr.span
+            hs.value = se.value
+            hs.raw = se.raw
+            hs.type_name = "String"
+            return hs
+        if expr is BoolLiteralExpr:
+            var be: BoolLiteralExpr = expr as BoolLiteralExpr
+            var hb: HirBoolLiteral = HirBoolLiteral.new()
+            hb.span = expr.span
+            hb.value = be.value
+            hb.type_name = "bool"
+            return hb
+        if expr is NullLiteralExpr:
+            var hn: HirNullLiteral = HirNullLiteral.new()
+            hn.span = expr.span
+            hn.type_name = "null"
+            return hn
+        if expr is NameExpr:
+            return self.lower_name_expr(expr as NameExpr)
+        if expr is SelfExpr:
+            var local_self: HirLocal? = self.current_scope.find("self")
+            if local_self != null:
+                var ls: HirLocal = local_self as HirLocal
+                var hle: HirLocalExpr = HirLocalExpr.new()
+                hle.span = expr.span
+                hle.index = ls.index
+                hle.name = "self"
+                hle.type_name = ls.type_name
+                return hle
+            var hse: HirSelfExpr = HirSelfExpr.new()
+            hse.span = expr.span
+            hse.type_name = self.field_init_class
+            if self.field_init_class != "":
+                self.field_init_used_self = true
+            return hse
+        if expr is SuperExpr:
+            var hsuper: HirNameExpr = HirNameExpr.new()
+            hsuper.span = expr.span
+            hsuper.name = "super"
+            hsuper.type_name = ""
+            return hsuper
+        if expr is UnaryExpr:
+            var ue: UnaryExpr = expr as UnaryExpr
+            var hu: HirUnaryExpr = HirUnaryExpr.new()
+            hu.span = expr.span
+            hu.op = ue.op
+            if ue.operand != null:
+                var uo: Expr = ue.operand as Expr
+                hu.operand = self.lower_expr(uo)
+            if ue.op == UnaryOp.Not:
+                hu.type_name = "bool"
+            elif ue.op == UnaryOp.BitNot:
+                hu.type_name = "int"
+            elif hu.operand != null:
+                var uho: HirExpr = hu.operand as HirExpr
+                hu.type_name = uho.type_name
+            return hu
+        if expr is BinaryExpr:
+            var be: BinaryExpr = expr as BinaryExpr
+            var hbin: HirBinaryExpr = HirBinaryExpr.new()
+            hbin.span = expr.span
+            hbin.op = be.op
+            var lt: String = ""
+            var rt: String = ""
+            if be.left != null:
+                var bl: Expr = be.left as Expr
+                var hl: HirExpr = self.lower_expr(bl)
+                hbin.left = hl
+                lt = hl.type_name
+            if be.right != null:
+                var br: Expr = be.right as Expr
+                var hr: HirExpr = self.lower_expr(br)
+                hbin.right = hr
+                rt = hr.type_name
+            hbin.type_name = self.binary_result_type(be.op, lt, rt)
+            return hbin
+        if expr is ConditionalExpr:
+            var ce: ConditionalExpr = expr as ConditionalExpr
+            var hc: HirConditionalExpr = HirConditionalExpr.new()
+            hc.span = expr.span
+            var tt: String = ""
+            var et: String = ""
+            if ce.condition != null:
+                var cc: Expr = ce.condition as Expr
+                hc.condition = self.lower_expr(cc)
+            if ce.then_branch != null:
+                var ct: Expr = ce.then_branch as Expr
+                var ht: HirExpr = self.lower_expr(ct)
+                hc.then_branch = ht
+                tt = ht.type_name
+            if ce.else_branch != null:
+                var cb: Expr = ce.else_branch as Expr
+                var hb2: HirExpr = self.lower_expr(cb)
+                hc.else_branch = hb2
+                et = hb2.type_name
+            if tt == et:
+                hc.type_name = tt
+            elif tt == "int" and et == "float":
+                hc.type_name = "float"
+            elif tt == "float" and et == "int":
+                hc.type_name = "float"
+            return hc
+        if expr is IsExpr:
+            var ise: IsExpr = expr as IsExpr
+            var his: HirIsExpr = HirIsExpr.new()
+            his.span = expr.span
+            his.negated = ise.negated
+            if ise.expr != null:
+                var iexpr: Expr = ise.expr as Expr
+                his.expr = self.lower_expr(iexpr)
+            if ise.ty != null:
+                var ity: TypeExpr = ise.ty as TypeExpr
+                his.target_type = self.type_text(ity)
+            his.type_name = "bool"
+            return his
+        if expr is AsExpr:
+            var ase: AsExpr = expr as AsExpr
+            var has: HirAsExpr = HirAsExpr.new()
+            has.span = expr.span
+            if ase.expr != null:
+                var aexpr: Expr = ase.expr as Expr
+                has.expr = self.lower_expr(aexpr)
+            if ase.ty != null:
+                var aty: TypeExpr = ase.ty as TypeExpr
+                has.target_type = self.type_text(aty)
+            has.type_name = has.target_type
+            return has
+        if expr is CallExpr:
+            return self.lower_call(expr as CallExpr)
+        if expr is MemberExpr:
+            var me: MemberExpr = expr as MemberExpr
+            # 顶层枚举变体访问 `EnumType.Variant`：object 是枚举类型名而非被求值的值。
+            if me.object is NameExpr:
+                var en_obj: NameExpr = me.object as NameExpr
+                var enum_owned_opt: HirEnum? = self.enum_type_candidate(en_obj.name.name)
+                if enum_owned_opt != null:
+                    var he: HirEnum = enum_owned_opt as HirEnum
+                    var enum_i: int = self.enum_local_index(he)
+                    if enum_i >= 0:
+                        var vi: int = self.find_enum_member_index(he, me.member.name)
+                        if vi >= 0:
+                            var hev: HirEnumValueExpr = HirEnumValueExpr.new()
+                            hev.span = expr.span
+                            hev.enum_index = enum_i
+                            hev.enum_name = he.name
+                            hev.member_index = vi
+                            hev.member_name = me.member.name
+                            hev.value = he.members[vi].value
+                            hev.type_name = he.name
+                            hev.module_name = he.module_name
+                            hev.symbol_id = he.members[vi].symbol_id
+                            return hev
+            var hm: HirMemberExpr = HirMemberExpr.new()
+            hm.span = expr.span
+            hm.member_name = me.member.name
+            var obj_type: String = ""
+            if me.object != null:
+                var mo: Expr = me.object as Expr
+                var ho: HirExpr = self.lower_expr(mo)
+                hm.object = ho
+                obj_type = ho.type_name
+            # 已解析的实例字段读取 → HirFieldExpr(class/slot/type)；
+            # 方法引用等其它成员保持 HirMemberExpr，由 emitter 明确报错。
+            var cls_opt: HirClass? = self.find_class(obj_type)
+            if cls_opt == null:
+                cls_opt = self.find_class(self.strip_nullable_type(obj_type))
+            if cls_opt != null:
+                var cls: HirClass = cls_opt as HirClass
+                var fld_opt: HirField? = self.find_field_in_hierarchy(cls, me.member.name)
+                if fld_opt != null:
+                    var fld: HirField = fld_opt as HirField
+                    if not fld.is_static and fld.slot >= 0:
+                        var hf: HirFieldExpr = HirFieldExpr.new()
+                        hf.span = expr.span
+                        hf.object = hm.object
+                        hf.field_name = fld.name
+                        hf.class_name = cls.name
+                        hf.slot = fld.slot
+                        hf.type_name = fld.type_name
+                        hf.field_module = fld.module_name
+                        hf.field_symbol_id = fld.symbol_id
+                        return hf
+            hm.type_name = ""
+            return hm
+        if expr is IndexExpr:
+            var ix: IndexExpr = expr as IndexExpr
+            var hix: HirIndexExpr = HirIndexExpr.new()
+            hix.span = expr.span
+            var obj_type: String = ""
+            if ix.object != null:
+                var io: Expr = ix.object as Expr
+                var ho: HirExpr = self.lower_expr(io)
+                hix.object = ho
+                obj_type = ho.type_name
+            if ix.index != null:
+                var ii: Expr = ix.index as Expr
+                hix.index = self.lower_expr(ii)
+            if obj_type == "String":
+                hix.type_name = "String"
+            else:
+                hix.type_name = self.array_element_type(obj_type)
+            return hix
+        if expr is ArrayExpr:
+            var arr: ArrayExpr = expr as ArrayExpr
+            var ha: HirArrayExpr = HirArrayExpr.new()
+            ha.span = expr.span
+            var elem_type: String = ""
+            for element in arr.elements:
+                var he: HirExpr = self.lower_expr(element)
+                ha.elements.append(he)
+                if elem_type == "":
+                    elem_type = he.type_name
+            ha.type_name = "Array[" + elem_type + "]"
+            return ha
+        if expr is ErrorExpr:
+            var herr: HirErrorExpr = HirErrorExpr.new()
+            herr.span = expr.span
+            herr.type_name = ""
+            return herr
+        var hunknown: HirErrorExpr = HirErrorExpr.new()
+        hunknown.span = expr.span
+        return hunknown
+
+    func lower_name_expr(ne: NameExpr) -> HirExpr:
+        var local: HirLocal? = self.current_scope.find(ne.name.name)
+        if local != null:
+            var l: HirLocal = local as HirLocal
+            var hle: HirLocalExpr = HirLocalExpr.new()
+            hle.span = ne.span
+            hle.index = l.index
+            hle.name = l.name
+            hle.type_name = l.type_name
+            return hle
+        # 字段初始化器中的裸实例成员名：oracle 报 InstanceMemberInStaticContext；HIR 记原因防绕过。
+        var ficls_opt: HirClass? = self.current_field_init_class()
+        if ficls_opt != null:
+            var ficls: HirClass = ficls_opt as HirClass
+            if self.find_field_in_hierarchy(ficls, ne.name.name) != null or self.find_method_in_hierarchy(ficls, ne.name.name) != null:
+                self.add_static_context_reason(ficls, ne.name.name)
+        # oracle 优先级：局部/参数 > 当前实例成员（隐式 self 字段）> 模块 globals/functions。
+        var imcls_opt: HirClass? = self.current_method_class()
+        if imcls_opt != null:
+            var imcls: HirClass = imcls_opt as HirClass
+            var imf_opt: HirField? = self.find_field_in_hierarchy(imcls, ne.name.name)
+            if imf_opt != null:
+                var imf: HirField = imf_opt as HirField
+                if not imf.is_static and imf.slot >= 0:
+                    var ihf: HirFieldExpr = HirFieldExpr.new()
+                    ihf.span = ne.span
+                    ihf.object = self.implicit_self_expr(ne.span)
+                    ihf.field_name = imf.name
+                    ihf.class_name = imcls.name
+                    ihf.slot = imf.slot
+                    ihf.type_name = imf.type_name
+                    ihf.field_module = imf.module_name
+                    ihf.field_symbol_id = imf.symbol_id
+                    return ihf
+        var gi: int = self.find_global_index(ne.name.name)
+        if gi >= 0:
+            var hg: HirGlobalExpr = HirGlobalExpr.new()
+            hg.span = ne.span
+            hg.index = gi
+            hg.name = ne.name.name
+            hg.type_name = self.program.globals[gi].type_name
+            hg.module_name = self.module_name
+            hg.symbol_id = self.program.globals[gi].symbol_id
+            return hg
+        var fi: int = self.find_function_index(ne.name.name)
+        if fi >= 0:
+            var hf: HirFunctionRefExpr = HirFunctionRefExpr.new()
+            hf.span = ne.span
+            hf.function_index = fi
+            hf.name = ne.name.name
+            hf.type_name = "function"
+            hf.module_name = self.module_name
+            hf.symbol_id = self.program.functions[fi].symbol_id
+            return hf
+        # 项目模式：from-import（含 as 别名 / 通配导入）绑定的跨模块 global / function。
+        if self.project != null:
+            var b_opt: HirImportBinding? = self.find_binding(ne.name.name)
+            if b_opt != null:
+                var b: HirImportBinding = b_opt as HirImportBinding
+                if b.binding_kind == "global":
+                    var bgi: int = self.module_global_index(b.target_module, b.target_name)
+                    if bgi >= 0:
+                        var tprog_g: HirProgram = self.program_for(b.target_module)
+                        var hg2: HirGlobalExpr = HirGlobalExpr.new()
+                        hg2.span = ne.span
+                        hg2.index = bgi
+                        hg2.name = ne.name.name
+                        hg2.type_name = tprog_g.globals[bgi].type_name
+                        hg2.module_name = b.target_module
+                        hg2.symbol_id = b.symbol_id
+                        return hg2
+                elif b.binding_kind == "function":
+                    var bfi: int = self.module_function_index(b.target_module, b.target_name)
+                    if bfi >= 0:
+                        var tprog_f: HirProgram = self.program_for(b.target_module)
+                        var hf2: HirFunctionRefExpr = HirFunctionRefExpr.new()
+                        hf2.span = ne.span
+                        hf2.function_index = bfi
+                        hf2.name = ne.name.name
+                        hf2.type_name = "function"
+                        hf2.module_name = b.target_module
+                        hf2.symbol_id = tprog_f.functions[bfi].symbol_id
+                        return hf2
+        var hn: HirNameExpr = HirNameExpr.new()
+        hn.span = ne.span
+        hn.name = ne.name.name
+        hn.type_name = ""
+        return hn
+
+    func lower_call(call: CallExpr) -> HirExpr:
+        var hc: HirCallExpr = HirCallExpr.new()
+        hc.span = call.span
+        var values: Array[HirExpr] = []
+        var names: Array[String] = []
+        var has_special: bool = false
+        var has_keyword: bool = false
+        for arg in call.args:
+            if arg.value != null:
+                var ae: Expr = arg.value as Expr
+                values.append(self.lower_expr(ae))
+            var an: String = ""
+            if arg.name != null:
+                var ai: Ident = arg.name as Ident
+                an = ai.name
+                has_keyword = true
+            names.append(an)
+            if arg.is_spread or arg.is_keyword_spread or arg.is_out:
+                has_special = true
+        if call.callee is NameExpr:
+            var ne: NameExpr = call.callee as NameExpr
+            var name: String = ne.name.name
+            var ficls2_opt: HirClass? = self.current_field_init_class()
+            if ficls2_opt != null:
+                var ficls2: HirClass = ficls2_opt as HirClass
+                if self.find_field_in_hierarchy(ficls2, name) != null or self.find_method_in_hierarchy(ficls2, name) != null:
+                    self.add_static_context_reason(ficls2, name)
+            # oracle 的隐式实例方法优先：方法体内的未限定调用先解析为当前类方法
+            # （receiver = self），之后才是顶层函数/内建（含同名 len 等）。
+            var im_mcls_opt: HirClass? = self.current_method_class()
+            if im_mcls_opt != null:
+                var im_mcls: HirClass = im_mcls_opt as HirClass
+                var im_m_opt: HirMethod? = self.find_method_in_hierarchy(im_mcls, name)
+                if im_m_opt != null:
+                    var im_m: HirMethod = im_m_opt as HirMethod
+                    if not im_m.is_static and im_m.function_index >= 0:
+                        var im_owner: String = self.method_owner_name(im_m)
+                        var im_owner_cls_opt: HirClass? = self.find_class(im_owner)
+                        var im_mi: int = -1
+                        if im_owner_cls_opt != null:
+                            var im_owner_cls: HirClass = im_owner_cls_opt as HirClass
+                            im_mi = self.find_method_index(im_owner_cls, name)
+                        hc.kind = "method"
+                        hc.method_name = name
+                        hc.target_class = im_owner
+                        hc.method_index = im_mi
+                        hc.function_index = im_m.function_index
+                        hc.callee_module = im_m.module_name
+                        hc.target_symbol_id = im_m.symbol_id
+                        if im_owner_cls_opt != null:
+                            var im_owner_mod: HirClass = im_owner_cls_opt as HirClass
+                            hc.target_class_module = im_owner_mod.module_name
+                        var im_fn_opt: HirFunction? = self.function_at(im_m.module_name, im_m.function_index)
+                        if im_fn_opt != null:
+                            var im_fn: HirFunction = im_fn_opt as HirFunction
+                            hc.type_name = im_fn.return_type
+                        hc.receiver = self.implicit_self_expr(call.span)
+                        for v in values:
+                            hc.args.append(v)
+                        if has_special or has_keyword:
+                            hc.unsupported_args = true
+                        return hc
+            var fi: int = self.find_function_index(name)
+            var call_fn_opt: HirFunction? = null
+            var call_fn_mod: String = ""
+            var call_fn_index: int = -1
+            if fi >= 0:
+                call_fn_opt = self.program.functions[fi]
+                call_fn_mod = self.module_name
+                call_fn_index = fi
+            elif self.project != null:
+                var b_fn_opt: HirImportBinding? = self.find_binding(name)
+                if b_fn_opt != null:
+                    var b_fn: HirImportBinding = b_fn_opt as HirImportBinding
+                    if b_fn.binding_kind == "function":
+                        var bfi: int = self.module_function_index(b_fn.target_module, b_fn.target_name)
+                        if bfi >= 0:
+                            var tprog_fn: HirProgram = self.program_for(b_fn.target_module)
+                            call_fn_opt = tprog_fn.functions[bfi]
+                            call_fn_mod = b_fn.target_module
+                            call_fn_index = bfi
+            if call_fn_opt != null:
+                var call_fn: HirFunction = call_fn_opt as HirFunction
+                hc.kind = "function"
+                hc.callee_name = name
+                hc.function_index = call_fn_index
+                hc.callee_module = call_fn_mod
+                hc.target_symbol_id = call_fn.symbol_id
+                hc.type_name = call_fn.return_type
+                # 直接函数调用：按函数签名把关键字实参重排到位置槽。
+                var pnames: Array[String] = call_fn.param_names
+                var order: Array[int] = []
+                var si: int = 0
+                while si < len(pnames):
+                    order.append(-1)
+                    si = si + 1
+                var ok: bool = not has_special
+                var positional: int = 0
+                var i: int = 0
+                while i < len(values) and ok:
+                    var an2: String = names[i]
+                    if an2 == "":
+                        if positional >= len(order):
+                            ok = false
+                        elif order[positional] != -1:
+                            ok = false
+                        else:
+                            order[positional] = i
+                            positional = positional + 1
+                    else:
+                        var pi: int = self.param_name_index(pnames, an2)
+                        if pi < 0:
+                            ok = false
+                        elif order[pi] != -1:
+                            ok = false
+                        else:
+                            order[pi] = i
+                    i = i + 1
+                if ok:
+                    var all_pure: bool = true
+                    for v in values:
+                        if not self.hir_expr_is_pure(v):
+                            all_pure = false
+                    if all_pure:
+                        # 纯实参：直接按参数顺序排列，不改变副作用/求值语义。
+                        var sj: int = 0
+                        while sj < len(order):
+                            if order[sj] < 0:
+                                ok = false
+                            else:
+                                var chosen: int = order[sj]
+                                hc.args.append(values[chosen])
+                            sj = sj + 1
+                    else:
+                        # 有副作用实参：保留源码顺序，由 emitter 用临时局部求值后按槽 LOAD。
+                        var sj2: int = 0
+                        while sj2 < len(order):
+                            if order[sj2] < 0:
+                                ok = false
+                            else:
+                                var chosen2: int = order[sj2]
+                                hc.arg_slots.append(chosen2)
+                                if chosen2 != sj2:
+                                    hc.needs_arg_reorder = true
+                            sj2 = sj2 + 1
+                        if ok:
+                            for v in values:
+                                hc.args.append(v)
+                if not ok:
+                    hc.unsupported_args = true
+                    hc.args = []
+                    hc.arg_slots = []
+                    hc.needs_arg_reorder = false
+                    for v in values:
+                        hc.args.append(v)
+                return hc
+            var std_original: String = self.find_std_import_original(name)
+            if std_original != "" and self.current_scope.find(name) == null and self.find_global_index(name) < 0 and self.find_binding(name) == null:
+                var std_module: String = self.find_std_import_module(name)
+                if std_module == "std.fs" and (std_original == "read_bytes" or std_original == "write_bytes"):
+                    # std.fs 字节 API：专用 HIR 节点，按位置实参源码顺序保留实参表达式。
+                    var hfs: HirStdFsBytesCallExpr = HirStdFsBytesCallExpr.new()
+                    hfs.span = call.span
+                    hfs.std_name = std_original
+                    if std_original == "read_bytes":
+                        hfs.builtin_name = "fs.read_bytes"
+                        hfs.type_name = "Array[int]"
+                    else:
+                        hfs.builtin_name = "fs.write_bytes"
+                        hfs.type_name = "void"
+                    for v in values:
+                        hfs.args.append(v)
+                    if has_special or has_keyword:
+                        hfs.unsupported_args = true
+                    return hfs
+                # 阶段 2 标准库/内建函数：HOST_BUILTIN 规范名 + 位置实参。
+                var hhost: HirHostBuiltinCallExpr = HirHostBuiltinCallExpr.new()
+                hhost.span = call.span
+                hhost.std_name = std_module + "." + std_original
+                if std_module == "std.fs" and std_original == "read_text":
+                    hhost.builtin_name = "fs.read_text"
+                    hhost.type_name = "String"
+                elif std_module == "std.fs" and std_original == "write_text":
+                    hhost.builtin_name = "fs.write_text"
+                    hhost.type_name = "void"
+                elif std_module == "std.env" and std_original == "args":
+                    hhost.builtin_name = "proc.args"
+                    hhost.type_name = "Array[String]"
+                elif std_module == "std.text" and std_original == "utf8_bytes":
+                    hhost.builtin_name = "str.utf8_bytes"
+                    hhost.type_name = "Array[int]"
+                elif std_module == "std.bytes" and std_original == "concat":
+                    hhost.builtin_name = "bytes.concat"
+                    hhost.type_name = "Array[int]"
+                elif std_module == "std.bytes" and std_original == "fnv1a64":
+                    hhost.builtin_name = "bytes.fnv1a64"
+                    hhost.type_name = "int"
+                else:
+                    hhost.builtin_name = "num.float_bits"
+                    hhost.type_name = "Array[int]"
+                for v in values:
+                    hhost.args.append(v)
+                if has_special or has_keyword:
+                    hhost.unsupported_args = true
+                return hhost
+            if self.is_builtin_name(name):
+                hc.kind = "builtin"
+                hc.callee_name = name
+                hc.type_name = self.builtin_return_type(name)
+                for v in values:
+                    hc.args.append(v)
+                if has_special or has_keyword:
+                    hc.unsupported_args = true
+            else:
+                hc.kind = "unknown"
+                hc.callee_name = name
+                hc.type_name = ""
+                for v in values:
+                    hc.args.append(v)
+                hc.unsupported_args = true
+            return hc
+        if call.callee is MemberExpr:
+            var me: MemberExpr = call.callee as MemberExpr
+            if me.member.name == "new" and me.object is NameExpr:
+                var cne: NameExpr = me.object as NameExpr
+                hc.kind = "new"
+                var new_class_name: String = cne.name.name
+                if self.project != null:
+                    new_class_name = self.resolve_class_ref_name(cne.name.name)
+                hc.callee_name = new_class_name
+                hc.type_name = new_class_name
+                hc.target_class = new_class_name
+                var ncls_opt: HirClass? = self.find_class(new_class_name)
+                if ncls_opt != null:
+                    var ncls: HirClass = ncls_opt as HirClass
+                    hc.class_index = self.class_local_index(ncls)
+                    hc.class_module = ncls.module_name
+                    hc.target_symbol_id = ncls.symbol_id
+                    # oracle：构造器沿基类链就近查找 _init（子类未声明时继承基类 _init）。
+                    var ninit_opt: HirMethod? = self.find_method_in_hierarchy(ncls, "_init")
+                    if ninit_opt != null:
+                        var ninit: HirMethod = ninit_opt as HirMethod
+                        if not ninit.is_static and ninit.function_index >= 0:
+                            hc.init_function_index = ninit.function_index
+                            hc.init_owner_class = self.method_owner_name(ninit)
+                            hc.callee_module = ninit.module_name
+                for v in values:
+                    hc.args.append(v)
+                if has_special or has_keyword:
+                    hc.unsupported_args = true
+                return hc
+            hc.kind = "method"
+            hc.method_name = me.member.name
+            var recv_type: String = ""
+            if me.object != null:
+                var re: Expr = me.object as Expr
+                var hrecv: HirExpr = self.lower_expr(re)
+                hc.receiver = hrecv
+                recv_type = hrecv.type_name
+            # 阶段 2 内建方法：String.starts_with/ends_with → HOST_BUILTIN CALL 2；
+            # Array.append/pop → 专用数组 opcode（接收者只求值一次）。
+            var recv_member: String = me.member.name
+            if recv_type == "String" and (recv_member == "starts_with" or recv_member == "ends_with"):
+                var hstr: HirHostBuiltinCallExpr = HirHostBuiltinCallExpr.new()
+                hstr.span = call.span
+                hstr.std_name = "String." + recv_member
+                if recv_member == "starts_with":
+                    hstr.builtin_name = "str.starts_with"
+                else:
+                    hstr.builtin_name = "str.ends_with"
+                hstr.type_name = "bool"
+                if hc.receiver != null:
+                    hstr.args.append(hc.receiver as HirExpr)
+                for v in values:
+                    hstr.args.append(v)
+                if has_special or has_keyword:
+                    hstr.unsupported_args = true
+                return hstr
+            if recv_type.starts_with("Array[") and not recv_type.ends_with("?"):
+                if recv_member == "append" or recv_member == "pop":
+                    hc.kind = "array_" + recv_member
+                    if recv_member == "append":
+                        hc.type_name = "void"
+                    else:
+                        hc.type_name = self.array_element_type(recv_type)
+                    for v in values:
+                        hc.args.append(v)
+                    if has_special or has_keyword:
+                        hc.unsupported_args = true
+                    return hc
+            # 静态解析：receiver 类型名 → HirClass → HirMethod（function_index 指回 BYTECODE_FN）。
+            var mcls_opt: HirClass? = self.find_class(recv_type)
+            if mcls_opt == null:
+                mcls_opt = self.find_class(self.strip_nullable_type(recv_type))
+            if mcls_opt != null:
+                var mcls: HirClass = mcls_opt as HirClass
+                hc.target_class = mcls.name
+                var mh_opt: HirMethod? = self.find_method_in_hierarchy(mcls, hc.method_name)
+                if mh_opt != null:
+                    var mh: HirMethod = mh_opt as HirMethod
+                    var mh_owner: String = self.method_owner_name(mh)
+                    hc.target_class = mh_owner
+                    var mh_owner_cls_opt: HirClass? = self.find_class(mh_owner)
+                    if mh_owner_cls_opt != null:
+                        var mh_owner_cls: HirClass = mh_owner_cls_opt as HirClass
+                        hc.method_index = self.find_method_index(mh_owner_cls, hc.method_name)
+                        hc.target_class_module = mh_owner_cls.module_name
+                    hc.function_index = mh.function_index
+                    hc.callee_module = mh.module_name
+                    hc.target_symbol_id = mh.symbol_id
+                    var mfn2_opt: HirFunction? = self.function_at(mh.module_name, mh.function_index)
+                    if mfn2_opt != null:
+                        var mfn2: HirFunction = mfn2_opt as HirFunction
+                        hc.type_name = mfn2.return_type
+            for v in values:
+                hc.args.append(v)
+            if has_special or has_keyword:
+                hc.unsupported_args = true
+            return hc
+        hc.kind = "expr"
+        if call.callee != null:
+            var ce: Expr = call.callee as Expr
+            hc.callee_expr = self.lower_expr(ce)
+        for v in values:
+            hc.args.append(v)
+        if has_special or has_keyword:
+            hc.unsupported_args = true
+        return hc
+
+    func binary_result_type(op: BinaryOp, left_type: String, right_type: String) -> String:
+        if op == BinaryOp.Equal or op == BinaryOp.NotEqual or op == BinaryOp.Less or op == BinaryOp.LessEqual or op == BinaryOp.Greater or op == BinaryOp.GreaterEqual or op == BinaryOp.In or op == BinaryOp.NotIn or op == BinaryOp.And or op == BinaryOp.Or:
+            return "bool"
+        if op == BinaryOp.BitAnd or op == BinaryOp.BitOr or op == BinaryOp.BitXor or op == BinaryOp.ShiftLeft or op == BinaryOp.ShiftRight:
+            return "int"
+        # `/` 在虚拟机与语言语义中恒产 float（即使 int/int）。
+        if op == BinaryOp.Div:
+            return "float"
+        if left_type == "float" or right_type == "float":
+            if left_type == "int" or right_type == "int" or left_type == "float" or right_type == "float":
+                return "float"
+        if left_type == "int" and right_type == "int":
+            return "int"
+        if op == BinaryOp.Add and left_type == "String" and right_type == "String":
+            return "String"
+        return ""
+
+    func aug_to_binary(op: AugOp) -> BinaryOp:
+        if op == AugOp.Sub:
+            return BinaryOp.Sub
+        if op == AugOp.Mul:
+            return BinaryOp.Mul
+        if op == AugOp.Div:
+            return BinaryOp.Div
+        if op == AugOp.FloorDiv:
+            return BinaryOp.FloorDiv
+        if op == AugOp.Modulo:
+            return BinaryOp.Modulo
+        if op == AugOp.Power:
+            return BinaryOp.Power
+        if op == AugOp.BitAnd:
+            return BinaryOp.BitAnd
+        if op == AugOp.BitOr:
+            return BinaryOp.BitOr
+        if op == AugOp.BitXor:
+            return BinaryOp.BitXor
+        if op == AugOp.ShiftLeft:
+            return BinaryOp.ShiftLeft
+        if op == AugOp.ShiftRight:
+            return BinaryOp.ShiftRight
+        return BinaryOp.Add
+
+# 顶层便捷入口
+func lower_module(module: Module) -> HirProgram:
+    var lowerer: Lowerer = Lowerer.new(module)
+    return lowerer.lower_program()

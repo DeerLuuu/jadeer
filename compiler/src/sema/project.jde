@@ -1,0 +1,210 @@
+# Jadeer 前端：跨模块 Sema 项目加载器。
+#
+# 输入：source root 路径 + 入口模块名（如 main、lexer.lexer）。
+# 行为：
+#   1. 递归读取所有项目模块并 Lex + Parse；
+#   2. 按依赖顺序逐个运行 Sema；
+#   3. 收集每个模块导出的顶层 Symbol（函数/变量/常量/类/枚举）；
+#   4. 把依赖模块的导出表交给 Sema，用于显式/通配符导入解析；
+#   5. 汇总所有模块的 SemaDiagnostic。
+#
+# 已知限制：
+#   - 依赖文件必须存在；当前直接 read_text，未做友好 IoError 包装；
+#   - 循环导入只报告 ImportCycle，不进行部分语义恢复；
+#   - 标准库模块仍为 opaque unknown。
+
+from std.fs import read_text
+from ..lexer.lexer import Lexer
+from ..lexer.token import Span, Token, LexDiagnostic
+from ..parser.parser import Parser, ParseDiagnostic
+from ..ast.ast import *
+from .sema import Sema, SemaDiagnostic, ModuleExports, Symbol, Scope, split_dot, import_target_name, is_external_module
+
+# ---------------------------------------------------------------------------
+# 路径工具
+# ---------------------------------------------------------------------------
+
+func normalize_path(s: String) -> String:
+    var result: String = ""
+    var i: int = 0
+    while i < len(s):
+        var ch: String = s[i]
+        if ch == "\\":
+            result = result + "/"
+        else:
+            result = result + ch
+        i = i + 1
+    return result
+
+func slice_str(s: String, start: int, end: int) -> String:
+    var result: String = ""
+    var i: int = start
+    while i < end and i < len(s):
+        result = result + s[i]
+        i = i + 1
+    return result
+
+func strip_trailing_slash(s: String) -> String:
+    var result: String = s
+    while len(result) > 0 and result[len(result) - 1] == "/":
+        result = slice_str(result, 0, len(result) - 1)
+    return result
+
+func module_name_from_path(file_path: String, root: String) -> String:
+    var p: String = normalize_path(file_path)
+    var r: String = strip_trailing_slash(normalize_path(root))
+    if r == "":
+        return ""
+    if not p.starts_with(r):
+        return ""
+    if len(p) <= len(r):
+        return ""
+    if p[len(r)] != "/":
+        return ""
+    var rel: String = slice_str(p, len(r) + 1, len(p))
+    if rel.ends_with(".jde"):
+        rel = slice_str(rel, 0, len(rel) - 4)
+    var name: String = ""
+    var i: int = 0
+    while i < len(rel):
+        if rel[i] == "/":
+            name = name + "."
+        else:
+            name = name + rel[i]
+        i = i + 1
+    return name
+
+func module_file_path(root: String, module_name: String) -> String:
+    var result: String = strip_trailing_slash(normalize_path(root))
+    var parts: Array[String] = split_dot(module_name)
+    for part in parts:
+        result = result + "/" + part
+    return result + ".jde"
+
+func decl_name_of(decl: Decl) -> String:
+    if decl is FuncDecl:
+        var f: FuncDecl = decl as FuncDecl
+        return f.name.name
+    if decl is VarDecl:
+        var v: VarDecl = decl as VarDecl
+        return v.name.name
+    if decl is ConstDecl:
+        var c: ConstDecl = decl as ConstDecl
+        return c.name.name
+    if decl is ClassDecl:
+        var cl: ClassDecl = decl as ClassDecl
+        return cl.name.name
+    if decl is InterfaceDecl:
+        var iface: InterfaceDecl = decl as InterfaceDecl
+        return iface.name.name
+    if decl is EnumDecl:
+        var e: EnumDecl = decl as EnumDecl
+        return e.name.name
+    return ""
+
+# ---------------------------------------------------------------------------
+# ProjectSema
+# ---------------------------------------------------------------------------
+
+# 已加载的模块单元（供项目级 HIR lowering 复用同一次 Lex/Parse/Sema 结果）。
+class ProjectModule:
+    var name: String = ""
+    var file_path: String = ""
+    var ast: Module = Module.new()
+
+class ProjectSema:
+    var root: String = ""
+    var entry_module: String = ""
+    var diagnostics: Array[SemaDiagnostic] = []
+    var exports_registry: Array[ModuleExports] = []
+    var loading: Array[String] = []
+    # 按“依赖在前”的加载完成顺序（post-order）记录全部项目模块；
+    # 这也是项目级 HIR lowering / 模块初始化的确定性顺序。
+    var loaded_modules: Array[ProjectModule] = []
+
+    func _init(root: String, entry_module: String) -> void:
+        self.root = root
+        self.entry_module = entry_module
+
+    func find_exports(name: String) -> ModuleExports?:
+        var i: int = 0
+        while i < len(self.exports_registry):
+            if self.exports_registry[i].name == name:
+                return self.exports_registry[i]
+            i = i + 1
+        return null
+
+    func is_loading(name: String) -> bool:
+        var i: int = 0
+        while i < len(self.loading):
+            if self.loading[i] == name:
+                return true
+            i = i + 1
+        return false
+
+    func add_parse_diag(module: String, code: String, message: String, span: Span) -> void:
+        var d: SemaDiagnostic = SemaDiagnostic.new()
+        d.module = module
+        d.code = code
+        d.message = message
+        d.span = span
+        self.diagnostics.append(d)
+
+    func load_module(module_name: String) -> ModuleExports?:
+        var existing: ModuleExports? = self.find_exports(module_name)
+        if existing != null:
+            return existing
+        if self.is_loading(module_name):
+            self.add_parse_diag(module_name, "ImportCycle", "circular import involving '" + module_name + "'", Span.new(0, 0, 1, 1, 1, 1))
+            return null
+
+        self.loading.append(module_name)
+        var file_path: String = module_file_path(self.root, module_name)
+        var source: String = read_text(file_path)
+
+        var lx: Lexer = Lexer.new(source)
+        var tokens: Array[Token] = lx.tokenize()
+        for e in lx.errors:
+            self.add_parse_diag(module_name, "Lexical", e.message, e.span)
+
+        var psr: Parser = Parser.new(tokens)
+        var ast: Module = psr.parse_module()
+        for e in psr.errors:
+            self.add_parse_diag(module_name, e.code, e.message, e.span)
+        var project_module: ProjectModule = ProjectModule.new()
+        project_module.name = module_name
+        project_module.file_path = file_path
+        project_module.ast = ast
+
+        # 先加载所有项目依赖（标准库/相对越界/空路径跳过）。
+        for imp in ast.imports:
+            var target: String = import_target_name(module_name, imp)
+            if target == "" or is_external_module(target):
+                continue
+            self.load_module(target)
+
+        var sema: Sema = Sema.new(ast)
+        sema.set_project_context(module_name, self.exports_registry)
+        var diags: Array[SemaDiagnostic] = sema.analyze()
+        for d in diags:
+            self.diagnostics.append(d)
+
+        var exports: ModuleExports = ModuleExports.new()
+        exports.name = module_name
+        for decl in ast.decls:
+            var dname: String = decl_name_of(decl)
+            if dname == "":
+                continue
+            var sym_opt: Symbol? = sema.top_scope.lookup_local(dname)
+            if sym_opt != null:
+                var sym: Symbol = sym_opt as Symbol
+                exports.symbols.append(sym)
+        self.exports_registry.append(exports)
+        self.loaded_modules.append(project_module)
+
+        self.loading.pop()
+        return exports
+
+    func analyze() -> Array[SemaDiagnostic]:
+        self.load_module(self.entry_module)
+        return self.diagnostics

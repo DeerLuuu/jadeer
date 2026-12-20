@@ -1,0 +1,46 @@
+# jbc_phase2_utf8_float.jde - 自举阶段 2：UTF-8 字符串字面量与 float 字面量发射 fixture。
+#
+# 覆盖：
+#   - UTF-8 字符串字面量（CJK、emoji、\u 转义、嵌入 NUL）：emitter.intern_string 经
+#     std.text.utf8_bytes 写正确的 nbytes（字节数）与 bytes，不再限制 ASCII；
+#   - Unicode 标量语义：len/at/starts_with/ends_with 对 CJK/emoji 正确；
+#   - float 字面量（0.0、-0.0、普通十进制 1.5/0.1/3.14159、科学记数法 1.5e3/2.5e-1/1e2）：
+#     emitter 经 std.num.float_bits 取得 8 字节 LE binary64 写入 .jbc float 常量池（tag 0x02）；
+#   - 浮点比较/算术/一元负号/数组元素，混合 print（print 只接受 String/int/bool/Null）。
+#
+# 预期：jadeer-vm 与 Rust oracle 的 stdout 逐字节一致、exit 0；jadeer-jbc validate 0。
+
+func main() -> void:
+    # --- UTF-8 字符串字面量 ---
+    var cjk: String = "汉字世界"
+    var emoji: String = "a🙂b🚀c"
+    print("cjk:", cjk, len(cjk))
+    print("emoji:", len(emoji), emoji[1], emoji[3], emoji.starts_with("a🙂"), emoji.ends_with("🚀c"))
+    print("at:", cjk[0], cjk[3])
+    var nul: String = "a\0b"
+    print("nul len:", len(nul), nul.starts_with("a"), nul.ends_with("b"))
+    print("nul eq:", nul == "a\0b", nul[1] == "\0")
+    print("nul raw:", nul)
+    var esc: String = "\u4E16\u754C"
+    print("esc:", esc, len(esc), esc == "世界")
+    print("concat:", cjk + "×" + emoji)
+
+    # --- float 字面量 ---
+    var zero: float = 0.0
+    var nzero: float = -0.0
+    var half: float = 1.5
+    var tenth: float = 0.1
+    var pi: float = 3.14159
+    var sci1: float = 1.5e3
+    var sci2: float = 2.5e-1
+    print("zero:", zero == 0.0, nzero == 0.0, half == 1.5)
+    print("tenth:", tenth + 0.2 == 0.3, tenth > 0.0, tenth < 1.0)
+    print("pi:", pi > 3.14, pi < 3.15)
+    print("sci:", sci1 == 1500.0, sci2 == 0.25)
+    print("arith:", 1.5 + 2.25 == 3.75, 0.5 * 4.0 == 2.0, 7 / 2 == 3.5, 3.0 / 2.0 == 1.5)
+    print("unary:", -1.5 < 0.0, -(0.0) == 0.0, -(2.5) == -2.5)
+    print("mixed:", 1.5 + 1 == 2.5, 4 == 2.0 * 2, 0.0 == -0.0)
+    var fa: Array[float] = [0.0, 1.5, -2.5, 1e2]
+    print("arrf:", len(fa), fa[1] == 1.5, fa[2] == -2.5, fa[3] == 100.0)
+    print("mixed print:", "pi ok", true, 42, false)
+    print("utf8 float ok")
