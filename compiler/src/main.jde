@@ -9,17 +9,18 @@ from ast.ast import Module
 from ast.dump import dump_module
 from ast.view import render_module_html
 from sema.sema import Sema, SemaDiagnostic
-from sema.project import ProjectSema, module_name_from_path
+from sema.project import ProjectSema, module_name_from_path, module_file_path
 from hir.hir import HirProgram, HirProject, HirModuleUnit
 from hir.lower import lower_module
 from hir.project import lower_project
 from hir.link import link_project, HirLinkResult
 from hir.dump import dump_hir
 from bytecode.emitter import BytecodeEmitter
+from diagnostics.json import JsonDiagnostic, jd_from_lex, jd_from_parse, jd_from_sema, jd_from_message, jd_entry_outside, jd_render, jd_single_module_name
 
 func print_usage() -> void:
     print("jadeer lexer viewer")
-    print("usage: jadeer run compiler/src -- <file.jde> [--values] [--no-eof] [--parse] [--sema] [--sema-root <dir>] [--hir] [--emit-jbc <out.jbc>] [--dump] [--dump-view <out.html>]")
+    print("usage: jadeer run compiler/src -- <file.jde> [--values] [--no-eof] [--parse] [--sema] [--sema-root <dir>] [--hir] [--emit-jbc <out.jbc>] [--dump] [--dump-view <out.html>] [--diagnostics-json <path>]")
     print("  --values   show TokenValue summary")
     print("  --no-eof   hide Eof token")
     print("  --parse    parse tokens and show AST summary + parse errors")
@@ -31,6 +32,7 @@ func print_usage() -> void:
     print("             with --sema-root <dir>: project mode: lower + link the whole import graph (entry = <file>'s module under <dir>) and emit one merged .jbc")
     print("  --dump     parse tokens and print full AST text dump")
     print("  --dump-view <out.html>  parse tokens and write interactive AST HTML view")
+    print("  --diagnostics-json <path>  with --emit-jbc: write structured diagnostics JSON (schemaVersion 1) to <path>")
 
 func main() -> void:
     var argv: Array[String] = args()
@@ -44,6 +46,8 @@ func main() -> void:
     var emit_path: String = ""
     var sema_root: String = ""
     var view_out: String = ""
+    var diagnostics_json: String = ""
+    var diag_given: bool = false
     var i: int = 0
     while i < len(argv):
         var a: String = argv[i]
@@ -80,6 +84,13 @@ func main() -> void:
                 print("missing output path after --dump-view")
                 return
             view_out = argv[i]
+        elif a == "--diagnostics-json":
+            i = i + 1
+            if i >= len(argv):
+                print("missing output path after --diagnostics-json")
+                return
+            diagnostics_json = argv[i]
+            diag_given = true
         elif a.starts_with("--"):
             print("unknown option:", a)
             print_usage()
@@ -87,6 +98,27 @@ func main() -> void:
         else:
             path = a
         i = i + 1
+
+    # --diagnostics-json 只在编译请求（同一次调用给了 --emit-jbc）时生效（契约 §5.2）。
+    # 与查看模式组合且没有 --emit-jbc 时：按既有方式继续输出（其它输出不变），
+    # 只额外打印这一行提示，不写任何 JSON 文件。
+    if diag_given and emit_path == "":
+        print("--diagnostics-json requires --emit-jbc")
+        diag_given = false
+
+    # 结构化诊断收集开关：只在 --emit-jbc + --diagnostics-json 同时给出时打开。
+    var diag_on: bool = diag_given and emit_path != ""
+    var diag_list: Array[JsonDiagnostic] = []
+    # 文档级入口模块名（§6.2）：项目模式 = 入口相对 sema_root 的点分模块名（不在 root 下为 ""）；
+    # 单文件模式 = 入口 basename 去掉末尾 ".jde"。
+    var doc_module: String = ""
+    if sema_root != "":
+        doc_module = module_name_from_path(path, sema_root)
+    else:
+        doc_module = jd_single_module_name(path)
+    # 是否真正走到了“编译结论”分支（emit 流程）。查看模式优先的既有分派不变：
+    # 例如 --sema --emit-jbc out 只做 sema 查看，不产生诊断文档。
+    var emit_concluded: bool = false
 
     var source: String = read_text(path)
     var lx: Lexer = Lexer.new(source)
@@ -101,9 +133,18 @@ func main() -> void:
         if len(lx.errors) > 0:
             for le in lx.errors:
                 print("  LEX ERROR:", le.code, le.message, le.span.start_line, le.span.start_col)
+        # 入口文件的 lex/parse 诊断（§5.4）：单文件与项目模式入口自身语法错误的短路路径
+        # 都归到文档级入口模块名；file = 入口路径原文；span 原样取真实 Span。
+        if diag_on:
+            for le in lx.errors:
+                diag_list.append(jd_from_lex(le, doc_module, path))
+            for pe in psr.errors:
+                diag_list.append(jd_from_parse(pe, doc_module, path))
         var syntax_ok: bool = len(lx.errors) == 0 and len(psr.errors) == 0
         if not syntax_ok and (show_sema or show_hir or emit_path != ""):
             print("SEMA/HIR/JBC: skipped due to lex/parse errors")
+            if emit_path != "":
+                emit_concluded = true
         elif view_out != "":
             write_text(view_out, render_module_html(module, path))
             print("AST view written:", view_out)
@@ -147,11 +188,14 @@ func main() -> void:
                 print("HIR: functions", len(hir_program.functions), "globals", len(hir_program.globals), "classes", len(hir_program.classes), "enums", len(hir_program.enums), "main_index", hir_program.main_index)
                 print(dump_hir(hir_program))
         elif emit_path != "":
+            emit_concluded = true
             var jbc_entry: String = ""
             if sema_root != "":
                 jbc_entry = module_name_from_path(path, sema_root)
             if sema_root != "" and jbc_entry == "":
                 print("JBC: skipped: entry file is not under --sema-root:", path)
+                if diag_on:
+                    diag_list.append(jd_entry_outside(path))
             elif jbc_entry != "":
                 # 项目模式（阶段 3B）：按 import 图 lower 全部模块 → link_project 合并/重定位
                 # → 发射单一 .jbc。入口模块由 <file> 相对 --sema-root 的路径推出。
@@ -159,6 +203,12 @@ func main() -> void:
                 print("SEMA: diagnostics", len(emit_project.diagnostics))
                 for pe in emit_project.diagnostics:
                     print("  SEMA ERROR:", pe.module, pe.code, pe.message, pe.span.start_line, pe.span.start_col)
+                if diag_on:
+                    for pe in emit_project.diagnostics:
+                        var pfile: String = ""
+                        if pe.module != "":
+                            pfile = module_file_path(sema_root, pe.module)
+                        diag_list.append(jd_from_sema(pe, "", pfile))
                 if len(emit_project.diagnostics) > 0:
                     print("JBC: skipped due to Sema diagnostics")
                 else:
@@ -167,6 +217,9 @@ func main() -> void:
                         print("LINK: errors", len(link_result.errors))
                         for le in link_result.errors:
                             print("  LINK ERROR:", le)
+                        if diag_on:
+                            for le in link_result.errors:
+                                diag_list.append(jd_from_message("link", "LinkError", le))
                         print("JBC: skipped due to link errors")
                     else:
                         var project_hir: HirProgram = link_result.program
@@ -176,6 +229,9 @@ func main() -> void:
                             print("JBC: errors", len(project_emitter.errors))
                             for perr in project_emitter.errors:
                                 print("  JBC ERROR:", perr)
+                            if diag_on:
+                                for perr in project_emitter.errors:
+                                    diag_list.append(jd_from_message("emit", "EmitError", perr))
                         else:
                             write_bytes(emit_path, project_image)
                             print("JBC: wrote", emit_path, "bytes", len(project_image), "modules", len(emit_project.modules), "functions", len(project_hir.functions), "classes", len(project_hir.classes), "enums", len(project_hir.enums), "entry", jbc_entry)
@@ -186,6 +242,9 @@ func main() -> void:
                 print("SEMA: diagnostics", len(jbc_diags))
                 for e in jbc_diags:
                     print("  SEMA ERROR:", e.code, e.message, e.span.start_line, e.span.start_col)
+                if diag_on:
+                    for se in jbc_diags:
+                        diag_list.append(jd_from_sema(se, doc_module, path))
                 if len(jbc_diags) > 0:
                     print("JBC: skipped due to Sema diagnostics")
                 else:
@@ -196,6 +255,9 @@ func main() -> void:
                         print("JBC: errors", len(emitter.errors))
                         for err in emitter.errors:
                             print("  JBC ERROR:", err)
+                        if diag_on:
+                            for err in emitter.errors:
+                                diag_list.append(jd_from_message("emit", "EmitError", err))
                     else:
                         write_bytes(emit_path, image)
                         print("JBC: wrote", emit_path, "bytes", len(image), "functions", len(jbc_hir.functions), "classes", len(jbc_hir.classes))
@@ -205,6 +267,11 @@ func main() -> void:
             print("AST: imports", len(module.imports), "decls", len(module.decls), "parse_errors", len(psr.errors))
         for e in psr.errors:
             print("  PARSE ERROR:", e.code, e.message, e.span.start_line, e.span.start_col)
+        # 得到编译结论后写出完整 JSON 文档（成功 = 空诊断；失败 = 本次收集的全部诊断）。
+        # 成功时此处位于 write_bytes(emit_path, image) 与 "JBC: wrote" 之后（§5.2）；
+        # 失败时 emit 路径从未写 .jbc，仅写出文档（§4.4.6）。
+        if diag_on and emit_concluded:
+            write_text(diagnostics_json, jd_render(path, sema_root != "", sema_root, doc_module, diag_list))
     else:
         print("")
         dump_tokens(tokens, show_values, hide_eof)

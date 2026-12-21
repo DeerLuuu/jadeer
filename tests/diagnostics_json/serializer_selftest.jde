@@ -1,0 +1,108 @@
+# 结构化诊断 JSON 序列化器自测（不经过编译器流水线，直接调用 diagnostics/json.jde 的公开函数）。
+#
+# 由 tests/diagnostics_json/run_tests.py 编译并运行：
+#   编译：<新编译器> tests/diagnostics_json/serializer_selftest.jde --sema-root <repo> --emit-jbc <tmp>/selftest.jbc
+#   运行：jadeer-vm <tmp>/selftest.jbc --entry main
+# stdout 每行形如 "INT|<文本>" / "ESC|<转义文本>" / "DOC|<紧凑 JSON 文档>"，
+# 由 run_tests.py 用独立的 Python 参考实现逐行比对（json.dumps + 冻结排序比较器）。
+# 本文件覆盖 v1 流水线无法从源码触发的部分：
+#   - 警告/note 严重级别的 summary 计数与 ok 仅由 error 决定（v1 编译器不产生 warning/note）；
+#   - link / lower 等保留 phase 的诊断对象的序列化与排序；
+#   - message/module 中出现引号、反斜杠、控制字符、非 ASCII 时的转义（§6.7）；
+#   - §6.6 多键排序比较器与稳定插入排序。
+
+from compiler.src.diagnostics.json import JsonDiagnostic, jd_new, jd_escape, jd_int_text, jd_render
+from compiler.src.lexer.token import Span
+
+func mk_diag(phase: String, code: String, message: String, module_name: String, file: String, has_file: bool, has_span: bool, sl: int, sc: int, el: int, ec: int) -> JsonDiagnostic:
+    var d: JsonDiagnostic = jd_new(phase, code, message, module_name)
+    if has_file:
+        d.has_file = true
+        d.file = file
+    if has_span:
+        d.has_span = true
+        d.span = Span.new(0, 0, sl, sc, el, ec)
+    return d
+
+func main() -> void:
+    # ---- jd_int_text（summary/span 用到的非负整数与防御性负数） ----
+    print("INT|" + jd_int_text(0))
+    print("INT|" + jd_int_text(7))
+    print("INT|" + jd_int_text(10))
+    print("INT|" + jd_int_text(12345))
+    print("INT|" + jd_int_text(2147483647))
+    print("INT|" + jd_int_text(-42))
+
+    # ---- jd_escape（§6.7）----
+    print("ESC|" + jd_escape("abc"))
+    print("ESC|" + jd_escape("a\"b"))
+    print("ESC|" + jd_escape("a\\b"))
+    print("ESC|" + jd_escape("a/b"))
+    print("ESC|" + jd_escape("a'b"))
+    print("ESC|" + jd_escape("a\nb"))
+    print("ESC|" + jd_escape("a\rb"))
+    print("ESC|" + jd_escape("a\tb"))
+    print("ESC|" + jd_escape("a\u0008b"))
+    print("ESC|" + jd_escape("a\u000cb"))
+    print("ESC|" + jd_escape("a\u0000b"))
+    print("ESC|" + jd_escape("a\u0001b"))
+    print("ESC|" + jd_escape("a\u001fb"))
+    print("ESC|" + jd_escape("a\u007fb"))
+    print("ESC|" + jd_escape("中文 你好"))
+    print("ESC|" + jd_escape("a\U0001F600b"))
+    print("ESC|" + jd_escape("\u2028\u2029"))
+    print("ESC|" + jd_escape("\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u0009\u000a\u000b\u000c\u000d\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f"))
+    print("ESC|" + jd_escape("q\"\\\n\t\u0000\u001f你/'"))
+
+    # ---- DOC01：成功空诊断文档（single） ----
+    var empty_items: Array[JsonDiagnostic] = []
+    print("DOC|" + jd_render("C:\\tmp\\a.jde", false, "", "a", empty_items))
+
+    # ---- DOC02：排序 + 归属 + span/phase/code/message 键 + 特殊字符 message（project） ----
+    var items: Array[JsonDiagnostic] = []
+    # 模块 b：有 span 的 sema 诊断
+    items.append(mk_diag("sema", "UndefinedName", "zeta", "b", "root/b.jde", true, true, 3, 1, 3, 5))
+    # 无归属的 link 诊断（无 file/span）
+    items.append(mk_diag("link", "LinkError", "link msg", "", "", false, false, 0, 0, 0, 0))
+    # 模块 a：span (2,5)-(2,7) 的 sema
+    items.append(mk_diag("sema", "UndefinedName", "alpha", "a", "root/a.jde", true, true, 2, 5, 2, 7))
+    # 无归属的 emit 诊断（无 file/span）
+    items.append(mk_diag("emit", "EmitError", "emit msg", "", "", false, false, 0, 0, 0, 0))
+    # 模块 a：span (2,1)-(2,4) 的 parse（同一模块内按 span 升序排在 sema 前）
+    items.append(mk_diag("parse", "ExpectedToken", "expected token", "a", "root/a.jde", true, true, 2, 1, 2, 4))
+    # 模块 a：有 span 的 lex，message 含引号/反斜杠/换行/控制字符/非 ASCII
+    items.append(mk_diag("lex", "UnterminatedString", "unterminated \"q\" \\ \n \u0001 中文", "a", "root/a.jde", true, true, 1, 10, 1, 20))
+    # 模块 a：无 span 的 emit（排在同模块有 span 的诊断之后）
+    items.append(mk_diag("emit", "EmitError", "a-module emit", "a", "", false, false, 0, 0, 0, 0))
+    # 模块 b：无 span 的 warning（排在模块 b 有 span 诊断之后）
+    var bw: JsonDiagnostic = jd_new("sema", "Deprecated", "b warning", "b")
+    bw.severity = "warning"
+    items.append(bw)
+    print("DOC|" + jd_render("C:\\tmp\\proj\\app\\main.jde", true, "C:\\tmp\\proj", "app.main", items))
+
+    # ---- DOC03：warning + note + error 的 summary 计数；"" 模块内按 phase 排序 ----
+    var sev_items: Array[JsonDiagnostic] = []
+    var w: JsonDiagnostic = jd_new("sema", "SomeWarning", "warn msg", "m")
+    w.severity = "warning"
+    var n: JsonDiagnostic = jd_new("lex", "SomeNote", "note msg", "m")
+    n.severity = "note"
+    var e: JsonDiagnostic = jd_new("emit", "EmitError", "err msg", "")
+    sev_items.append(e)
+    sev_items.append(w)
+    sev_items.append(n)
+    print("DOC|" + jd_render("e.jde", false, "", "e", sev_items))
+
+    # ---- DOC04：只有 warning + note 时 ok=true（errors==0） ----
+    var wn_items: Array[JsonDiagnostic] = []
+    wn_items.append(w)
+    wn_items.append(n)
+    print("DOC|" + jd_render("e.jde", false, "", "e", wn_items))
+
+    # ---- DOC05：保留 phase lower / hir / link 的对象与有 file 无 span 的序列化 ----
+    var misc_items: Array[JsonDiagnostic] = []
+    misc_items.append(mk_diag("lower", "LowerPlaceholder", "lower diag", "m.n", "root/m/n.jde", true, false, 0, 0, 0, 0))
+    misc_items.append(mk_diag("hir", "HirPlaceholder", "hir diag", "m.n", "root/m/n.jde", true, false, 0, 0, 0, 0))
+    misc_items.append(mk_diag("hir", "EntryOutsideSemaRoot", "entry file is not under --sema-root: x.jde", "", "", false, false, 0, 0, 0, 0))
+    print("DOC|" + jd_render("x.jde", true, "root", "", misc_items))
+
+    print("SELFTEST DONE")

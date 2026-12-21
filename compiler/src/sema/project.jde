@@ -150,6 +150,19 @@ class ProjectSema:
         d.span = span
         self.diagnostics.append(d)
 
+    # 带阶段标记的加载期诊断：phase 记 "lex"/"parse"，原始 code 存 original_code。
+    # code 仍写入人类输出使用的既有值（例如 lex 错误沿用 "Lexical"），stdout 不变；
+    # --diagnostics-json 层使用 (phase, original_code) 恢复原始 phase 与 code（§5.4）。
+    func add_load_diag(module: String, phase: String, code: String, original_code: String, message: String, span: Span) -> void:
+        var d: SemaDiagnostic = SemaDiagnostic.new()
+        d.module = module
+        d.phase = phase
+        d.code = code
+        d.original_code = original_code
+        d.message = message
+        d.span = span
+        self.diagnostics.append(d)
+
     func load_module(module_name: String) -> ModuleExports?:
         var existing: ModuleExports? = self.find_exports(module_name)
         if existing != null:
@@ -165,12 +178,12 @@ class ProjectSema:
         var lx: Lexer = Lexer.new(source)
         var tokens: Array[Token] = lx.tokenize()
         for e in lx.errors:
-            self.add_parse_diag(module_name, "Lexical", e.message, e.span)
+            self.add_load_diag(module_name, "lex", "Lexical", e.code, e.message, e.span)
 
         var psr: Parser = Parser.new(tokens)
         var ast: Module = psr.parse_module()
         for e in psr.errors:
-            self.add_parse_diag(module_name, e.code, e.message, e.span)
+            self.add_load_diag(module_name, "parse", e.code, e.code, e.message, e.span)
         var project_module: ProjectModule = ProjectModule.new()
         project_module.name = module_name
         project_module.file_path = file_path

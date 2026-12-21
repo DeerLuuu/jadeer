@@ -203,3 +203,34 @@ if (MSVC)
 else()
     target_compile_options(test_host_builtins PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# ---- Unified native CLI (jadeer): build / run / check -----------------------
+# Self-contained C11 front-end for the self-hosted compiler (stage1.jbc) and the
+# native jadeer-vm.  It intentionally does not link jadeer_rt.
+
+add_executable(jadeer tools/jadeer.c)
+if (MSVC)
+    target_compile_options(jadeer PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(jadeer PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- jadeer CLI tests -------------------------------------------------------
+
+add_executable(test_jadeer_cli tests/test_jadeer_cli.c)
+add_test(NAME test_jadeer_cli COMMAND test_jadeer_cli)
+
+add_executable(test_jadeer_fake_vm tests/fake_vm_for_cli.c)
+
+add_executable(test_jadeer_cli_integration tests/test_jadeer_cli_integration.c)
+add_test(NAME test_jadeer_cli_integration COMMAND test_jadeer_cli_integration $<TARGET_FILE:jadeer> $<TARGET_FILE:test_jadeer_fake_vm>)
+
+if (MSVC)
+    target_compile_options(test_jadeer_cli PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_jadeer_fake_vm PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_jadeer_cli_integration PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(test_jadeer_cli PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_jadeer_fake_vm PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_jadeer_cli_integration PRIVATE -Wall -Wextra -Wpedantic)
+endif()

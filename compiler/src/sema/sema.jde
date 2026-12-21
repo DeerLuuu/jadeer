@@ -101,6 +101,13 @@ class SemaDiagnostic:
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
     var severity: int = 1
     var module: String = ""
+    # 结构化诊断（--diagnostics-json）的附加归属；不改变人类可读 stdout。
+    #   phase："" 表示 "sema"；ProjectSema 加载子模块时产生的 lex/parse 诊断分别记为
+    #          "lex"/"parse"（人类输出仍按既有 "SEMA ERROR:" 行打印）。
+    #   original_code：phase=="lex" 时人类输出沿用既有的 code="Lexical"，这里保留
+    #          原始 LexDiagnostic.code，供 JSON 输出恢复（§5.4）。
+    var phase: String = ""
+    var original_code: String = ""
 
 class ModuleExports:
     var name: String = ""

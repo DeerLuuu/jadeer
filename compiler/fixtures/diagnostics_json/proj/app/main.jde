@@ -1,0 +1,3 @@
+from lib.util import helper
+func main() -> void:
+    print(helper())

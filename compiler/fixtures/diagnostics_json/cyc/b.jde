@@ -1,0 +1,3 @@
+from a import main
+func bee() -> int:
+    return 1

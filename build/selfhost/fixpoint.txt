@@ -1,5 +1,5 @@
-﻿stage2.jbc bytes: 666804
-stage2.jbc sha256: ea2c98a1a83267d215cad3e3ad3d23df08d2b947adf23bd73dcfb8d3f3a367fe
-stage3.jbc bytes: 666804
-stage3.jbc sha256: ea2c98a1a83267d215cad3e3ad3d23df08d2b947adf23bd73dcfb8d3f3a367fe
+stage2.jbc bytes: 678869
+stage2.jbc sha256: 0113a6181edbdc185379ba0c9cec4346e6ce55356da96f26bdd9d22f2ef3eade
+stage3.jbc bytes: 678869
+stage3.jbc sha256: 0113a6181edbdc185379ba0c9cec4346e6ce55356da96f26bdd9d22f2ef3eade
 fixed_point: True

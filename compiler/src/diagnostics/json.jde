@@ -1,0 +1,351 @@
+# 结构化编译诊断 JSON 输出（schemaVersion 1）。
+#
+# 契约：docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md §5–§6。
+#   - 诊断在既有流水线的各个阶段（lex/parse/sema/hir/link/emit）收集为 JsonDiagnostic；
+#   - 输出前按 §6.6 的固定比较器做稳定升序排序；
+#   - §6.1 的规范序列化：紧凑单行、固定键序、末尾恰好一个 LF；
+#   - §6.7 的字符串转义：引号/反斜杠/控制字符转义，其余 UTF-8 原样输出；
+#   - 本模块只负责“结构化输出”，不改变任何阶段的人类可读 stdout。
+#
+# 注意：JsonDiagnostic 的 file / span 只有当诊断生产者确实持有时才设置；
+# 字符串型错误（link/emit）永远不携带 file/span（不伪造位置，§5.5）。
+
+from std.text import utf8_bytes
+from ..lexer.token import Span, LexDiagnostic
+from ..parser.parser import ParseDiagnostic
+from ..sema.sema import SemaDiagnostic
+
+# 统一诊断记录（JSON 层视图）。
+class JsonDiagnostic:
+    var severity: String = "error"
+    var phase: String = "sema"
+    var code: String = ""
+    var message: String = ""
+    var module: String = ""
+    var has_file: bool = false
+    var file: String = ""
+    var has_span: bool = false
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+func jd_new(phase: String, code: String, message: String, module_name: String) -> JsonDiagnostic:
+    var d: JsonDiagnostic = JsonDiagnostic.new()
+    d.severity = "error"
+    d.phase = phase
+    d.code = code
+    d.message = message
+    d.module = module_name
+    return d
+
+# ---------------------------------------------------------------------------
+# 基础文本工具
+# ---------------------------------------------------------------------------
+
+func jd_int_text(n: int) -> String:
+    if n == 0:
+        return "0"
+    var negative: bool = n < 0
+    var x: int = n
+    if negative:
+        x = -x
+    var result: String = ""
+    while x > 0:
+        var d: int = x % 10
+        var ch: String = "0"
+        if d == 1:
+            ch = "1"
+        elif d == 2:
+            ch = "2"
+        elif d == 3:
+            ch = "3"
+        elif d == 4:
+            ch = "4"
+        elif d == 5:
+            ch = "5"
+        elif d == 6:
+            ch = "6"
+        elif d == 7:
+            ch = "7"
+        elif d == 8:
+            ch = "8"
+        elif d == 9:
+            ch = "9"
+        result = ch + result
+        x = x // 10
+    if negative:
+        result = "-" + result
+    return result
+
+func jd_hex_digit(v: int) -> String:
+    if v == 10:
+        return "a"
+    if v == 11:
+        return "b"
+    if v == 12:
+        return "c"
+    if v == 13:
+        return "d"
+    if v == 14:
+        return "e"
+    if v == 15:
+        return "f"
+    return jd_int_text(v)
+
+func jd_slice(text: String, start: int, end: int) -> String:
+    var result: String = ""
+    var i: int = start
+    while i < end and i < len(text):
+        result = result + text[i]
+        i = i + 1
+    return result
+
+# 入口文件在单文件模式下的模块名：basename 去掉末尾 ".jde"（无后缀则取完整 basename）。
+# basename 以第一个 '\' 或 '/' 分隔（Windows 与 POSIX 均适用）。
+func jd_single_module_name(path: String) -> String:
+    var base: String = ""
+    var i: int = len(path) - 1
+    var done: bool = false
+    while i >= 0 and not done:
+        var ch: String = path[i]
+        if ch == "\\" or ch == "/":
+            done = true
+        else:
+            base = ch + base
+            i = i - 1
+    if base.ends_with(".jde"):
+        base = jd_slice(base, 0, len(base) - 4)
+    return base
+
+# ---------------------------------------------------------------------------
+# JSON 字符串转义（§6.7）
+# ---------------------------------------------------------------------------
+# 输入为字符串原文（不含两侧引号）；返回可直接放入 JSON 字符串字面量的内容：
+#   " -> \"    \ -> \\    U+0008 -> \b    U+000C -> \f    U+000A -> \n
+#   U+000D -> \r    U+0009 -> \t    其它 U+0000..U+001F -> \u00xx（小写十六进制）
+#   其余字符（含非 ASCII 与 '/'、'\''）按 UTF-8 原样输出。
+
+func jd_escape(text: String) -> String:
+    var buf: String = ""
+    var i: int = 0
+    while i < len(text):
+        var ch: String = text[i]
+        if ch == "\"":
+            buf = buf + "\\\""
+        elif ch == "\\":
+            buf = buf + "\\\\"
+        elif ch == "\u0008":
+            buf = buf + "\\b"
+        elif ch == "\u000c":
+            buf = buf + "\\f"
+        elif ch == "\n":
+            buf = buf + "\\n"
+        elif ch == "\r":
+            buf = buf + "\\r"
+        elif ch == "\t":
+            buf = buf + "\\t"
+        elif ch < "\u0020":
+            # 其余控制字符：单个控制标量的 UTF-8 编码恰好就是它的码位（一个字节）。
+            var raw: Array[int] = utf8_bytes(ch)
+            var code: int = 0
+            if len(raw) > 0:
+                code = raw[0]
+            var hi: int = code // 16
+            var lo: int = code % 16
+            buf = buf + "\\u00" + jd_hex_digit(hi) + jd_hex_digit(lo)
+        else:
+            buf = buf + ch
+        i = i + 1
+    return buf
+
+# ---------------------------------------------------------------------------
+# 诊断对象 → JSON
+# ---------------------------------------------------------------------------
+
+func jd_span_text(span: Span) -> String:
+    return "{\"startLine\":" + jd_int_text(span.start_line) + ",\"startColumn\":" + jd_int_text(span.start_col) + ",\"endLine\":" + jd_int_text(span.end_line) + ",\"endColumn\":" + jd_int_text(span.end_col) + "}"
+
+func jd_diagnostic_text(d: JsonDiagnostic) -> String:
+    var buf: String = "{\"severity\":\"" + jd_escape(d.severity) + "\",\"phase\":\"" + jd_escape(d.phase) + "\",\"code\":\"" + jd_escape(d.code) + "\",\"message\":\"" + jd_escape(d.message) + "\",\"module\":\"" + jd_escape(d.module) + "\""
+    if d.has_file:
+        buf = buf + ",\"file\":\"" + jd_escape(d.file) + "\""
+    if d.has_span:
+        buf = buf + ",\"span\":" + jd_span_text(d.span)
+    buf = buf + "}"
+    return buf
+
+# ---------------------------------------------------------------------------
+# 确定性排序（§6.6，稳定升序）
+# ---------------------------------------------------------------------------
+# 1. module != "" 在前；2. module 字节序；3. 有 span 在前；
+# 4. span startLine/startColumn/endLine/endColumn 升序；
+# 5. phase 序号 lex=0 parse=1 sema=2 hir=3 lower=4 link=5 emit=6；
+# 6. code 字节序；7. message 字节序。键全等时保留生产者顺序（稳定）。
+
+func jd_phase_rank(phase: String) -> int:
+    if phase == "lex":
+        return 0
+    if phase == "parse":
+        return 1
+    if phase == "sema":
+        return 2
+    if phase == "hir":
+        return 3
+    if phase == "lower":
+        return 4
+    if phase == "link":
+        return 5
+    if phase == "emit":
+        return 6
+    return 7
+
+func jd_less(a: JsonDiagnostic, b: JsonDiagnostic) -> bool:
+    var a_owned: bool = a.module != ""
+    var b_owned: bool = b.module != ""
+    if a_owned != b_owned:
+        return a_owned
+    if a_owned and a.module != b.module:
+        return a.module < b.module
+    if a.has_span != b.has_span:
+        return a.has_span
+    if a.has_span:
+        if a.span.start_line != b.span.start_line:
+            return a.span.start_line < b.span.start_line
+        if a.span.start_col != b.span.start_col:
+            return a.span.start_col < b.span.start_col
+        if a.span.end_line != b.span.end_line:
+            return a.span.end_line < b.span.end_line
+        if a.span.end_col != b.span.end_col:
+            return a.span.end_col < b.span.end_col
+    var pa: int = jd_phase_rank(a.phase)
+    var pb: int = jd_phase_rank(b.phase)
+    if pa != pb:
+        return pa < pb
+    if a.code != b.code:
+        return a.code < b.code
+    if a.message != b.message:
+        return a.message < b.message
+    return false
+
+func jd_sort(items: Array[JsonDiagnostic]) -> Array[JsonDiagnostic]:
+    # 插入排序：只在严格小于时左移，相等键保持生产者原顺序（稳定）。
+    var buf: Array[JsonDiagnostic] = []
+    var i: int = 0
+    while i < len(items):
+        var cur: JsonDiagnostic = items[i]
+        buf.append(cur)
+        var j: int = i
+        while j > 0 and jd_less(cur, buf[j - 1]):
+            buf[j] = buf[j - 1]
+            j = j - 1
+        buf[j] = cur
+        i = i + 1
+    return buf
+
+# ---------------------------------------------------------------------------
+# 整份文档（§6.1–§6.3）
+# ---------------------------------------------------------------------------
+
+func jd_render(entry: String, project_mode: bool, sema_root: String, module_name: String, items: Array[JsonDiagnostic]) -> String:
+    var sorted: Array[JsonDiagnostic] = jd_sort(items)
+    var errors: int = 0
+    var warnings: int = 0
+    var notes: int = 0
+    var i: int = 0
+    while i < len(sorted):
+        var sev: String = sorted[i].severity
+        if sev == "warning":
+            warnings = warnings + 1
+        elif sev == "note":
+            notes = notes + 1
+        else:
+            errors = errors + 1
+        i = i + 1
+    var buf: String = "{\"schemaVersion\":1,\"ok\":"
+    if errors == 0:
+        buf = buf + "true"
+    else:
+        buf = buf + "false"
+    buf = buf + ",\"entry\":\"" + jd_escape(entry) + "\",\"mode\":\""
+    if project_mode:
+        buf = buf + "project"
+    else:
+        buf = buf + "single"
+    buf = buf + "\",\"semaRoot\":"
+    if project_mode:
+        buf = buf + "\"" + jd_escape(sema_root) + "\""
+    else:
+        buf = buf + "null"
+    buf = buf + ",\"module\":\"" + jd_escape(module_name) + "\",\"summary\":{\"errors\":" + jd_int_text(errors) + ",\"warnings\":" + jd_int_text(warnings) + ",\"notes\":" + jd_int_text(notes) + ",\"total\":" + jd_int_text(len(sorted)) + "},\"diagnostics\":["
+    var k: int = 0
+    while k < len(sorted):
+        if k > 0:
+            buf = buf + ","
+        buf = buf + jd_diagnostic_text(sorted[k])
+        k = k + 1
+    buf = buf + "]}\n"
+    return buf
+
+# ---------------------------------------------------------------------------
+# 各阶段诊断 → JsonDiagnostic
+# ---------------------------------------------------------------------------
+
+# 真实源码范围判定：§5.5 / §6.5。
+#   - 行列均 >= 1 且起止有序；
+#   - 排除占位哨兵 Span(0, 0, 1, 1, 1, 1)（“无位置”，不得输出为 span）。
+func jd_real_span(span: Span) -> bool:
+    if span.start_line < 1 or span.start_col < 1 or span.end_line < 1 or span.end_col < 1:
+        return false
+    if span.start_line > span.end_line:
+        return false
+    if span.start_line == span.end_line and span.start_col > span.end_col:
+        return false
+    if span.start == 0 and span.end == 0 and span.start_line == 1 and span.start_col == 1 and span.end_line == 1 and span.end_col == 1:
+        return false
+    return true
+
+func jd_set_position(d: JsonDiagnostic, file: String, span: Span) -> void:
+    if file != "":
+        d.has_file = true
+        d.file = file
+    if jd_real_span(span):
+        d.has_span = true
+        d.span = span
+
+# 入口文件的词法诊断（单文件模式，或项目模式入口自身语法错误的短路路径）。
+func jd_from_lex(e: LexDiagnostic, module_name: String, file: String) -> JsonDiagnostic:
+    var d: JsonDiagnostic = jd_new("lex", e.code, e.message, module_name)
+    jd_set_position(d, file, e.span)
+    return d
+
+# 入口文件的解析诊断（同上）。
+func jd_from_parse(e: ParseDiagnostic, module_name: String, file: String) -> JsonDiagnostic:
+    var d: JsonDiagnostic = jd_new("parse", e.code, e.message, module_name)
+    jd_set_position(d, file, e.span)
+    return d
+
+# SemaDiagnostic：单文件 Sema 与项目模式各模块（含 ProjectSema 的 lex/parse 包装）。
+#   - phase：e.phase 非空时用它（"lex"/"parse"），否则 "sema"；
+#   - code：e.original_code 非空时用它恢复原始 lex code（人类输出仍为 "Lexical"），
+#     否则用 e.code；
+#   - module：e.module 为空时退回 fallback_module（单文件模式的入口模块名）；
+#   - file：调用方给出（单文件 = 入口路径；项目 = module_file_path(root, module)）。
+func jd_from_sema(e: SemaDiagnostic, fallback_module: String, file: String) -> JsonDiagnostic:
+    var phase: String = "sema"
+    if e.phase != "":
+        phase = e.phase
+    var code: String = e.code
+    if e.original_code != "":
+        code = e.original_code
+    var mod_name: String = e.module
+    if mod_name == "":
+        mod_name = fallback_module
+    var d: JsonDiagnostic = jd_new(phase, code, e.message, mod_name)
+    jd_set_position(d, file, e.span)
+    return d
+
+# 字符串型错误（link / emit）：只有 message 原文，不携带 module/file/span。
+func jd_from_message(phase: String, code: String, message: String) -> JsonDiagnostic:
+    return jd_new(phase, code, message, "")
+
+# 项目模式入口不在 --sema-root 下：phase=hir，module=""，无 file/span（§5.4）。
+func jd_entry_outside(entry: String) -> JsonDiagnostic:
+    return jd_new("hir", "EntryOutsideSemaRoot", "entry file is not under --sema-root: " + entry, "")
