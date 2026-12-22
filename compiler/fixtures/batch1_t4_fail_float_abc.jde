@@ -1,0 +1,5 @@
+# Batch 1 t4: float(String) 非法文本 "abc" -> HostBadArg conv.float（§6.3.3）。
+func main() -> void:
+    print("keepf")
+    print(float("abc"))
+    print("after")

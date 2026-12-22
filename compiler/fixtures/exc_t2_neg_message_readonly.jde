@@ -1,0 +1,8 @@
+# t2 negative semantics fixture: `.message` is read-only (L1
+# InvalidAssignmentTarget, span = member name), including compound assignment.
+# Expected: exit 4, no .jbc written.
+
+func main() -> void:
+    var e: ValueError = ValueError.new("m")
+    e.message = "y"
+    e.message += "z"

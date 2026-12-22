@@ -36,7 +36,7 @@ _Static_assert(offsetof(JTaskQueue, items) == 0 &&
                    offsetof(JTaskQueue, cap) == 16 &&
                    offsetof(JTaskQueue, root) == 24,
                "JTaskQueue field offsets on x64");
-_Static_assert(sizeof(JVmFrame) == 24 && sizeof(JVm) == 200 &&
+_Static_assert(sizeof(JVmFrame) == 24 && sizeof(JVm) == 240 &&
                    sizeof(JBytecodeFunction) == 152,
                "RN-F appends JTask snapshot fields and JVm.owner "
                "(Erratum-N1); RN-I-A appends the bytecode tail "
@@ -413,10 +413,9 @@ static void test_new_recoverable(void) {
      * is ALSO structurally invalid must not be validated by this call. */
     {
         uint32_t badcode[2];
-        /* RN-F Erratum-N2 moved the sample to 0x19; the RN-I-A contract 1.6
-         * now defines 0x19..0x46, so the still-reserved sample lives at
-         * 0x47 (contract-mandated migration). */
-        badcode[0] = 0x47000000u;
+        /* RN-F Erratum-N2 moved the sample to 0x19; Exceptions v1 now
+         * defines 0x00..0x47, so the still-reserved sample lives at 0x48. */
+        badcode[0] = 0x48000000u;
         badcode[1] = rne_u(JO_RET, 0);
         JValue badfn = rne_fn(s, "arityFirst", 2, 2, NULL, 0, badcode, 2);
         CHECK_C(!j_vm_function_is_validated(s, badfn));
@@ -439,7 +438,7 @@ static void test_new_recoverable(void) {
      * out untouched, function still not validated. */
     {
         uint32_t badcode[2];
-        badcode[0] = 0x47000000u;
+        badcode[0] = 0x48000000u;
         badcode[1] = rne_u(JO_RET, 0);
         JValue badfn = rne_fn(s, "badTaskFn", 0, 0, NULL, 0, badcode, 2);
         uint32_t lines[2] = {5, 6};

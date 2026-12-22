@@ -606,6 +606,22 @@ class AstView:
             children = children + self.block_node(body)
         return self.node("IfBranch", "stmt", "", branch.span, "", children)
 
+    func except_handler_node(handler: ExceptHandler) -> String:
+        var rows: String = ""
+        var children: String = ""
+        var ty: TypeExpr = handler.ty as TypeExpr
+        children = self.type_node(ty)
+        if handler.binding != null:
+            var binding: Ident = handler.binding as Ident
+            rows = rows + field_row("binding", binding.name)
+            if children != "":
+                children = children + "\n"
+            children = children + self.ident_node(binding)
+        if children != "":
+            children = children + "\n"
+        children = children + self.block_node(handler.body)
+        return self.node("ExceptHandler", "stmt", "", handler.span, rows, children)
+
     func stmt_node(stmt: Stmt) -> String:
         if stmt is VarStmt:
             var vs: VarStmt = stmt as VarStmt
@@ -683,6 +699,33 @@ class AstView:
                 var body_f: Block = fs.body as Block
                 children_f = children_f + "\n" + self.block_node(body_f)
             return self.node("ForStmt", "stmt", "target=" + fs.target.name, stmt.span, rows_f, children_f)
+        if stmt is TryStmt:
+            var try_stmt: TryStmt = stmt as TryStmt
+            var children_try: String = self.block_node(try_stmt.body)
+            var try_handler_i: int = 0
+            while try_handler_i < len(try_stmt.handlers):
+                var try_handler: ExceptHandler = try_stmt.handlers[try_handler_i]
+                children_try = children_try + "\n" + self.except_handler_node(try_handler)
+                try_handler_i = try_handler_i + 1
+            if try_stmt.else_body != null:
+                var try_else: Block = try_stmt.else_body as Block
+                children_try = children_try + "\n" + self.block_node(try_else)
+            if try_stmt.finally_body != null:
+                var try_finally: Block = try_stmt.finally_body as Block
+                children_try = children_try + "\n" + self.block_node(try_finally)
+            return self.node("TryStmt", "stmt", "handlers=" + int_text(len(try_stmt.handlers)), stmt.span, field_row("handlers", int_text(len(try_stmt.handlers))), children_try)
+        if stmt is RaiseStmt:
+            var raise_stmt: RaiseStmt = stmt as RaiseStmt
+            var children_raise: String = ""
+            if raise_stmt.value != null:
+                var raise_value: Expr = raise_stmt.value as Expr
+                children_raise = self.expr_node(raise_value)
+            if raise_stmt.cause != null:
+                var raise_cause: Expr = raise_stmt.cause as Expr
+                if children_raise != "":
+                    children_raise = children_raise + "\n"
+                children_raise = children_raise + self.expr_node(raise_cause)
+            return self.node("RaiseStmt", "stmt", "", stmt.span, "", children_raise)
         if stmt is ReturnStmt:
             var rs: ReturnStmt = stmt as ReturnStmt
             var children_r: String = ""

@@ -1,0 +1,19 @@
+# Batch 1 t4: assert 静态检查（§6.5.1，L1，与 oracle 实测逐字一致）。
+# 覆盖：arity0/arity3、cond 非 bool、msg 非 String、keyword/spread/out、nullable 渲染为 nullable。
+func side() -> String:
+    return "x"
+func main() -> void:
+    assert()
+    assert(true, "x", 1)
+    assert(1)
+    assert(true, 1)
+    assert(1, 2)
+    assert(condition = true)
+    assert(true, message = "x")
+    assert(true, "x", message = "y")
+    assert()
+    var xs: Tuple[bool] = (true,)
+    assert(*xs)
+    var b: bool = true
+    assert(out b)
+    assert(false, side(), 1)

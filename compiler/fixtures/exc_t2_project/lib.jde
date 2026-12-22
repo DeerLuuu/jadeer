@@ -1,0 +1,27 @@
+# Exceptions v1 / t2 project fixture: library module (dependency of main.jde).
+# User exception classes live here; main.jde imports and catches/raises them.
+
+class LibError:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+class LibSubError:
+    extends LibError
+
+class LibValueError:
+    extends ValueError
+    func _init(message: String) -> void:
+        super._init(message)
+
+func fail_lib() -> void:
+    raise LibError.new("lib-error")
+
+func fail_sub() -> void:
+    raise LibSubError.new("lib-sub")
+
+func fail_value() -> void:
+    raise LibValueError.new("lib-value")
+
+func fail_plain() -> void:
+    raise TypeError.new("plain")

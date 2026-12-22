@@ -16,7 +16,7 @@
 
 from ..hir.hir import *
 from ..ast.ast import BinaryOp, UnaryOp
-from ..lexer.token import Radix
+from ..lexer.token import Radix, Span
 from std.text import utf8_bytes
 from std.num import float_bits
 from std.bytes import concat as bytes_concat, fnv1a64 as bytes_fnv1a64
@@ -104,9 +104,17 @@ func parse_int_literal(hir_lit: HirIntLiteral) -> int:
         base = 16
     var result: int = 0
     var i: int = 0
+    # 类 const 折叠出的负整数常量以 "-<digits>" 形式进入 HirIntLiteral（parser 的
+    # `-1` 是 UnaryExpr，不走这里）；解析时必须保留符号，否则打印/取值会丢失负号。
+    var negative: bool = false
+    if len(hir_lit.digits) > 0 and hir_lit.digits[0] == "-":
+        negative = true
+        i = 1
     while i < len(hir_lit.digits):
         result = result * base + bb_digit_value(hir_lit.digits[i])
         i = i + 1
+    if negative:
+        return 0 - result
     return result
 
 # ---------------------------------------------------------------------------
@@ -183,6 +191,35 @@ class LoopContext:
     var continue_target: int = 0
     var break_jumps: Array[int] = []
     var continue_jumps: Array[int] = []
+    # Exceptions v1：进入该循环时 emitter 的 finally 帧栈深度。break/continue 只会
+    # 穿越在该循环体内建立的 finally 帧（下标 >= finally_base），不会误触循环外层的 finally。
+    var finally_base: int = 0
+
+# 异常表表项：与 JVmExEntry 的 5x u32 一一对应（§7.5）。
+class ExEntry5:
+    var start: int = 0
+    var end: int = 0
+    var handler: int = 0
+    var kind: int = 0
+    var cls_const: int = 0
+
+# 一个 finally 帧上登记的一条 break/continue 动作。
+# next_frame_index >= 0：动作完成后进入 finally_frames[next_frame_index] 的 finally 体；
+# 否则跳到 loop 的 break/continue 目标。
+class FinallyContinuation:
+    var act_id: int = 0
+    var is_break: bool = true
+    var next_frame_index: int = -1
+    var loop: LoopContext? = null
+
+# 一个正在发射的 try/finally 帧。
+class FinallyFrame:
+    var pro_label: int = -1
+    var body_label: int = -1
+    var act_index: int = -1
+    var in_finally_body: bool = false
+    var continuations: Array[FinallyContinuation] = []
+    var body_entry_jumps: Array[int] = []
 
 # ---------------------------------------------------------------------------
 # BytecodeEmitter
@@ -211,6 +248,20 @@ class BytecodeEmitter:
     var enum_member_offsets: Array[int] = []
     # 扁平化的“每个 enum 的每个变体 → 实例记录池下标”表。
     var enum_member_refs: Array[int] = []
+    # 异常特性（Exceptions v1）：仅 program.uses_exceptions 时填充。
+    # 19 个内置异常类 class record 的池下标（按契约 §7.4 固定顺序）。
+    var builtin_exception_refs: Array[int] = []
+    # 当前函数的异常表项；emit_try 末尾按“完成顺序”追加（内层先于外层）。
+    var ex_entries: Array[ExEntry5] = []
+    # 当前发射路径上活动的 finally 帧栈（词法嵌套）。
+    var finally_frames: Array[FinallyFrame] = []
+    # 当前 handler 的活动异常值隐藏局部槽（每个 handler 一项；-1 表示该 handler
+    # 自身没有裸 raise，故入口处可直接 POP）。
+    var active_exc_locals: Array[int] = []
+    # break/continue 动作 id（0 保留为“无动作”）。
+    var next_action_id: int = 1
+    # 当前词法上位于多少层 finally 体之内（return 覆盖挂起状态用）。
+    var finally_body_depth: int = 0
 
     var current_fn: HirFunction = HirFunction.new()
     var constants: Array[int] = []
@@ -220,6 +271,11 @@ class BytecodeEmitter:
     var code: Array[int] = []
     var temp_count: int = 0
     var loop_stack: Array[LoopContext] = []
+    # 行号表（§1.4/§6.5.2 的 `at <fn>:<line>`）：仅为含 assert 或转换内建调用的
+    # 函数发射，旧程序（不含本批新内建）不写行号表，镜像字节保持不变。
+    var cur_line: int = 1
+    var instr_lines: Array[int] = []
+    var line_table_needed: bool = false
 
     func _init() -> void:
         self.errors = []
@@ -373,6 +429,7 @@ class BytecodeEmitter:
             operand = 0
         # 指令单元布局：高 8 位 op，低 24 位 operand（LE 写入 u32）。
         self.code.append(op * 16777216 + operand)
+        self.instr_lines.append(self.cur_line)
 
     func emit_jump(op: int) -> int:
         var index: int = len(self.code)
@@ -407,12 +464,93 @@ class BytecodeEmitter:
             return true
         return false
 
-    # 动态 print 的静态类型白名单：String/int/bool/null，以及其 nullable 形态
-    # （String?/int?/bool? 运行时判空后分别按内层类型转换或输出 "null"）。
+    # 取出 `Prefix[...]` 的内部文本（不含末尾 ']'）；调用方已确认前缀与 ']'。
+    func pt_inner_text(type_name: String, prefix: String) -> String:
+        var end_pos: int = len(type_name) - 1
+        var result: String = ""
+        var i: int = len(prefix)
+        while i < end_pos:
+            result = result + type_name[i]
+            i = i + 1
+        return result
+
+    func pt_trim(text: String) -> String:
+        var start: int = 0
+        var stop: int = len(text)
+        while start < stop and text[start] == " ":
+            start = start + 1
+        while stop > start and text[stop - 1] == " ":
+            stop = stop - 1
+        var result: String = ""
+        var i: int = start
+        while i < stop:
+            result = result + text[i]
+            i = i + 1
+        return result
+
+    # 顶层逗号切分类型实参（跟踪 [] 嵌套深度）。
+    func pt_split_type_args(text: String) -> Array[String]:
+        var parts: Array[String] = []
+        var depth: int = 0
+        var current: String = ""
+        var i: int = 0
+        while i < len(text):
+            var ch: String = text[i]
+            if ch == "[":
+                depth = depth + 1
+            elif ch == "]":
+                depth = depth - 1
+            if ch == "," and depth == 0:
+                parts.append(self.pt_trim(current))
+                current = ""
+            else:
+                current = current + ch
+            i = i + 1
+        parts.append(self.pt_trim(current))
+        return parts
+
+    # 动态 print 的可打印静态类型集合 P（§6.2.1，递归）：
+    #   int|float|bool|String|null；T?（T∈P）；Array[E]/Set[E]（E∈P）；
+    #   Dictionary[K,V]（K,V∈P）；Tuple[E1..En] / Tuple[E,...]（含空 Tuple[]）。
+    # 旧类型 String/int/bool/null 及其 nullable 仍返回 true（既有发射路径不变）。
     func print_type_supported(type_name: String) -> bool:
-        if type_name == "String" or type_name == "int" or type_name == "bool" or type_name == "null":
+        var t: String = type_name
+        if t == "int" or t == "float" or t == "bool" or t == "String" or t == "null":
             return true
-        if type_name == "String?" or type_name == "int?" or type_name == "bool?":
+        if t.ends_with("?"):
+            var inner_q: String = ""
+            var qi: int = 0
+            while qi < len(t) - 1:
+                inner_q = inner_q + t[qi]
+                qi = qi + 1
+            return self.print_type_supported(inner_q)
+        if t.starts_with("Array[") and t.ends_with("]"):
+            var ap: Array[String] = self.pt_split_type_args(self.pt_inner_text(t, "Array["))
+            if len(ap) == 1:
+                return self.print_type_supported(ap[0])
+            return false
+        if t.starts_with("Set[") and t.ends_with("]"):
+            var sp: Array[String] = self.pt_split_type_args(self.pt_inner_text(t, "Set["))
+            if len(sp) == 1:
+                return self.print_type_supported(sp[0])
+            return false
+        if t.starts_with("Dictionary[") and t.ends_with("]"):
+            var dp: Array[String] = self.pt_split_type_args(self.pt_inner_text(t, "Dictionary["))
+            if len(dp) != 2:
+                return false
+            return self.print_type_supported(dp[0]) and self.print_type_supported(dp[1])
+        if t.starts_with("Tuple[") and t.ends_with("]"):
+            var tp: String = self.pt_inner_text(t, "Tuple[")
+            if tp == "":
+                return true
+            var pp: Array[String] = self.pt_split_type_args(tp)
+            var pi: int = 0
+            while pi < len(pp):
+                if pp[pi] == "...":
+                    return pi == len(pp) - 1 and pi > 0
+                if not self.print_type_supported(pp[pi]):
+                    return false
+                pi = pi + 1
             return true
         return false
 
@@ -514,6 +652,13 @@ class BytecodeEmitter:
         if tn == "bool?":
             self.emit_nullable_print_arg(arg, "bool")
             return
+        # 本批新类型（float / float? / 容器 / 容器?，可递归嵌套）：走 Host
+        # print.render（§6.6）；该分支不改变上面旧类型的既有字节码。
+        if self.print_type_supported(tn):
+            self.load_const_ref(self.intern_builtin("print.render"))
+            self.emit_expr(arg)
+            self.emit_op(0x13, 1)
+            return
         # 不应到达（调用方已记录 unsupported type error）；保守地原样求值。
         self.emit_expr(arg)
 
@@ -563,6 +708,155 @@ class BytecodeEmitter:
         self.emit_op(0x2F, 0)
         self.emit_op(0x13, 1)
 
+    # §6.5.2 assert(cond, msg?)：cond 恰求值一次；cond 为真时不求值 msg，成功
+    # 路径压 null（void）；cond 为假时（仅此路径）求值 msg、构造最终文本并调用
+    # assert.fail（总是抛出 AssertionError，不返回）。失败块不落入成功路径。
+    func emit_assert(call: HirCallExpr) -> void:
+        if len(call.args) < 1 or len(call.args) > 2:
+            self.errors.append("assert expects 1 or 2 positional arguments, found " + bb_int_text(len(call.args)))
+            self.emit_op(0x01, 0)
+            return
+        self.line_table_needed = true
+        var cond_arg: HirExpr = call.args[0]
+        self.emit_expr(cond_arg)
+        var jfalse: int = self.emit_jump(0x0A)
+        self.emit_op(0x01, 0)
+        var jend: int = self.emit_jump(0x09)
+        self.patch_jump(jfalse, len(self.code))
+        if self.program.uses_exceptions:
+            # Exceptions v1 §7.8：使用了异常特性的程序，assert 失败必须抛内置
+            # AssertionError 的 JThrowable（可被 handler 捕获），而不是走 Host class。
+            if call.span.start_line > 0:
+                self.cur_line = call.span.start_line
+            self.load_const_ref(self.intern_builtin("exception.new"))
+            var af_ref: int = self.builtin_exception_ref("AssertionError")
+            if af_ref >= 0:
+                self.load_const_ref(af_ref)
+            else:
+                self.emit_op(0x01, 0)
+            if len(call.args) == 1:
+                self.load_const_ref(self.intern_string("assertion failed"))
+            else:
+                self.load_const_ref(self.intern_string("assertion failed: "))
+                var msg_arg2: HirExpr = call.args[1]
+                self.emit_expr(msg_arg2)
+                self.emit_op(0x2F, 0)
+            if call.span.start_line > 0:
+                self.cur_line = call.span.start_line
+            self.emit_op(0x13, 2)
+            if call.span.start_line > 0:
+                self.cur_line = call.span.start_line
+            self.emit_op(0x15, 0)
+            self.patch_jump(jend, len(self.code))
+            return
+        self.load_const_ref(self.intern_builtin("assert.fail"))
+        if len(call.args) == 1:
+            self.load_const_ref(self.intern_string("assertion failed"))
+        else:
+            self.load_const_ref(self.intern_string("assertion failed: "))
+            var msg_arg: HirExpr = call.args[1]
+            self.emit_expr(msg_arg)
+            self.emit_op(0x2F, 0)
+        if call.span.start_line > 0:
+            self.cur_line = call.span.start_line
+        self.emit_op(0x13, 1)
+        self.patch_jump(jend, len(self.code))
+
+    # ------------------------------------------------------------------ exceptions v1 helpers
+
+    # 19 个内置异常类按契约 §7.4 表的固定顺序编号（0..18）。
+    func builtin_exception_index(name: String) -> int:
+        if name == "BaseException":
+            return 0
+        if name == "Exception":
+            return 1
+        if name == "ValueError":
+            return 2
+        if name == "TypeError":
+            return 3
+        if name == "KeyError":
+            return 4
+        if name == "IndexError":
+            return 5
+        if name == "RuntimeError":
+            return 6
+        if name == "StopIteration":
+            return 7
+        if name == "ZeroDivisionError":
+            return 8
+        if name == "OSError":
+            return 9
+        if name == "AssertionError":
+            return 10
+        if name == "AttributeError":
+            return 11
+        if name == "NameError":
+            return 12
+        if name == "EOFError":
+            return 13
+        if name == "FileNotFoundError":
+            return 14
+        if name == "TimeoutError":
+            return 15
+        if name == "ConnectionError":
+            return 16
+        if name == "PermissionError":
+            return 17
+        if name == "NotImplementedError":
+            return 18
+        return -1
+
+    func builtin_exception_ref(name: String) -> int:
+        var bi: int = self.builtin_exception_index(name)
+        if bi < 0 or bi >= len(self.builtin_exception_refs):
+            self.errors.append("unknown or uninitialized builtin exception class: " + name)
+            return -1
+        return self.builtin_exception_refs[bi]
+
+    # 项目模式下 HirClass.name 是 `<module>::<Class>`；异常类记录名必须是源码简单名。
+    func simple_class_name(name: String) -> String:
+        var last_sep: int = -1
+        var si: int = 0
+        while si + 1 < len(name):
+            if name[si] == ":" and name[si + 1] == ":":
+                last_sep = si
+            si = si + 1
+        if last_sep < 0:
+            return name
+        var result: String = ""
+        var ri: int = last_sep + 2
+        while ri < len(name):
+            result = result + name[ri]
+            ri = ri + 1
+        return result
+
+    # 19 个内置异常类记录（仅 uses_exceptions）：在用户类记录之后、module record 之前
+    # 按固定顺序填充。每条记录零字段/零方法/零静态；base 指向上面的父类记录。
+    func emit_builtin_exception_records() -> void:
+        if len(self.builtin_exception_refs) != 19:
+            self.errors.append("builtin exception class table was not reserved (internal)")
+            return
+        var names: Array[String] = ["BaseException", "Exception", "ValueError", "TypeError", "KeyError", "IndexError", "RuntimeError", "StopIteration", "ZeroDivisionError", "OSError", "AssertionError", "AttributeError", "NameError", "EOFError", "FileNotFoundError", "TimeoutError", "ConnectionError", "PermissionError", "NotImplementedError"]
+        var parents: Array[int] = [-1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 9, 9, 9, 9, 6]
+        var bi: int = 0
+        while bi < 19:
+            var body: ByteBuffer = ByteBuffer.new(self.errors)
+            body.u8(0x01)
+            body.u32(self.intern_string(names[bi]))
+            var base_ref: int = 4294967295
+            if parents[bi] >= 0:
+                var parent_index: int = parents[bi]
+                base_ref = self.builtin_exception_refs[parent_index]
+            body.u32(base_ref)
+            body.u32(0)
+            body.u8(0)
+            body.u32(0)
+            body.u32(0)
+            body.u32(0)
+            body.u32(0)
+            self.pool.set_body(self.builtin_exception_refs[bi], body)
+            bi = bi + 1
+
     # ------------------------------------------------------------------ program / functions
 
     func emit_program(program: HirProgram) -> Array[int]:
@@ -573,6 +867,14 @@ class BytecodeEmitter:
         self.class_refs = []
         for cls in program.classes:
             self.class_refs.append(self.pool.reserve(0x09))
+        # Exceptions v1 §7.4：19 个内置异常类的 class record 仅在 uses_exceptions 时
+        # 追加在用户类记录之后（固定顺序）；旧程序的 pool 逐字节不变。
+        self.builtin_exception_refs = []
+        if program.uses_exceptions:
+            var ebr: int = 0
+            while ebr < 19:
+                self.builtin_exception_refs.append(self.pool.reserve(0x09))
+                ebr = ebr + 1
         # enum 的合成类记录 + 每个不同底层值的单例实例记录（池下标先预留，稍后回填 body）。
         self.enum_class_refs = []
         for en in program.enums:
@@ -619,6 +921,8 @@ class BytecodeEmitter:
         while ci < len(program.classes):
             self.emit_class_record(program.classes[ci], ci)
             ci = ci + 1
+        if program.uses_exceptions:
+            self.emit_builtin_exception_records()
         var eci: int = 0
         while eci < len(program.enums):
             self.emit_enum_class_record(program.enums[eci], eci)
@@ -680,6 +984,24 @@ class BytecodeEmitter:
     # 发射前的类布局自检：继承前缀布局（基类总字段数 == own_field_base，自有字段 slot 连续），
     # 基类链无环；方法函数存在且 owner/method/self 一致。
     func check_class_layout(cls: HirClass) -> void:
+        if cls.is_exception_class:
+            # Exceptions v1 §3.3/§7.4：异常类无字段/方法/构造器，只核对 base 可解析。
+            if len(cls.fields) > 0 or len(cls.methods) > 0:
+                self.errors.append("exception class '" + cls.name + "': must not have fields or methods in HIR")
+            if cls.base_index >= 0:
+                if cls.base_index >= len(self.program.classes):
+                    self.errors.append("exception class '" + cls.name + "': base class index out of range")
+                else:
+                    var eb_index: int = cls.base_index
+                    var ebcls: HirClass = self.program.classes[eb_index]
+                    if not ebcls.is_exception_class:
+                        self.errors.append("exception class '" + cls.name + "': base class is not an exception class")
+            else:
+                if cls.base_name == "":
+                    self.errors.append("exception class '" + cls.name + "': missing base class")
+                elif self.builtin_exception_index(cls.base_name) < 0:
+                    self.errors.append("exception class '" + cls.name + "': base class '" + cls.base_name + "' was not resolved")
+            return
         var base_total: int = 0
         var bi: int = cls.base_index
         if bi >= 0:
@@ -714,6 +1036,21 @@ class BytecodeEmitter:
             i = i + 1
         if cls.total_fields != expected:
             self.errors.append("class '" + cls.name + "': total_fields does not match own field slots")
+        # static var 槽位按声明顺序连续；const 不占任何槽（§4.7）。
+        var expected_static: int = 0
+        var fs_i: int = 0
+        while fs_i < len(cls.fields):
+            var fs_f: HirField = cls.fields[fs_i]
+            if fs_f.is_const:
+                if fs_f.slot != -1 or fs_f.static_slot != -1:
+                    self.errors.append("class '" + cls.name + "': const member '" + fs_f.name + "' must not occupy a slot")
+            elif fs_f.is_static:
+                if fs_f.slot != -1:
+                    self.errors.append("class '" + cls.name + "': static field '" + fs_f.name + "' must not occupy an instance slot")
+                if fs_f.static_slot != expected_static:
+                    self.errors.append("class '" + cls.name + "': static field '" + fs_f.name + "' has non-sequential static slot")
+                expected_static = expected_static + 1
+            fs_i = fs_i + 1
         var j: int = 0
         while j < len(cls.methods):
             var m: HirMethod = cls.methods[j]
@@ -743,7 +1080,10 @@ class BytecodeEmitter:
             return
         var body: ByteBuffer = ByteBuffer.new(self.errors)
         body.u8(0x01)
-        body.u32(self.intern_string(cls.name))
+        var record_name: String = cls.name
+        if cls.is_exception_class:
+            record_name = self.simple_class_name(cls.name)
+        body.u32(self.intern_string(record_name))
         var base_ref: int = 4294967295
         var cbi: int = cls.base_index
         if cbi >= 0:
@@ -751,6 +1091,10 @@ class BytecodeEmitter:
                 base_ref = self.class_refs[cbi]
             else:
                 self.errors.append("class '" + cls.name + "': base class ref out of range")
+        elif cls.is_exception_class and cls.base_name != "":
+            var builtin_base_ref: int = self.builtin_exception_ref(cls.base_name)
+            if builtin_base_ref >= 0:
+                base_ref = builtin_base_ref
         body.u32(base_ref)
         var own_count: int = 0
         for fld in cls.fields:
@@ -766,11 +1110,11 @@ class BytecodeEmitter:
         body.u32(0)
         var method_count: int = 0
         for mth in cls.methods:
-            if mth.function_index >= 0:
+            if mth.function_index >= 0 and not mth.is_static:
                 method_count = method_count + 1
         body.u32(method_count)
         for mth2 in cls.methods:
-            if mth2.function_index >= 0:
+            if mth2.function_index >= 0 and not mth2.is_static:
                 body.u32(self.intern_string(mth2.name))
                 var mfj: int = mth2.function_index
                 if mfj < len(self.function_refs):
@@ -778,7 +1122,15 @@ class BytecodeEmitter:
                 else:
                     self.errors.append("class '" + cls.name + "': method '" + mth2.name + "' function ref out of range")
                     body.u32(0)
-        body.u32(0)
+        # static 名表：只含本类声明的 static var（按声明顺序）；不含继承/const/实例字段/方法。
+        var static_count: int = 0
+        for sfld in cls.fields:
+            if sfld.is_static and not sfld.is_const:
+                static_count = static_count + 1
+        body.u32(static_count)
+        for sfld2 in cls.fields:
+            if sfld2.is_static and not sfld2.is_const:
+                body.u32(self.intern_string(sfld2.name))
         self.pool.set_body(self.class_refs[ci], body)
 
     # enum 合成类记录：无字段/无方法/无静态/无接口的普通类（flags=0）。
@@ -811,6 +1163,14 @@ class BytecodeEmitter:
         self.code = []
         self.temp_count = 0
         self.loop_stack = []
+        self.ex_entries = []
+        self.finally_frames = []
+        self.active_exc_locals = []
+        self.next_action_id = 1
+        self.finally_body_depth = 0
+        self.cur_line = 1
+        self.instr_lines = []
+        self.line_table_needed = false
         if fn.has_unsupported_params:
             self.errors.append("function '" + fn.name + "' uses default/variadic/out parameters (unsupported by minimal emitter)")
             # 仍写入一个结构合法的占位函数记录，避免只取 image 的调用方拿到空记录；
@@ -830,33 +1190,107 @@ class BytecodeEmitter:
 
         # 把顶层 global 初始化器前置到 main 开头（最小实现）。
         if fi == self.program.main_index:
-            var gi: int = 0
-            while gi < len(self.program.globals):
-                var g: HirGlobal = self.program.globals[gi]
-                if g.init != null:
-                    var gie: HirExpr = g.init as HirExpr
-                    self.emit_expr(gie)
-                    self.emit_op(0x45, gi)
-                gi = gi + 1
+            if len(self.program.init_items) > 0:
+                # Batch 1：模块初始化序列（global 与类 static var 初始化器按源码声明顺序交错）。
+                for init_item in self.program.init_items:
+                    self.emit_init_item(init_item)
+            else:
+                # 旧 HirProgram（无 init_items）：保持既有 globals 逐项初始化字节不变。
+                var gi: int = 0
+                while gi < len(self.program.globals):
+                    var g: HirGlobal = self.program.globals[gi]
+                    if g.init != null:
+                        var gie: HirExpr = g.init as HirExpr
+                        self.emit_expr(gie)
+                        self.emit_op(0x45, gi)
+                    gi = gi + 1
 
         for stmt in fn.body.stmts:
             self.emit_stmt(stmt)
         # 末尾保留 RET；循环/if 的 end 跳转目标必须严格小于 code_len。
         self.emit_op(0x14, 0)
 
+        # 函数记录 flags：bit2 = has_super_target（含 super 调用的实例方法/_init）；
+        # 不含 super 的函数 flags=0、不写尾随 u32（保持旧镜像字节不变）。
+        var fn_flags: int = 0
+        if fn.has_super_target:
+            fn_flags = 4
+        if self.line_table_needed:
+            fn_flags = fn_flags + 2
         var body: ByteBuffer = ByteBuffer.new(self.errors)
         body.u32(self.intern_string(fn.name))
         body.u32(fn.param_count)
         body.u32(len(fn.locals) + self.temp_count)
-        body.u8(0)
+        body.u8(fn_flags)
         body.u32(len(self.constants))
         for cref in self.constants:
             body.u32(cref)
         body.u32(len(self.code))
         for unit in self.code:
             body.u32(unit)
-        body.u32(0)
+        if self.line_table_needed:
+            if len(self.instr_lines) != len(self.code):
+                self.errors.append("function '" + fn.name + "': line table length mismatch")
+            var lti: int = 0
+            while lti < len(self.code):
+                if lti < len(self.instr_lines):
+                    body.u32(self.instr_lines[lti])
+                else:
+                    body.u32(0)
+                lti = lti + 1
+        # Exceptions v1 §7.5：无表项的函数写 0（与旧镜像逐字节一致）。
+        body.u32(len(self.ex_entries))
+        for ex in self.ex_entries:
+            body.u32(ex.start)
+            body.u32(ex.end)
+            body.u32(ex.handler)
+            body.u32(ex.kind)
+            body.u32(ex.cls_const)
+        if fn.has_super_target:
+            var st_ref: int = 4294967295
+            var sti: int = fn.super_target_index
+            if sti >= 0 and sti < len(self.class_refs):
+                st_ref = self.class_refs[sti]
+            else:
+                self.errors.append("function '" + fn.name + "': super_target class index out of range")
+            body.u32(st_ref)
         self.pool.set_body(self.function_refs[fi], body)
+
+    # 模块初始化序列的一项（§4.3/§7.2.4）。
+    # global：emit init → JO_SET_GLOBAL（与旧 globals 前置初始化逐指令一致）。
+    # static：LOAD_CONST <声明类 class 常量> → init → JO_SET_STATIC <static 槽位>。
+    func emit_init_item(item: HirInitItem) -> void:
+        if item.kind == "global":
+            var gi: int = item.index
+            if gi < 0 or gi >= len(self.program.globals):
+                self.errors.append("module init item: global index out of range")
+                return
+            var g: HirGlobal = self.program.globals[gi]
+            if g.init != null:
+                var gie: HirExpr = g.init as HirExpr
+                self.emit_expr(gie)
+                self.emit_op(0x45, gi)
+            return
+        if item.kind == "static":
+            var ci: int = item.index
+            if ci < 0 or ci >= len(self.program.classes):
+                self.errors.append("module init item: class index out of range")
+                return
+            var cls: HirClass = self.program.classes[ci]
+            var sfi: int = item.member_index
+            if sfi < 0 or sfi >= len(cls.fields):
+                self.errors.append("module init item: static field index out of range")
+                return
+            var fld: HirField = cls.fields[sfi]
+            if fld.init == null or not fld.is_static or fld.is_const or fld.static_slot < 0:
+                self.errors.append("module init item: field '" + fld.name + "' is not an initialized static var")
+                return
+            self.load_const_ref(self.class_refs[ci])
+            var sie: HirExpr = fld.init as HirExpr
+            self.emit_expr(sie)
+            self.emit_op(0x41, fld.static_slot)
+            return
+        self.errors.append("module init item has unknown kind")
 
     # ------------------------------------------------------------------ statements
 
@@ -865,6 +1299,8 @@ class BytecodeEmitter:
             self.emit_stmt(stmt)
 
     func emit_stmt(stmt: HirStmt) -> void:
+        if stmt.span.start_line > 0:
+            self.cur_line = stmt.span.start_line
         if stmt is HirExprStmt:
             var es: HirExprStmt = stmt as HirExprStmt
             if es.expr != null:
@@ -937,6 +1373,16 @@ class BytecodeEmitter:
                             self.emit_op(0x1D, 0)
                         else:
                             self.errors.append("indexed assignment is only supported for Array/Dictionary in minimal emitter: " + aobj.type_name)
+                elif atgt is HirStaticFieldTarget:
+                    # SET_STATIC 栈序：[class][value] → []（§4.7）。类句柄是常量加载，无副作用。
+                    var sft: HirStaticFieldTarget = atgt as HirStaticFieldTarget
+                    if sft.slot < 0 or sft.class_index < 0 or sft.class_index >= len(self.class_refs):
+                        self.errors.append("static field assignment target has no resolved class/slot in HIR: " + sft.field_name)
+                    else:
+                        var sft_ci: int = sft.class_index
+                        self.load_const_ref(self.class_refs[sft_ci])
+                        self.emit_expr(ve2)
+                        self.emit_op(0x41, sft.slot)
                 else:
                     self.emit_expr(ve2)
                     self.emit_store_target(atgt)
@@ -955,33 +1401,356 @@ class BytecodeEmitter:
         if stmt is HirForStmt:
             self.emit_for(stmt as HirForStmt)
             return
+        if stmt is HirTryStmt:
+            self.emit_try(stmt as HirTryStmt)
+            return
+        if stmt is HirRaiseStmt:
+            self.emit_raise(stmt as HirRaiseStmt)
+            return
         if stmt is HirReturnStmt:
             var rs: HirReturnStmt = stmt as HirReturnStmt
             if rs.value != null:
                 var rv: HirExpr = rs.value as HirExpr
                 self.emit_expr(rv)
-                self.emit_op(0x14, 0)
-            else:
-                self.emit_op(0x14, 0)
+            # Exceptions v1 §7.7：位于 finally 体内的 return 覆盖挂起异常/返回后正常返回。
+            # 先求值返回值，再丢弃当前帧的 pending 状态；外层 FINALLY 仍由 VM 自动接续。
+            if self.finally_body_depth > 0:
+                self.emit_op(0x47, 0)
+            self.emit_op(0x14, 0)
             return
         if stmt is HirBreakStmt:
             if len(self.loop_stack) == 0:
                 self.errors.append("break outside loop during emit")
                 return
-            var bi: int = self.emit_jump(0x09)
-            var bctx: LoopContext = self.loop_stack[len(self.loop_stack) - 1]
-            bctx.break_jumps.append(bi)
+            self.emit_loop_jump(true)
             return
         if stmt is HirContinueStmt:
             if len(self.loop_stack) == 0:
                 self.errors.append("continue outside loop during emit")
                 return
-            var ci: int = self.emit_jump(0x09)
-            var cctx: LoopContext = self.loop_stack[len(self.loop_stack) - 1]
-            cctx.continue_jumps.append(ci)
+            self.emit_loop_jump(false)
             return
         if stmt is HirPassStmt:
             return
+
+    # ------------------------------------------------------------------ exceptions v1 statements
+
+    # §6.2/§7：raise expr / raise expr from expr / 裸 raise。
+    # - 不带 from 的 raise expr 直接 JO_THROW 原值（身份保持，D-05）；
+    # - 带 from 时先求值 value 再求值 cause，再用 Host builtin exception.with_cause
+    #   新建附加/清除 cause 的 throwable（D-05），随后 JO_THROW；
+    # - 裸 raise 重新抛出当前词法 handler 的活动异常（隐藏局部槽）。
+    func emit_raise(rs: HirRaiseStmt) -> void:
+        self.line_table_needed = true
+        if rs.value == null:
+            if rs.cause != null:
+                self.errors.append("bare raise carried a cause in HIR")
+            if len(self.active_exc_locals) == 0:
+                self.errors.append("bare raise outside an active except handler reached the emitter")
+                self.emit_op(0x01, 0)
+            else:
+                var act_loc: int = self.active_exc_locals[len(self.active_exc_locals) - 1]
+                if act_loc < 0:
+                    self.errors.append("bare raise inside a handler without an active-exception slot")
+                    self.emit_op(0x01, 0)
+                else:
+                    self.emit_op(0x07, act_loc)
+        else:
+            var rv: HirExpr = rs.value as HirExpr
+            if rs.cause != null:
+                self.load_const_ref(self.intern_builtin("exception.with_cause"))
+                self.emit_expr(rv)
+                var rc: HirExpr = rs.cause as HirExpr
+                self.emit_expr(rc)
+                self.emit_op(0x13, 2)
+            else:
+                self.emit_expr(rv)
+        if rs.span.start_line > 0:
+            self.cur_line = rs.span.start_line
+        self.emit_op(0x15, 0)
+
+    # 只统计“属于当前 handler 本身”的裸 raise：递归进入 try 的 body/else/finally
+    # 与 if/while/for 的块，但**不**进入嵌套 try 的 handlers（那是另一个 handler 作用域）。
+    func block_has_own_bare_raise(block: HirBlock) -> bool:
+        for s in block.stmts:
+            if self.stmt_has_own_bare_raise(s):
+                return true
+        return false
+
+    func stmt_has_own_bare_raise(stmt: HirStmt) -> bool:
+        if stmt is HirRaiseStmt:
+            var rs: HirRaiseStmt = stmt as HirRaiseStmt
+            if rs.value == null:
+                return true
+            return false
+        if stmt is HirIfStmt:
+            var ifs: HirIfStmt = stmt as HirIfStmt
+            for br in ifs.branches:
+                if self.block_has_own_bare_raise(br.body):
+                    return true
+            if ifs.else_body != null:
+                var eb: HirBlock = ifs.else_body as HirBlock
+                if self.block_has_own_bare_raise(eb):
+                    return true
+            return false
+        if stmt is HirWhileStmt:
+            var ws: HirWhileStmt = stmt as HirWhileStmt
+            return self.block_has_own_bare_raise(ws.body)
+        if stmt is HirForStmt:
+            var fs2: HirForStmt = stmt as HirForStmt
+            return self.block_has_own_bare_raise(fs2.body)
+        if stmt is HirTryStmt:
+            var ts2: HirTryStmt = stmt as HirTryStmt
+            if self.block_has_own_bare_raise(ts2.body):
+                return true
+            if ts2.else_body != null:
+                var eb2: HirBlock = ts2.else_body as HirBlock
+                if self.block_has_own_bare_raise(eb2):
+                    return true
+            if ts2.finally_body != null:
+                var fb2: HirBlock = ts2.finally_body as HirBlock
+                if self.block_has_own_bare_raise(fb2):
+                    return true
+            return false
+        return false
+
+    # except handler 的类型 → 类记录池引用 → 当前函数常量表下标。
+    func handler_class_const(h: HirExceptHandler) -> int:
+        var cref: int = -1
+        if h.ty_class_index >= 0:
+            var h_class_index: int = h.ty_class_index
+            if h_class_index < len(self.class_refs):
+                cref = self.class_refs[h_class_index]
+            else:
+                self.errors.append("except handler user class index out of range")
+        else:
+            cref = self.builtin_exception_ref(h.ty_name)
+        if cref < 0:
+            self.errors.append("except handler has no resolved exception class: " + h.ty_name)
+            return 0
+        return self.const_index_of(cref)
+
+    # §7.5/§7.6/§7.7：try/except/else/finally 的完整发射。
+    func emit_try(ts: HirTryStmt) -> void:
+        var has_finally: bool = ts.finally_body != null
+        var has_else: bool = ts.else_body != null
+        var hcount: int = len(ts.handlers)
+        if has_else and hcount == 0:
+            self.errors.append("try with else but without any except handler reached the emitter")
+        if hcount == 0 and not has_finally:
+            self.errors.append("try without except or finally reached the emitter")
+        var frame: FinallyFrame = FinallyFrame.new()
+        if has_finally:
+            self.finally_frames.append(frame)
+
+        var try_start: int = len(self.code)
+        self.emit_block(ts.body)
+        var normal_jump: int = self.emit_jump(0x09)
+        var try_end: int = len(self.code)
+
+        var handler_entries: Array[int] = []
+        var handler_jumps: Array[int] = []
+        var region_start: int = -1
+        var region_end: int = -1
+        var hi: int = 0
+        while hi < hcount:
+            var h: HirExceptHandler = ts.handlers[hi]
+            var entry: int = len(self.code)
+            if hi == 0:
+                region_start = entry
+            handler_entries.append(entry)
+            if h.span.start_line > 0:
+                self.cur_line = h.span.start_line
+            var needs_active: bool = self.block_has_own_bare_raise(h.body)
+            var active_local: int = -1
+            if needs_active:
+                active_local = self.alloc_temp_local()
+            if h.binding_index >= 0:
+                if h.binding_index < len(self.current_fn.locals):
+                    self.emit_op(0x08, h.binding_index)
+                    if needs_active:
+                        self.emit_op(0x07, h.binding_index)
+                        self.emit_op(0x08, active_local)
+                else:
+                    self.errors.append("except handler binding index out of range")
+                    if needs_active:
+                        self.emit_op(0x08, active_local)
+                    else:
+                        self.emit_op(0x05, 0)
+            else:
+                if needs_active:
+                    self.emit_op(0x08, active_local)
+                else:
+                    self.emit_op(0x05, 0)
+            self.active_exc_locals.append(active_local)
+            self.emit_block(h.body)
+            self.active_exc_locals.pop()
+            if hi == hcount - 1 and not has_else:
+                region_end = len(self.code)
+            handler_jumps.append(self.emit_jump(0x09))
+            hi = hi + 1
+
+        var else_start: int = -1
+        if has_else:
+            else_start = len(self.code)
+            var eb: HirBlock = ts.else_body as HirBlock
+            self.emit_block(eb)
+            if hcount > 0:
+                region_end = len(self.code)
+
+        var after_handlers: int = len(self.code)
+        var fin_entry: int = after_handlers
+        if has_finally:
+            fin_entry = len(self.code)
+            frame.pro_label = fin_entry
+            if ts.span.start_line > 0:
+                self.cur_line = ts.span.start_line
+            if frame.act_index >= 0:
+                self.emit_int_value(0)
+                self.emit_op(0x08, frame.act_index)
+            frame.body_label = len(self.code)
+            for pj in frame.body_entry_jumps:
+                self.patch_jump(pj, frame.body_label)
+            self.finally_body_depth = self.finally_body_depth + 1
+            frame.in_finally_body = true
+            var fb: HirBlock = ts.finally_body as HirBlock
+            self.emit_block(fb)
+            frame.in_finally_body = false
+            self.finally_body_depth = self.finally_body_depth - 1
+            if ts.span.start_line > 0:
+                self.cur_line = ts.span.start_line
+            # Exceptions v1 errata E-05: JO_END_FINALLY carries the finally
+            # prologue address (fin_entry) so the VM ends exactly the matching
+            # suspended activation. 0 remains the legacy "top activation" tag.
+            self.emit_op(0x16, fin_entry)
+            if frame.act_index >= 0:
+                var after_jumps: Array[int] = []
+                self.emit_op(0x07, frame.act_index)
+                self.emit_int_value(0)
+                self.emit_op(0x0F, 0)
+                after_jumps.append(self.emit_jump(0x0B))
+                for cont in frame.continuations:
+                    self.emit_op(0x07, frame.act_index)
+                    self.emit_int_value(cont.act_id)
+                    self.emit_op(0x0F, 0)
+                    var jnext: int = self.emit_jump(0x0A)
+                    self.emit_int_value(0)
+                    self.emit_op(0x08, frame.act_index)
+                    if cont.next_frame_index >= 0:
+                        var next_fi: int = cont.next_frame_index
+                        var nf: FinallyFrame = self.finally_frames[next_fi]
+                        self.emit_int_value(cont.act_id)
+                        self.emit_op(0x08, nf.act_index)
+                        nf.body_entry_jumps.append(self.emit_jump(0x09))
+                    else:
+                        var jt: int = self.emit_jump(0x09)
+                        if cont.loop != null:
+                            var tloop: LoopContext = cont.loop as LoopContext
+                            if cont.is_break:
+                                tloop.break_jumps.append(jt)
+                            else:
+                                tloop.continue_jumps.append(jt)
+                        else:
+                            self.errors.append("finally continuation has no loop target")
+                    self.patch_jump(jnext, len(self.code))
+                var after_label: int = len(self.code)
+                for waj in after_jumps:
+                    self.patch_jump(waj, after_label)
+            self.finally_frames.pop()
+
+        # 正常 try 出口：有 else 跳到 else 开头（跳过 handlers），否则落到 finally
+        # prologue / after_handlers。所有 handler 正常结束都跳过 else 到 after_handlers。
+        var normal_target: int = after_handlers
+        if has_else:
+            normal_target = else_start
+        self.patch_jump(normal_jump, normal_target)
+        for hj in handler_jumps:
+            self.patch_jump(hj, after_handlers)
+
+        # §7.5：表项在 emit_try 末尾按固定顺序追加；嵌套 try 的表项已在发射其代码时追加。
+        var ci: int = 0
+        while ci < hcount:
+            var e1: ExEntry5 = ExEntry5.new()
+            e1.start = try_start
+            e1.end = try_end
+            e1.handler = handler_entries[ci]
+            e1.kind = 0
+            e1.cls_const = self.handler_class_const(ts.handlers[ci])
+            self.ex_entries.append(e1)
+            ci = ci + 1
+        if has_finally:
+            var e2: ExEntry5 = ExEntry5.new()
+            e2.start = try_start
+            e2.end = try_end
+            e2.handler = fin_entry
+            e2.kind = 1
+            e2.cls_const = 0
+            self.ex_entries.append(e2)
+            if hcount > 0:
+                var e3: ExEntry5 = ExEntry5.new()
+                e3.start = region_start
+                e3.end = region_end
+                e3.handler = fin_entry
+                e3.kind = 1
+                e3.cls_const = 0
+                self.ex_entries.append(e3)
+
+    # §7.7：带 finally 穿越的 break/continue。exited_indices 自内向外记录在目标
+    # 循环内建立的 finally 帧（下标 >= loop.finally_base）；当前正在执行的 finally
+    # 帧（in_finally_body）被跳过（不再重入自身），且若被抛离则先 JO_CLEAR_PENDING。
+    func emit_loop_jump(is_break: bool) -> void:
+        var li: int = len(self.loop_stack) - 1
+        var ctx: LoopContext = self.loop_stack[li]
+        var base: int = ctx.finally_base
+        if base < 0:
+            base = 0
+        if base > len(self.finally_frames):
+            base = len(self.finally_frames)
+        var exited_indices: Array[int] = []
+        var needs_clear: bool = false
+        var i: int = len(self.finally_frames) - 1
+        while i >= base:
+            var fr: FinallyFrame = self.finally_frames[i]
+            if fr.in_finally_body:
+                needs_clear = true
+            else:
+                exited_indices.append(i)
+            i = i - 1
+        if len(exited_indices) == 0:
+            if needs_clear:
+                self.emit_op(0x47, 0)
+            var j0: int = self.emit_jump(0x09)
+            if is_break:
+                ctx.break_jumps.append(j0)
+            else:
+                ctx.continue_jumps.append(j0)
+            return
+        if needs_clear:
+            self.emit_op(0x47, 0)
+        var id: int = self.next_action_id
+        self.next_action_id = self.next_action_id + 1
+        var k: int = 0
+        while k < len(exited_indices):
+            var fi: int = exited_indices[k]
+            var f: FinallyFrame = self.finally_frames[fi]
+            if f.act_index < 0:
+                f.act_index = self.alloc_temp_local()
+            var cont: FinallyContinuation = FinallyContinuation.new()
+            cont.act_id = id
+            cont.is_break = is_break
+            if k + 1 < len(exited_indices):
+                cont.next_frame_index = exited_indices[k + 1]
+            else:
+                cont.next_frame_index = -1
+                cont.loop = ctx
+            f.continuations.append(cont)
+            k = k + 1
+        var first_fi: int = exited_indices[0]
+        var first_frame: FinallyFrame = self.finally_frames[first_fi]
+        self.emit_int_value(id)
+        self.emit_op(0x08, first_frame.act_index)
+        var j1: int = self.emit_jump(0x09)
+        first_frame.body_entry_jumps.append(j1)
 
     func emit_store_target(target: HirLValue) -> void:
         if target is HirLocalTarget:
@@ -994,6 +1763,8 @@ class BytecodeEmitter:
             # 仅防御性分支：字段赋值必须在 HirAssignStmt 中按 [object][value] 顺序发射
             # （此处 value 已在栈上，无法再补 object），正常不会走到这里。
             self.errors.append("internal: field store reached emit_store_target without object operand")
+        elif target is HirStaticFieldTarget:
+            self.errors.append("internal: static field store reached emit_store_target without class handle operand")
         elif target is HirErrorTarget:
             self.errors.append("unresolved assignment target in HIR (HirErrorTarget reached the emitter); refusing to emit")
         else:
@@ -1006,6 +1777,15 @@ class BytecodeEmitter:
         elif target is HirGlobalTarget:
             var gt: HirGlobalTarget = target as HirGlobalTarget
             self.emit_op(0x44, gt.index)
+        elif target is HirStaticFieldTarget:
+            var sflt: HirStaticFieldTarget = target as HirStaticFieldTarget
+            if sflt.slot < 0 or sflt.class_index < 0 or sflt.class_index >= len(self.class_refs):
+                self.errors.append("static augmented-assignment target has no resolved class/slot in HIR")
+                self.emit_op(0x01, 0)
+            else:
+                var sflt_ci: int = sflt.class_index
+                self.load_const_ref(self.class_refs[sflt_ci])
+                self.emit_op(0x40, sflt.slot)
         elif target is HirErrorTarget:
             self.errors.append("unresolved augmented-assignment target in HIR (HirErrorTarget reached the emitter); refusing to emit")
             self.emit_op(0x01, 0)
@@ -1104,6 +1884,29 @@ class BytecodeEmitter:
                     self.emit_binary_op(aug.op)
                 self.emit_op(0x3D, aft.slot)
                 return
+            if aug_target is HirStaticFieldTarget:
+                # 类句柄只求值/加载一次：cls → DUP → GET_STATIC → value → op → SET_STATIC。
+                var ast_aug: HirStaticFieldTarget = aug_target as HirStaticFieldTarget
+                if ast_aug.slot < 0 or ast_aug.class_index < 0 or ast_aug.class_index >= len(self.class_refs):
+                    self.errors.append("augmented static field assignment target has no resolved class/slot in HIR")
+                    return
+                var ast_aug_ci: int = ast_aug.class_index
+                self.load_const_ref(self.class_refs[ast_aug_ci])
+                self.emit_op(0x06, 0)
+                self.emit_op(0x40, ast_aug.slot)
+                var aug_sr: HirExpr = aug.value as HirExpr
+                self.emit_expr(aug_sr)
+                if aug.target_type == "float" and aug_sr.type_name == "int":
+                    self.emit_int_to_float()
+                if aug.is_string_concat:
+                    self.emit_op(0x2F, 0)
+                elif aug.target_type == "int" or aug.target_type == "float":
+                    self.emit_binary_op(aug.op)
+                else:
+                    self.errors.append("augmented assignment target type not supported by minimal emitter: " + aug.target_type)
+                    self.emit_binary_op(aug.op)
+                self.emit_op(0x41, ast_aug.slot)
+                return
         self.emit_load_target(aug.target as HirLValue)
         var ve: HirExpr = aug.value as HirExpr
         self.emit_expr(ve)
@@ -1148,6 +1951,7 @@ class BytecodeEmitter:
         var jend: int = self.emit_jump(0x0A)
         var ctx: LoopContext = LoopContext.new()
         ctx.continue_target = loop_start
+        ctx.finally_base = len(self.finally_frames)
         self.loop_stack.append(ctx)
         self.emit_block(ws.body)
         self.loop_stack.pop()
@@ -1211,6 +2015,7 @@ class BytecodeEmitter:
         self.emit_op(0x1C, 0)
         self.emit_op(0x08, fs.target_index)
         var ctx: LoopContext = LoopContext.new()
+        ctx.finally_base = len(self.finally_frames)
         self.loop_stack.append(ctx)
         self.emit_block(fs.body)
         self.loop_stack.pop()
@@ -1231,6 +2036,8 @@ class BytecodeEmitter:
     # ------------------------------------------------------------------ expressions
 
     func emit_expr(expr: HirExpr) -> void:
+        if expr.span.start_line > 0:
+            self.cur_line = expr.span.start_line
         if expr is HirIntLiteral:
             var ie: HirIntLiteral = expr as HirIntLiteral
             var value: int = parse_int_literal(ie)
@@ -1348,6 +2155,12 @@ class BytecodeEmitter:
         if expr is HirAsExpr:
             self.emit_as(expr as HirAsExpr)
             return
+        if expr is HirNewExceptionExpr:
+            self.emit_new_exception(expr as HirNewExceptionExpr)
+            return
+        if expr is HirExceptionMessageExpr:
+            self.emit_exception_message(expr as HirExceptionMessageExpr)
+            return
         if expr is HirCallExpr:
             self.emit_call(expr as HirCallExpr)
             return
@@ -1369,6 +2182,17 @@ class BytecodeEmitter:
                 return
             self.emit_expr(fe.object as HirExpr)
             self.emit_op(0x3C, fe.slot)
+            return
+        if expr is HirStaticFieldExpr:
+            var sfe: HirStaticFieldExpr = expr as HirStaticFieldExpr
+            if sfe.slot < 0 or sfe.class_index < 0 or sfe.class_index >= len(self.class_refs):
+                self.errors.append("static field access has no resolved class/slot in HIR: " + sfe.field_name)
+                self.emit_op(0x01, 0)
+                return
+            # LOAD_CONST <声明类 class 常量> → JO_GET_STATIC <声明类内 static 槽位>。
+            var sfe_ci: int = sfe.class_index
+            self.load_const_ref(self.class_refs[sfe_ci])
+            self.emit_op(0x40, sfe.slot)
             return
         if expr is HirIndexExpr:
             var ix: HirIndexExpr = expr as HirIndexExpr
@@ -1484,6 +2308,42 @@ class BytecodeEmitter:
         # 版本不一致；保留占位 LOAD_NULL 只为让调用方继续收集后续错误，镜像不会写出。
         self.errors.append("unresolved expression in HIR (unknown HirExpr subtype reached the emitter); refusing to emit")
         self.emit_op(0x01, 0)
+
+    # Exceptions v1 §7.3/§7.4：E.new(msg?) → exception.new(class handle, msg String)。
+    # 类句柄是常量池 class ref（LOAD_CONST），消息缺省为空串常量。
+    func emit_new_exception(ne: HirNewExceptionExpr) -> void:
+        var cref: int = -1
+        if ne.class_index >= 0:
+            var ne_class_index: int = ne.class_index
+            if ne_class_index < len(self.class_refs):
+                cref = self.class_refs[ne_class_index]
+            else:
+                self.errors.append("exception constructor user class index out of range")
+        else:
+            cref = self.builtin_exception_ref(ne.class_name)
+        if cref < 0:
+            self.errors.append("exception constructor has no resolved class: " + ne.class_name)
+            self.emit_op(0x01, 0)
+            return
+        self.load_const_ref(self.intern_builtin("exception.new"))
+        self.load_const_ref(cref)
+        if ne.message != null:
+            var msg: HirExpr = ne.message as HirExpr
+            self.emit_expr(msg)
+        else:
+            self.load_const_ref(self.intern_string(""))
+        self.emit_op(0x13, 2)
+
+    # Exceptions v1 §7.3：e.message → exception.message(e)。
+    func emit_exception_message(em: HirExceptionMessageExpr) -> void:
+        if em.object == null:
+            self.errors.append("exception .message read without an object in HIR")
+            self.emit_op(0x01, 0)
+            return
+        var obj: HirExpr = em.object as HirExpr
+        self.load_const_ref(self.intern_builtin("exception.message"))
+        self.emit_expr(obj)
+        self.emit_op(0x13, 1)
 
     func emit_conditional(ce: HirConditionalExpr) -> void:
         if ce.condition != null:
@@ -2002,6 +2862,22 @@ class BytecodeEmitter:
             self.patch_jump(jpopdone, len(self.code))
             self.emit_op(0x1B, 0)
             return
+        if call.kind == "super":
+            # super.method(...) / super._init(...)（§3.5）：
+            # 压原始 self → LOAD_CONST 方法名字符串 → JO_LOAD_SUPER → 实参 → JO_CALL argc。
+            # 不得用 JO_LOAD_METHOD（它从接收者运行期类起查，会命中自身覆写而递归）。
+            if call.receiver == null or call.method_name == "":
+                self.errors.append("super call has no receiver/method name in HIR")
+                self.emit_op(0x01, 0)
+                return
+            self.emit_expr(call.receiver as HirExpr)
+            var super_name_ref: int = self.intern_string(call.method_name)
+            var super_name_ci: int = self.const_index_of(super_name_ref)
+            self.emit_op(0x43, super_name_ci)
+            for super_arg in call.args:
+                self.emit_expr(super_arg)
+            self.emit_op(0x13, len(call.args))
+            return
         if call.kind == "function":
             var crs: Array[int] = self.function_refs
             var call_fi: int = call.function_index
@@ -2151,6 +3027,39 @@ class BytecodeEmitter:
         if call.kind == "builtin":
             if call.callee_name == "print":
                 self.emit_print(call)
+                return
+            if call.callee_name == "assert":
+                self.emit_assert(call)
+                return
+            if call.callee_name == "int" or call.callee_name == "float" or call.callee_name == "bool" or call.callee_name == "String":
+                var conv_name: String = "conv.int"
+                if call.callee_name == "float":
+                    conv_name = "conv.float"
+                elif call.callee_name == "bool":
+                    conv_name = "conv.bool"
+                elif call.callee_name == "String":
+                    conv_name = "conv.string"
+                if len(call.args) != 1:
+                    self.errors.append(conv_name + " expects exactly 1 argument in minimal emitter")
+                    self.emit_op(0x01, 0)
+                    return
+                self.line_table_needed = true
+                self.load_const_ref(self.intern_builtin(conv_name))
+                self.emit_expr(call.args[0])
+                if call.span.start_line > 0:
+                    self.cur_line = call.span.start_line
+                self.emit_op(0x13, 1)
+                return
+            if call.callee_name == "abs" or call.callee_name == "min" or call.callee_name == "max":
+                var num_name: String = "num.abs"
+                if call.callee_name == "min":
+                    num_name = "num.min"
+                elif call.callee_name == "max":
+                    num_name = "num.max"
+                self.load_const_ref(self.intern_builtin(num_name))
+                for num_arg in call.args:
+                    self.emit_expr(num_arg)
+                self.emit_op(0x13, len(call.args))
                 return
             if call.callee_name == "range":
                 self.emit_range(call)

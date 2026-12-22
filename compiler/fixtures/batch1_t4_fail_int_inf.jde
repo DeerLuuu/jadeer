@@ -1,0 +1,5 @@
+# Batch 1 t4: int(float) 对 Inf -> HostBadArg conv.int（§6.3.4）。失败前 stdout 保留。
+func main() -> void:
+    print("keep")
+    print(int(1.0e999))
+    print("after")

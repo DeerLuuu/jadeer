@@ -190,7 +190,7 @@ static void test_core_table_anchors(void) {
         size_t arity;
         bool variadic;
         uint32_t caps;
-    } want[26] = {
+    } want[38] = {
         {"fs.read_text", 1u, 1u, false, J_HOST_CAP_FS},
         {"fs.write_text", 2u, 2u, false, J_HOST_CAP_FS},
         {"fs.list_dir", 3u, 1u, false, J_HOST_CAP_FS},
@@ -216,17 +216,30 @@ static void test_core_table_anchors(void) {
         {"str.utf8_bytes", 23u, 1u, false, J_HOST_CAP_STR},
         {"num.float_bits", 24u, 1u, false, J_HOST_CAP_NUM},
         {"bytes.concat", 25u, 1u, false, J_HOST_CAP_BYTES},
-        {"bytes.fnv1a64", 26u, 1u, false, J_HOST_CAP_BYTES}
+        {"bytes.fnv1a64", 26u, 1u, false, J_HOST_CAP_BYTES},
+        {"conv.int", 27u, 1u, false, J_HOST_CAP_STR},
+        {"conv.float", 28u, 1u, false, J_HOST_CAP_STR},
+        {"conv.bool", 29u, 1u, false, J_HOST_CAP_STR},
+        {"conv.string", 30u, 1u, false, J_HOST_CAP_STR},
+        {"num.abs", 31u, 1u, false, J_HOST_CAP_NUM},
+        {"num.min", 32u, 2u, true, J_HOST_CAP_NUM},
+        {"num.max", 33u, 2u, true, J_HOST_CAP_NUM},
+        {"print.render", 34u, 1u, false, J_HOST_CAP_STR},
+        {"assert.fail", 35u, 1u, false, J_HOST_CAP_STR},
+        {"exception.new", 36u, 2u, false, J_HOST_CAP_STR},
+        {"exception.message", 37u, 1u, false, J_HOST_CAP_STR},
+        {"exception.with_cause", 38u, 2u, false, J_HOST_CAP_STR}
     };
-    static const char* const want_classes[8] = {
+    static const char* const want_classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg",
-        "HostRange", "HostInvalidUtf8", "HostBadState", "HostUnserializable"
+        "HostRange", "HostInvalidUtf8", "HostBadState", "HostUnserializable",
+        "AssertionError"
     };
     size_t i;
-    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 26);
-    CHECK_C((size_t)J_HOST_CLASS_COUNT == 8);
-    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 34);
-    for (i = 0; i < 26; ++i) {
+    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 38);
+    CHECK_C((size_t)J_HOST_CLASS_COUNT == 9);
+    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 47);
+    for (i = 0; i < 38; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK_C(d->name != NULL);
         CHECK_C(strlen(d->name) == strlen(want[i].name));
@@ -236,7 +249,7 @@ static void test_core_table_anchors(void) {
         CHECK_C(d->variadic == want[i].variadic);
         CHECK_C(d->caps == want[i].caps);
     }
-    for (i = 0; i < 8; ++i) {
+    for (i = 0; i < 9; ++i) {
         CHECK_C(j_host_class_names[i] != NULL);
         CHECK_C(strcmp(j_host_class_names[i], want_classes[i]) == 0);
     }
@@ -245,14 +258,17 @@ static void test_core_table_anchors(void) {
 /* ---- RN-J-P-01: registry semantics ------------------------------------------ */
 
 static void test_registry(void) {
-    static const char* const names[26] = {
+    static const char* const names[38] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
         "time.unix_ms", "bc.save_file", "fs.write_bytes", "fs.read_bytes",
         "str.len", "str.at", "str.starts_with", "str.ends_with",
         "str.from_int", "str.from_bool", "str.utf8_bytes", "num.float_bits",
-        "bytes.concat", "bytes.fnv1a64"
+        "bytes.concat", "bytes.fnv1a64",
+        "conv.int", "conv.float", "conv.bool", "conv.string", "num.abs",
+        "num.min", "num.max", "print.render", "assert.fail",
+        "exception.new", "exception.message", "exception.with_cause"
     };
     JState* s;
     size_t i;
@@ -268,7 +284,7 @@ static void test_registry(void) {
 
     s = j_rt_new();
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 26; ++i) {
+    for (i = 0; i < 38; ++i) {
         JValue h1 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue h2 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue nm;
@@ -1513,29 +1529,33 @@ static void test_gc1_stress(void) {
 
 static void test_gc2_registry_root(void) {
     JState* s = j_rt_new();
-    static const char* const names[26] = {
+    static const char* const names[38] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
         "time.unix_ms", "bc.save_file", "fs.write_bytes", "fs.read_bytes",
         "str.len", "str.at", "str.starts_with", "str.ends_with",
         "str.from_int", "str.from_bool", "str.utf8_bytes", "num.float_bits",
-        "bytes.concat", "bytes.fnv1a64"
+        "bytes.concat", "bytes.fnv1a64",
+        "conv.int", "conv.float", "conv.bool", "conv.string", "num.abs",
+        "num.min", "num.max", "print.render", "assert.fail",
+        "exception.new", "exception.message", "exception.with_cause"
     };
-    static const char* const classes[8] = {
+    static const char* const classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
-        "HostInvalidUtf8", "HostBadState", "HostUnserializable"
+        "HostInvalidUtf8", "HostBadState", "HostUnserializable",
+        "AssertionError"
     };
-    JValue handles[26];
-    JValue cls[8];
+    JValue handles[38];
+    JValue cls[9];
     size_t count_before;
     size_t count_after;
     size_t i;
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 26; ++i) {
+    for (i = 0; i < 38; ++i) {
         handles[i] = j_host_builtin(s, names[i], strlen(names[i]));
     }
-    for (i = 0; i < 8; ++i) {
+    for (i = 0; i < 9; ++i) {
         cls[i] = j_host_bind_class(s, classes[i], strlen(classes[i]));
         CHECK_C(cls[i].tag == JV_OBJECT);
     }
@@ -1553,16 +1573,16 @@ static void test_gc2_registry_root(void) {
     j_gc_collect(s);
     count_after = j_gc_object_count(s);
     CHECK_C(count_before == count_after); /* only registry objects remain */
-    for (i = 0; i < 26; ++i) {
+    for (i = 0; i < 38; ++i) {
         CHECK_C(j_host_builtin(s, names[i], strlen(names[i])).as.ptr ==
                 handles[i].as.ptr);
     }
-    for (i = 0; i < 8; ++i) {
+    for (i = 0; i < 9; ++i) {
         CHECK_C(j_host_bind_class(s, classes[i], strlen(classes[i]))
                     .as.ptr == cls[i].as.ptr);
     }
     /* HostError identity: base of every concrete class */
-    for (i = 1; i < 8; ++i) {
+    for (i = 1; i < 9; ++i) {
         CHECK_C(j_class_base(s, cls[i]).as.ptr == cls[0].as.ptr);
         CHECK_C(j_class_is_kind(s, cls[i], cls[0]));
     }

@@ -632,7 +632,7 @@ static void test_gc5_churn_and_destroy(void) {
         CHECK_C(j_task_state(s, t) == JT_READY);
         CHECK_C(rnf_task_raw(t)->waiter_len == 1);
         CHECK_C(rnf_task_raw(w)->snap != NULL);
-        CHECK_C(rnf_used_buffers(s) == 5); /* queue + T.waiters + 3 snap */
+        CHECK_C(rnf_used_buffers(s) == 6); /* queue + T.waiters + 4 snap roots (E-05) */
         rnf_force_empty_ready_fifo(s);
         j_root_restore(s, mark);
         j_gc_collect(s);

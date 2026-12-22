@@ -1,0 +1,176 @@
+# batch1_t2_flow_runtime_pos.jde - t13 回归：流敏感收窄的运行期正确性（t6 F-1）。
+#
+# 背景：循环前已收窄的局部/参数（x != null）在 while/for 的探针轮可能被标注成非空类型；
+# 若循环体内把 x 复位为 null（赋值 / 从另一个 nullable 赋值 / continue 路径复位），
+# 最终轮应按声明类型 int?/String? 做 HIR/emitter 类型分派。本 fixture 的每个正例
+# 都必须编译通过、运行 exit 0，且 stdout 与 Rust oracle 逐字节一致（见文件末 EXPECT）。
+# 覆盖：while 循环、for 循环、for target、continue 路径、条件窄化 + 可变上限、
+#       String?、赋值来自另一个 nullable、循环内相等比较、传参给 nullable 形参。
+
+func v1(x: int?) -> int?:
+    if x != null:
+        var n: int = 0
+        while n < 3:
+            print(x)
+            if n == 1:
+                x = null
+            n += 1
+    return x
+
+func v2(x: int?, xs: Array[int]) -> int?:
+    if x != null:
+        for i in xs:
+            print(x)
+            if i == 1:
+                x = null
+    return x
+
+func v3(x: int?, y: int?) -> int?:
+    if x != null:
+        var c: int = 0
+        while c < 2:
+            print(x)
+            x = y
+            c += 1
+    return x
+
+func g(v: int?) -> void:
+    print(v)
+func v4(x: int?) -> int?:
+    if x != null:
+        var c: int = 0
+        while c < 2:
+            g(x)
+            x = null
+            c += 1
+    return x
+
+func v5(x: int?) -> int?:
+    if x != null:
+        var c: int = 0
+        while c < 2:
+            if x == 5:
+                print(55)
+            else:
+                print(x)
+            x = null
+            c += 1
+    return x
+
+func v6(x: int?) -> int?:
+    var c: int = 0
+    while x != null and c < 3:
+        c += 1
+        print(x)
+        if c == 2:
+            x = null
+    return x
+
+func v7(xs: Array[int?]) -> void:
+    for x in xs:
+        if x != null:
+            var c: int = 0
+            while c < 2:
+                print(x)
+                x = null
+                c += 1
+        else:
+            print(-1)
+
+func v8(x: int?) -> int?:
+    if x != null:
+        var c: int = 0
+        while c < 4:
+            c += 1
+            if c == 2:
+                x = null
+            print(x)
+    return x
+
+func v9(s: String?) -> String?:
+    if s != null:
+        var c: int = 0
+        while c < 2:
+            print(s)
+            s = null
+            c += 1
+    return s
+
+func v10(x: int?) -> int?:
+    if x != null:
+        var c: int = 0
+        while c < 3:
+            c += 1
+            if c == 1:
+                x = null
+                continue
+            print(x)
+    return x
+
+func v11(x: int?, limit: int) -> int:
+    var n: int = 0
+    var y: int? = x
+    while y != null and n < limit:
+        print(y)
+        n += 1
+        limit = limit - 1
+        if n == 2:
+            y = null
+    return n
+
+func main() -> void:
+    print("V1", v1(5))
+    print("V2", v2(5, [0, 1, 2]))
+    print("V3", v3(5, null))
+    print("V4", v4(5))
+    print("V5", v5(5))
+    print("V6", v6(5))
+    v7([5, null, 7])
+    print("V8", v8(5))
+    print("V9", v9("hi"))
+    print("V10", v10(5))
+    print("V11", v11(7, 5))
+    print("V11b", v11(null, 5))
+#
+# EXPECT (oracle 实测 stdout，逐字节一致；186 字节，每行末尾 \n):
+#   5
+#   5
+#   null
+#   V1 null
+#   5
+#   5
+#   null
+#   V2 null
+#   5
+#   null
+#   V3 null
+#   5
+#   null
+#   V4 null
+#   55
+#   null
+#   V5 null
+#   5
+#   5
+#   V6 null
+#   5
+#   null
+#   -1
+#   7
+#   null
+#   5
+#   null
+#   null
+#   null
+#   V8 null
+#   hi
+#   null
+#   V9 null
+#   null
+#   null
+#   V10 null
+#   7
+#   7
+#   V11 2
+#   V11b 0
+#

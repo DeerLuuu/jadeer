@@ -14,6 +14,63 @@
 from ..lexer.token import Span, Radix
 
 # ---------------------------------------------------------------------------
+# 异常处理（Exceptions v1）内置异常类表
+# ---------------------------------------------------------------------------
+# 19 个内置异常类的固定名字/父类表（异常批次契约 §3.1）。Sema/Lowering 共用；
+# 这些名字是保留顶层名，不可声明同名类。返回顺序也是 emitter 发射内置 class
+# record 的固定顺序。
+func builtin_exception_names() -> Array[String]:
+    var names: Array[String] = []
+    names.append("BaseException")
+    names.append("Exception")
+    names.append("ValueError")
+    names.append("TypeError")
+    names.append("KeyError")
+    names.append("IndexError")
+    names.append("RuntimeError")
+    names.append("StopIteration")
+    names.append("ZeroDivisionError")
+    names.append("OSError")
+    names.append("AssertionError")
+    names.append("AttributeError")
+    names.append("NameError")
+    names.append("EOFError")
+    names.append("FileNotFoundError")
+    names.append("TimeoutError")
+    names.append("ConnectionError")
+    names.append("PermissionError")
+    names.append("NotImplementedError")
+    return names
+
+func is_builtin_exception_name(name: String) -> bool:
+    if name == "BaseException" or name == "Exception":
+        return true
+    if name == "ValueError" or name == "TypeError" or name == "KeyError" or name == "IndexError":
+        return true
+    if name == "RuntimeError" or name == "StopIteration" or name == "ZeroDivisionError" or name == "OSError":
+        return true
+    if name == "AssertionError" or name == "AttributeError" or name == "NameError" or name == "EOFError":
+        return true
+    if name == "FileNotFoundError" or name == "TimeoutError" or name == "ConnectionError" or name == "PermissionError":
+        return true
+    if name == "NotImplementedError":
+        return true
+    return false
+
+func builtin_exception_parent(name: String) -> String:
+    if name == "BaseException":
+        return ""
+    if name == "Exception":
+        return "BaseException"
+    if name == "NotImplementedError":
+        return "RuntimeError"
+    if name == "FileNotFoundError" or name == "TimeoutError" or name == "ConnectionError" or name == "PermissionError":
+        return "OSError"
+    if is_builtin_exception_name(name):
+        return "Exception"
+    return ""
+
+# ---------------------------------------------------------------------------
 # 共享叶子
 # ---------------------------------------------------------------------------
 
@@ -126,11 +183,28 @@ class VarDecl:
     # 类成员里的 `static var`；局部/模块变量为 false。
     var is_static: bool = false
 
+# 类内 const（隐式静态成员）的编译期求值结果（Batch 1 §4.4）。
+# Sema 在分析类声明时填充 ConstDecl.const_value；Lower 据此把引用处直接折叠为常量。
+# kind ∈ "int" / "float" / "bool" / "String" / "null" / "enum" / "tuple"。
+class ConstValue:
+    var kind: String = ""
+    var int_value: int = 0
+    var float_value: float = 0.0
+    var bool_value: bool = false
+    var string_value: String = ""
+    # 项目模式下 enum_type 为规范名 `<module>::<Enum>`；单文件为裸枚举名。
+    var enum_type: String = ""
+    var enum_member: String = ""
+    var enum_value: int = 0
+    var items: Array[ConstValue] = []
+
 class ConstDecl:
     extends Decl
     var name: Ident = Ident.new()
     var ty: TypeExpr? = null
     var init: Expr? = null
+    # 类内 const 的编译期常量值（Sema 填充）；非类 const 为 null。
+    var const_value: ConstValue? = null
 
 class FuncDecl:
     extends Decl
@@ -299,6 +373,27 @@ class ErrorStmt:
     extends Stmt
     var message: String = ""
 
+# 单个 except 子句（异常批次契约 §2.3）。
+class ExceptHandler:
+    var ty: TypeExpr = TypeExpr.new()
+    var binding: Ident? = null
+    var body: Block = Block.new()
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# try / except* / else / finally（异常批次契约 §2.3）。
+class TryStmt:
+    extends Stmt
+    var body: Block = Block.new()
+    var handlers: Array[ExceptHandler] = []
+    var else_body: Block? = null
+    var finally_body: Block? = null
+
+# raise [expr [from expr]]；value == null 即裸重抛。
+class RaiseStmt:
+    extends Stmt
+    var value: Expr? = null
+    var cause: Expr? = null
+
 # ---------------------------------------------------------------------------
 # 表达式
 # ---------------------------------------------------------------------------
@@ -337,6 +432,9 @@ class NullLiteralExpr:
 class NameExpr:
     extends Expr
     var name: Ident = Ident.new()
+    # Sema 流敏感收窄：若此读取处该局部绑定的读取类型被收窄（T? -> T），
+    # 这里记录收窄后的类型文本（否则为空串）。Lowerer 读取该标注选择 HIR 类型。
+    var read_type: String = ""
 
 class SelfExpr:
     extends Expr

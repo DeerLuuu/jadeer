@@ -1,0 +1,12 @@
+# Exceptions v1 / t3 runtime fixture: uncaught builtin exception escaping a
+# function and its finally (stdout prefix is preserved; exit class uncaught).
+func inner() -> void:
+    try:
+        raise ValueError.new("boom")
+    finally:
+        print("uncaught-fin")
+
+func main() -> void:
+    print("before")
+    inner()
+    print("after")

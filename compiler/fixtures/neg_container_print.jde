@@ -1,15 +1,16 @@
-# neg_container_print.jde — 容器自举 2/2：emitter 明确拒绝的负例（不写 .jbc）。
-#
-# Rust oracle 的 print 能渲染容器（如 `(1, 2)` / `{'a': 1}` / `{1, 2}`），但自举前端的最小
-# emitter 只有标量/String 的 print 转换（String/int/bool/null 及其 nullable），没有容器到
-# String 的格式化（native VM 也没有对应内建）。因此含容器类型实参的动态 print 由 emitter
-# 报 `JBC ERROR: print argument type '...' is not supported by dynamic print ...`，
-# 并且不写输出镜像（CLI 仍 exit 0，但没有 .jbc 文件）。
-#
-# 探针：jadeer run compiler/src -- compiler/fixtures/neg_container_print.jde --emit-jbc out.jbc
-# 预期：SEMA diagnostics 0；JBC: errors 3；out.jbc 不存在。Rust oracle 可正常运行。
-
+# neg_container_print.jde — Batch 1 t4 errata（见 batch1_t4_README.md §5）：
+# 本文件原内容为容器自举 2/2 的“emitter 明确拒绝 print(容器)”负例：
+#   print((1, 2)) / print({"a": 1}) / print({1, 2})
+# 但 §6.2 已把 print(float/容器) 列为必须支持的特性（oracle 本就能打印容器），
+# 原内容已合法化并迁至正例 batch1_t4_print_containers_pos.jde（旧 seed 拒绝、
+# 新编译器接受并输出 "(1, 2)\n{'a': 1}\n{1, 2}\n"）。
+# 本负例改写为 §6.2.4 仍保持 emit 阶段拒绝的实参类型：enum 值与类实例
+# （EmitError，不写 .jbc）；保留一条容器 print 作对照——该行本身合法、不报错。
+enum E { A, B }
+class C:
+    var x: int = 1
 func main() -> void:
-    print((1, 2))
-    print({"a": 1})
-    print({1, 2})
+    var a: Array[int] = [1, 2]
+    print(a)
+    print(E.A)
+    print(C.new())

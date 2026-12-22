@@ -1,0 +1,40 @@
+# Batch 1 t3：static var / static func / 类内 const / 继承共享静态槽 / 模块初始化顺序。
+func mark(s: String, v: int) -> int:
+    print(s)
+    return v
+
+var m1: int = mark("m1", 1)
+
+class A:
+    const K: int = 4
+    static var count: int = 0
+    static var derived: int = count + K
+    static func bump() -> int:
+        count += 1
+        return count
+    static func get() -> int:
+        return count
+    func inst() -> int:
+        count += 1
+        return count + K
+
+var m2: int = mark("m2", 2)
+
+class B:
+    extends A
+    static func bumpB() -> int:
+        B.count += 10
+        return B.count
+    static func sum() -> int:
+        return get() + K
+
+func main() -> void:
+    print("values", m1, m2)
+    print(A.count, A.derived)
+    print(A.bump(), A.bump())
+    print(B.bumpB())
+    print(A.count, B.count)
+    print(A.new().inst())
+    print(A.count, A.K, B.K)
+    print(B.sum())
+    print(B.get())

@@ -1,0 +1,22 @@
+# t2 negative semantics fixture: raise cause must be Exception? (L1 TypeMismatch
+# "raise cause must be an Exception or null"); class-name values are rejected;
+# `raise null` is not an exception instance / not a valid raise operand.
+# Expected: exit 4, no .jbc written.
+
+func from_int() -> void:
+    raise ValueError.new("x") from 1
+
+func from_base(e: BaseException) -> void:
+    raise ValueError.new("x") from e
+
+func from_class_value() -> void:
+    raise ValueError.new("x") from TypeError
+
+func raise_null() -> void:
+    raise null
+
+func raise_none_name() -> void:
+    raise None
+
+func main() -> void:
+    pass

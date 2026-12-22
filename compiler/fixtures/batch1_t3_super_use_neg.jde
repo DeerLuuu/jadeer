@@ -1,0 +1,16 @@
+# Batch 1 t3 负例：super 非法形态 / 非实例上下文 / 未知目标 / 字段目标。
+class A:
+    var f: int = 1
+    func m() -> void:
+        pass
+
+class B:
+    extends A
+    func bad_write() -> void:
+        super.f = 2
+    func bad_unknown() -> void:
+        super.zzz()
+    static func bad_static() -> void:
+        super.m()
+    func bad_value() -> int:
+        return super.f

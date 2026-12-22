@@ -90,7 +90,7 @@ _Static_assert(offsetof(JState, platform) >=
                    offsetof(JState, tasks) + sizeof(JTaskQueue),
                "JPlatform appended at the tail of JState");
 _Static_assert(sizeof(JValue) == 16 && sizeof(JTask) == 176 &&
-                   sizeof(JTaskQueue) == 32 && sizeof(JVm) == 200,
+                   sizeof(JTaskQueue) == 32 && sizeof(JVm) == 240,
                "RN-A..RN-F layouts unchanged");
 #if defined(_WIN32)
 _Static_assert(JPL_PLATFORM_FAMILY == JPL_PLATFORM_WINDOWS,

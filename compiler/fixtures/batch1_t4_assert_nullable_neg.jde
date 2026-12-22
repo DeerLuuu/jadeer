@@ -1,0 +1,7 @@
+# Batch 1 t4: assert 的 nullable cond/msg 拒绝：类型文本必须是 "nullable"（L1）。
+func f(c: bool?) -> void:
+    assert(c)
+func g(m: String?) -> void:
+    assert(false, m)
+func main() -> void:
+    pass

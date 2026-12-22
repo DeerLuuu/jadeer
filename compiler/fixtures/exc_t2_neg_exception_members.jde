@@ -1,0 +1,14 @@
+# t2 negative semantics fixture: exception value typing and members.
+# Wrong-direction exception assignment / wrong static types are TypeMismatch
+# (L2); members other than `.message` are UnknownMember (L2).
+# Expected: exit 4, no .jbc written.
+
+func takes(e: Exception) -> String:
+    return e.message
+
+func main() -> void:
+    var e: Exception = Exception.new("x")
+    var v: ValueError = e
+    var w: TypeError = ValueError.new("x")
+    var s: Exception = takes(ValueError.new("x"))
+    print(e.code)

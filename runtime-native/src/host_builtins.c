@@ -1,5 +1,8 @@
 #include "host_builtins.h"
 
+#include <errno.h>
+#include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -44,10 +47,22 @@ enum {
     HB_STR_UTF8_BYTES,
     HB_NUM_FLOAT_BITS,
     HB_BYTES_CONCAT,
-    HB_BYTES_FNV1A64
+    HB_BYTES_FNV1A64,
+    HB_CONV_INT,
+    HB_CONV_FLOAT,
+    HB_CONV_BOOL,
+    HB_CONV_STRING,
+    HB_NUM_ABS,
+    HB_NUM_MIN,
+    HB_NUM_MAX,
+    HB_PRINT_RENDER,
+    HB_ASSERT_FAIL,
+    HB_EXCEPTION_NEW,
+    HB_EXCEPTION_MESSAGE,
+    HB_EXCEPTION_WITH_CAUSE
 };
 
-const JHostBuiltinDesc j_host_core_table[26] = {
+const JHostBuiltinDesc j_host_core_table[38] = {
     {"fs.read_text", 1u, 1u, false, J_HOST_CAP_FS},
     {"fs.write_text", 2u, 2u, false, J_HOST_CAP_FS},
     {"fs.list_dir", 3u, 1u, false, J_HOST_CAP_FS},
@@ -77,10 +92,24 @@ const JHostBuiltinDesc j_host_core_table[26] = {
     {"num.float_bits", 24u, 1u, false, J_HOST_CAP_NUM},
     /* Appended pure byte-sequence builtins: stable ids 25 and 26. */
     {"bytes.concat", 25u, 1u, false, J_HOST_CAP_BYTES},
-    {"bytes.fnv1a64", 26u, 1u, false, J_HOST_CAP_BYTES}
+    {"bytes.fnv1a64", 26u, 1u, false, J_HOST_CAP_BYTES},
+    /* Appended batch-1 builtins: stable ids 27..35. */
+    {"conv.int", 27u, 1u, false, J_HOST_CAP_STR},
+    {"conv.float", 28u, 1u, false, J_HOST_CAP_STR},
+    {"conv.bool", 29u, 1u, false, J_HOST_CAP_STR},
+    {"conv.string", 30u, 1u, false, J_HOST_CAP_STR},
+    {"num.abs", 31u, 1u, false, J_HOST_CAP_NUM},
+    {"num.min", 32u, 2u, true, J_HOST_CAP_NUM},
+    {"num.max", 33u, 2u, true, J_HOST_CAP_NUM},
+    {"print.render", 34u, 1u, false, J_HOST_CAP_STR},
+    {"assert.fail", 35u, 1u, false, J_HOST_CAP_STR},
+    /* Appended Exceptions v1 builtins: stable ids 36..38. */
+    {"exception.new", 36u, 2u, false, J_HOST_CAP_STR},
+    {"exception.message", 37u, 1u, false, J_HOST_CAP_STR},
+    {"exception.with_cause", 38u, 2u, false, J_HOST_CAP_STR}
 };
 
-const char* const j_host_class_names[8] = {
+const char* const j_host_class_names[9] = {
     "HostError",
     "HostNotFound",
     "HostIO",
@@ -88,7 +117,8 @@ const char* const j_host_class_names[8] = {
     "HostRange",
     "HostInvalidUtf8",
     "HostBadState",
-    "HostUnserializable"
+    "HostUnserializable",
+    "AssertionError"
 };
 
 /* ======================================================================== */
@@ -181,7 +211,8 @@ static bool host_arg_is_string(const JValue* args, size_t i) {
 }
 
 /* UTF-8 scalar width from its lead byte.  JString guarantees valid RFC 3629
- * UTF-8, so callers only use this on bytes of a validated JString. */
+ * UTF-8, so callers only use this on bytes of a validated JString.  Only the
+ * >4GB fallback of HB_STR_AT needs it now. */
 static size_t host_utf8_seq_len(unsigned char lead) {
     if (lead < 0x80u) return 1u;
     if (lead < 0xE0u) return 2u;
@@ -210,6 +241,761 @@ static JValue host_byte_array(JState* s, const unsigned char* bytes,
     }
     j_root_restore(s, mark);
     return arr;
+}
+
+/* ======================================================================== */
+/* Batch-1 helpers: print formatting, conversions, math and assert          */
+/* ======================================================================== */
+
+typedef struct HostBuf {
+    char* data;
+    size_t len;
+    size_t cap;
+} HostBuf;
+
+static void host_buf_reserve(HostBuf* b, size_t extra) {
+    size_t need;
+    size_t cap;
+    char* grown;
+    if (extra > SIZE_MAX - b->len) j_rt_oom();
+    need = b->len + extra;
+    if (need <= b->cap) return;
+    cap = b->cap == 0 ? 64u : b->cap;
+    while (cap < need) {
+        if (cap > SIZE_MAX / 2u) {
+            cap = need;
+            break;
+        }
+        cap = cap * 2u;
+    }
+    grown = (char*)realloc(b->data, cap);
+    if (grown == NULL) j_rt_oom();
+    b->data = grown;
+    b->cap = cap;
+}
+
+static void host_buf_append(HostBuf* b, const char* s, size_t n) {
+    if (n == 0) return;
+    host_buf_reserve(b, n);
+    memcpy(b->data + b->len, s, n);
+    b->len += n;
+}
+
+static void host_buf_putc(HostBuf* b, char c) {
+    host_buf_reserve(b, 1u);
+    b->data[b->len] = c;
+    b->len += 1u;
+}
+
+static void host_buf_puts(HostBuf* b, const char* s) {
+    host_buf_append(b, s, strlen(s));
+}
+
+/* 0 = finite, 1 = infinity, 2 = NaN. */
+static int host_float_kind(double x) {
+    uint64_t bits;
+    memcpy(&bits, &x, sizeof bits);
+    if ((bits & UINT64_C(0x7ff0000000000000)) !=
+        UINT64_C(0x7ff0000000000000)) {
+        return 0;
+    }
+    if ((bits & UINT64_C(0x000fffffffffffff)) != 0) return 2;
+    return 1;
+}
+
+/* ------------------------------------------------------------------------
+ * Exact shortest round-trip decimal search (Rust f64 Debug formatting).
+ *
+ * Rust prints the shortest decimal inside the round-to-nearest-even interval
+ *   [x - ulp_down/2, x + ulp_up/2]
+ * (endpoints included iff the binary significand is even), nearest to x; on
+ * an exact tie the LARGER magnitude wins (rustc 1.98.1 verified: "110000000000000.12"
+ * -> "110000000000000.13", "-...125" -> "-...13").  The interval is asymmetric
+ * at a binade bottom (ulp_down = ulp_up / 2), so printf's "nearest p-digit
+ * decimal" heuristic misses the shorter candidate there (e.g. 2^-25, 2^-24,
+ * 2^-788).  We therefore test candidate decimals exactly with a small fixed
+ * base-1e9 unsigned integer (at most ~342 digits occur here).
+ *
+ * With x = m * 2^e (m = 53-bit significand, e in [-1074, 971]) the interval
+ * in units of 2^(e-2) is [L, U] = [4m - (m==2^52 ? 1 : 2), 4m + 2] and x is
+ * 4m.  A candidate d * 10^q is checked against [L, U] by scaling both sides
+ * with non-negative powers of 10 and 2 only:
+ *   d * 10^max(q,0) * 2^max(2-e,0)   vs.   C * 2^max(e-2,0) * 10^max(-q,0).
+ * --------------------------------------------------------------------- */
+
+#define HOST_B10_LIMBS 64 /* 576 decimal digits: ample for all binary64 cases */
+
+typedef struct HostB10 {
+    uint32_t w[HOST_B10_LIMBS]; /* base 1e9, little-endian */
+    int n;
+} HostB10;
+
+static const uint64_t host_pow10_u64[19] = {
+    1ULL, 10ULL, 100ULL, 1000ULL, 10000ULL, 100000ULL, 1000000ULL,
+    10000000ULL, 100000000ULL, 1000000000ULL, 10000000000ULL,
+    100000000000ULL, 1000000000000ULL, 10000000000000ULL,
+    100000000000000ULL, 1000000000000000ULL, 10000000000000000ULL,
+    100000000000000000ULL, 1000000000000000000ULL
+};
+
+static void hb10_set_u64(HostB10* b, uint64_t v) {
+    int i;
+    for (i = 0; i < HOST_B10_LIMBS; ++i) b->w[i] = 0;
+    b->n = 0;
+    while (v != 0) {
+        b->w[b->n] = (uint32_t)(v % 1000000000ULL);
+        b->n = b->n + 1;
+        v = v / 1000000000ULL;
+    }
+}
+
+static void hb10_trim(HostB10* b) {
+    while (b->n > 0 && b->w[b->n - 1] == 0) b->n = b->n - 1;
+}
+
+static int hb10_cmp(const HostB10* a, const HostB10* b) {
+    int i;
+    if (a->n != b->n) return a->n < b->n ? -1 : 1;
+    for (i = a->n - 1; i >= 0; --i) {
+        if (a->w[i] != b->w[i]) return a->w[i] < b->w[i] ? -1 : 1;
+    }
+    return 0;
+}
+
+static void hb10_mul_small(HostB10* b, uint32_t k) {
+    uint64_t carry = 0;
+    int i;
+    if (k == 1u) return;
+    for (i = 0; i < b->n; ++i) {
+        uint64_t t = (uint64_t)b->w[i] * (uint64_t)k + carry;
+        b->w[i] = (uint32_t)(t % 1000000000ULL);
+        carry = t / 1000000000ULL;
+    }
+    while (carry != 0) {
+        if (b->n < HOST_B10_LIMBS) {
+            b->w[b->n] = (uint32_t)(carry % 1000000000ULL);
+            b->n = b->n + 1;
+        }
+        carry = carry / 1000000000ULL;
+    }
+}
+
+static void hb10_mul_pow10(HostB10* b, int k) {
+    static const uint32_t p10[9] = {
+        1u, 10u, 100u, 1000u, 10000u, 100000u, 1000000u, 10000000u, 100000000u
+    };
+    int whole;
+    int rem;
+    int i;
+    if (k <= 0 || b->n == 0) return;
+    whole = k / 9;
+    rem = k % 9;
+    if (whole > 0) {
+        for (i = b->n - 1; i >= 0; --i) {
+            if (i + whole < HOST_B10_LIMBS) b->w[i + whole] = b->w[i];
+        }
+        for (i = 0; i < whole && i < HOST_B10_LIMBS; ++i) b->w[i] = 0;
+        b->n = b->n + whole;
+        if (b->n > HOST_B10_LIMBS) b->n = HOST_B10_LIMBS;
+    }
+    if (rem > 0) hb10_mul_small(b, p10[rem]);
+}
+
+static void hb10_mul_pow2(HostB10* b, int k) {
+    while (k > 0) {
+        int c = k > 29 ? 29 : k;
+        hb10_mul_small(b, (uint32_t)1u << c);
+        k = k - c;
+    }
+}
+
+/* out = a - b, assuming a >= b. */
+static void hb10_sub(const HostB10* a, const HostB10* b, HostB10* out) {
+    int i;
+    int64_t borrow = 0;
+    out->n = a->n;
+    for (i = 0; i < a->n; ++i) {
+        int64_t t = (int64_t)a->w[i] - borrow - (i < b->n ? (int64_t)b->w[i] : 0);
+        if (t < 0) {
+            t = t + 1000000000;
+            borrow = 1;
+        } else {
+            borrow = 0;
+        }
+        out->w[i] = (uint32_t)t;
+    }
+    hb10_trim(out);
+}
+
+/* Build the two scaled integers for comparing d*10^q with c*2^(e-2). */
+static void host_b10_scaled(uint64_t d, int q, uint64_t c, int e,
+                            HostB10* dec, HostB10* bin) {
+    int qpos = q > 0 ? q : 0;
+    int qneg = q < 0 ? -q : 0;
+    int e2 = e - 2;
+    int s2 = e2 < 0 ? -e2 : 0;
+    int sb = e2 > 0 ? e2 : 0;
+    hb10_set_u64(dec, d);
+    if (qpos > 0) hb10_mul_pow10(dec, qpos);
+    if (s2 > 0) hb10_mul_pow2(dec, s2);
+    hb10_set_u64(bin, c);
+    if (sb > 0) hb10_mul_pow2(bin, sb);
+    if (qneg > 0) hb10_mul_pow10(bin, qneg);
+}
+
+/* compare d*10^q with c*2^(e-2): -1 / 0 / 1 */
+static int host_b10_cmp_dec_bin(uint64_t d, int q, uint64_t c, int e) {
+    HostB10 a;
+    HostB10 b;
+    host_b10_scaled(d, q, c, e, &a, &b);
+    return hb10_cmp(&a, &b);
+}
+
+/* compare decimal values d1*10^q1 and d2*10^q2 exactly */
+static int host_b10_cmp_dec_dec(uint64_t d1, int q1, uint64_t d2, int q2) {
+    HostB10 a;
+    HostB10 b;
+    hb10_set_u64(&a, d1);
+    hb10_set_u64(&b, d2);
+    if (q1 > q2) hb10_mul_pow10(&a, q1 - q2);
+    else if (q2 > q1) hb10_mul_pow10(&b, q2 - q1);
+    return hb10_cmp(&a, &b);
+}
+
+/* compare |d1*10^q1 - x| with |d2*10^q2 - x| where x = X*2^(e-2) */
+static int host_b10_cmp_dist(uint64_t d1, int q1, uint64_t d2, int q2,
+                             uint64_t X, int e) {
+    int qmin = q1 < q2 ? q1 : q2;
+    int qneg = qmin < 0 ? -qmin : 0;
+    int e2 = e - 2;
+    int s2 = e2 < 0 ? -e2 : 0;
+    int sb = e2 > 0 ? e2 : 0;
+    HostB10 y1;
+    HostB10 y2;
+    HostB10 xs;
+    HostB10 dist1;
+    HostB10 dist2;
+    hb10_set_u64(&y1, d1);
+    if (q1 + qneg > 0) hb10_mul_pow10(&y1, q1 + qneg);
+    if (s2 > 0) hb10_mul_pow2(&y1, s2);
+    hb10_set_u64(&y2, d2);
+    if (q2 + qneg > 0) hb10_mul_pow10(&y2, q2 + qneg);
+    if (s2 > 0) hb10_mul_pow2(&y2, s2);
+    hb10_set_u64(&xs, X);
+    if (sb > 0) hb10_mul_pow2(&xs, sb);
+    if (qneg > 0) hb10_mul_pow10(&xs, qneg);
+    if (hb10_cmp(&y1, &xs) >= 0) hb10_sub(&y1, &xs, &dist1);
+    else hb10_sub(&xs, &y1, &dist1);
+    if (hb10_cmp(&y2, &xs) >= 0) hb10_sub(&y2, &xs, &dist2);
+    else hb10_sub(&xs, &y2, &dist2);
+    return hb10_cmp(&dist1, &dist2);
+}
+
+static void host_format_f64(double x, char* out) {
+    char sci[64];
+    char digits[32];
+    int kind = host_float_kind(x);
+    uint64_t bits;
+    int neg;
+    double ax;
+    int nd;
+    int i;
+    int e10;
+    char* p;
+
+    if (kind == 2) {
+        memcpy(out, "NaN", 4);
+        return;
+    }
+    memcpy(&bits, &x, sizeof bits);
+    neg = (bits >> 63) != 0;
+    if (kind == 1) {
+        const char* lit = neg ? "-inf" : "inf";
+        memcpy(out, lit, strlen(lit) + 1u);
+        return;
+    }
+    ax = neg ? -x : x;
+    if (ax == 0.0) {
+        const char* lit = neg ? "-0.0" : "0.0";
+        memcpy(out, lit, strlen(lit) + 1u);
+        return;
+    }
+    {
+        int expbits = (int)((bits >> 52) & 0x7ffu);
+        uint64_t frac = bits & UINT64_C(0x000fffffffffffff);
+        uint64_t m;
+        int e;
+        uint64_t L;
+        uint64_t U;
+        uint64_t X;
+        int incl;
+        uint64_t d17 = 0;
+        int ep = 0;
+        int j;
+        int n;
+        int best_n = 0;
+        int best_e = 0;
+        int best_q = 0;
+        uint64_t best_d = 0;
+        int found = 0;
+
+        if (expbits == 0) {
+            m = frac;
+            e = -1074;
+        } else {
+            m = (UINT64_C(1) << 52) | frac;
+            e = expbits - 1075;
+        }
+        if (m == (UINT64_C(1) << 52)) L = 4u * m - 1u;
+        else L = 4u * m - 2u;
+        U = 4u * m + 2u;
+        X = 4u * m;
+        incl = (m & 1u) == 0u;
+
+        /* 17-digit correctly-rounded decimal gives the candidate windows:
+         * the true nearest n-digit integers are within +-2 of these
+         * truncations, so testing +-4 is conservative. */
+        snprintf(sci, sizeof sci, "%.16e", ax);
+        j = 0;
+        while (sci[j] != '\0' && sci[j] != 'e' && sci[j] != 'E') {
+            if (sci[j] >= '0' && sci[j] <= '9') {
+                d17 = d17 * 10u + (uint64_t)(sci[j] - '0');
+            }
+            j = j + 1;
+        }
+        if (sci[j] == 'e' || sci[j] == 'E') {
+            int esign = 1;
+            j = j + 1;
+            if (sci[j] == '-') {
+                esign = -1;
+                j = j + 1;
+            } else if (sci[j] == '+') {
+                j = j + 1;
+            }
+            while (sci[j] >= '0' && sci[j] <= '9') {
+                ep = ep * 10 + (sci[j] - '0');
+                j = j + 1;
+            }
+            ep = ep * esign;
+        }
+        for (n = 1; n <= 17 && !found; ++n) {
+            uint64_t min_d = host_pow10_u64[n - 1];
+            uint64_t max_d = host_pow10_u64[n] - 1u;
+            int have = 0;
+            int k;
+            for (k = 0; k < 3; ++k) {
+                int ee = ep - 1 + k;
+                int q = ee - n + 1;
+                int shift = n - 17 + (ep - ee);
+                uint64_t dest;
+                int64_t dd;
+                if (shift >= 0) dest = d17 * host_pow10_u64[shift];
+                else dest = d17 / host_pow10_u64[-shift];
+                for (dd = (int64_t)dest - 4; dd <= (int64_t)dest + 4; ++dd) {
+                    uint64_t d;
+                    int cl;
+                    int cu;
+                    if (dd < 0) continue;
+                    d = (uint64_t)dd;
+                    if (d < min_d || d > max_d) continue;
+                    cl = host_b10_cmp_dec_bin(d, q, L, e);
+                    cu = host_b10_cmp_dec_bin(d, q, U, e);
+                    if (incl) {
+                        if (!(cl >= 0 && cu <= 0)) continue;
+                    } else {
+                        if (!(cl > 0 && cu < 0)) continue;
+                    }
+                    if (!have) {
+                        have = 1;
+                        best_d = d;
+                        best_e = ee;
+                        best_q = q;
+                    } else {
+                        int cdist = host_b10_cmp_dist(d, q, best_d, best_q, X, e);
+                        if (cdist < 0 ||
+                            (cdist == 0 &&
+                             host_b10_cmp_dec_dec(d, q, best_d, best_q) > 0)) {
+                            best_d = d;
+                            best_e = ee;
+                            best_q = q;
+                        }
+                    }
+                }
+            }
+            if (have) {
+                best_n = n;
+                found = 1;
+            }
+        }
+        if (found) {
+            nd = best_n;
+            for (i = nd - 1; i >= 0; --i) {
+                digits[i] = (char)('0' + (int)(best_d % 10u));
+                best_d = best_d / 10u;
+            }
+            e10 = best_e;
+        } else {
+            /* Defensive fallback (never reached for binary64): the 17-digit
+             * printf text itself. */
+            nd = 17;
+            for (i = nd - 1; i >= 0; --i) {
+                digits[i] = (char)('0' + (int)(d17 % 10u));
+                d17 = d17 / 10u;
+            }
+            e10 = ep;
+        }
+        while (nd > 1 && digits[nd - 1] == '0') nd = nd - 1;
+    }
+    p = out;
+    if (neg) {
+        *p = '-';
+        p = p + 1;
+    }
+    if (e10 >= -4 && e10 <= 15) {
+        if (e10 >= 0) {
+            int intlen = e10 + 1;
+            if (nd <= intlen) {
+                for (i = 0; i < nd; i = i + 1) {
+                    *p = digits[i];
+                    p = p + 1;
+                }
+                for (i = nd; i < intlen; i = i + 1) {
+                    *p = '0';
+                    p = p + 1;
+                }
+                *p = '.';
+                p = p + 1;
+                *p = '0';
+                p = p + 1;
+            } else {
+                for (i = 0; i < intlen; i = i + 1) {
+                    *p = digits[i];
+                    p = p + 1;
+                }
+                *p = '.';
+                p = p + 1;
+                for (i = intlen; i < nd; i = i + 1) {
+                    *p = digits[i];
+                    p = p + 1;
+                }
+            }
+        } else {
+            *p = '0';
+            p = p + 1;
+            *p = '.';
+            p = p + 1;
+            for (i = 0; i < (-e10) - 1; i = i + 1) {
+                *p = '0';
+                p = p + 1;
+            }
+            for (i = 0; i < nd; i = i + 1) {
+                *p = digits[i];
+                p = p + 1;
+            }
+        }
+    } else {
+        char eb[16];
+        int en = 0;
+        int e = e10;
+        *p = digits[0];
+        p = p + 1;
+        if (nd > 1) {
+            *p = '.';
+            p = p + 1;
+            for (i = 1; i < nd; i = i + 1) {
+                *p = digits[i];
+                p = p + 1;
+            }
+        }
+        *p = 'e';
+        p = p + 1;
+        if (e < 0) {
+            *p = '-';
+            p = p + 1;
+            e = -e;
+        }
+        if (e == 0) {
+            eb[en] = '0';
+            en = en + 1;
+        }
+        while (e > 0) {
+            eb[en] = (char)('0' + (e % 10));
+            en = en + 1;
+            e = e / 10;
+        }
+        while (en > 0) {
+            en = en - 1;
+            *p = eb[en];
+            p = p + 1;
+        }
+    }
+    *p = '\0';
+}
+
+static void host_render_bigint(JState* s, JValue v, HostBuf* b) {
+    size_t cap = j_bigint_to_str_size(s, v);
+    char* buf;
+    if (cap == 0) return;
+    buf = (char*)malloc(cap);
+    if (buf == NULL) j_rt_oom();
+    if (j_bigint_to_str(s, v, buf, cap) == JR_OK) {
+        host_buf_append(b, buf, cap - 1u);
+    }
+    free(buf);
+}
+
+static void host_render_string(JState* s, JValue v, int nested, HostBuf* b) {
+    const char* data = j_string_data(s, v);
+    size_t len = j_string_len(s, v);
+    size_t i;
+    if (!nested) {
+        host_buf_append(b, data, len);
+        return;
+    }
+    host_buf_putc(b, '\'');
+    for (i = 0; i < len; ++i) {
+        char c = data[i];
+        if (c == '\\') {
+            host_buf_puts(b, "\\\\");
+        } else if (c == '\'') {
+            host_buf_puts(b, "\\'");
+        } else if (c == '\n') {
+            host_buf_puts(b, "\\n");
+        } else if (c == '\r') {
+            host_buf_puts(b, "\\r");
+        } else if (c == '\t') {
+            host_buf_puts(b, "\\t");
+        } else {
+            host_buf_putc(b, c);
+        }
+    }
+    host_buf_putc(b, '\'');
+}
+
+/* Returns 1 on success, 0 for an unsupported run-time value tag. */
+static int host_render_value(JState* s, JValue v, int nested, int depth,
+                             HostBuf* b) {
+    if (depth > 1024) {
+        host_buf_puts(b, "<...>");
+        return 1;
+    }
+    switch (v.tag) {
+    case JV_NULL:
+        host_buf_puts(b, "null");
+        return 1;
+    case JV_BOOL:
+        host_buf_puts(b, v.as.b ? "true" : "false");
+        return 1;
+    case JV_FLOAT: {
+        char tmp[64];
+        host_format_f64(v.as.f, tmp);
+        host_buf_puts(b, tmp);
+        return 1;
+    }
+    case JV_BIGINT:
+        if (v.as.ptr == NULL) return 0;
+        host_render_bigint(s, v, b);
+        return 1;
+    case JV_STRING:
+        if (v.as.ptr == NULL) return 0;
+        host_render_string(s, v, nested, b);
+        return 1;
+    case JV_ARRAY: {
+        const JArray* a = (const JArray*)v.as.ptr;
+        size_t i;
+        if (a == NULL) return 0;
+        host_buf_putc(b, '[');
+        for (i = 0; i < a->len; ++i) {
+            if (i > 0) host_buf_puts(b, ", ");
+            if (!host_render_value(s, a->items[i], 1, depth + 1, b)) {
+                return 0;
+            }
+        }
+        host_buf_putc(b, ']');
+        return 1;
+    }
+    case JV_TUPLE: {
+        const JTuple* t = (const JTuple*)v.as.ptr;
+        size_t i;
+        if (t == NULL) return 0;
+        host_buf_putc(b, '(');
+        for (i = 0; i < t->len; ++i) {
+            if (i > 0) host_buf_puts(b, ", ");
+            if (!host_render_value(s, t->items[i], 1, depth + 1, b)) {
+                return 0;
+            }
+        }
+        if (t->len == 1) host_buf_putc(b, ',');
+        host_buf_putc(b, ')');
+        return 1;
+    }
+    case JV_DICT: {
+        const JDict* d = (const JDict*)v.as.ptr;
+        size_t i;
+        if (d == NULL) return 0;
+        host_buf_putc(b, '{');
+        for (i = 0; i < d->len; ++i) {
+            if (i > 0) host_buf_puts(b, ", ");
+            if (!host_render_value(s, d->entries[i].key, 1, depth + 1,
+                                   b)) {
+                return 0;
+            }
+            host_buf_puts(b, ": ");
+            if (!host_render_value(s, d->entries[i].value, 1, depth + 1,
+                                   b)) {
+                return 0;
+            }
+        }
+        host_buf_putc(b, '}');
+        return 1;
+    }
+    case JV_SET: {
+        const JSet* st = (const JSet*)v.as.ptr;
+        size_t i;
+        if (st == NULL) return 0;
+        if (st->len == 0) {
+            host_buf_puts(b, "set()");
+            return 1;
+        }
+        host_buf_putc(b, '{');
+        for (i = 0; i < st->len; ++i) {
+            if (i > 0) host_buf_puts(b, ", ");
+            if (!host_render_value(s, st->entries[i].key, 1, depth + 1,
+                                   b)) {
+                return 0;
+            }
+        }
+        host_buf_putc(b, '}');
+        return 1;
+    }
+    default:
+        return 0;
+    }
+}
+
+static int host_is_ascii_ws(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' ||
+           c == '\f';
+}
+
+static int host_lower_eq(const char* s, size_t n, const char* lit) {
+    size_t i;
+    if (strlen(lit) != n) return 0;
+    for (i = 0; i < n; ++i) {
+        char c = s[i];
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        if (c != lit[i]) return 0;
+    }
+    return 1;
+}
+
+/* int(String): ws* [+-]? digit+ ws* (ASCII whitespace only). */
+static int host_parse_int_string(JState* s, const char* data, size_t len,
+                                 JValue* out) {
+    size_t a = 0;
+    size_t b = len;
+    size_t p;
+    size_t q;
+    size_t start;
+    size_t n;
+    char* buf;
+    JResult rc;
+    while (a < b && host_is_ascii_ws(data[a])) a = a + 1;
+    while (b > a && host_is_ascii_ws(data[b - 1])) b = b - 1;
+    if (a >= b) return 0;
+    p = a;
+    if (data[p] == '+' || data[p] == '-') p = p + 1;
+    if (p >= b) return 0;
+    q = p;
+    while (q < b) {
+        if (data[q] < '0' || data[q] > '9') return 0;
+        q = q + 1;
+    }
+    start = a;
+    if (data[start] == '+') start = start + 1;
+    n = b - start;
+    buf = (char*)malloc(n + 1u);
+    if (buf == NULL) j_rt_oom();
+    memcpy(buf, data + start, n);
+    buf[n] = '\0';
+    rc = j_bigint_parse(s, buf, n, out);
+    free(buf);
+    return rc == JR_OK;
+}
+
+/* float(String): ws* [+-]? (inf|infinity|nan|decimal) ws*.  Returns 1 and
+ * writes *out on success; the parsed NaN is always 0x7ff8000000000000. */
+static int host_parse_float_string(const char* data, size_t len, double* out) {
+    size_t a = 0;
+    size_t b = len;
+    size_t n;
+    size_t p;
+    size_t q;
+    char* buf;
+    int neg = 0;
+    int ok = 1;
+    int rc = 0;
+    while (a < b && host_is_ascii_ws(data[a])) a = a + 1;
+    while (b > a && host_is_ascii_ws(data[b - 1])) b = b - 1;
+    if (a >= b) return 0;
+    n = b - a;
+    buf = (char*)malloc(n + 1u);
+    if (buf == NULL) j_rt_oom();
+    memcpy(buf, data + a, n);
+    buf[n] = '\0';
+    p = 0;
+    if (buf[p] == '+' || buf[p] == '-') {
+        neg = buf[p] == '-';
+        p = p + 1;
+    }
+    if (host_lower_eq(buf + p, n - p, "inf") ||
+        host_lower_eq(buf + p, n - p, "infinity")) {
+        *out = neg ? -INFINITY : INFINITY;
+        rc = 1;
+    } else if (host_lower_eq(buf + p, n - p, "nan")) {
+        uint64_t bits = UINT64_C(0x7ff8000000000000);
+        memcpy(out, &bits, sizeof bits);
+        rc = 1;
+    } else {
+        int before = 0;
+        int after = 0;
+        int ed = 0;
+        q = p;
+        while (q < n && buf[q] >= '0' && buf[q] <= '9') {
+            q = q + 1;
+            before = before + 1;
+        }
+        if (before == 0) {
+            if (q < n && buf[q] == '.') {
+                q = q + 1;
+                while (q < n && buf[q] >= '0' && buf[q] <= '9') {
+                    q = q + 1;
+                    after = after + 1;
+                }
+                if (after == 0) ok = 0;
+            } else {
+                ok = 0;
+            }
+        } else if (q < n && buf[q] == '.') {
+            q = q + 1;
+            while (q < n && buf[q] >= '0' && buf[q] <= '9') q = q + 1;
+        }
+        if (ok && q < n && (buf[q] == 'e' || buf[q] == 'E')) {
+            q = q + 1;
+            if (q < n && (buf[q] == '+' || buf[q] == '-')) q = q + 1;
+            while (q < n && buf[q] >= '0' && buf[q] <= '9') {
+                q = q + 1;
+                ed = ed + 1;
+            }
+            if (ed == 0) ok = 0;
+        }
+        if (ok && q == n) {
+            *out = strtod(buf, NULL);
+            rc = 1;
+        }
+    }
+    free(buf);
+    return rc;
 }
 
 /* ======================================================================== */
@@ -304,7 +1090,7 @@ JValue j_host_u64_to_bigint(JState* s, uint64_t v) {
 /* Returns JR_OK with *out written, JR_ERR_BAD_TAG (internal channel, *out
  * untouched), or a recoverable failure code with *out untouched. */
 static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
-                             JValue* out) {
+                             size_t argc, JValue* out) {
     switch (index) {
     case HB_FS_READ_TEXT: {
         const char* path;
@@ -514,8 +1300,9 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
     }
     case HB_STR_AT: {
         const char* data;
+        const uint32_t* offsets;
         int64_t idx = 0;
-        size_t count;
+        size_t count = 0;
         size_t want;
         size_t i;
         size_t off = 0;
@@ -530,14 +1317,22 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         rc = j_bigint_to_i64(s, args[1], &idx);
         if (rc != JR_OK) return JR_ERR_RANGE;
         if (idx < 0) return JR_ERR_RANGE;
-        count = j_string_codepoint_count(s, args[0]);
+        /* O(1) after the one-time lazy scalar-offset table is built; this
+         * replaces the previous per-call codepoint scan + offset walk. */
+        offsets = j_string_scalar_offsets(s, args[0], &count);
         if ((uint64_t)idx >= (uint64_t)count) return JR_ERR_RANGE;
         want = (size_t)idx;
         data = j_string_data(s, args[0]);
-        for (i = 0; i < want; ++i) {
-            off += host_utf8_seq_len((unsigned char)data[off]);
+        if (offsets != NULL) {
+            off = (size_t)offsets[want];
+            clen = (size_t)offsets[want + 1] - off;
+        } else {
+            /* Fallback for (practically impossible) strings > UINT32_MAX. */
+            for (i = 0; i < want; ++i) {
+                off += host_utf8_seq_len((unsigned char)data[off]);
+            }
+            clen = host_utf8_seq_len((unsigned char)data[off]);
         }
-        clen = host_utf8_seq_len((unsigned char)data[off]);
         /* Fresh single-scalar JString; j_string_new copies the slice before
          * allocating, so the source stays readable under stress. */
         return j_string_new(s, data + off, clen, out);
@@ -717,6 +1512,261 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         *out = j_host_u64_to_bigint(s, h);
         return JR_OK;
     }
+    case HB_CONV_INT: {
+        JValue a = args[0];
+        if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
+            *out = a;
+            return JR_OK;
+        }
+        if (a.tag == JV_BOOL) {
+            *out = j_bigint_from_i64(s, a.as.b ? 1 : 0);
+            return JR_OK;
+        }
+        if (a.tag == JV_FLOAT) {
+            char buf[400];
+            double t;
+            int k = host_float_kind(a.as.f);
+            if (k != 0) return JR_ERR_BAD_ARG;
+            t = a.as.f;
+            if (t < 0.0) t = -trunc(-t);
+            else t = trunc(t);
+            if (t == 0.0) {
+                buf[0] = '0';
+                buf[1] = '\0';
+            } else {
+                snprintf(buf, sizeof buf, "%.0f", t);
+            }
+            if (j_bigint_parse(s, buf, strlen(buf), out) != JR_OK) {
+                return JR_ERR_BAD_ARG;
+            }
+            return JR_OK;
+        }
+        if (a.tag == JV_STRING && a.as.ptr != NULL) {
+            if (!host_parse_int_string(s, j_string_data(s, a),
+                                       j_string_len(s, a), out)) {
+                return JR_ERR_BAD_ARG;
+            }
+            return JR_OK;
+        }
+        return JR_ERR_BAD_TAG;
+    }
+    case HB_CONV_FLOAT: {
+        JValue a = args[0];
+        if (a.tag == JV_FLOAT) {
+            *out = a;
+            return JR_OK;
+        }
+        if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
+            *out = j_value_float(j_bigint_to_double(s, a));
+            return JR_OK;
+        }
+        if (a.tag == JV_BOOL) {
+            *out = j_value_float(a.as.b ? 1.0 : 0.0);
+            return JR_OK;
+        }
+        if (a.tag == JV_STRING && a.as.ptr != NULL) {
+            double d = 0.0;
+            if (!host_parse_float_string(j_string_data(s, a),
+                                         j_string_len(s, a), &d)) {
+                return JR_ERR_BAD_ARG;
+            }
+            *out = j_value_float(d);
+            return JR_OK;
+        }
+        return JR_ERR_BAD_TAG;
+    }
+    case HB_CONV_BOOL: {
+        JValue a = args[0];
+        if (a.tag == JV_BOOL) {
+            *out = a;
+            return JR_OK;
+        }
+        if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
+            const JBigInt* bi = (const JBigInt*)a.as.ptr;
+            bool nz = false;
+            size_t i;
+            for (i = 0; i < bi->nlimbs; ++i) {
+                if (bi->limbs[i] != 0) nz = true;
+            }
+            *out = j_value_bool(nz);
+            return JR_OK;
+        }
+        if (a.tag == JV_FLOAT) {
+            *out = j_value_bool(a.as.f != 0.0);
+            return JR_OK;
+        }
+        if (a.tag == JV_STRING && a.as.ptr != NULL) {
+            *out = j_value_bool(j_string_len(s, a) > 0);
+            return JR_OK;
+        }
+        return JR_ERR_BAD_TAG;
+    }
+    case HB_CONV_STRING: {
+        JValue a = args[0];
+        if (a.tag == JV_STRING && a.as.ptr != NULL) {
+            *out = a;
+            return JR_OK;
+        }
+        if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
+            size_t cap = j_bigint_to_str_size(s, a);
+            char* buf;
+            JResult rc;
+            if (cap == 0) return JR_ERR_RANGE;
+            buf = (char*)malloc(cap);
+            if (buf == NULL) j_rt_oom();
+            rc = j_bigint_to_str(s, a, buf, cap);
+            if (rc != JR_OK) {
+                free(buf);
+                return rc;
+            }
+            rc = j_string_new(s, buf, cap - 1u, out);
+            free(buf);
+            return rc;
+        }
+        if (a.tag == JV_BOOL) {
+            const char* text = a.as.b ? "true" : "false";
+            return j_string_new(s, text, strlen(text), out);
+        }
+        if (a.tag == JV_FLOAT) {
+            char tmp[64];
+            host_format_f64(a.as.f, tmp);
+            return j_string_new(s, tmp, strlen(tmp), out);
+        }
+        return JR_ERR_BAD_TAG;
+    }
+    case HB_NUM_ABS: {
+        JValue a = args[0];
+        if (a.tag == JV_FLOAT) {
+            /* fabs: clear the sign bit; keeps -0.0 -> +0.0 and NaN payloads. */
+            uint64_t bits;
+            double ax;
+            memcpy(&bits, &a.as.f, sizeof bits);
+            bits = bits & UINT64_C(0x7fffffffffffffff);
+            memcpy(&ax, &bits, sizeof ax);
+            *out = j_value_float(ax);
+            return JR_OK;
+        }
+        if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
+            const JBigInt* bi = (const JBigInt*)a.as.ptr;
+            if (bi->sign == 0) {
+                *out = a;
+                return JR_OK;
+            }
+            {
+                size_t mark = j_root_mark(s);
+                JValue zero = j_bigint_from_i64(s, 0);
+                JValue neg;
+                j_root_push(s, &zero);
+                neg = j_bigint_sub(s, zero, a);
+                j_root_restore(s, mark);
+                *out = neg;
+                return JR_OK;
+            }
+        }
+        return JR_ERR_BAD_TAG;
+    }
+    case HB_NUM_MIN:
+    case HB_NUM_MAX: {
+        JValue best = args[0];
+        bool want_min = index == HB_NUM_MIN;
+        size_t i;
+        if (best.tag != JV_BIGINT && best.tag != JV_FLOAT) {
+            return JR_ERR_BAD_TAG;
+        }
+        for (i = 1; i < argc; ++i) {
+            if (args[i].tag != best.tag) return JR_ERR_BAD_TAG;
+            if (best.tag == JV_BIGINT) {
+                int c = j_bigint_cmp(s, args[i], best);
+                if (want_min ? (c < 0) : (c > 0)) best = args[i];
+            } else {
+                if (want_min ? (args[i].as.f < best.as.f)
+                             : (args[i].as.f > best.as.f)) {
+                    best = args[i];
+                }
+            }
+        }
+        *out = best;
+        return JR_OK;
+    }
+    case HB_PRINT_RENDER: {
+        HostBuf b;
+        JResult rc;
+        b.data = NULL;
+        b.len = 0;
+        b.cap = 0;
+        if (!host_render_value(s, args[0], 0, 0, &b)) {
+            free(b.data);
+            return JR_ERR_BAD_TAG;
+        }
+        rc = j_string_new(s, b.data, b.len, out);
+        free(b.data);
+        return rc;
+    }
+    case HB_ASSERT_FAIL: {
+        size_t mark;
+        JValue cls;
+        JValue thr;
+        if (args[0].tag != JV_STRING || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        mark = j_root_mark(s);
+        cls = j_host_class_at(s, (size_t)JHOST_CLASS_ASSERTION_ERROR);
+        if (cls.tag == JV_NULL) abort();
+        j_root_push(s, &cls);
+        thr = j_throwable_new(s, cls, args[0], j_value_null());
+        j_root_restore(s, mark);
+        *out = thr;
+        return JR_ERR_THROWN;
+    }
+    case HB_EXCEPTION_NEW: {
+        /* exception.new(class handle, String message) -> Throwable.
+         * The class argument is a class-record handle from the constants;
+         * an empty message is normalized to JV_NULL so rendering omits the
+         * `: <message>` suffix. */
+        JValue msg = args[1];
+        if (args[0].tag != JV_OBJECT || args[0].as.ptr == NULL ||
+            ((JGcObject*)args[0].as.ptr)->kind != OBJ_CLASS) {
+            return JR_ERR_BAD_TAG;
+        }
+        if (args[1].tag != JV_STRING || args[1].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        if (j_string_len(s, args[1]) == 0) {
+            msg = j_value_null();
+        }
+        *out = j_throwable_new(s, args[0], msg, j_value_null());
+        return JR_OK;
+    }
+    case HB_EXCEPTION_MESSAGE: {
+        /* exception.message(Throwable) -> String; NULL message -> "". */
+        JValue m;
+        if (!j_value_is_throwable(args[0])) return JR_ERR_BAD_TAG;
+        m = j_throwable_message(s, args[0]);
+        if (m.tag == JV_NULL) {
+            JValue empty = j_value_null();
+            JResult rc = j_string_new(s, "", 0, &empty);
+            if (rc != JR_OK) return rc;
+            *out = empty;
+            return JR_OK;
+        }
+        *out = m;
+        return JR_OK;
+    }
+    case HB_EXCEPTION_WITH_CAUSE: {
+        /* exception.with_cause(Throwable exc, Throwable|null cause) -> a NEW
+         * Throwable with the same class/message and the given cause; the
+         * original exc is not modified (D-05). */
+        JValue cls;
+        JValue msg;
+        if (!j_value_is_throwable(args[0])) return JR_ERR_BAD_TAG;
+        if (args[1].tag != JV_NULL && !j_value_is_throwable(args[1])) {
+            return JR_ERR_BAD_TAG;
+        }
+        cls = j_throwable_class(s, args[0]);
+        msg = j_throwable_message(s, args[0]);
+        *out = j_throwable_new(s, cls, msg, args[1]);
+        return JR_OK;
+    }
     default:
         abort();
     }
@@ -808,9 +1858,12 @@ static JResult host_call(JState* s, uint32_t index, const JValue* args,
     if (d->variadic ? (argc < d->arity) : (argc != d->arity)) {
         return JR_ERR_ARITY;
     }
-    rc = host_dispatch(s, index, args, out);
+    rc = host_dispatch(s, index, args, argc, out);
     if (rc == JR_OK) return JR_OK;
-    if (rc == JR_ERR_BAD_TAG || rc == JR_ERR_ARITY) return rc;
+    if (rc == JR_ERR_BAD_TAG || rc == JR_ERR_ARITY ||
+        rc == JR_ERR_THROWN) {
+        return rc;
+    }
     return host_throw(s, index, rc, out);
 }
 
@@ -846,15 +1899,30 @@ HOST_DEFINE_THUNK(22)
 HOST_DEFINE_THUNK(23)
 HOST_DEFINE_THUNK(24)
 HOST_DEFINE_THUNK(25)
+HOST_DEFINE_THUNK(26)
+HOST_DEFINE_THUNK(27)
+HOST_DEFINE_THUNK(28)
+HOST_DEFINE_THUNK(29)
+HOST_DEFINE_THUNK(30)
+HOST_DEFINE_THUNK(31)
+HOST_DEFINE_THUNK(32)
+HOST_DEFINE_THUNK(33)
+HOST_DEFINE_THUNK(34)
+HOST_DEFINE_THUNK(35)
+HOST_DEFINE_THUNK(36)
+HOST_DEFINE_THUNK(37)
 
-static const JNativeFn host_thunk_table[26] = {
+static const JNativeFn host_thunk_table[38] = {
     host_thunk_0, host_thunk_1, host_thunk_2, host_thunk_3,
     host_thunk_4, host_thunk_5, host_thunk_6, host_thunk_7,
     host_thunk_8, host_thunk_9, host_thunk_10, host_thunk_11,
     host_thunk_12, host_thunk_13, host_thunk_14, host_thunk_15,
     host_thunk_16, host_thunk_17, host_thunk_18, host_thunk_19,
     host_thunk_20, host_thunk_21, host_thunk_22, host_thunk_23,
-    host_thunk_24, host_thunk_25
+    host_thunk_24, host_thunk_25, host_thunk_26, host_thunk_27,
+    host_thunk_28, host_thunk_29, host_thunk_30, host_thunk_31,
+    host_thunk_32, host_thunk_33, host_thunk_34, host_thunk_35,
+    host_thunk_36, host_thunk_37
 };
 
 /* ======================================================================== */

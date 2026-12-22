@@ -1,0 +1,11 @@
+# Exceptions v1 / t3 cross-module uncaught fixture library.
+class LibCrash:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+func explode() -> void:
+    try:
+        raise LibCrash.new("escaped")
+    finally:
+        print("lib:uncaught-fin")

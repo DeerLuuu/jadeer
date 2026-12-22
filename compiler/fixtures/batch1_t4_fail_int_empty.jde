@@ -1,0 +1,3 @@
+# Batch 1 t4: int(String) 空串/纯空白非法。
+func main() -> void:
+    print(int(""))

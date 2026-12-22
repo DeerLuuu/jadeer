@@ -471,6 +471,16 @@ func dump_if_branch(branch: IfBranch, level: int) -> String:
         result = result + "\n" + dump_block(body, level + 1)
     return result
 
+func dump_except_handler(handler: ExceptHandler, level: int) -> String:
+    var result: String = indent_text(level) + "ExceptHandler"
+    var ty: TypeExpr = handler.ty as TypeExpr
+    result = result + "\n" + indent_text(level + 1) + "ty:\n" + dump_type(ty, level + 2)
+    if handler.binding != null:
+        var binding: Ident = handler.binding as Ident
+        result = result + "\n" + indent_text(level + 1) + "binding: " + ident_text(binding)
+    result = result + "\n" + dump_block(handler.body, level + 1)
+    return result
+
 func dump_stmt(stmt: Stmt, level: int) -> String:
     if stmt is VarStmt:
         var vs: VarStmt = stmt as VarStmt
@@ -537,6 +547,32 @@ func dump_stmt(stmt: Stmt, level: int) -> String:
             var body_f: Block = fs.body as Block
             result_f = result_f + "\n" + dump_block(body_f, level + 1)
         return result_f
+    if stmt is TryStmt:
+        var ts: TryStmt = stmt as TryStmt
+        var result_t: String = indent_text(level) + "TryStmt(handlers=" + int_text(len(ts.handlers)) + ")"
+        result_t = result_t + "\n" + indent_text(level + 1) + "body:\n" + dump_block(ts.body, level + 2)
+        var handler_i: int = 0
+        while handler_i < len(ts.handlers):
+            var handler: ExceptHandler = ts.handlers[handler_i]
+            result_t = result_t + "\n" + dump_except_handler(handler, level + 1)
+            handler_i = handler_i + 1
+        if ts.else_body != null:
+            var else_body_t: Block = ts.else_body as Block
+            result_t = result_t + "\n" + indent_text(level + 1) + "else_body:\n" + dump_block(else_body_t, level + 2)
+        if ts.finally_body != null:
+            var finally_body_t: Block = ts.finally_body as Block
+            result_t = result_t + "\n" + indent_text(level + 1) + "finally_body:\n" + dump_block(finally_body_t, level + 2)
+        return result_t
+    if stmt is RaiseStmt:
+        var rs2: RaiseStmt = stmt as RaiseStmt
+        var result_raise: String = indent_text(level) + "RaiseStmt"
+        if rs2.value != null:
+            var raise_value: Expr = rs2.value as Expr
+            result_raise = result_raise + "\n" + indent_text(level + 1) + "value:\n" + dump_expr(raise_value, level + 2)
+        if rs2.cause != null:
+            var raise_cause: Expr = rs2.cause as Expr
+            result_raise = result_raise + "\n" + indent_text(level + 1) + "cause:\n" + dump_expr(raise_cause, level + 2)
+        return result_raise
     if stmt is ReturnStmt:
         var rs: ReturnStmt = stmt as ReturnStmt
         var result_r: String = indent_text(level) + "ReturnStmt"

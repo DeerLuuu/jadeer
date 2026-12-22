@@ -1,0 +1,11 @@
+# t2 negative syntax fixture: trailing tokens after raise and `from` without
+# a following expression are parse errors. Recovery must not swallow the rest.
+
+func trailing() -> void:
+    raise ValueError.new("x") extra
+
+func missing_cause() -> void:
+    raise ValueError.new("x") from
+
+func still_parsed() -> void:
+    pass

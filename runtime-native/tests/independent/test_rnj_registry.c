@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
         size_t arity;
         bool variadic;
         uint32_t caps;
-    } want[26] = {
+    } want[38] = {
         {"fs.read_text", 1u, 1u, false, J_HOST_CAP_FS},
         {"fs.write_text", 2u, 2u, false, J_HOST_CAP_FS},
         {"fs.list_dir", 3u, 1u, false, J_HOST_CAP_FS},
@@ -49,11 +49,24 @@ int main(int argc, char** argv) {
         {"str.utf8_bytes", 23u, 1u, false, J_HOST_CAP_STR},
         {"num.float_bits", 24u, 1u, false, J_HOST_CAP_NUM},
         {"bytes.concat", 25u, 1u, false, J_HOST_CAP_BYTES},
-        {"bytes.fnv1a64", 26u, 1u, false, J_HOST_CAP_BYTES}
+        {"bytes.fnv1a64", 26u, 1u, false, J_HOST_CAP_BYTES},
+        {"conv.int", 27u, 1u, false, J_HOST_CAP_STR},
+        {"conv.float", 28u, 1u, false, J_HOST_CAP_STR},
+        {"conv.bool", 29u, 1u, false, J_HOST_CAP_STR},
+        {"conv.string", 30u, 1u, false, J_HOST_CAP_STR},
+        {"num.abs", 31u, 1u, false, J_HOST_CAP_NUM},
+        {"num.min", 32u, 2u, true, J_HOST_CAP_NUM},
+        {"num.max", 33u, 2u, true, J_HOST_CAP_NUM},
+        {"print.render", 34u, 1u, false, J_HOST_CAP_STR},
+        {"assert.fail", 35u, 1u, false, J_HOST_CAP_STR},
+        {"exception.new", 36u, 2u, false, J_HOST_CAP_STR},
+        {"exception.message", 37u, 1u, false, J_HOST_CAP_STR},
+        {"exception.with_cause", 38u, 2u, false, J_HOST_CAP_STR}
     };
-    static const char* const cls_names[8] = {
+    static const char* const cls_names[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
-        "HostInvalidUtf8", "HostBadState", "HostUnserializable"
+        "HostInvalidUtf8", "HostBadState", "HostUnserializable",
+        "AssertionError"
     };
     static const char* const abort_modes[4] = {
         "--abort=second-set", "--abort=during-run", "--abort=bad-domain",
@@ -66,7 +79,7 @@ int main(int argc, char** argv) {
 #endif
 
     /* per-field core table anchors (strings cannot be static-asserted) */
-    for (i = 0; i < 26; ++i) {
+    for (i = 0; i < 38; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK_C(d->name != NULL);
         CHECK_C(strlen(d->name) == strlen(want[i].name));
@@ -76,7 +89,7 @@ int main(int argc, char** argv) {
         CHECK_C(d->variadic == want[i].variadic);
         CHECK_C(d->caps == want[i].caps);
     }
-    for (i = 0; i < 8; ++i) {
+    for (i = 0; i < 9; ++i) {
         CHECK_C(j_host_class_names[i] != NULL);
         CHECK_C(strcmp(j_host_class_names[i], cls_names[i]) == 0);
     }
@@ -97,7 +110,7 @@ int main(int argc, char** argv) {
     {
         JState* other = j_rt_new();
         j_host_builtins_set(other, J_HOST_SET_CORE);
-        for (i = 0; i < 26; ++i) {
+        for (i = 0; i < 38; ++i) {
             JValue h1 = rnj_bind(s, want[i].name);
             JValue h2 = rnj_bind(s, want[i].name);
             JValue nm;
@@ -144,7 +157,7 @@ int main(int argc, char** argv) {
     {
         JValue herr = rnj_bind_cls(s, "HostError");
         CHECK_C(j_value_is_null(j_class_base(s, herr)));
-        for (i = 1; i < 8; ++i) {
+        for (i = 1; i < 9; ++i) {
             JValue c = rnj_bind_cls(s, cls_names[i]);
             JValue nm;
             CHECK_C(j_class_base(s, c).as.ptr == herr.as.ptr);

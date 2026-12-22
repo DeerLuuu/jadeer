@@ -56,6 +56,8 @@ class Lowerer:
     # 字段默认初始化器里 `self` 没有 local slot 可绑定：仅记录所属类名用于 HIR 解析；
     # emitter 遇到这种 HirSelfExpr 会明确报错（不发射字段初始化器中的 self 访问）。
     var field_init_class: String = ""
+    # 正在 lower 的 static var 初始化器的所属类（静态上下文；可裸名访问静态成员/类 const）。
+    var static_init_class: String = ""
     var field_init_used_self: bool = false
     # 显式 enum 变体值表达式求值失败标记（仅 lowering 内部使用）。
     var enum_value_error: bool = false
@@ -474,6 +476,160 @@ class Lowerer:
             return self.find_class(self.field_init_class)
         return null
 
+    # 当前类上下文（任何类成员体/初始化器）：实例方法、静态方法、字段初始化器、static var 初始化器。
+    # 静态方法不是 is_method=true 的实例方法，但仍属于类上下文（可裸名访问静态成员/类 const）。
+    func lower_class_context() -> HirClass?:
+        if self.current_function != null:
+            var cf: HirFunction = self.current_function as HirFunction
+            if cf.owner_class != "":
+                return self.find_class(cf.owner_class)
+        if self.field_init_class != "":
+            return self.find_class(self.field_init_class)
+        if self.static_init_class != "":
+            return self.find_class(self.static_init_class)
+        return null
+
+    # `C.member` 的 receiver 是否类型名形态（未被局部/成员/global 遮蔽）；返回规范类名或 ""。
+    func class_name_receiver(expr: Expr?) -> String:
+        if expr == null:
+            return ""
+        if not (expr is NameExpr):
+            return ""
+        var ne: NameExpr = expr as NameExpr
+        if self.current_scope.find(ne.name.name) != null:
+            return ""
+        var cc_opt: HirClass? = self.lower_class_context()
+        if cc_opt != null:
+            var cc: HirClass = cc_opt as HirClass
+            if self.find_field_in_hierarchy(cc, ne.name.name) != null:
+                return ""
+            if self.find_method_in_hierarchy(cc, ne.name.name) != null:
+                return ""
+        if self.find_global_index(ne.name.name) >= 0:
+            return ""
+        if self.project == null:
+            if self.find_class(ne.name.name) != null:
+                return ne.name.name
+            return ""
+        var cn: String = self.resolve_class_ref_name(ne.name.name)
+        if self.find_class(cn) != null:
+            return cn
+        return ""
+
+    # 声明某 HirField 的类（类成员 owner_class 为规范类名；在项目模式下跨模块查找）。
+    func field_owner_class(hf: HirField) -> HirClass?:
+        if hf.owner_class == "":
+            return null
+        return self.find_class(hf.owner_class)
+
+    func static_field_expr(hf: HirField, span: Span) -> HirExpr:
+        var hsf: HirStaticFieldExpr = HirStaticFieldExpr.new()
+        hsf.span = span
+        hsf.field_name = hf.name
+        hsf.type_name = hf.type_name
+        hsf.slot = hf.static_slot
+        hsf.symbol_id = hf.symbol_id
+        var oc_opt: HirClass? = self.field_owner_class(hf)
+        if oc_opt != null:
+            var oc: HirClass = oc_opt as HirClass
+            hsf.class_name = oc.name
+            hsf.class_index = self.class_local_index(oc)
+            hsf.class_module = oc.module_name
+        return hsf
+
+    func static_field_target(hf: HirField, span: Span) -> HirLValue:
+        var hst: HirStaticFieldTarget = HirStaticFieldTarget.new()
+        hst.span = span
+        hst.field_name = hf.name
+        hst.type_name = hf.type_name
+        hst.slot = hf.static_slot
+        hst.symbol_id = hf.symbol_id
+        var oc_opt: HirClass? = self.field_owner_class(hf)
+        if oc_opt != null:
+            var oc: HirClass = oc_opt as HirClass
+            hst.class_name = oc.name
+            hst.class_index = self.class_local_index(oc)
+            hst.class_module = oc.module_name
+        return hst
+
+    # 类 const 的编译期值 → HIR 字面量/常量表达式节点（§4.4/§4.7：引用处直接折叠）。
+    func const_value_hir(cv_opt: ConstValue?, type_name: String, span: Span) -> HirExpr:
+        if cv_opt == null:
+            var he: HirErrorExpr = HirErrorExpr.new()
+            he.span = span
+            he.type_name = type_name
+            return he
+        var cv: ConstValue = cv_opt as ConstValue
+        if cv.kind == "int":
+            var hi: HirIntLiteral = HirIntLiteral.new()
+            hi.span = span
+            hi.radix = Radix.Decimal
+            hi.digits = self.decimal_int_text(cv.int_value)
+            hi.raw = hi.digits
+            hi.type_name = "int"
+            return hi
+        if cv.kind == "float":
+            var hf: HirFloatLiteral = HirFloatLiteral.new()
+            hf.span = span
+            hf.value = cv.float_value
+            hf.raw = ""
+            hf.type_name = "float"
+            return hf
+        if cv.kind == "bool":
+            var hb: HirBoolLiteral = HirBoolLiteral.new()
+            hb.span = span
+            hb.value = cv.bool_value
+            hb.type_name = "bool"
+            return hb
+        if cv.kind == "String":
+            var hs: HirStringLiteral = HirStringLiteral.new()
+            hs.span = span
+            hs.value = cv.string_value
+            hs.raw = cv.string_value
+            hs.type_name = "String"
+            return hs
+        if cv.kind == "null":
+            var hn: HirNullLiteral = HirNullLiteral.new()
+            hn.span = span
+            hn.type_name = "null"
+            return hn
+        if cv.kind == "enum":
+            var henum: HirEnum? = self.find_enum(cv.enum_type)
+            if henum != null:
+                var hen: HirEnum = henum as HirEnum
+                var emi: int = self.find_enum_member_index(hen, cv.enum_member)
+                var hei: int = self.enum_local_index(hen)
+                if emi >= 0 and hei >= 0:
+                    var hev: HirEnumValueExpr = HirEnumValueExpr.new()
+                    hev.span = span
+                    hev.enum_index = hei
+                    hev.enum_name = hen.name
+                    hev.member_index = emi
+                    hev.member_name = cv.enum_member
+                    hev.value = hen.members[emi].value
+                    hev.type_name = hen.name
+                    hev.module_name = hen.module_name
+                    hev.symbol_id = hen.members[emi].symbol_id
+                    return hev
+            var hee: HirErrorExpr = HirErrorExpr.new()
+            hee.span = span
+            hee.type_name = type_name
+            return hee
+        if cv.kind == "tuple":
+            var hte: HirTupleExpr = HirTupleExpr.new()
+            hte.span = span
+            hte.type_name = type_name
+            var ti: int = 0
+            while ti < len(cv.items):
+                var item_ty: String = self.tuple_component_type(type_name, ti)
+                hte.elements.append(self.const_value_hir(cv.items[ti], item_ty, span))
+                ti = ti + 1
+            return hte
+        var he2: HirErrorExpr = HirErrorExpr.new()
+        he2.span = span
+        he2.type_name = type_name
+        return he2
+
     func add_static_context_reason(cls: HirClass, member_name: String) -> void:
         var reason: String = "instance member '" + member_name + "' cannot be referenced from a static context (InstanceMemberInStaticContext)"
         var i: int = 0
@@ -676,11 +832,16 @@ class Lowerer:
         var mi: int = self.find_function_index("main")
         self.program.main_index = mi
 
-        # 2) 顶层变量/常量初始化器（不在函数体内）。
+        # 2) 模块初始化序列：顶层变量/常量初始化器 + 类 static var 初始化器，
+        #    按模块源码声明顺序交错（§4.3/§7.2.4）。旧程序（无 static）与按 globals
+        #    顺序初始化等价，发射的字节码不变。
         self.current_function = null
-        for decl in self.module.decls:
-            if decl is VarDecl:
-                var vd2: VarDecl = decl as VarDecl
+        var init_ci: int = 0
+        var init_di: int = 0
+        while init_di < len(self.module.decls):
+            var init_decl: Decl = self.module.decls[init_di]
+            if init_decl is VarDecl:
+                var vd2: VarDecl = init_decl as VarDecl
                 if vd2.init != null:
                     var gi: int = self.find_global_index(vd2.name.name)
                     if gi >= 0:
@@ -696,8 +857,13 @@ class Lowerer:
                             if he != null:
                                 var hv: HirExpr = he as HirExpr
                                 self.program.globals[gi].type_name = hv.type_name
-            elif decl is ConstDecl:
-                var cd2: ConstDecl = decl as ConstDecl
+                        var g_item: HirInitItem = HirInitItem.new()
+                        g_item.kind = "global"
+                        g_item.index = gi
+                        g_item.module_name = self.module_name
+                        self.program.init_items.append(g_item)
+            elif init_decl is ConstDecl:
+                var cd2: ConstDecl = init_decl as ConstDecl
                 if cd2.init != null:
                     var gi2: int = self.find_global_index(cd2.name.name)
                     if gi2 >= 0:
@@ -713,6 +879,42 @@ class Lowerer:
                             if he2 != null:
                                 var hv2: HirExpr = he2 as HirExpr
                                 self.program.globals[gi2].type_name = hv2.type_name
+                        var gc_item: HirInitItem = HirInitItem.new()
+                        gc_item.kind = "global"
+                        gc_item.index = gi2
+                        gc_item.module_name = self.module_name
+                        self.program.init_items.append(gc_item)
+            elif init_decl is ClassDecl:
+                var init_cls: ClassDecl = init_decl as ClassDecl
+                if init_ci < len(self.program.classes):
+                    var init_hc: HirClass = self.program.classes[init_ci]
+                    for init_member in init_cls.members:
+                        if init_member is VarMember:
+                            var init_vm: VarMember = init_member as VarMember
+                            if init_vm.decl.is_static and init_vm.decl.init != null:
+                                var sf_index: int = self.find_field_index(init_hc, init_vm.decl.name.name)
+                                if sf_index >= 0:
+                                    var sf_field: HirField = init_hc.fields[sf_index]
+                                    self.current_scope = LowerScope.new()
+                                    self.field_init_class = ""
+                                    self.static_init_class = init_hc.name
+                                    var sf_expr: Expr = init_vm.decl.init as Expr
+                                    if sf_field.type_name != "":
+                                        sf_field.init = self.lower_expr_expected(sf_expr, sf_field.type_name)
+                                    else:
+                                        sf_field.init = self.lower_expr(sf_expr)
+                                        if sf_field.init != null:
+                                            var sf_h: HirExpr = sf_field.init as HirExpr
+                                            sf_field.type_name = sf_h.type_name
+                                    self.static_init_class = ""
+                                    var sf_item: HirInitItem = HirInitItem.new()
+                                    sf_item.kind = "static"
+                                    sf_item.index = init_ci
+                                    sf_item.member_index = sf_index
+                                    sf_item.module_name = self.module_name
+                                    self.program.init_items.append(sf_item)
+                init_ci = init_ci + 1
+            init_di = init_di + 1
 
         # 3a) 类字段默认初始化器（函数/全局都已预声明，可前向引用顶层函数）。
         self.lower_class_field_initializers()
@@ -738,6 +940,9 @@ class Lowerer:
         hc.module_name = self.module_name
         hc.symbol_id = hc.name
         hc.span = cls.span
+        hc.is_exception_class = self.decl_is_exception_class(cls, 0)
+        if hc.is_exception_class:
+            self.program.uses_exceptions = true
         if cls.is_abstract:
             hc.unsupported_reasons.append("abstract class is not supported by the minimal emitter")
         if len(cls.type_params) > 0:
@@ -765,6 +970,49 @@ class Lowerer:
             i = i + 1
         return null
 
+    # 源码 ClassDecl 是否为异常类（自身或经用户基类链 extends 19 个内置异常之一）。
+    # 支持同模块前向基类、用户父类以及项目模式从其它模块导入的基类（依赖已 lower）。
+    func decl_is_exception_class(cls: ClassDecl, depth: int) -> bool:
+        if depth > 64:
+            return false
+        if cls.extends_type == null:
+            return false
+        if not (cls.extends_type is NamedType):
+            return false
+        var bnt: NamedType = cls.extends_type as NamedType
+        var raw_base: String = self.path_text(bnt.name)
+        if is_builtin_exception_name(raw_base):
+            return true
+        var resolved_base: String = self.resolve_type_name(raw_base)
+        if is_builtin_exception_name(resolved_base):
+            return true
+        var local_opt: ClassDecl? = self.find_class_decl(raw_base)
+        if local_opt != null:
+            return self.decl_is_exception_class(local_opt as ClassDecl, depth + 1)
+        var local_resolved_opt: ClassDecl? = self.find_class_decl(resolved_base)
+        if local_resolved_opt != null:
+            return self.decl_is_exception_class(local_resolved_opt as ClassDecl, depth + 1)
+        var bind_opt: HirImportBinding? = self.find_binding(raw_base)
+        if bind_opt != null:
+            var bind: HirImportBinding = bind_opt as HirImportBinding
+            if bind.binding_kind == "class":
+                var bind_cls_opt: HirClass? = self.find_class(hir_symbol_id(bind.target_module, bind.target_name))
+                if bind_cls_opt != null:
+                    return (bind_cls_opt as HirClass).is_exception_class
+        var ext_cls_opt: HirClass? = self.find_class(resolved_base)
+        if ext_cls_opt != null:
+            return (ext_cls_opt as HirClass).is_exception_class
+        return false
+
+    # 类型文本是否为异常类型（内置异常名或 is_exception_class 的用户类；不带可空后缀）。
+    func is_exception_type_name(type_name: String) -> bool:
+        if is_builtin_exception_name(type_name):
+            return true
+        var hc_opt: HirClass? = self.find_class(type_name)
+        if hc_opt != null:
+            return (hc_opt as HirClass).is_exception_class
+        return false
+
     # 填充一个类的布局与成员（递归先布局基类）。layout_state: 0=未布局 1=布局中 2=完成。
     func populate_class(cls: ClassDecl) -> void:
         var ci: int = self.find_class_index(self.canonical_top_name(cls.name.name))
@@ -777,6 +1025,27 @@ class Lowerer:
             hc.unsupported_reasons.append("class inheritance cycle involving '" + hc.name + "' is not supported by the minimal emitter")
             return
         hc.layout_state = 1
+        # 用户异常类（v1 规范形状）：只有类记录（名字 + 基类 ref），零字段零方法；
+        # `_init(message)` 不入 HirClass.methods、不发射函数（契约 §6.2）。
+        if hc.is_exception_class:
+            hc.own_field_base = 0
+            hc.total_fields = 0
+            if hc.base_name != "":
+                if is_builtin_exception_name(hc.base_name):
+                    hc.base_index = -1
+                    hc.base_module = ""
+                else:
+                    var ebase_opt: HirClass? = self.find_class(hc.base_name)
+                    if ebase_opt != null:
+                        var ebase: HirClass = ebase_opt as HirClass
+                        hc.base_index = self.class_local_index(ebase)
+                        hc.base_module = ebase.module_name
+                        if not ebase.is_exception_class:
+                            hc.unsupported_reasons.append("base class '" + hc.base_name + "' is not an exception class")
+                    else:
+                        hc.unsupported_reasons.append("base class '" + hc.base_name + "' is not a supported class")
+            hc.layout_state = 2
+            return
         if hc.base_name != "":
             var bhc_opt: HirClass? = self.find_class(hc.base_name)
             if bhc_opt == null:
@@ -796,6 +1065,7 @@ class Lowerer:
                 else:
                     hc.own_field_base = bhc.total_fields
         var slot: int = hc.own_field_base
+        var static_slot: int = 0
         for member in cls.members:
             if member is VarMember:
                 var vm: VarMember = member as VarMember
@@ -809,7 +1079,8 @@ class Lowerer:
                 if vm.decl.is_static:
                     hf.is_static = true
                     hf.slot = -1
-                    hc.unsupported_reasons.append("static field '" + hf.name + "' is not supported by the minimal emitter")
+                    hf.static_slot = static_slot
+                    static_slot = static_slot + 1
                 else:
                     if vm.decl.init == null:
                         # 与 oracle 对齐：实例字段必须有初始化器（Sema 也会报 UninitializedField）。
@@ -828,7 +1099,20 @@ class Lowerer:
                 hc.fields.append(hf)
             elif member is ConstMember:
                 var cm: ConstMember = member as ConstMember
-                hc.unsupported_reasons.append("const class member '" + cm.decl.name.name + "' is not supported by the minimal emitter")
+                # 类 const：隐式静态、编译期值、无运行期槽/表项（§4.4/§4.7）。
+                var cf: HirField = HirField.new()
+                cf.name = cm.decl.name.name
+                cf.type_name = self.type_text_or(cm.decl.ty, "")
+                cf.span = cm.decl.span
+                cf.owner_class = hc.name
+                cf.module_name = hc.module_name
+                cf.symbol_id = hc.symbol_id + "." + cf.name
+                cf.is_static = true
+                cf.is_const = true
+                cf.slot = -1
+                cf.static_slot = -1
+                cf.const_value = cm.decl.const_value
+                hc.fields.append(cf)
             elif member is FuncMember:
                 var fm: FuncMember = member as FuncMember
                 self.predeclare_method(hc, fm)
@@ -1046,35 +1330,38 @@ class Lowerer:
         hm.owner_class = hc.name
         hm.module_name = hc.module_name
         hm.symbol_id = hc.symbol_id + "." + hm.name
-        if fd.is_static:
-            hm.is_static = true
-            hm.arity = len(fd.params)
-            hm.unsupported_reason = "static method '" + hm.name + "' is not supported by the minimal emitter"
-            hc.unsupported_reasons.append(hm.unsupported_reason)
-            hc.methods.append(hm)
-            return
+        hm.is_static = fd.is_static
         if len(fd.type_params) > 0:
             hc.unsupported_reasons.append("generic method '" + hm.name + "' is not supported by the minimal emitter")
         if fd.is_async:
             hc.unsupported_reasons.append("async method '" + hm.name + "' is not supported by the minimal emitter")
         if fd.body == null:
             hc.unsupported_reasons.append("method '" + hm.name + "' without a body is not supported by the minimal emitter")
-        if hm.name == "_init" and hc.base_index >= 0:
-            var ctor_base_opt: HirClass? = self.base_class_of(hc)
-            if ctor_base_opt != null:
-                var ctor_base_cls: HirClass = ctor_base_opt as HirClass
-                if self.find_method_in_hierarchy(ctor_base_cls, "_init") != null:
-                    hc.unsupported_reasons.append("subclass constructor '_init' overrides an inherited constructor (super._init is not supported by the minimal emitter)")
-        hm.arity = 1 + len(fd.params)
+        if fd.is_static:
+            # static func：普通字节码函数（is_method=false、无 self 槽、param_count=声明参数数）；
+            # 不进入类记录的方法表（§4.5/§4.7）。
+            hm.arity = len(fd.params)
+            hm.self_type = ""
+            hm.self_index = -1
+        else:
+            hm.arity = 1 + len(fd.params)
         var fn: HirFunction = HirFunction.new()
         # 方法 BYTECODE_FN 记录用 owner.method 限定名避免与顶层函数/其它类方法重名；
         # HirMethod.name 与类记录方法表中的 name_ref 仍是不带限定的方法名。
         fn.name = hc.name + "." + hm.name
         fn.owner_class = hc.name
         fn.method_name = hm.name
-        fn.is_method = true
+        fn.is_method = not fd.is_static
         fn.self_type = hc.name
         fn.self_index = 0
+        if fd.is_static:
+            fn.self_type = ""
+            fn.self_index = -1
+        # super_target（只在函数体内真的出现 super 调用时由 lower_call 置 has_super_target，
+        # emitter 才写 flags.bit2 + 尾随 u32；不含 super 的函数不写，保持旧镜像字节）。
+        fn.has_super_target = false
+        fn.super_target_index = hc.base_index
+        fn.super_target_module = hc.base_module
         fn.return_type = self.type_text_or(fd.ret_ty, "void")
         fn.span = fd.span
         fn.module_name = self.module_name
@@ -1095,17 +1382,18 @@ class Lowerer:
                 var cls: ClassDecl = decl as ClassDecl
                 if ci < len(self.program.classes):
                     var hc: HirClass = self.program.classes[ci]
-                    var field_i: int = 0
                     for member in cls.members:
                         if member is VarMember:
                             var vm: VarMember = member as VarMember
-                            if field_i < len(hc.fields):
-                                var hf: HirField = hc.fields[field_i]
+                            var fld_i: int = self.find_field_index(hc, vm.decl.name.name)
+                            if fld_i >= 0:
+                                var hf: HirField = hc.fields[fld_i]
                                 if vm.decl.init != null and not hf.is_static:
                                     self.current_function = null
                                     self.current_scope = LowerScope.new()
                                     var ie: Expr = vm.decl.init as Expr
                                     self.field_init_class = hc.name
+                                    self.static_init_class = ""
                                     self.field_init_used_self = false
                                     if hf.type_name != "":
                                         hf.init = self.lower_expr_expected(ie, hf.type_name)
@@ -1114,7 +1402,6 @@ class Lowerer:
                                     if self.field_init_used_self:
                                         hc.unsupported_reasons.append("field initializer uses self (InvalidSelfUse)")
                                     self.field_init_class = ""
-                            field_i = field_i + 1
                     ci = ci + 1
 
     func lower_class_method_bodies() -> void:
@@ -1124,21 +1411,22 @@ class Lowerer:
                 var cls: ClassDecl = decl as ClassDecl
                 if ci < len(self.program.classes):
                     var hc: HirClass = self.program.classes[ci]
-                    var method_i: int = 0
                     for member in cls.members:
                         if member is FuncMember:
                             var fm: FuncMember = member as FuncMember
-                            if method_i < len(hc.methods):
-                                var hm: HirMethod = hc.methods[method_i]
+                            var mi: int = self.find_method_index(hc, fm.decl.name.name)
+                            if mi >= 0:
+                                var hm: HirMethod = hc.methods[mi]
                                 var mfi: int = hm.function_index
                                 if mfi >= 0 and mfi < len(self.program.functions):
                                     self.lower_function(fm.decl, self.program.functions[mfi])
-                            method_i = method_i + 1
                     ci = ci + 1
 
     func lower_function(decl: FuncDecl, fn: HirFunction) -> void:
         self.current_function = fn
         self.current_scope = LowerScope.new()
+        self.field_init_class = ""
+        self.static_init_class = ""
         fn.param_count = 0
         fn.locals = []
         if fn.is_method:
@@ -1277,6 +1565,20 @@ class Lowerer:
             return hw
         if stmt is ForStmt:
             return self.lower_for(stmt as ForStmt)
+        if stmt is TryStmt:
+            return self.lower_try_stmt(stmt as TryStmt)
+        if stmt is RaiseStmt:
+            var raise_stmt: RaiseStmt = stmt as RaiseStmt
+            var hraise: HirRaiseStmt = HirRaiseStmt.new()
+            hraise.span = stmt.span
+            if raise_stmt.value != null:
+                var raise_value: Expr = raise_stmt.value as Expr
+                hraise.value = self.lower_expr(raise_value)
+            if raise_stmt.cause != null:
+                var raise_cause: Expr = raise_stmt.cause as Expr
+                hraise.cause = self.lower_expr(raise_cause)
+            self.program.uses_exceptions = true
+            return hraise
         if stmt is ReturnStmt:
             var rs: ReturnStmt = stmt as ReturnStmt
             var hr: HirReturnStmt = HirReturnStmt.new()
@@ -1353,6 +1655,45 @@ class Lowerer:
             hf.body = self.lower_block(body, false)
         self.pop_scope()
         return hf
+
+    # try/except/else/finally → HirTryStmt；handler `as` 绑定是函数 locals 里的普通局部。
+    func lower_try_stmt(stmt: TryStmt) -> HirTryStmt:
+        var htry: HirTryStmt = HirTryStmt.new()
+        htry.span = stmt.span
+        htry.body = self.lower_block(stmt.body, true)
+        var handler_i: int = 0
+        while handler_i < len(stmt.handlers):
+            var handler: ExceptHandler = stmt.handlers[handler_i]
+            var hh: HirExceptHandler = HirExceptHandler.new()
+            hh.span = handler.span
+            var hty_expr: TypeExpr = handler.ty as TypeExpr
+            var hty_text: String = self.type_text(hty_expr)
+            if is_builtin_exception_name(hty_text):
+                hh.ty_name = hty_text
+            else:
+                var hcls_opt: HirClass? = self.find_class(hty_text)
+                if hcls_opt != null:
+                    var hcls: HirClass = hcls_opt as HirClass
+                    hh.ty_class_index = self.class_local_index(hcls)
+                    hh.ty_symbol_id = hcls.symbol_id
+                else:
+                    # Sema 已拒绝的非法 handler 类型（仅 --hir 调试路径可见）。
+                    hh.ty_name = hty_text
+            self.push_scope()
+            if handler.binding != null:
+                var hbind: Ident = handler.binding as Ident
+                var hblocal: HirLocal = self.add_local(hbind.name, hty_text, false, false, hbind.span)
+                hh.binding_index = hblocal.index
+            hh.body = self.lower_block(handler.body, false)
+            self.pop_scope()
+            htry.handlers.append(hh)
+            handler_i = handler_i + 1
+        if stmt.else_body != null:
+            htry.else_body = self.lower_block(stmt.else_body as Block, true)
+        if stmt.finally_body != null:
+            htry.finally_body = self.lower_block(stmt.finally_body as Block, true)
+        self.program.uses_exceptions = true
+        return htry
 
     # 取出 `Prefix[...]` 的内部文本（不含末尾 ']'）；不匹配返回 ""。
     func bracket_inner_text(type_name: String, prefix: String) -> String:
@@ -1603,6 +1944,9 @@ class Lowerer:
         if target is HirFieldTarget:
             var ft: HirFieldTarget = target as HirFieldTarget
             return ft.type_name
+        if target is HirStaticFieldTarget:
+            var sft_lv: HirStaticFieldTarget = target as HirStaticFieldTarget
+            return sft_lv.type_name
         if target is HirIndexTarget:
             var it: HirIndexTarget = target as HirIndexTarget
             return it.type_name
@@ -1721,14 +2065,20 @@ class Lowerer:
                 target.index = l.index
                 target.name = l.name
                 return target
-            # 方法体内未限定字段赋值：实例成员优先于同名模块全局（写 self.x）。
-            var imcls_opt: HirClass? = self.current_method_class()
-            if imcls_opt != null:
-                var imcls: HirClass = imcls_opt as HirClass
+            # 类内未限定成员赋值（局部之后）：实例字段写 self.x；static var 写声明类的静态槽。
+            var lcc_opt: HirClass? = self.lower_class_context()
+            if lcc_opt != null:
+                var imcls: HirClass = lcc_opt as HirClass
                 var imf_opt: HirField? = self.find_field_in_hierarchy(imcls, ne.name.name)
                 if imf_opt != null:
                     var imf: HirField = imf_opt as HirField
-                    if not imf.is_static and imf.slot >= 0:
+                    if imf.is_static and not imf.is_const:
+                        return self.static_field_target(imf, expr.span)
+                    var lcf_ok: bool = false
+                    if self.current_function != null:
+                        var lcf_chk: HirFunction = self.current_function as HirFunction
+                        lcf_ok = lcf_chk.is_method
+                    if not imf.is_static and imf.slot >= 0 and lcf_ok:
                         var imft: HirFieldTarget = HirFieldTarget.new()
                         imft.span = expr.span
                         imft.object = self.implicit_self_expr(expr.span)
@@ -1770,6 +2120,17 @@ class Lowerer:
             return et
         if expr is MemberExpr:
             var me: MemberExpr = expr as MemberExpr
+            # 类名 receiver 的 static var 赋值：C.sf = v（只读 const 已由 Sema 拒绝）。
+            var lrecv_name: String = self.class_name_receiver(me.object)
+            if lrecv_name != "":
+                var lrecv_cls: HirClass? = self.find_class(lrecv_name)
+                if lrecv_cls != null:
+                    var lrcls: HirClass = lrecv_cls as HirClass
+                    var lrf_opt: HirField? = self.find_field_in_hierarchy(lrcls, me.member.name)
+                    if lrf_opt != null:
+                        var lrf: HirField = lrf_opt as HirField
+                        if lrf.is_static and not lrf.is_const:
+                            return self.static_field_target(lrf, expr.span)
             var mt: HirMemberTarget = HirMemberTarget.new()
             mt.span = expr.span
             mt.member_name = me.member.name
@@ -2041,6 +2402,31 @@ class Lowerer:
                             hev.module_name = he.module_name
                             hev.symbol_id = he.members[vi].symbol_id
                             return hev
+            # 类名 receiver：C.sf / C.K / C.sm（§4.2）。
+            var mrecv_name: String = self.class_name_receiver(me.object)
+            if mrecv_name != "":
+                var mrecv_cls: HirClass? = self.find_class(mrecv_name)
+                if mrecv_cls != null:
+                    var mrcls: HirClass = mrecv_cls as HirClass
+                    var mrf_opt: HirField? = self.find_field_in_hierarchy(mrcls, me.member.name)
+                    if mrf_opt != null:
+                        var mrf: HirField = mrf_opt as HirField
+                        if mrf.is_const:
+                            return self.const_value_hir(mrf.const_value, mrf.type_name, expr.span)
+                        if mrf.is_static:
+                            return self.static_field_expr(mrf, expr.span)
+                    var mrm_opt: HirMethod? = self.find_method_in_hierarchy(mrcls, me.member.name)
+                    if mrm_opt != null:
+                        var mrm: HirMethod = mrm_opt as HirMethod
+                        if mrm.is_static and mrm.function_index >= 0:
+                            var mrmref: HirFunctionRefExpr = HirFunctionRefExpr.new()
+                            mrmref.span = expr.span
+                            mrmref.function_index = mrm.function_index
+                            mrmref.name = me.member.name
+                            mrmref.type_name = "function"
+                            mrmref.module_name = mrm.module_name
+                            mrmref.symbol_id = mrm.symbol_id
+                            return mrmref
             var hm: HirMemberExpr = HirMemberExpr.new()
             hm.span = expr.span
             hm.member_name = me.member.name
@@ -2050,6 +2436,15 @@ class Lowerer:
                 var ho: HirExpr = self.lower_expr(mo)
                 hm.object = ho
                 obj_type = ho.type_name
+            # 异常 `.message`（内置或用户异常类型）→ HirExceptionMessageExpr；
+            # 非异常类/其他成员继续走既有 HirFieldExpr/HirMemberExpr 路径。
+            if me.member.name == "message" and hm.object != null and self.is_exception_type_name(obj_type):
+                var hmsg: HirExceptionMessageExpr = HirExceptionMessageExpr.new()
+                hmsg.span = expr.span
+                hmsg.object = hm.object
+                hmsg.type_name = "String"
+                self.program.uses_exceptions = true
+                return hmsg
             # 已解析的实例字段读取 → HirFieldExpr(class/slot/type)；
             # 方法引用等其它成员保持 HirMemberExpr，由 emitter 明确报错。
             var cls_opt: HirClass? = self.find_class(obj_type)
@@ -2236,32 +2631,53 @@ class Lowerer:
             hle.span = ne.span
             hle.index = l.index
             hle.name = l.name
-            hle.type_name = l.type_name
+            # 流敏感收窄：Sema 在该读取处记录了收窄后的读取类型（T? -> T）；
+            # 有标注时用收窄类型驱动 HIR/emitter 的类型分派，否则保持声明类型。
+            if ne.read_type != "":
+                hle.type_name = ne.read_type
+            else:
+                hle.type_name = l.type_name
             return hle
-        # 字段初始化器中的裸实例成员名：oracle 报 InstanceMemberInStaticContext；HIR 记原因防绕过。
-        var ficls_opt: HirClass? = self.current_field_init_class()
-        if ficls_opt != null:
-            var ficls: HirClass = ficls_opt as HirClass
-            if self.find_field_in_hierarchy(ficls, ne.name.name) != null or self.find_method_in_hierarchy(ficls, ne.name.name) != null:
-                self.add_static_context_reason(ficls, ne.name.name)
-        # oracle 优先级：局部/参数 > 当前实例成员（隐式 self 字段）> 模块 globals/functions。
-        var imcls_opt: HirClass? = self.current_method_class()
-        if imcls_opt != null:
-            var imcls: HirClass = imcls_opt as HirClass
-            var imf_opt: HirField? = self.find_field_in_hierarchy(imcls, ne.name.name)
-            if imf_opt != null:
-                var imf: HirField = imf_opt as HirField
-                if not imf.is_static and imf.slot >= 0:
-                    var ihf: HirFieldExpr = HirFieldExpr.new()
-                    ihf.span = ne.span
-                    ihf.object = self.implicit_self_expr(ne.span)
-                    ihf.field_name = imf.name
-                    ihf.class_name = imcls.name
-                    ihf.slot = imf.slot
-                    ihf.type_name = imf.type_name
-                    ihf.field_module = imf.module_name
-                    ihf.field_symbol_id = imf.symbol_id
-                    return ihf
+        # 类内裸名优先级（§4.2）：局部/参数 > 当前类（含继承）成员 > 模块 globals/functions。
+        # 类上下文含实例方法、静态方法、字段初始化器、static var 初始化器。
+        var cc_opt: HirClass? = self.lower_class_context()
+        if cc_opt != null:
+            var cc: HirClass = cc_opt as HirClass
+            var cmf_opt: HirField? = self.find_field_in_hierarchy(cc, ne.name.name)
+            if cmf_opt != null:
+                var cmf: HirField = cmf_opt as HirField
+                if cmf.is_const:
+                    return self.const_value_hir(cmf.const_value, cmf.type_name, ne.span)
+                if cmf.is_static:
+                    return self.static_field_expr(cmf, ne.span)
+                # 实例字段：仅实例方法体内隐式 self 访问（字段初始化器等静态上下文 Sema 已拒绝）。
+                if self.current_function != null:
+                    var cf_now: HirFunction = self.current_function as HirFunction
+                    if cf_now.is_method and cmf.slot >= 0:
+                        var ihf: HirFieldExpr = HirFieldExpr.new()
+                        ihf.span = ne.span
+                        ihf.object = self.implicit_self_expr(ne.span)
+                        ihf.field_name = cmf.name
+                        ihf.class_name = cc.name
+                        ihf.slot = cmf.slot
+                        ihf.type_name = cmf.type_name
+                        ihf.field_module = cmf.module_name
+                        ihf.field_symbol_id = cmf.symbol_id
+                        return ihf
+                if self.field_init_class != "":
+                    self.add_static_context_reason(cc, ne.name.name)
+            var cmm_opt: HirMethod? = self.find_method_in_hierarchy(cc, ne.name.name)
+            if cmm_opt != null:
+                var cmm: HirMethod = cmm_opt as HirMethod
+                if cmm.is_static and cmm.function_index >= 0:
+                    var cmfref: HirFunctionRefExpr = HirFunctionRefExpr.new()
+                    cmfref.span = ne.span
+                    cmfref.function_index = cmm.function_index
+                    cmfref.name = ne.name.name
+                    cmfref.type_name = "function"
+                    cmfref.module_name = cmm.module_name
+                    cmfref.symbol_id = cmm.symbol_id
+                    return cmfref
         var gi: int = self.find_global_index(ne.name.name)
         if gi >= 0:
             var hg: HirGlobalExpr = HirGlobalExpr.new()
@@ -2321,14 +2737,19 @@ class Lowerer:
     # 当前类实例方法（隐式 receiver=self；lower_call 的 NameExpr 分支优先解析它）。
     # 解析优先序与正式路径一致：隐式实例方法 → 同模块顶层函数 → 项目 import 函数。
     func peek_direct_function_call(name: String) -> HirFunction?:
-        var im_opt: HirClass? = self.current_method_class()
+        var im_opt: HirClass? = self.lower_class_context()
         if im_opt != null:
             var imc: HirClass = im_opt as HirClass
             var imm_opt: HirMethod? = self.find_method_in_hierarchy(imc, name)
             if imm_opt != null:
                 var imm: HirMethod = imm_opt as HirMethod
-                if not imm.is_static and imm.function_index >= 0:
-                    return self.function_at(imm.module_name, imm.function_index)
+                if imm.function_index >= 0:
+                    if imm.is_static:
+                        return self.function_at(imm.module_name, imm.function_index)
+                    if self.current_function != null:
+                        var pcf: HirFunction = self.current_function as HirFunction
+                        if pcf.is_method:
+                            return self.function_at(imm.module_name, imm.function_index)
         var pfi: int = self.find_function_index(name)
         if pfi >= 0:
             return self.program.functions[pfi]
@@ -2464,12 +2885,27 @@ class Lowerer:
             var pre_me: MemberExpr = call.callee as MemberExpr
             var pre_recv_type: String = ""
             var pre_is_new: bool = pre_me.member.name == "new" and pre_me.object is NameExpr
-            if not pre_is_new and pre_me.object != null:
-                var pre_oe: Expr = pre_me.object as Expr
-                pre_receiver = self.lower_expr(pre_oe)
-                if pre_receiver != null:
-                    var pre_rh: HirExpr = pre_receiver as HirExpr
-                    pre_recv_type = pre_rh.type_name
+            if pre_me.object is SuperExpr:
+                # super.method(...)/super._init(...)：目标从当前类的直接基类链就近解析；
+                # 不把 SuperExpr 当普通 receiver lower。
+                var sup_cc_opt: HirClass? = self.lower_class_context()
+                if sup_cc_opt != null:
+                    var sup_cc: HirClass = sup_cc_opt as HirClass
+                    var sup_base_opt: HirClass? = self.base_class_of(sup_cc)
+                    if sup_base_opt != null:
+                        var sup_base_cls: HirClass = sup_base_opt as HirClass
+                        pre_recv_type = sup_base_cls.name
+            elif not pre_is_new and pre_me.object != null:
+                var pre_cn: String = self.class_name_receiver(pre_me.object)
+                if pre_cn != "":
+                    # 类名 receiver：C.sm(...) 的形参类型预扫（对象不求值为值）。
+                    pre_recv_type = pre_cn
+                else:
+                    var pre_oe: Expr = pre_me.object as Expr
+                    pre_receiver = self.lower_expr(pre_oe)
+                    if pre_receiver != null:
+                        var pre_rh: HirExpr = pre_receiver as HirExpr
+                        pre_recv_type = pre_rh.type_name
             self.member_call_param_types(pre_me, pre_recv_type)
             var mpos_i: int = 0
             var maxi: int = 0
@@ -2511,17 +2947,25 @@ class Lowerer:
             var ficls2_opt: HirClass? = self.current_field_init_class()
             if ficls2_opt != null:
                 var ficls2: HirClass = ficls2_opt as HirClass
-                if self.find_field_in_hierarchy(ficls2, name) != null or self.find_method_in_hierarchy(ficls2, name) != null:
+                var ficls_fld: HirField? = self.find_field_in_hierarchy(ficls2, name)
+                if ficls_fld != null and not (ficls_fld as HirField).is_static and not (ficls_fld as HirField).is_const:
                     self.add_static_context_reason(ficls2, name)
-            # oracle 的隐式实例方法优先：方法体内的未限定调用先解析为当前类方法
-            # （receiver = self），之后才是顶层函数/内建（含同名 len 等）。
-            var im_mcls_opt: HirClass? = self.current_method_class()
+                var ficls_mth: HirMethod? = self.find_method_in_hierarchy(ficls2, name)
+                if ficls_mth != null and not (ficls_mth as HirMethod).is_static:
+                    self.add_static_context_reason(ficls2, name)
+            # 类成员优先（§4.2）：未限定调用先解析为当前类方法（实例方法 receiver=self；
+            # static func 为普通直接函数调用），之后才是顶层函数/内建（含同名 len 等）。
+            var im_mcls_opt: HirClass? = self.lower_class_context()
             if im_mcls_opt != null:
                 var im_mcls: HirClass = im_mcls_opt as HirClass
                 var im_m_opt: HirMethod? = self.find_method_in_hierarchy(im_mcls, name)
                 if im_m_opt != null:
                     var im_m: HirMethod = im_m_opt as HirMethod
-                    if not im_m.is_static and im_m.function_index >= 0:
+                    var im_in_instance: bool = false
+                    if self.current_function != null:
+                        var im_cf: HirFunction = self.current_function as HirFunction
+                        im_in_instance = im_cf.is_method
+                    if not im_m.is_static and im_m.function_index >= 0 and im_in_instance:
                         var im_owner: String = self.method_owner_name(im_m)
                         var im_owner_cls_opt: HirClass? = self.find_class(im_owner)
                         var im_mi: int = -1
@@ -2543,6 +2987,22 @@ class Lowerer:
                             var im_fn: HirFunction = im_fn_opt as HirFunction
                             hc.type_name = im_fn.return_type
                         hc.receiver = self.implicit_self_expr(call.span)
+                        for v in values:
+                            hc.args.append(v)
+                        if has_special or has_keyword:
+                            hc.unsupported_args = true
+                        return hc
+                    if im_m.is_static and im_m.function_index >= 0:
+                        # 裸名 static func 调用：普通字节码函数直接调用（无 receiver）。
+                        hc.kind = "function"
+                        hc.callee_name = name
+                        hc.function_index = im_m.function_index
+                        hc.callee_module = im_m.module_name
+                        hc.target_symbol_id = im_m.symbol_id
+                        var im_sfn_opt: HirFunction? = self.function_at(im_m.module_name, im_m.function_index)
+                        if im_sfn_opt != null:
+                            var im_sfn: HirFunction = im_sfn_opt as HirFunction
+                            hc.type_name = im_sfn.return_type
                         for v in values:
                             hc.args.append(v)
                         if has_special or has_keyword:
@@ -2695,6 +3155,15 @@ class Lowerer:
                 hc.kind = "builtin"
                 hc.callee_name = name
                 hc.type_name = self.builtin_return_type(name)
+                # abs/min/max 的返回类型依赖实参：abs 与实参同型；min/max 取首实参类型
+                # （§6.4.1：同型要求由 sema 保证）。实参缺失时退回默认（int）。
+                if name == "abs" or name == "min" or name == "max":
+                    if len(values) > 0:
+                        var brt: String = values[0].type_name
+                        if brt == "int" or brt == "float":
+                            hc.type_name = brt
+                        else:
+                            hc.type_name = "int"
                 for v in values:
                     hc.args.append(v)
                 if has_special or has_keyword:
@@ -2709,12 +3178,95 @@ class Lowerer:
             return hc
         if call.callee is MemberExpr:
             var me: MemberExpr = call.callee as MemberExpr
+            # super.method(...) / super._init(...)：JO_LOAD_SUPER 静态绑定到直接基类起的
+            # 最近实现；receiver 是原始 self（方法体内的 self.x()/self.field 仍虚分派）。
+            if me.object is SuperExpr:
+                hc.kind = "super"
+                hc.method_name = me.member.name
+                hc.receiver = self.implicit_self_expr(call.span)
+                var sc_opt: HirClass? = self.lower_class_context()
+                if sc_opt != null:
+                    var sc_cls: HirClass = sc_opt as HirClass
+                    if sc_cls.base_index >= 0:
+                        var sb_opt: HirClass? = self.base_class_of(sc_cls)
+                        if sb_opt != null:
+                            var sb_cls: HirClass = sb_opt as HirClass
+                            var sm_opt: HirMethod? = self.find_method_in_hierarchy(sb_cls, me.member.name)
+                            if sm_opt != null:
+                                var sm: HirMethod = sm_opt as HirMethod
+                                hc.function_index = sm.function_index
+                                hc.callee_module = sm.module_name
+                                hc.target_class = self.method_owner_name(sm)
+                                hc.target_symbol_id = sm.symbol_id
+                                var smfn_opt: HirFunction? = self.function_at(sm.module_name, sm.function_index)
+                                if smfn_opt != null:
+                                    var smfn: HirFunction = smfn_opt as HirFunction
+                                    hc.type_name = smfn.return_type
+                    # 含 super 调用的实例方法/_init 的函数记录需要尾随 super_target（直接基类）。
+                    if self.current_function != null:
+                        var sc_cf: HirFunction = self.current_function as HirFunction
+                        sc_cf.has_super_target = true
+                for v in values:
+                    hc.args.append(v)
+                if has_special or has_keyword:
+                    hc.unsupported_args = true
+                return hc
+            # 类名 receiver 的 static func 调用：C.sm(args) / D.sm(args)（继承的静态方法解析到
+            # 声明类的函数）→ 普通直接函数调用（无 receiver，不进类方法表）。
+            var cn_recv: String = ""
+            if me.object != null:
+                cn_recv = self.class_name_receiver(me.object)
+            if cn_recv != "":
+                var cn_cls_opt: HirClass? = self.find_class(cn_recv)
+                if cn_cls_opt != null:
+                    var cn_cls: HirClass = cn_cls_opt as HirClass
+                    var cn_m_opt: HirMethod? = self.find_method_in_hierarchy(cn_cls, me.member.name)
+                    if cn_m_opt != null and (cn_m_opt as HirMethod).is_static:
+                        var cn_m: HirMethod = cn_m_opt as HirMethod
+                        hc.kind = "function"
+                        hc.callee_name = me.member.name
+                        hc.function_index = cn_m.function_index
+                        hc.callee_module = cn_m.module_name
+                        hc.target_symbol_id = cn_m.symbol_id
+                        var cn_fn_opt: HirFunction? = self.function_at(cn_m.module_name, cn_m.function_index)
+                        if cn_fn_opt != null:
+                            var cn_fn: HirFunction = cn_fn_opt as HirFunction
+                            hc.type_name = cn_fn.return_type
+                        for v in values:
+                            hc.args.append(v)
+                        if has_special or has_keyword:
+                            hc.unsupported_args = true
+                        return hc
             if me.member.name == "new" and me.object is NameExpr:
                 var cne: NameExpr = me.object as NameExpr
-                hc.kind = "new"
-                var new_class_name: String = cne.name.name
+                # 内置异常类 `.new(...)` → HirNewExceptionExpr（class_name=内置简单名）。
+                if is_builtin_exception_name(cne.name.name):
+                    var hexc_b: HirNewExceptionExpr = HirNewExceptionExpr.new()
+                    hexc_b.span = call.span
+                    hexc_b.class_name = cne.name.name
+                    hexc_b.type_name = cne.name.name
+                    if len(values) > 0:
+                        hexc_b.message = values[0]
+                    self.program.uses_exceptions = true
+                    return hexc_b
+                var raw_new_name: String = cne.name.name
+                var new_class_name: String = raw_new_name
                 if self.project != null:
-                    new_class_name = self.resolve_class_ref_name(cne.name.name)
+                    new_class_name = self.resolve_class_ref_name(raw_new_name)
+                # 用户异常类 `.new(...)` → HirNewExceptionExpr（class_index + symbol_id）。
+                var exc_cls_opt: HirClass? = self.find_class(new_class_name)
+                if exc_cls_opt != null and (exc_cls_opt as HirClass).is_exception_class:
+                    var exc_cls: HirClass = exc_cls_opt as HirClass
+                    var hexc_u: HirNewExceptionExpr = HirNewExceptionExpr.new()
+                    hexc_u.span = call.span
+                    hexc_u.class_index = self.class_local_index(exc_cls)
+                    hexc_u.class_symbol_id = exc_cls.symbol_id
+                    hexc_u.type_name = exc_cls.name
+                    if len(values) > 0:
+                        hexc_u.message = values[0]
+                    self.program.uses_exceptions = true
+                    return hexc_u
+                hc.kind = "new"
                 hc.callee_name = new_class_name
                 hc.type_name = new_class_name
                 hc.target_class = new_class_name

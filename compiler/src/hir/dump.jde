@@ -106,6 +106,20 @@ func dump_hir_expr(expr: HirExpr, level: int) -> String:
     if expr is HirEnumValueExpr:
         var ev: HirEnumValueExpr = expr as HirEnumValueExpr
         return indent_text(level) + "EnumValue(enum=" + quote_text(ev.enum_name) + ", enum_index=" + int_text(ev.enum_index) + ", member=" + quote_text(ev.member_name) + ", member_index=" + int_text(ev.member_index) + ", value=" + int_text(ev.value) + ", type=" + quote_text(ev.type_name) + ")"
+    if expr is HirNewExceptionExpr:
+        var nexc: HirNewExceptionExpr = expr as HirNewExceptionExpr
+        var result_nexc: String = indent_text(level) + "NewException(class_name=" + quote_text(nexc.class_name) + ", class_index=" + int_text(nexc.class_index) + ", class_symbol_id=" + quote_text(nexc.class_symbol_id) + ", type=" + quote_text(nexc.type_name) + ")"
+        if nexc.message != null:
+            var nexc_msg: HirExpr = nexc.message as HirExpr
+            result_nexc = result_nexc + "\n" + indent_text(level + 1) + "message:\n" + dump_hir_expr(nexc_msg, level + 2)
+        return result_nexc
+    if expr is HirExceptionMessageExpr:
+        var emsg: HirExceptionMessageExpr = expr as HirExceptionMessageExpr
+        var result_emsg: String = indent_text(level) + "ExceptionMessage(type=" + quote_text(emsg.type_name) + ")"
+        if emsg.object != null:
+            var emsg_obj: HirExpr = emsg.object as HirExpr
+            result_emsg = result_emsg + "\n" + dump_hir_expr(emsg_obj, level + 1)
+        return result_emsg
     if expr is HirSelfExpr:
         return indent_text(level) + "SelfExpr"
     if expr is HirUnaryExpr:
@@ -339,6 +353,33 @@ func dump_hir_stmt(stmt: HirStmt, level: int) -> String:
             result_f = result_f + "\n" + indent_text(level + 1) + "iterable:\n" + dump_hir_expr(fi, level + 2)
         result_f = result_f + "\n" + dump_hir_block(fs.body, level + 1)
         return result_f
+    if stmt is HirRaiseStmt:
+        var hrs: HirRaiseStmt = stmt as HirRaiseStmt
+        var result_hrs: String = indent_text(level) + "Raise"
+        if hrs.value != null:
+            var hrs_v: HirExpr = hrs.value as HirExpr
+            result_hrs = result_hrs + "\n" + indent_text(level + 1) + "value:\n" + dump_hir_expr(hrs_v, level + 2)
+        if hrs.cause != null:
+            var hrs_c: HirExpr = hrs.cause as HirExpr
+            result_hrs = result_hrs + "\n" + indent_text(level + 1) + "cause:\n" + dump_hir_expr(hrs_c, level + 2)
+        return result_hrs
+    if stmt is HirTryStmt:
+        var hts: HirTryStmt = stmt as HirTryStmt
+        var result_hts: String = indent_text(level) + "Try(handlers=" + int_text(len(hts.handlers)) + ")"
+        result_hts = result_hts + "\n" + indent_text(level + 1) + "body:\n" + dump_hir_block(hts.body, level + 2)
+        var hti: int = 0
+        while hti < len(hts.handlers):
+            var hth: HirExceptHandler = hts.handlers[hti]
+            var handler_head: String = indent_text(level + 1) + "Handler(ty_name=" + quote_text(hth.ty_name) + ", ty_class_index=" + int_text(hth.ty_class_index) + ", ty_symbol_id=" + quote_text(hth.ty_symbol_id) + ", binding_index=" + int_text(hth.binding_index) + ")"
+            result_hts = result_hts + "\n" + handler_head + "\n" + dump_hir_block(hth.body, level + 2)
+            hti = hti + 1
+        if hts.else_body != null:
+            var hts_else: HirBlock = hts.else_body as HirBlock
+            result_hts = result_hts + "\n" + indent_text(level + 1) + "else:\n" + dump_hir_block(hts_else, level + 2)
+        if hts.finally_body != null:
+            var hts_fin: HirBlock = hts.finally_body as HirBlock
+            result_hts = result_hts + "\n" + indent_text(level + 1) + "finally:\n" + dump_hir_block(hts_fin, level + 2)
+        return result_hts
     if stmt is HirReturnStmt:
         var rs: HirReturnStmt = stmt as HirReturnStmt
         var result_r: String = indent_text(level) + "Return"
@@ -355,7 +396,7 @@ func dump_hir_stmt(stmt: HirStmt, level: int) -> String:
     return indent_text(level) + "Stmt"
 
 func dump_hir(program: HirProgram) -> String:
-    var result: String = "HirProgram(functions=" + int_text(len(program.functions)) + ", globals=" + int_text(len(program.globals)) + ", classes=" + int_text(len(program.classes)) + ", enums=" + int_text(len(program.enums)) + ", main_index=" + int_text(program.main_index) + ")"
+    var result: String = "HirProgram(functions=" + int_text(len(program.functions)) + ", globals=" + int_text(len(program.globals)) + ", classes=" + int_text(len(program.classes)) + ", enums=" + int_text(len(program.enums)) + ", main_index=" + int_text(program.main_index) + ", uses_exceptions=" + bool_text(program.uses_exceptions) + ")"
     var gi: int = 0
     while gi < len(program.globals):
         var g: HirGlobal = program.globals[gi]
@@ -367,7 +408,7 @@ func dump_hir(program: HirProgram) -> String:
     var ci: int = 0
     while ci < len(program.classes):
         var cls: HirClass = program.classes[ci]
-        result = result + "\nClass[" + int_text(ci) + "](name=" + quote_text(cls.name) + ", base=" + quote_text(cls.base_name) + ", base_index=" + int_text(cls.base_index) + ", own_field_base=" + int_text(cls.own_field_base) + ", total_fields=" + int_text(cls.total_fields) + ", fields=" + int_text(len(cls.fields)) + ", methods=" + int_text(len(cls.methods)) + ", line=" + int_text(cls.span.start_line) + ", offset=" + int_text(cls.span.start) + ")"
+        result = result + "\nClass[" + int_text(ci) + "](name=" + quote_text(cls.name) + ", base=" + quote_text(cls.base_name) + ", base_index=" + int_text(cls.base_index) + ", own_field_base=" + int_text(cls.own_field_base) + ", total_fields=" + int_text(cls.total_fields) + ", fields=" + int_text(len(cls.fields)) + ", methods=" + int_text(len(cls.methods)) + ", is_exception_class=" + bool_text(cls.is_exception_class) + ", line=" + int_text(cls.span.start_line) + ", offset=" + int_text(cls.span.start) + ")"
         for fld in cls.fields:
             result = result + "\n" + indent_text(1) + "Field(name=" + quote_text(fld.name) + ", slot=" + int_text(fld.slot) + ", type=" + quote_text(fld.type_name) + ", static=" + bool_text(fld.is_static) + ", const=" + bool_text(fld.is_const) + ")"
             if fld.init != null:

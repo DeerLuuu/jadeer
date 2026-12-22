@@ -1,0 +1,9 @@
+# Batch 1 t4: assert 失败且有 msg（§6.5.2）：先求值 cond，为假才求值 msg；
+# 输出 Uncaught AssertionError: assertion failed: <msg> + at <fn>:<line>；失败前 stdout 保留。
+func side() -> String:
+    print("side")
+    return "boom"
+func main() -> void:
+    print("before")
+    assert(false, side())
+    print("after")

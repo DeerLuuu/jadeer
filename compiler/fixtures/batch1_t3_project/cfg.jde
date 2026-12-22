@@ -1,0 +1,6 @@
+class Cfg:
+    const K: int = 7
+    static var count: int = 10
+    static func add(v: int) -> int:
+        count += v
+        return count

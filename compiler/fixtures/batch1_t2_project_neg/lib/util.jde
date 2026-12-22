@@ -1,0 +1,9 @@
+# batch1_t2_project_neg/lib/util.jde - t2 项目模式负例依赖模块。
+# 诊断归属本文件（module = lib.util）。
+
+func helper() -> int:
+    pass
+
+func unassigned() -> int:
+    var x: int
+    return x

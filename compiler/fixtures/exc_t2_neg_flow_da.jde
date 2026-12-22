@@ -1,0 +1,40 @@
+# t2 negative flow fixture: definite assignment and try/except/else/finally.
+# Expected: UnassignedLocal (L1) for each function; exit 4, no .jbc written.
+
+func try_only() -> int:
+    var x: int
+    try:
+        x = 1
+    except ValueError:
+        print("h")
+    return x
+
+func handler_cannot_see_try_assignment() -> int:
+    var x: int
+    try:
+        x = 1
+    except ValueError:
+        print(x)
+    return 0
+
+func else_path() -> int:
+    var x: int
+    try:
+        x = 1
+    except ValueError:
+        pass
+    else:
+        x = 2
+    return x
+
+func finally_entry_join() -> int:
+    var x: int
+    var acc: int = 0
+    try:
+        x = 1
+    finally:
+        acc = x
+    return acc
+
+func main() -> void:
+    pass

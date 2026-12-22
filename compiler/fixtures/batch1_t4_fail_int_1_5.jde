@@ -1,0 +1,3 @@
+# Batch 1 t4: int(String) 不接受小数点（"1.5" 非法）。
+func main() -> void:
+    print(int("1.5"))

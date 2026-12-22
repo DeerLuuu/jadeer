@@ -1,0 +1,138 @@
+# Exceptions v1 / t3 runtime fixture: finally control-flow matrix.
+# Covers return/break/continue crossing several nested finally frames,
+# a break inside a finally body that still must run an outer finally,
+# finally return/raise overriding a pending exception, and loop control
+# from inside a finally body.
+
+func ret_chain() -> int:
+    try:
+        try:
+            try:
+                return 7
+            finally:
+                print("ret:fin1")
+        finally:
+            print("ret:fin2")
+    finally:
+        print("ret:fin3")
+
+func loop_jumps(n: int) -> void:
+    var i: int = 0
+    while i < n:
+        i = i + 1
+        try:
+            try:
+                try:
+                    if i == 1:
+                        continue
+                    if i == 4:
+                        break
+                    print("jump:body")
+                finally:
+                    print("jump:fin1")
+            finally:
+                print("jump:fin2")
+        finally:
+            print("jump:fin3")
+    print("jump:end")
+
+func finally_break_with_outer() -> void:
+    var i: int = 0
+    while i < 2:
+        i = i + 1
+        try:
+            try:
+                raise ValueError.new("pending")
+            finally:
+                print("fbo:inner-fin")
+                break
+        finally:
+            print("fbo:outer-fin")
+    print("fbo:end")
+
+func finally_return_outer() -> int:
+    try:
+        try:
+            raise ValueError.new("pending")
+        finally:
+            print("fro:inner-fin")
+            return 11
+    finally:
+        print("fro:outer-fin")
+
+func finally_raise_replaces() -> void:
+    try:
+        try:
+            raise ValueError.new("old")
+        finally:
+            print("frr:fin")
+            raise TypeError.new("new")
+    except TypeError as e:
+        print("frr:caught:" + e.message)
+    except ValueError:
+        print("frr:wrong")
+
+func loop_control_inside_finally() -> void:
+    var i: int = 0
+    while i < 5:
+        i = i + 1
+        try:
+            print("cif:body")
+        finally:
+            print("cif:fin")
+            if i == 2:
+                continue
+            if i == 3:
+                break
+    print("cif:end")
+
+func for_loop_matrix(n: int) -> int:
+    var total: int = 0
+    for x in range(n):
+        try:
+            if x == 1:
+                continue
+            if x == 3:
+                break
+            try:
+                total = total + x
+            finally:
+                print("for:fin-inner")
+        finally:
+            print("for:fin-outer")
+    return total
+
+func for_loop_handler(n: int) -> int:
+    for x in range(n):
+        try:
+            if x == 2:
+                raise ValueError.new("for-ex")
+        except ValueError as e:
+            print("for:caught:" + e.message)
+            continue
+        finally:
+            print("for:fin-g")
+    return 5
+
+func for_loop_return(n: int) -> int:
+    for x in range(n):
+        try:
+            try:
+                if x == 1:
+                    return 9
+            finally:
+                print("for:ret-inner")
+        finally:
+            print("for:ret-outer")
+    return 0
+
+func main() -> void:
+    print(ret_chain())
+    loop_jumps(5)
+    finally_break_with_outer()
+    print(finally_return_outer())
+    finally_raise_replaces()
+    loop_control_inside_finally()
+    print(for_loop_matrix(6))
+    print(for_loop_handler(4))
+    print(for_loop_return(4))

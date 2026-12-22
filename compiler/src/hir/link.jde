@@ -154,6 +154,25 @@ class ProjectLinker:
             return -1
         return self.result.class_base[mi] + local_index
 
+    # 按稳定 symbol_id（`<module>::<Name>`）定位用户异常类并映射到合并后的 classes 下标。
+    # HirExceptHandler.ty_class_index 与 HirNewExceptionExpr.class_index 属于类声明所在
+    # 模块的 program.classes；下标在 link 时按 symbol_id 重定位（契约 §6.4）。
+    func map_class_symbol(symbol_id: String, local_index: int, what: String) -> int:
+        if symbol_id == "":
+            return local_index
+        var mi: int = 0
+        while mi < len(self.project.modules):
+            var prog: HirProgram = self.project.modules[mi].program
+            var ci: int = 0
+            while ci < len(prog.classes):
+                var hc: HirClass = prog.classes[ci]
+                if hc.symbol_id == symbol_id or hc.name == symbol_id:
+                    return self.result.class_base[mi] + ci
+                ci = ci + 1
+            mi = mi + 1
+        self.add_error(what + ": unknown exception class symbol '" + symbol_id + "'")
+        return local_index
+
     func map_enum_index(module_name: String, local_index: int, what: String) -> int:
         if local_index < 0:
             return -1
@@ -185,6 +204,22 @@ class ProjectLinker:
                 self.merged.classes.append(cls)
             for en in unit.program.enums:
                 self.merged.enums.append(en)
+            if unit.program.uses_exceptions:
+                self.merged.uses_exceptions = true
+            # 模块初始化序列：global 与 class static 初始化器交错，按依赖模块在前拼接；
+            # 下标加上合并后的 base（global 用 global_base，static 用 class_base）。
+            for it in unit.program.init_items:
+                var nit: HirInitItem = HirInitItem.new()
+                nit.kind = it.kind
+                nit.member_index = it.member_index
+                nit.module_name = unit.name
+                if it.kind == "global":
+                    nit.index = self.result.global_base[mi] + it.index
+                elif it.kind == "static":
+                    nit.index = self.result.class_base[mi] + it.index
+                else:
+                    nit.index = it.index
+                self.merged.init_items.append(nit)
             for ud in unit.program.unsupported_decls:
                 self.merged.unsupported_decls.append(ud)
             mi = mi + 1
@@ -245,6 +280,20 @@ class ProjectLinker:
         if expr is HirEnumValueExpr:
             var ev: HirEnumValueExpr = expr as HirEnumValueExpr
             ev.enum_index = self.map_enum_index(ev.module_name, ev.enum_index, "enum value '" + ev.symbol_id + "'")
+            return
+        if expr is HirNewExceptionExpr:
+            var nexc: HirNewExceptionExpr = expr as HirNewExceptionExpr
+            if nexc.class_index >= 0:
+                nexc.class_index = self.map_class_symbol(nexc.class_symbol_id, nexc.class_index, "exception constructor '" + nexc.type_name + "'")
+            if nexc.message != null:
+                var nexc_msg: HirExpr = nexc.message as HirExpr
+                self.relink_expr(nexc_msg)
+            return
+        if expr is HirExceptionMessageExpr:
+            var emsg: HirExceptionMessageExpr = expr as HirExceptionMessageExpr
+            if emsg.object != null:
+                var emsg_obj: HirExpr = emsg.object as HirExpr
+                self.relink_expr(emsg_obj)
             return
         if expr is HirUnaryExpr:
             var ue: HirUnaryExpr = expr as HirUnaryExpr
@@ -310,6 +359,13 @@ class ProjectLinker:
                 var fo: HirExpr = fe.object as HirExpr
                 self.relink_expr(fo)
             return
+        if expr is HirStaticFieldExpr:
+            var sfe: HirStaticFieldExpr = expr as HirStaticFieldExpr
+            var sfe_m: String = sfe.class_module
+            if sfe_m == "":
+                sfe_m = self.current_module
+            sfe.class_index = self.map_class_index(sfe_m, sfe.class_index, "static field reference '" + sfe.field_name + "'")
+            return
         if expr is HirIndexExpr:
             var ix: HirIndexExpr = expr as HirIndexExpr
             if ix.object != null:
@@ -353,6 +409,13 @@ class ProjectLinker:
             if ft.object != null:
                 var fo: HirExpr = ft.object as HirExpr
                 self.relink_expr(fo)
+            return
+        if target is HirStaticFieldTarget:
+            var sft: HirStaticFieldTarget = target as HirStaticFieldTarget
+            var sft_m: String = sft.class_module
+            if sft_m == "":
+                sft_m = self.current_module
+            sft.class_index = self.map_class_index(sft_m, sft.class_index, "static field assignment '" + sft.field_name + "'")
             return
         if target is HirMemberTarget:
             var mt: HirMemberTarget = target as HirMemberTarget
@@ -431,6 +494,32 @@ class ProjectLinker:
                 self.relink_expr(fi)
             self.relink_block(fs.body)
             return
+        if stmt is HirRaiseStmt:
+            var hrs: HirRaiseStmt = stmt as HirRaiseStmt
+            if hrs.value != null:
+                var hrs_v: HirExpr = hrs.value as HirExpr
+                self.relink_expr(hrs_v)
+            if hrs.cause != null:
+                var hrs_c: HirExpr = hrs.cause as HirExpr
+                self.relink_expr(hrs_c)
+            return
+        if stmt is HirTryStmt:
+            var hts: HirTryStmt = stmt as HirTryStmt
+            self.relink_block(hts.body)
+            var hti: int = 0
+            while hti < len(hts.handlers):
+                var hth: HirExceptHandler = hts.handlers[hti]
+                if hth.ty_class_index >= 0:
+                    hth.ty_class_index = self.map_class_symbol(hth.ty_symbol_id, hth.ty_class_index, "except handler '" + hth.ty_symbol_id + "'")
+                self.relink_block(hth.body)
+                hti = hti + 1
+            if hts.else_body != null:
+                var hts_else: HirBlock = hts.else_body as HirBlock
+                self.relink_block(hts_else)
+            if hts.finally_body != null:
+                var hts_fin: HirBlock = hts.finally_body as HirBlock
+                self.relink_block(hts_fin)
+            return
         if stmt is HirReturnStmt:
             var rs: HirReturnStmt = stmt as HirReturnStmt
             if rs.value != null:
@@ -462,6 +551,12 @@ class ProjectLinker:
         # 函数体（包含顶层函数与全部实例方法）。
         for fn in prog.functions:
             self.relink_block(fn.body)
+            # super_target：含 super 调用的方法函数的直接基类 class ref（合并后的类下标）。
+            if fn.has_super_target:
+                var stm: String = fn.super_target_module
+                if stm == "":
+                    stm = self.current_module
+                fn.super_target_index = self.map_class_index(stm, fn.super_target_index, "super_target of function '" + fn.name + "'")
         # 顶层全局/常量初始化器。
         for g in prog.globals:
             if g.init != null:

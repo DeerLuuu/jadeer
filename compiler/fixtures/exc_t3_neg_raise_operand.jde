@@ -1,0 +1,5 @@
+# Exceptions v1 / t3 runtime-negative fixture: a non-exception raise operand
+# must be rejected at compile time (L1 InvalidRaiseOperand) and no image may
+# be written.
+func main() -> void:
+    raise 1

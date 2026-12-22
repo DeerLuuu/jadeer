@@ -1,0 +1,9 @@
+# Batch 1 t3 负例：声明了 _init、祖先有 _init，却没有调用 super._init(...)。
+class A:
+    func _init() -> void:
+        pass
+
+class B:
+    extends A
+    func _init() -> void:
+        pass

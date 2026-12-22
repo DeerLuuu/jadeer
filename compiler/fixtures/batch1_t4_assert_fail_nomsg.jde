@@ -1,0 +1,5 @@
+# Batch 1 t4: assert 失败且无 msg（§6.5.2）：assertion failed；exit 1；失败前 stdout 保留。
+func main() -> void:
+    print("before")
+    assert(false)
+    print("after")

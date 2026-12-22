@@ -1,0 +1,8 @@
+# Exceptions v1 / t3 cross-module uncaught fixture entry: the exception
+# escapes lib.explode (through its finally) and is not caught by main.
+from lib import explode
+
+func main() -> void:
+    print("main:before")
+    explode()
+    print("main:after")

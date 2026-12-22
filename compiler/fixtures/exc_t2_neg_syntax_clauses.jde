@@ -1,0 +1,15 @@
+# t2 negative syntax fixture: a try needs at least one except/finally; an else
+# without any except handler is a parse error. Recovery must keep parsing.
+
+func no_clause() -> void:
+    try:
+        print("t")
+
+func else_without_except() -> void:
+    try:
+        print("t")
+    else:
+        print("e")
+
+func after_recovery() -> void:
+    print("still parsed")

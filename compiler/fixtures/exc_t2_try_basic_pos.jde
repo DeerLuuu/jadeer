@@ -1,0 +1,62 @@
+# Exceptions v1 / t2 frontend positive fixture:
+# try / except / else / finally combinations, multiple handlers, `as` binding,
+# handler nesting, rethrow from a handler and return through finally.
+
+func classify(n: int) -> String:
+    var label: String = ""
+    try:
+        if n == 0:
+            raise ValueError.new("zero")
+        if n == 1:
+            raise TypeError.new("one")
+        if n == 2:
+            print("else-body")
+            label = "neither"
+    except ValueError as e:
+        label = "value:" + e.message
+    except TypeError:
+        label = "type"
+    else:
+        label = label + ":else"
+    finally:
+        print("finally:" + label)
+    return label
+
+func nested(n: int) -> String:
+    try:
+        try:
+            if n < 0:
+                raise KeyError.new("neg")
+            return "inner"
+        except KeyError as k:
+            raise RuntimeError.new("wrap") from k
+        finally:
+            print("inner-finally")
+    except RuntimeError as r:
+        return r.message
+    finally:
+        print("outer-finally")
+
+func loop_through_finally(limit: int) -> int:
+    var total: int = 0
+    var i: int = 0
+    while i < limit:
+        i = i + 1
+        try:
+            if i == 2:
+                continue
+            if i == 4:
+                break
+            total = total + i
+        finally:
+            print("loop-finally")
+    return total
+
+func main() -> void:
+    print(classify(0))
+    print(classify(1))
+    print(classify(2))
+    print(classify(3))
+    print(nested(-1))
+    print(nested(1))
+    print(loop_through_finally(5))

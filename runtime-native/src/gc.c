@@ -50,6 +50,7 @@ static void gc_destroy_object(JState* s, JGcObject* obj) {
     case OBJ_STRING: {
         JString* str = (JString*)obj;
         free(str->data);
+        free(str->cp_offsets);
         break;
     }
     case OBJ_TUPLE:
@@ -118,10 +119,13 @@ static void gc_destroy_object(JState* s, JGcObject* obj) {
             if (snap->stack_root != 0) j_root_buffer_drop(s, snap->stack_root);
             if (snap->ex_root != 0) j_root_buffer_drop(s, snap->ex_root);
             if (snap->ret_root != 0) j_root_buffer_drop(s, snap->ret_root);
+            if (snap->act_root != 0) j_root_buffer_drop(s, snap->act_root);
             free(snap->stack);
             free(snap->frames);
             free(snap->pending_ex);
             free(snap->pending_ret);
+            free(snap->acts);
+            free(snap->act_values);
             free(snap);
         }
         if (task->waiter_root != 0) j_root_buffer_drop(s, task->waiter_root);
@@ -159,6 +163,8 @@ void j_rt_free(JState* s) {
     free(s->vm.frames);
     free(s->vm.pending_ex);
     free(s->vm.pending_ret);
+    free(s->vm.acts);
+    free(s->vm.act_values);
     free(s->buffers);
     free(s->roots.items);
     free(s->tasks.items);

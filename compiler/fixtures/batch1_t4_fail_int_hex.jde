@@ -1,0 +1,3 @@
+# Batch 1 t4: int(String) 不接受 0x 前缀。
+func main() -> void:
+    print(int("0x10"))

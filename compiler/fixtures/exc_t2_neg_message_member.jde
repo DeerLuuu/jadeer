@@ -1,0 +1,16 @@
+# t2 negative semantics fixture: exception classes cannot declare a member named
+# 'message' (L1 DuplicateMember); both field and method forms are rejected and
+# later passes must not emit a second DuplicateMember for the same member.
+# Expected: exit 4, no .jbc written.
+
+class MessageField:
+    extends Exception
+    var message: String = ""
+
+class MessageMethod:
+    extends Exception
+    func message() -> String:
+        return "m"
+
+func main() -> void:
+    pass

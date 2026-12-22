@@ -1,0 +1,55 @@
+# Exceptions v1 / t2 project fixture: entry module using classes from lib.jde.
+# Covers from-import class bindings (incl. alias), parent-class matching across
+# modules, a local user exception hierarchy, `raise ... from`, and builtin
+# handlers for exceptions raised in a dependency module.
+# (Extending an imported class is not part of the oracle contract, so the local
+# user exception classes here extend the builtin Exception.)
+
+from lib import fail_lib, fail_sub, fail_value, fail_plain
+from lib import LibError, LibSubError, LibValueError as LibValue
+
+class AppError:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+class ChildAppError:
+    extends AppError
+
+func main() -> void:
+    try:
+        fail_lib()
+    except LibError as e:
+        print("lib:" + e.message)
+    try:
+        fail_sub()
+    except LibError as e:
+        print("sub-by-parent:" + e.message)
+    try:
+        fail_value()
+    except LibValue as e:
+        print("alias-value:" + e.message)
+    try:
+        fail_value()
+    except ValueError as e:
+        print("builtin-value:" + e.message)
+    try:
+        fail_plain()
+    except Exception as e:
+        print("builtin-ex:" + e.message)
+    var a: AppError = AppError.new("app")
+    var c: ChildAppError = ChildAppError.new("child")
+    try:
+        raise a
+    except ChildAppError:
+        print("never")
+    except AppError as ae:
+        print("app-by-parent:" + ae.message)
+    try:
+        raise c
+    except AppError as ae:
+        print("child-by-parent:" + ae.message)
+    try:
+        raise TypeError.new("wrapped") from a
+    except TypeError as te:
+        print("wrapped:" + te.message)

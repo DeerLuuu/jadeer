@@ -1,0 +1,22 @@
+# Batch 1 t3 负例：静态/实例访问上下文与类 const 只读规则。
+class C:
+    static var sf: int = 1
+    const K: int = 2
+    var inst: int = 3
+    static func sm() -> int:
+        return sf
+    func m() -> int:
+        return self.sf
+    func m2() -> int:
+        return self.sm()
+    func m3() -> int:
+        C.sf += 1
+        C.K = 3
+        return self.K
+
+func main() -> void:
+    var c: C = C.new()
+    print(c.sf)
+    print(c.sm())
+    print(C.inst)
+    print(C.m())

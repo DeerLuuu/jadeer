@@ -1,0 +1,13 @@
+# batch1_t2_project/main.jde - t2 项目模式正例入口（--sema-root compiler/fixtures/batch1_t2_project）。
+# 期望 run stdout（每行一个）：
+#   5 0 9 1 10
+
+from lib import half_plus, positive, both_branches
+
+func main() -> void:
+    var x: int? = 9
+    print(half_plus(x))
+    print(half_plus(null))
+    print(positive(x))
+    print(positive(null))
+    print(both_branches(true))

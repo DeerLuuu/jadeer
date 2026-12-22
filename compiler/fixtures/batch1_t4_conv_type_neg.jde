@@ -1,0 +1,13 @@
+# Batch 1 t4: 转换/数学内建实参静态类型错误（§6.3.1/§6.4.1，CallArgumentType）。
+enum E { A, B }
+func main() -> void:
+    var s: int? = 1
+    print(int(s))
+    var a: Array[int] = [1]
+    print(float(a))
+    print(bool(E.A))
+    print(String(null))
+    print(abs("x"))
+    print(abs(true))
+    print(min("a", "b"))
+    print(min(1, 2.5))

@@ -204,6 +204,10 @@ class ProjectSema:
 
         var exports: ModuleExports = ModuleExports.new()
         exports.name = module_name
+        # 记录顶层符号的定义模块（类 const 中枚举值的规范名、导入符号的归属）。
+        for defined_sym in sema.top_scope.symbols:
+            if defined_sym.module_name == "" and not defined_sym.is_builtin_exception:
+                defined_sym.module_name = module_name
         for decl in ast.decls:
             var dname: String = decl_name_of(decl)
             if dname == "":

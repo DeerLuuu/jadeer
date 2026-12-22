@@ -1,0 +1,5 @@
+# Batch 1 t4: int(String) 非法文本 "abc" -> HostBadArg conv.int（§6.3.3）。
+func main() -> void:
+    print("keep")
+    print(int("abc"))
+    print("after")

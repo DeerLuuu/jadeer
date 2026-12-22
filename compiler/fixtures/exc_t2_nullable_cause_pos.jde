@@ -1,0 +1,10 @@
+# Exceptions v1 / t8 F-1 regression positive fixture:
+# a nullable subclass exception variable is assignable to Exception? as a raise cause
+# (ValueError? <: Exception?). Expected frontend: diagnostics 0; oracle stdout: outer.
+
+func main() -> void:
+    var v: ValueError? = ValueError.new("v")
+    try:
+        raise TypeError.new("outer") from v
+    except TypeError as e:
+        print(e.message)

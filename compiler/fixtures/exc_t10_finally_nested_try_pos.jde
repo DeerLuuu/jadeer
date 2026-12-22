@@ -1,0 +1,104 @@
+# Exceptions v1 / t10 repair fixture (errata E-05 activation stack):
+# nested try statements inside finally bodies entered due to a pending
+# exception or a pending return.  Covers F1/F2/F3/F5/F9/F12/F8 shapes.
+
+func pending_ex_nested_finally() -> void:
+    try:
+        raise ValueError.new("outer")
+    finally:
+        print("f-start")
+        try:
+            print("inner")
+        finally:
+            print("inner-fin")
+        print("f-end")
+
+func pending_return_nested_finally() -> String:
+    try:
+        raise ValueError.new("v")
+    except ValueError:
+        return "h"
+    finally:
+        try:
+            print("inner")
+        finally:
+            print("inner-fin")
+        print("f-end")
+    return "e"
+
+func catch_inner_pending_ex() -> void:
+    try:
+        raise ValueError.new("outer")
+    finally:
+        try:
+            raise TypeError.new("inner")
+        except TypeError:
+            print("inner-caught")
+        print("f-end")
+
+func catch_inner_pending_return() -> String:
+    try:
+        return "r"
+    finally:
+        try:
+            raise TypeError.new("inner")
+        except TypeError:
+            print("inner-caught")
+        print("f-end")
+    return "e"
+
+func inner_finally_pending_return() -> String:
+    try:
+        return "r"
+    finally:
+        try:
+            print("inner")
+        except TypeError:
+            print("x")
+        finally:
+            print("inner-fin")
+        print("f-end")
+    return "e"
+
+func inner_raises_caught_outside() -> void:
+    try:
+        try:
+            raise ValueError.new("outer")
+        finally:
+            try:
+                raise TypeError.new("inner")
+            finally:
+                print("inner-fin")
+            print("f-end")
+    except TypeError as t:
+        print("caught:" + t.message)
+    print("after")
+
+func break_action_nested_try() -> void:
+    var i: int = 0
+    while i < 3:
+        i = i + 1
+        try:
+            break
+        finally:
+            try:
+                raise TypeError.new("inner")
+            except TypeError:
+                print("inner-caught")
+            print("f-end")
+    print("after")
+
+func main() -> void:
+    try:
+        pending_ex_nested_finally()
+    except ValueError as e:
+        print("outer-caught:" + e.message)
+    print(pending_return_nested_finally())
+    try:
+        catch_inner_pending_ex()
+    except ValueError as e:
+        print("outer-caught:" + e.message)
+    print(catch_inner_pending_return())
+    print(inner_finally_pending_return())
+    inner_raises_caught_outside()
+    break_action_nested_try()

@@ -28,7 +28,7 @@ _Static_assert(offsetof(JVmFrame, base) == 0 &&
                    offsetof(JVmFrame, ip) == 8 &&
                    offsetof(JVmFrame, ret_pending) == 16,
                "JVmFrame appended ret_pending after ip");
-_Static_assert(sizeof(JVm) == 200, "JVm size on x64 (RN-F, Erratum-N1)");
+_Static_assert(sizeof(JVm) == 240, "JVm size on x64 (RN-F + Exceptions v1 E-05)");
 _Static_assert(offsetof(JVm, stack_root) == 128,
                "JVm.stack_root offset unchanged");
 _Static_assert(offsetof(JVm, pending_ex) == 136 &&
@@ -54,7 +54,7 @@ static void test_layout_runtime(void) {
     CHECK_C(sizeof(JThrowable) == 56);
     CHECK_C(sizeof(JVmExEntry) == 20);
     CHECK_C(sizeof(JVmFrame) == 24);
-    CHECK_C(sizeof(JVm) == 200);
+    CHECK_C(sizeof(JVm) == 240);
     CHECK_C(sizeof(JBytecodeFunction) == 152);
     CHECK_C(sizeof(JValue) == 16);
 }

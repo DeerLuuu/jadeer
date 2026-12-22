@@ -1,0 +1,10 @@
+# Batch 1 t3 负例：类 const 前向引用（契约定义，D-08）/ 非常量初始化器。
+func f() -> int:
+    return 1
+
+class C:
+    const A: int = B + 1
+    const B: int = 1
+    const K: int = f()
+    const S: int = s
+    static var s: int = 1

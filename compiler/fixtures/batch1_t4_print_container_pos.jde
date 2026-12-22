@@ -1,0 +1,71 @@
+# Batch 1 t4: print(容器) 渲染（§6.2.3）。
+# 覆盖：空容器 [] / {} / set() / ()、Tuple 单元素 (7,)、嵌套、插入序、
+# 字符串 5 种转义（\\ \' \n \r \t）与 NUL/BEL 原样、UTF-8 原样、nullable 容器/元素、
+# float 特殊值在容器中、多实参混用与空 print。
+func main() -> void:
+    var a: Array[int] = [1, 2, 3]
+    print(a)
+    var b: Array[String] = ["a", "b"]
+    print(b)
+    var nested_arr: Array[Array[int]] = [[1], [2, 3], []]
+    print(nested_arr)
+    var e: Array[int] = []
+    print(e)
+    var es: Array[String] = []
+    print(es)
+    var d: Dictionary[String, int] = {"a": 1, "b": 2}
+    print(d)
+    var de: Dictionary[String, int] = {}
+    print(de)
+    d["a"] = 3
+    d["c"] = 4
+    print(d)
+    var s: Set[int] = {3, 1, 2, 1}
+    s.add(0)
+    print(s)
+    var se: Set[int] = {}
+    print(se)
+    var mixed: Dictionary[int, Array[String]] = {1: ["a", "b"], 2: []}
+    print(mixed)
+    var sd: Set[String] = {"x", "y"}
+    print(sd)
+    var t: Tuple[int, String, float] = (1, "a", 2.5)
+    print(t)
+    var t1: Tuple[int] = (7,)
+    print(t1)
+    var te: Tuple[] = ()
+    print(te)
+    var n: Tuple[Array[int], Tuple[String, bool]] = ([1, 2], ("x", true))
+    print(n)
+    var fl: Array[float] = [1.0, 0.0, -0.0, 1e20, 1.0e999, -1.0e999]
+    print(fl)
+    var tf: Tuple[float, int, String] = (2.5, 1, "x")
+    print(tf)
+    var strings: Array[String] = ["a'b", "c\\d", "e\nf", "g\rh", "i\tj", "dq\"q", "é中"]
+    print(strings)
+    print("a'b")
+    print("top\\level")
+    var ctl: Array[String] = ["a\0b", "tab\there", "nl\nline", "cr\rret", "bel\u0007", "bs\\x", "sq\u0027y"]
+    print(ctl)
+    var utf8: Array[String] = ["é中", "😀"]
+    print(utf8)
+    var na: Array[int?] = [1, null, 3]
+    print(na)
+    var nd: Dictionary[String, float?] = {"a": 1.5, "b": null}
+    print(nd)
+    var nt: Tuple[String?, int?] = (null, 2)
+    print(nt)
+    var opt: Array[int]? = [1, 2]
+    print(opt)
+    opt = null
+    print(opt)
+    var optf: float? = 1.5
+    print(optf)
+    optf = null
+    print(optf)
+    var dd: Dictionary[String, Array[float]] = {"xs": [1.0, -0.0, 1e999], "empty": []}
+    print(dd)
+    var tt: Tuple[Dictionary[String, bool], Set[int]] = ({"k": true}, {1, 2})
+    print(tt)
+    print("a =", [1, 2], true, 2.5)
+    print()

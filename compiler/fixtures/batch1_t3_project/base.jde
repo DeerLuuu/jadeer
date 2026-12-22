@@ -1,0 +1,10 @@
+class A:
+    const BASE: int = 5
+    static var shared: int = 1
+    var x: int = 0
+    func _init(v: int) -> void:
+        self.x = v
+    func name() -> String:
+        return "A"
+    func show() -> String:
+        return "A:" + self.name()

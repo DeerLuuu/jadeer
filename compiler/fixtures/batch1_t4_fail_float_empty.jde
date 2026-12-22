@@ -1,0 +1,3 @@
+# Batch 1 t4: float(String) 空串非法。
+func main() -> void:
+    print(float(""))

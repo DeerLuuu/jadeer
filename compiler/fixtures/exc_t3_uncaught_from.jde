@@ -1,0 +1,5 @@
+# Exceptions v1 / t3 runtime fixture: uncaught raise-from with a
+# non-active cause renders the cause chain (TypeError: outer -> ValueError: inner).
+func main() -> void:
+    print("before-cause")
+    raise TypeError.new("outer") from ValueError.new("inner")

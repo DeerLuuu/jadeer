@@ -1,0 +1,14 @@
+# Batch 1 t4: 转换/数学内建的参数个数/非位置实参静态错误（§6.3.1/§6.4.1，CallArgumentCount）。
+# 每行预期：int/f/float/bool/String/abs/min/max 的 CallArgumentCount（call span = 整个调用）。
+func main() -> void:
+    print(int())
+    print(int(1, 2))
+    print(float(x = 1))
+    var xs: Tuple[int] = (1,)
+    print(bool(*xs))
+    var b: int = 1
+    print(String(out b))
+    print(abs())
+    print(abs(1, 2))
+    print(min(1))
+    print(max(1, 2, x = 3))

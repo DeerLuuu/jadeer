@@ -450,12 +450,11 @@ static void test_validation_negatives(void) {
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
-    /* V1: opcode 0x47 is outside the frozen set (the RN-I-A contract 1.6
-     * moves the reserved boundary from 0x19 to 0x47; 0x19..0x46 are RN-I-A
-     * opcodes now — contract-mandated sample migration. Built raw because
+    /* V1: opcode 0x48 is outside the defined set (Exceptions v1 extends the
+     * defined range to 0x00..0x47; 0x48..0xFF is reserved. Built raw because
      * j_vm_encode_op only takes a JOp). */
     {
-        uint32_t code[2] = {0x47000000u, vm0_u(JO_RET, 0)};
+        uint32_t code[2] = {0x48000000u, vm0_u(JO_RET, 0)};
         expect_bad_encoding(s, code, 2, 0, 0, 0);
     }
     /* V2: operand-less opcode with a nonzero operand. */

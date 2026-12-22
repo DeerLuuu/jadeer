@@ -1,0 +1,53 @@
+# batch1_t2_narrow_neg.jde - t2 收窄/确定赋值负例（单文件，check 拒绝且不写 .jbc）。
+# 每行 expect[...] 标注该行主要诊断；L1 诊断 code/message/span 与 oracle 探针对齐。
+# 期望诊断（按行）：
+#   13,14 UnassignedLocal（local 'y' is not definitely assigned；未赋值读取不建立收窄事实）
+#   19,22 NullableAccess（member access / indexing）
+#   27 InvalidOperator（cannot compare a non-nullable value with null；L1）
+#   34,42 InvalidOperator（nullable 运算/复合赋值；L2，native 既有文案）
+#   47 InvalidOperator（nullable 复合赋值；L2）
+#   52 UnassignedLocal（local is not definitely assigned；复合赋值目标无名字）
+
+class C:
+    var f: int? = null
+
+    func m() -> int:
+        return 1
+
+func unassigned_narrowable() -> int:
+    var y: int?
+    if y != null:                 # expect[UnassignedLocal]
+        return y                  # expect[UnassignedLocal]
+    return 0
+
+func unescaped_member(c: C?) -> int:
+    return c.m()                  # expect[NullableAccess]
+
+func unescaped_index(a: Array[int]?) -> int:
+    return a[0]                   # expect[NullableAccess]
+
+func field_is_not_narrowed(c: C) -> int:
+    if c.f != null:
+        return c.f + 1            # expect[InvalidOperator]
+    return 0
+
+func nonnull_compare_null(x: int) -> int:
+    if x == null:                 # expect[InvalidOperator]
+        return 1
+    return 0
+
+func assign_resets(x: int?) -> int:
+    if x != null:
+        x = 3
+        return x + 1              # expect[InvalidOperator]
+    return 0
+
+func compound_uses_declared(x: int?) -> int:
+    if x != null:
+        x += 1                    # expect[InvalidOperator] (compound assignment)
+        return x + 1              # expect[InvalidOperator]
+    return 0
+
+func compound_unassigned() -> void:
+    var z: int
+    z += 1                        # expect[UnassignedLocal]

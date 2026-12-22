@@ -1,0 +1,70 @@
+# Exceptions v1 / t2 frontend positive fixture: user exception classes (canonical shape).
+# extends builtin / user exception, optional canonical _init, inherited _init,
+# zero/one-arg construction without _init, `.message`, hierarchy matching, BaseException root.
+
+class AppError:
+    extends Exception
+
+class RichError:
+    extends AppError
+    func _init(message: String) -> void:
+        super._init(message)
+
+class SubRich:
+    extends RichError
+
+class ValueAppError:
+    extends ValueError
+    func _init(reason: String) -> void:
+        super._init(reason)
+
+class RootError:
+    extends BaseException
+
+class RootChild:
+    extends RootError
+
+class SubError:
+    extends AppError
+
+func fail(kind: int) -> void:
+    if kind == 0:
+        raise SubError.new("sub")
+    if kind == 1:
+        raise ValueAppError.new("bad value")
+    raise RichError.new("rich")
+
+func main() -> void:
+    var plain: AppError = AppError.new()
+    print(plain.message == "")
+    print(AppError.new("base").message)
+    print(RichError.new("hello").message)
+    print(SubRich.new("inherited").message)
+    try:
+        fail(0)
+    except RichError:
+        print("never")
+    except AppError as a:
+        print("app:" + a.message)
+    try:
+        fail(1)
+    except ValueError as v:
+        print("value:" + v.message)
+    try:
+        fail(2)
+    except RichError as r:
+        print("rich:" + r.message)
+    var maybe: AppError? = null
+    if maybe == null:
+        print("null-ok")
+    try:
+        raise AppError.new("caught-base")
+    except BaseException as b:
+        print("base:" + b.message)
+    # BaseException-rooted classes are legal handler types and values,
+    # but their instances are not raisable (see the negative fixtures).
+    var root_value: RootError = RootError.new("root-only")
+    print(root_value.message)
+    var child_value: RootChild = RootChild.new()
+    print(child_value.message == "")
+    print(SubError.new("x").message)

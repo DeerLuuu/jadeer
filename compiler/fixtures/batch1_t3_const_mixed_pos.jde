@@ -1,0 +1,151 @@
+# Batch 1 t3 repair-round-2 (t7 F-1): class const constant-expression matrix (46 items).
+# 覆盖 t7 §3.3 的 46 项矩阵：纯 int 17 / 纯 float 4 / int-float 混合 14 (+ - * % ** 比较) /
+# 含 int 操作数的 `/` 4（恒为 float）/ bool·String·enum·null·not·and·or 7。
+# 期望：oracle run 与 native run 的 stdout 逐字节一致；全部 const 被 class const 求值器接受。
+enum Color { Red, Blue }
+
+class K:
+    const K0: int = 4
+    const K01: int = 1 + 2
+    const K02: int = 3 - 1
+    const K03: int = 2 * 3
+    const K04: int = 7 % 3
+    const K05: int = 2 ** 3
+    const K06: int = 1 << 3
+    const K07: int = 16 >> 2
+    const K08: int = 6 & 3
+    const K09: int = 6 | 3
+    const K10: int = 6 ^ 3
+    const K11: int = -(1)
+    const K12: int = -(K0) + 1
+    const K13: bool = 1 == 1
+    const K14: bool = 1 != 2
+    const K15: bool = 1 < 2
+    const K16: bool = 1 <= 1
+    const K17: bool = 2 >= 2
+    const K18: float = 1.5 + 2.5
+    const K19: float = 1.5 * 2.0
+    const K20: float = 7.0 / 2.0
+    const K21: float = -(1.5)
+    const K22: float = 1.5 + 2
+    const K23: float = 1 + 2.5
+    const K24: float = 1.5 - 1
+    const K25: float = 3 - 1.5
+    const K26: float = 1.5 * 2
+    const K27: float = 2 * 1.5
+    const K28: float = 7.5 % 2
+    const K29: float = 7 % 2.5
+    const K30: float = 2.0 ** 2
+    const K31: float = 2 ** 0.5
+    const K32: bool = 1 == 1.0
+    const K33: bool = 1 < 1.5
+    const K34: bool = 1.5 > 1
+    const K35: bool = 2 != 2.0
+    const K36: float = 7 / 2
+    const K37: float = 7.0 / 2
+    const K38: float = 7 / 2.0
+    const K39: float = 9 / 3
+    const K40: bool = true and false
+    const K41: bool = not true
+    const K42: bool = true or false
+    const K43: String = "a" + "b"
+    const K44: bool = "a" == "a"
+    const K45: bool = Color.Red == Color.Red
+    const K46: int? = null
+
+func main() -> void:
+    print("K01", K.K01)
+    print("K02", K.K02)
+    print("K03", K.K03)
+    print("K04", K.K04)
+    print("K05", K.K05)
+    print("K06", K.K06)
+    print("K07", K.K07)
+    print("K08", K.K08)
+    print("K09", K.K09)
+    print("K10", K.K10)
+    print("K11", K.K11)
+    print("K12", K.K12)
+    print("K13", K.K13)
+    print("K14", K.K14)
+    print("K15", K.K15)
+    print("K16", K.K16)
+    print("K17", K.K17)
+    print("K18", K.K18)
+    print("K19", K.K19)
+    print("K20", K.K20)
+    print("K21", K.K21)
+    print("K22", K.K22)
+    print("K23", K.K23)
+    print("K24", K.K24)
+    print("K25", K.K25)
+    print("K26", K.K26)
+    print("K27", K.K27)
+    print("K28", K.K28)
+    print("K29", K.K29)
+    print("K30", K.K30)
+    print("K31", K.K31)
+    print("K32", K.K32)
+    print("K33", K.K33)
+    print("K34", K.K34)
+    print("K35", K.K35)
+    print("K36", K.K36)
+    print("K37", K.K37)
+    print("K38", K.K38)
+    print("K39", K.K39)
+    print("K40", K.K40)
+    print("K41", K.K41)
+    print("K42", K.K42)
+    print("K43", K.K43)
+    print("K44", K.K44)
+    print("K45", K.K45)
+    print("K46_is_null", K.K46 == null)
+#
+# EXPECT (oracle run stdout, 46 lines; native candidate must be byte-identical):
+#   K01 3
+#   K02 2
+#   K03 6
+#   K04 1
+#   K05 8
+#   K06 8
+#   K07 4
+#   K08 2
+#   K09 7
+#   K10 5
+#   K11 -1
+#   K12 -3
+#   K13 true
+#   K14 true
+#   K15 true
+#   K16 true
+#   K17 true
+#   K18 4.0
+#   K19 3.0
+#   K20 3.5
+#   K21 -1.5
+#   K22 3.5
+#   K23 3.5
+#   K24 0.5
+#   K25 1.5
+#   K26 3.0
+#   K27 3.0
+#   K28 1.5
+#   K29 2.0
+#   K30 4.0
+#   K31 1.4142135623730951
+#   K32 true
+#   K33 true
+#   K34 true
+#   K35 false
+#   K36 3.5
+#   K37 3.5
+#   K38 3.5
+#   K39 3.0
+#   K40 false
+#   K41 false
+#   K42 true
+#   K43 ab
+#   K44 true
+#   K45 true
+#   K46_is_null true
+#

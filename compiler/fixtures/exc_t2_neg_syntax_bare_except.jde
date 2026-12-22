@@ -1,0 +1,7 @@
+# t2 negative syntax fixture: bare `except:` is not part of the language.
+# Expected: parse rejection (ExpectedType), no .jbc written.
+func main() -> void:
+    try:
+        print("t")
+    except:
+        print("h")

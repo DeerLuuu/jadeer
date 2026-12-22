@@ -1,0 +1,8 @@
+# batch1_t2_project_neg/app/main.jde - t2 项目模式负例入口。
+# 期望：编译失败（exit 4 / ok=false），诊断归属依赖模块 lib.util（文件 lib/util.jde）：
+#   MissingReturn + UnassignedLocal；不写 .jbc。
+
+from lib.util import helper, unassigned
+
+func main() -> void:
+    print(helper())

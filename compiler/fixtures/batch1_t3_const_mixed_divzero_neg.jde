@@ -1,0 +1,7 @@
+# Batch 1 t3 repair-round-2 (t7 F-1)：常量求值中的除零仍报 NotConstantExpression
+# （混合 int/float 提升后，% 与 // 的零操作数同样不折叠为 inf/NaN）。
+class C:
+    const A: float = 1 / 0
+    const B: float = 1.0 / 0
+    const D: float = 1.5 % 0
+    const E: int = 7 // 0

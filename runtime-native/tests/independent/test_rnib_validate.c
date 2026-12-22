@@ -846,9 +846,9 @@ static void test_n07_fn_rules(void) {
 /* ---- RN-I-B-N-11: L12 equivalence validate classes ---- */
 
 static void test_n11_validate_eq(void) {
-    /* V1: opcode 0x47. */
+    /* V1: opcode 0x48 (reserved; 0x00..0x47 are defined by Exceptions v1). */
     {
-        uint32_t code[1] = {0x47000000u};
+        uint32_t code[1] = {0x48000000u};
         uint32_t bl = 0;
         unsigned char* body = rnib_body_fn(0, 0, 0, NULL, 0, code, 1, NULL,
                                            0, NULL, 0, 0, 0, &bl);
@@ -1755,4 +1755,3 @@ int main(int argc, char* argv[]) {
     }
     return rnib_report("test_rnib_validate");
 }
-

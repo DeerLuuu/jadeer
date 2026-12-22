@@ -1,0 +1,8 @@
+# Batch 1 t3 负例：static var 缺初始化器 / 同类前向引用 / 静态上下文读实例成员 / self。
+class C:
+    var inst: int = 1
+    static var bad: int = inst
+    static var missing: int
+    static var early: int = later
+    static var later: int = 1
+    static var self_bad: int = self

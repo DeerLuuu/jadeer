@@ -1,0 +1,13 @@
+# Batch 1 t4: assert 成功路径（§6.5.2）。cond 恰求值一次；为真时不求值 msg（惰性）。
+func c() -> bool:
+    print("cond")
+    return true
+func side() -> String:
+    print("side")
+    return "boom"
+func main() -> void:
+    assert(true)
+    assert(1 == 1, "unused")
+    assert(c())
+    assert(true, side())
+    print("done")

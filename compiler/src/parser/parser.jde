@@ -337,6 +337,11 @@ class Parser:
             else:
                 self.advance()
 
+        # Batch 1 §4.1：`static` 之后只能是 var/func；`static const` 是解析错误。
+        if is_static and self.check(TokenKind.Const):
+            var static_const_tok: Token = self.current()
+            self.add_error("ExpectedToken", "expected 'var' or 'func' after 'static'", static_const_tok)
+
         if self.accept(TokenKind.Var):
             var vd: VarDecl = self.parse_var_decl_after_keyword(start_tok, is_static)
             var vm: VarMember = VarMember.new()
@@ -345,6 +350,9 @@ class Parser:
             return vm
         if self.accept(TokenKind.Const):
             var cd: ConstDecl = self.parse_const_decl_after_keyword(start_tok)
+            # 类内 const 必须带显式类型（Batch 1 §4.1）：缺类型是解析错误。
+            if cd.ty == null:
+                self.add_error_span("ExpectedToken", "expected ':' after the name", cd.name.span)
             var cm: ConstMember = ConstMember.new()
             cm.decl = cd
             cm.span = start_tok.span.merge(self.previous().span)
@@ -539,6 +547,12 @@ class Parser:
     func parse_stmt() -> Stmt:
         var start_tok: Token = self.current()
         var kind: TokenKind = start_tok.kind
+        if kind == TokenKind.Try:
+            self.advance()
+            return self.parse_try_stmt(start_tok)
+        if kind == TokenKind.Raise:
+            self.advance()
+            return self.parse_raise_stmt(start_tok)
         if kind == TokenKind.Var:
             self.advance()
             var decl: VarDecl = self.parse_var_decl_after_keyword(start_tok, false)
@@ -633,6 +647,148 @@ class Parser:
         st.body = self.parse_suite()
         st.span = start_tok.span.merge(self.previous().span)
         return st
+
+    # ------------------------------------------------------------------ 异常语句（Exceptions v1）
+
+    # 跳过同一物理行剩余 token（吞掉行尾 Newline）；到 Dedent/Eof 停止。
+    func skip_exception_line_remainder() -> void:
+        while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            self.advance()
+        if self.check(TokenKind.Newline):
+            self.advance()
+
+    # 成功解析的缩进块最后一个语句的末 token；错误恢复的空块退回 fallback。
+    func block_end_span(block: Block, fallback: Span) -> Span:
+        if len(block.stmts) > 0:
+            var last_stmt: Stmt = block.stmts[len(block.stmts) - 1]
+            return last_stmt.span
+        return fallback
+
+    # try/except/else/finally 的 suite 必须是缩进块（契约 §2.4）：Colon 之后必须
+    # 紧接 Newline + Indent；单行 suite 报 ExpectedBlock 并跳到行尾。
+    func parse_try_suite() -> Block:
+        var start_tok: Token = self.current()
+        var block: Block = Block.new()
+        if not self.check(TokenKind.Newline):
+            self.add_error("ExpectedBlock", "expected an indented block on the following line", self.current())
+            self.skip_exception_line_remainder()
+            block.span = start_tok.span.merge(self.previous().span)
+            return block
+        self.advance()
+        if not self.accept(TokenKind.Indent):
+            self.add_error("ExpectedBlock", "expected an indented block on the following line", self.current())
+            block.span = start_tok.span.merge(self.previous().span)
+            return block
+        while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            var before_pos: int = self.pos
+            var stmt: Stmt = self.parse_stmt()
+            block.stmts.append(stmt)
+            if self.pos == before_pos:
+                # 错误恢复：绝不在一个坏 token 上死循环。
+                if self.check(TokenKind.Dedent) or self.check(TokenKind.Eof):
+                    break
+                self.advance()
+        if self.check(TokenKind.Dedent):
+            self.advance()
+        block.span = start_tok.span.merge(self.previous().span)
+        return block
+
+    func parse_try_stmt(start_tok: Token) -> TryStmt:
+        var st: TryStmt = TryStmt.new()
+        var end_span: Span = start_tok.span
+        self.expect(TokenKind.Colon)
+        st.body = self.parse_try_suite()
+        end_span = self.block_end_span(st.body, start_tok.span)
+        while self.check(TokenKind.Except):
+            var handler: ExceptHandler = self.parse_except_handler()
+            st.handlers.append(handler)
+            end_span = self.block_end_span(handler.body, handler.span)
+        if self.check(TokenKind.Else):
+            var else_tok: Token = self.current()
+            self.advance()
+            if len(st.handlers) == 0:
+                self.add_error("UnexpectedToken", "'else' clause requires at least one 'except' handler", else_tok)
+            self.expect(TokenKind.Colon)
+            st.else_body = self.parse_try_suite()
+            var else_block: Block = st.else_body as Block
+            end_span = self.block_end_span(else_block, else_tok.span)
+        if self.check(TokenKind.Finally):
+            var finally_tok: Token = self.current()
+            self.advance()
+            self.expect(TokenKind.Colon)
+            st.finally_body = self.parse_try_suite()
+            var finally_block: Block = st.finally_body as Block
+            end_span = self.block_end_span(finally_block, finally_tok.span)
+        if len(st.handlers) == 0 and st.finally_body == null:
+            self.add_error("ExpectedToken", "expected 'except' or 'finally' after a try block", self.current())
+        st.span = start_tok.span.merge(end_span)
+        return st
+
+    func parse_except_handler() -> ExceptHandler:
+        var except_tok: Token = self.current()
+        self.advance()
+        var h: ExceptHandler = ExceptHandler.new()
+        h.span = except_tok.span
+        if self.check(TokenKind.Identifier):
+            h.ty = self.parse_type()
+        else:
+            self.add_error("ExpectedType", "expected an exception type after 'except'", self.current())
+            # 错误占位类型 + 恢复到 ':' / 'as' / 行界（契约 §2.3/§2.4）。
+            var bad_ty: NamedType = NamedType.new()
+            bad_ty.span = self.current().span
+            bad_ty.name.span = self.current().span
+            h.ty = bad_ty
+            while not self.check(TokenKind.Colon) and not self.check(TokenKind.As) and not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                self.advance()
+        if self.accept(TokenKind.As):
+            if self.check(TokenKind.Identifier):
+                h.binding = self.parse_ident()
+            else:
+                self.add_error("ExpectedIdentifier", "expected a binding name after 'as'", self.current())
+                var empty_binding: Ident = Ident.new()
+                empty_binding.span = self.current().span
+                h.binding = empty_binding
+                # 错误恢复：消费坏 token 直到 ':' / 行界，避免后面的 suite/Indent
+                # 被当成模块级内容而产生无关级联（首错 code/span 不变）。
+                while not self.check(TokenKind.Colon) and not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    self.advance()
+        self.expect(TokenKind.Colon)
+        h.body = self.parse_try_suite()
+        var end_span: Span = self.block_end_span(h.body, except_tok.span)
+        h.span = except_tok.span.merge(end_span)
+        return h
+
+    # raise 之后同一行的剩余 token 处理（oracle finish_line_unexpected 语义）。
+    func finish_raise_line() -> void:
+        if self.check(TokenKind.Newline):
+            self.advance()
+            return
+        if self.check(TokenKind.Dedent) or self.check(TokenKind.Eof):
+            return
+        self.add_error("UnexpectedToken", "unexpected token after the raise statement", self.current())
+        self.skip_exception_line_remainder()
+
+    func parse_raise_stmt(start_tok: Token) -> RaiseStmt:
+        var rs: RaiseStmt = RaiseStmt.new()
+        rs.span = start_tok.span
+        if self.check(TokenKind.Newline):
+            self.advance()
+            return rs
+        rs.value = self.parse_expr()
+        if self.accept(TokenKind.From):
+            rs.cause = self.parse_expr()
+        var end_span: Span = start_tok.span
+        if rs.value != null:
+            var value_expr: Expr = rs.value as Expr
+            end_span = value_expr.span
+        if rs.cause != null:
+            var cause_expr: Expr = rs.cause as Expr
+            end_span = cause_expr.span
+        rs.span = start_tok.span.merge(end_span)
+        self.finish_raise_line()
+        return rs
 
     func parse_expr_stmt_or_assign(start_tok: Token) -> Stmt:
         var expr: Expr = self.parse_expr()

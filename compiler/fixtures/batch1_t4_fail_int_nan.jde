@@ -1,0 +1,4 @@
+# Batch 1 t4: int(float) 对 NaN -> HostBadArg conv.int（§6.3.4）。
+func main() -> void:
+    var inf: float = 1.0e999
+    print(int(inf - inf))

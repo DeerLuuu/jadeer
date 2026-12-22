@@ -956,12 +956,11 @@ static void test_validation_v1_v2(void) {
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
-    /* Raw 0x47 is reserved (V1 revised by the RN-I-A contract 1.6: defined
-     * opcodes are 0x00..0x46, so 0x47..0xFF stays reserved — the 0x19 sample
-     * migrated by contract 1.6.1). */
+    /* Raw 0x48 is reserved (Exceptions v1 defines 0x00..0x47; the reserved
+     * negative sample migrated from 0x47 to 0x48). */
     {
         uint32_t code[2];
-        code[0] = 0x47000000u;
+        code[0] = 0x48000000u;
         code[1] = rnd_u(JO_RET, 0);
         JValue fn = rnd_fn(s, "reserved47", 0, 0, NULL, 0, code, 2);
         uint32_t lines[2] = {31, 32};
@@ -981,7 +980,7 @@ static void test_validation_v1_v2(void) {
         JValue fn = rnd_fn(s, "reservedff", 0, 0, NULL, 0, code, 2);
         expect_encoding_error(s, fn, 1, 0);
     }
-    /* JO_THROW / JO_END_FINALLY are operand-less (V2): operand != 0 fails. */
+    /* JO_THROW is operand-less (V2): operand != 0 fails. */
     {
         uint32_t code[2];
         code[0] = j_vm_encode_op(JO_THROW, 1);
@@ -992,11 +991,14 @@ static void test_validation_v1_v2(void) {
         expect_encoding_error(s, fn, 0, 61);
     }
     {
+        /* Exceptions v1 errata E-05: JO_END_FINALLY carries a nonzero
+         * fin_entry tag in compiler-generated code; 0 is the legacy form. */
         uint32_t code[2];
-        code[0] = j_vm_encode_op(JO_END_FINALLY, 1);
+        code[0] = rnd_u(JO_END_FINALLY, 1);
         code[1] = rnd_u(JO_RET, 0);
-        JValue fn = rnd_fn(s, "endfinoperand", 0, 0, NULL, 0, code, 2);
-        expect_encoding_error(s, fn, 0, 0);
+        JValue fn = rnd_fn(s, "endfintag", 0, 0, NULL, 0, code, 2);
+        CHECK_C(j_vm_validate(s, fn) == JR_OK);
+        CHECK_C(j_vm_function_is_validated(s, fn));
     }
     /* Both new opcodes with operand 0 are valid (and the old boundary 0x15 is
      * no longer a V1 failure). */
@@ -1016,7 +1018,7 @@ static void test_validation_v1_v2(void) {
         k[0] = rnd_strz(s, "s");
         uint32_t code[3];
         code[0] = rnd_u(JO_NOP, 0);
-        code[1] = 0x47000000u;
+        code[1] = 0x48000000u;
         code[2] = rnd_u(JO_RET, 0);
         JValue fn = rnd_fn(s, "order", 0, 0, k, 1, code, 3);
         uint32_t lines[3] = {4, 5, 6};
@@ -1028,7 +1030,7 @@ static void test_validation_v1_v2(void) {
     /* A module refuses invalid functions and does not register them. */
     {
         uint32_t code[2];
-        code[0] = 0x47000000u;
+        code[0] = 0x48000000u;
         code[1] = rnd_u(JO_RET, 0);
         JValue fn = rnd_fn(s, "rejectme", 0, 0, NULL, 0, code, 2);
         JValue mod = j_vm_module_new(s, rnd_strz(s, "rejectmod"));

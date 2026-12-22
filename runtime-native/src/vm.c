@@ -251,11 +251,17 @@ JResult j_vm_validate(JState* s, JValue fn) {
         case JO_NOT:
         case JO_RET:
         case JO_THROW:
-        case JO_END_FINALLY:
+        case JO_CLEAR_PENDING:
         case JO_AWAIT:
         case JO_YIELD:
             /* V2: operand-less opcodes must encode operand == 0. */
             bad = (arg != 0);
+            break;
+        case JO_END_FINALLY:
+            /* Exceptions v1 errata E-05: a nonzero operand tags the finally
+             * prologue address and must be matched against the suspended
+             * activation; 0 selects the legacy top-activation behaviour. */
+            bad = false;
             break;
         /* ---- RN-I-A V2 additions: 33 operand-less opcodes ---- */
         case JO_NEW_ARRAY:
@@ -327,7 +333,8 @@ JResult j_vm_validate(JState* s, JValue fn) {
             bad = false;
             break;
         default:
-            /* V1 (RN-I-A): opcode outside 0x00..0x46 (0x47..0xFF reserved). */
+            /* V1 (RN-I-A, Exceptions v1): opcode outside 0x00..0x47
+             * (0x48..0xFF reserved). */
             bad = true;
             break;
         }
@@ -531,13 +538,33 @@ static void vm_frames_reserve(JState* s, JVm* vm, size_t need) {
     vm->frame_cap = cap;
 }
 
+/* Hot-path sync of the VM stack buffer root.  j_root_buffer_set() validates
+ * the handle on every call; during a run the stack root handle is stable
+ * (registered in vm_begin/vm_restore and dropped only by vm_reset_run), so
+ * the common case is a direct store into the registry slot.  The registry
+ * array may be reallocated by host code, so it is re-indexed from s each
+ * time.  Handle 0 keeps the original (aborting) j_root_buffer_set path. */
+static void vm_sync_stack_root(JState* s, JVm* vm) {
+    if (vm->stack_root == 0) {
+        j_root_buffer_set(s, 0, vm->stack_len);
+        return;
+    }
+    s->buffers[vm->stack_root - 1].count = vm->stack_len;
+}
+
 /* Push one operand.  Returns false on a programmatic slot-limit overflow. */
 static bool vm_push(JState* s, JVm* vm, JValue v) {
-    if (vm->stack_len == SIZE_MAX) return false;
-    size_t need = vm->stack_len + 1;
-    if (!vm_stack_reserve(s, vm, need)) return false;
-    vm->stack[vm->stack_len++] = v;
-    j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+    size_t idx = vm->stack_len;
+    if (idx == SIZE_MAX) return false;
+    /* The slot limit can be lowered between runs by j_vm_set_limits even when
+     * the already-grown buffer is large enough, so check it explicitly just
+     * like vm_stack_reserve does.  vm_effective_slots() is a tiny inline. */
+    if (idx >= vm->stack_cap || idx + 1 > vm_effective_slots(vm)) {
+        if (!vm_stack_reserve(s, vm, idx + 1)) return false;
+    }
+    vm->stack[idx] = v;
+    vm->stack_len = idx + 1;
+    vm_sync_stack_root(s, vm);
     return true;
 }
 
@@ -548,15 +575,213 @@ static void vm_frame_roots_sync(JState* s, JVm* vm) {
     if (vm->ret_root != 0) j_root_buffer_set(s, vm->ret_root, vm->frame_len);
 }
 
+/* ---- Exceptions v1 errata E-05: suspended-finally activation stack ----
+ *
+ * Each FINALLY handler entered for a pending exception/return pushes one
+ * activation record holding the suspended value and the dispatch cursor to
+ * resume at its matching JO_END_FINALLY.  Nested try statements inside the
+ * finally body therefore never overwrite an outer suspended completion:
+ * inner END_FINALLY only consumes the activation whose handler address equals
+ * its operand tag (0 remains the legacy "consume the top activation" form),
+ * and an inner throw/EXCEPT only supersedes the activations whose finally
+ * body does not contain the matched handler.
+ *
+ * pending_ex/pending_ret/ret_pending and scan_* remain as a mirror of the
+ * topmost activation per frame / overall, so GC roots, snapshots and existing
+ * white-box observations keep their previous shape.  The authoritative state
+ * is the activation stack. */
+
+#define VM_ACT_KIND_EXCEPTION 0u
+#define VM_ACT_KIND_RETURN 1u
+
+static void vm_act_root_sync(JState* s, JVm* vm) {
+    if (vm->act_root != 0) j_root_buffer_set(s, vm->act_root, vm->act_len);
+}
+
+/* Locate the tagged JO_END_FINALLY that closes the finally body entered at
+ * `handler` (the fin_entry address).  Returns SIZE_MAX for legacy hand-authored
+ * bytecode whose END_FINALLY operand is 0: such activations keep the old
+ * "consume the top activation" semantics and are never interval-restricted. */
+static size_t vm_finally_end(const JBytecodeFunction* wf, size_t handler) {
+    if (handler >= wf->code_len) return SIZE_MAX;
+    for (size_t i = handler; i < wf->code_len; ++i) {
+        uint32_t unit = wf->code[i];
+        if ((unit >> 24) == (uint32_t)JO_END_FINALLY &&
+            (size_t)(unit & 0x00FFFFFFu) == handler) {
+            return i;
+        }
+    }
+    return SIZE_MAX;
+}
+
+static void vm_act_reserve(JState* s, JVm* vm, size_t need) {
+    (void)s;
+    if (need <= vm->act_cap) return;
+    size_t cap = (vm->act_cap == 0) ? 8u : vm->act_cap;
+    while (cap < need) {
+        if (cap > SIZE_MAX / 2) {
+            cap = need;
+            break;
+        }
+        cap *= 2;
+    }
+    if (cap > SIZE_MAX / sizeof(JVmActivation)) j_rt_oom();
+    JVmActivation* grown =
+        (JVmActivation*)realloc(vm->acts, cap * sizeof(JVmActivation));
+    if (grown == NULL) j_rt_oom();
+    vm->acts = grown;
+    if (cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
+    JValue* vals = (JValue*)realloc(vm->act_values, cap * sizeof(JValue));
+    if (vals == NULL) j_rt_oom();
+    vm->act_values = vals;
+    vm->act_cap = cap;
+}
+
+static bool vm_act_top_for_frame(const JVm* vm, size_t frame, size_t* out_idx) {
+    for (size_t i = vm->act_len; i > 0; --i) {
+        if (vm->acts[i - 1].frame == frame) {
+            *out_idx = i - 1;
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Push the activation for a FINALLY handler entered at `handler`.  The cursor
+ * saved is (frame, next_entry, covered_ip): exactly where exception dispatch
+ * (or return resuming) continues once this finally body completes. */
+static void vm_act_push(JState* s, JVm* vm, size_t frame, uint32_t kind,
+                        JValue value, size_t handler, size_t next_entry,
+                        size_t covered_ip) {
+    vm_act_reserve(s, vm, vm->act_len + 1);
+    JValue fnv = vm->stack[vm->frames[frame].base];
+    const JBytecodeFunction* wf = (const JBytecodeFunction*)fnv.as.ptr;
+    JVmActivation* a = &vm->acts[vm->act_len];
+    a->frame = frame;
+    a->kind = kind;
+    a->handler = handler;
+    a->end_ip = vm_finally_end(wf, handler);
+    a->scan_frame = frame;
+    a->scan_entry = next_entry;
+    a->scan_ip = covered_ip;
+    vm->act_values[vm->act_len] = value;
+    vm->act_len++;
+    vm_act_root_sync(s, vm);
+}
+
+static void vm_act_pop(JState* s, JVm* vm) {
+    if (vm->act_len == 0) abort();
+    vm->act_len--;
+    vm_act_root_sync(s, vm);
+}
+
+/* Remove every activation owned by `frame` (compaction preserves order). */
+static void vm_act_clear_frame(JState* s, JVm* vm, size_t frame) {
+    size_t out = 0;
+    for (size_t i = 0; i < vm->act_len; ++i) {
+        if (vm->acts[i].frame == frame) continue;
+        if (out != i) {
+            vm->acts[out] = vm->acts[i];
+            vm->act_values[out] = vm->act_values[i];
+        }
+        out++;
+    }
+    if (out != vm->act_len) {
+        vm->act_len = out;
+        vm_act_root_sync(s, vm);
+    }
+    if (frame < vm->frame_cap) {
+        vm->pending_ex[frame] = j_value_null();
+        vm->pending_ret[frame] = j_value_null();
+        vm->frames[frame].ret_pending = false;
+    }
+}
+
+/* A fresh exception (or a resumed pending return walking enclosing FINALLY
+ * entries) matched a handler at `handler_addr` in frame `frame`.  Suspended
+ * activations whose finally body does not contain that handler are abandoned
+ * (the new completion supersedes them).  Tagged activations keep the
+ * containing outer finallys; legacy untagged activations always yield, which
+ * reproduces the old per-frame supersede behaviour for hand-authored code. */
+static void vm_act_supersede_for_handler(JState* s, JVm* vm, size_t frame,
+                                         size_t handler_addr) {
+    size_t out = 0;
+    for (size_t i = 0; i < vm->act_len; ++i) {
+        bool keep = true;
+        if (vm->acts[i].frame == frame) {
+            keep = false;
+            if (vm->acts[i].end_ip != SIZE_MAX) {
+                keep = (handler_addr >= vm->acts[i].handler &&
+                        handler_addr < vm->acts[i].end_ip);
+            }
+        }
+        if (!keep) continue;
+        if (out != i) {
+            vm->acts[out] = vm->acts[i];
+            vm->act_values[out] = vm->act_values[i];
+        }
+        out++;
+    }
+    if (out != vm->act_len) {
+        vm->act_len = out;
+        vm_act_root_sync(s, vm);
+    }
+}
+
+/* Mirror the activation stack into the legacy per-frame pending/scan fields.
+ * vm_act_sync_pending does not touch scan_* because vm_walk uses the scan
+ * cursor as a working cursor mid-walk; vm_act_sync_scan publishes the saved
+ * cursor of the topmost activation at stable execution points. */
+static void vm_act_sync_pending(JState* s, JVm* vm) {
+    (void)s;
+    for (size_t fi = 0; fi < vm->frame_len; ++fi) {
+        size_t idx = 0;
+        if (vm_act_top_for_frame(vm, fi, &idx)) {
+            if (vm->acts[idx].kind == VM_ACT_KIND_EXCEPTION) {
+                vm->pending_ex[fi] = vm->act_values[idx];
+                vm->pending_ret[fi] = j_value_null();
+                vm->frames[fi].ret_pending = false;
+            } else {
+                vm->pending_ex[fi] = j_value_null();
+                vm->pending_ret[fi] = vm->act_values[idx];
+                vm->frames[fi].ret_pending = true;
+            }
+        } else {
+            vm->pending_ex[fi] = j_value_null();
+            vm->pending_ret[fi] = j_value_null();
+            vm->frames[fi].ret_pending = false;
+        }
+    }
+}
+
+static void vm_act_sync_scan(JVm* vm) {
+    if (vm->act_len > 0) {
+        const JVmActivation* a = &vm->acts[vm->act_len - 1];
+        vm->scan_frame = a->scan_frame;
+        vm->scan_entry = a->scan_entry;
+        vm->scan_ip = a->scan_ip;
+    } else {
+        vm->scan_frame = 0;
+        vm->scan_entry = 0;
+        vm->scan_ip = 0;
+    }
+}
+
+static void vm_act_sync_all(JState* s, JVm* vm) {
+    vm_act_sync_pending(s, vm);
+    vm_act_sync_scan(vm);
+}
+
 /* Common run teardown: drop every live frame's pending exception/return
  * state, empty the value stack and unregister all buffer roots. The caller
  * owns last_error and running. */
 static void vm_reset_run(JState* s, JVm* vm) {
-    for (size_t i = 0; i < vm->frame_len; ++i) {
+    for (size_t i = 0; i < vm->frame_cap; ++i) {
         vm->pending_ex[i] = j_value_null();
         vm->pending_ret[i] = j_value_null();
         vm->frames[i].ret_pending = false;
     }
+    vm->act_len = 0;
     vm->frame_len = 0;
     vm->stack_len = 0;
     vm->steps_left = 0;
@@ -574,6 +799,11 @@ static void vm_reset_run(JState* s, JVm* vm) {
         j_root_buffer_set(s, vm->ret_root, 0);
         j_root_buffer_drop(s, vm->ret_root);
         vm->ret_root = 0;
+    }
+    if (vm->act_root != 0) {
+        j_root_buffer_set(s, vm->act_root, 0);
+        j_root_buffer_drop(s, vm->act_root);
+        vm->act_root = 0;
     }
     vm->scan_frame = 0;
     vm->scan_entry = 0;
@@ -613,13 +843,14 @@ static JResult vm_complete_return(JState* s, JValue retval, JValue* out,
         return vm_ok(s, retval, out);
     }
     size_t base = vm->frames[fi].base;
-    vm->pending_ex[fi] = j_value_null();
-    vm->pending_ret[fi] = j_value_null();
-    vm->frames[fi].ret_pending = false;
+    vm_act_clear_frame(s, vm, fi);
     vm->stack_len = base;
     vm->frame_len = fi;
     vm_frame_roots_sync(s, vm);
     if (!vm_push(s, vm, retval)) return JR_ERR_VM_STACK_OVERFLOW;
+    /* Refresh mirror fields for the caller frame (it may be executing inside
+     * its own finally body with a suspended activation). */
+    vm_act_sync_all(s, vm);
     return JR_OK;
 }
 
@@ -661,14 +892,14 @@ static JResult vm_walk(JState* s, JValue exv, JValue* out) {
             }
             if (e->kind == (uint32_t)JVX_FINALLY) {
                 vm->stack_len = op_base;
-                j_root_buffer_set(s, vm->stack_root, vm->stack_len);
-                if (fr->ret_pending) {
-                    fr->ret_pending = false;
-                    vm->pending_ret[fi] = j_value_null();
-                }
-                vm->pending_ex[fi] = exv;
+                vm_sync_stack_root(s, vm);
+                /* The new exception enters this finally; any suspended
+                 * activation whose finally body does not contain this
+                 * handler is superseded (legacy untagged activations yield). */
+                vm_act_supersede_for_handler(s, vm, fi, (size_t)e->handler);
+                vm_act_push(s, vm, fi, VM_ACT_KIND_EXCEPTION, exv,
+                            (size_t)e->handler, k + 1, vm->scan_ip);
                 fr->ip = (size_t)e->handler;
-                vm->scan_entry = k + 1;
                 entered = true;
                 break;
             }
@@ -688,24 +919,23 @@ static JResult vm_walk(JState* s, JValue exv, JValue* out) {
             }
             /* A matching EXCEPT entry consumes the pending exception. */
             vm->stack_len = op_base;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
-            if (fr->ret_pending) {
-                fr->ret_pending = false;
-                vm->pending_ret[fi] = j_value_null();
-            }
+            vm_sync_stack_root(s, vm);
+            /* Keep suspended activations whose finally body contains this
+             * handler (the inner exception is caught inside that finally);
+             * drop the ones the new completion escapes. */
+            vm_act_supersede_for_handler(s, vm, fi, (size_t)e->handler);
             if (!vm_push(s, vm, exv)) {
                 return vm_dispatch_fail(s, JR_ERR_VM_STACK_OVERFLOW, wfn,
                                         vm->scan_ip, wf);
             }
-            vm->pending_ex[fi] = j_value_null();
             fr->ip = (size_t)e->handler;
-            vm->scan_frame = 0;
-            vm->scan_entry = 0;
-            vm->scan_ip = 0;
             entered = true;
             break;
         }
-        if (entered) return JR_OK;
+        if (entered) {
+            vm_act_sync_all(s, vm);
+            return JR_OK;
+        }
 
         if (vm->scan_frame == 0) {
             /* uncaught_teardown: the entry frame has no consumer. */
@@ -720,18 +950,17 @@ static JResult vm_walk(JState* s, JValue exv, JValue* out) {
          * unit of the caller is its JO_CALL instruction. */
         size_t old = vm->scan_frame;
         vm->stack_len = vm->frames[old].base;
-        vm->pending_ex[old] = j_value_null();
-        vm->pending_ret[old] = j_value_null();
-        vm->frames[old].ret_pending = false;
+        vm_act_clear_frame(s, vm, old);
         vm->frame_len = old;
         vm->scan_frame = old - 1;
         vm->scan_entry = 0;
         vm->scan_ip = vm->frames[old - 1].ip - 1;
-        vm->pending_ex[old - 1] = exv;
         vm_frame_roots_sync(s, vm);
         if (vm->stack_root != 0) {
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
         }
+        /* Keep the working scan cursor; only refresh the per-frame mirror. */
+        vm_act_sync_pending(s, vm);
     }
 }
 
@@ -744,18 +973,18 @@ static JResult vm_start_dispatch(JState* s, JValue v, JValue* out) {
     JValue tfn = vm->stack[vm->frames[top].base];
     JBytecodeFunction* tf = (JBytecodeFunction*)tfn.as.ptr;
     size_t cover = vm->frames[top].ip - 1;
-
-    for (size_t i = 0; i < vm->frame_len; ++i) {
-        vm->pending_ex[i] = j_value_null();
-    }
-    vm->pending_ex[top] = v;
-    vm->frames[top].ret_pending = false;
-    vm->pending_ret[top] = j_value_null();
+    /* The new exception does not erase outer suspended activations up front:
+     * vm_walk drops only those whose finally body the exception escapes.  The
+     * in-flight throwable is rooted on the C root stack while dispatch runs. */
+    size_t root_mark = j_root_mark(s);
+    j_root_push(s, &v);
     vm->scan_frame = top;
     vm->scan_entry = 0;
     vm->scan_ip = cover;
     vm_set_error(vm, JR_ERR_UNCAUGHT, tfn, cover, vm_line_at(tf, cover));
-    return vm_walk(s, v, out);
+    JResult dr = vm_walk(s, v, out);
+    j_root_restore(s, root_mark);
+    return dr;
 }
 
 /* JO_RET / implicit-end return path: consult the top frame's finally entries
@@ -767,14 +996,23 @@ static JResult vm_do_return(JState* s, JValue retval, JValue* out,
     JVmFrame* fr = &vm->frames[fi];
     *finished = false;
 
-    if (!j_value_is_null(vm->pending_ex[fi])) {
-        /* RET inside a finally body swallows the suspended exception and
-         * completes the return immediately (no table is consulted). */
-        vm->pending_ex[fi] = j_value_null();
-        vm->scan_frame = 0;
-        vm->scan_entry = 0;
-        vm->scan_ip = 0;
-        return vm_complete_return(s, retval, out, finished);
+    {
+        size_t aidx = 0;
+        if (vm_act_top_for_frame(vm, fi, &aidx)) {
+            if (vm->acts[aidx].kind == VM_ACT_KIND_EXCEPTION) {
+                /* Legacy RET inside a finally body (without the emitter's
+                 * JO_CLEAR_PENDING override) swallows the suspended exception
+                 * and completes the return immediately (no table consult). */
+                vm_act_clear_frame(s, vm, fi);
+                vm_act_sync_scan(vm);
+                return vm_complete_return(s, retval, out, finished);
+            }
+            /* RET inside a finally body overrides a suspended return: discard
+             * the pending activation(s), then consult the table as usual so
+             * enclosing finally bodies still run. */
+            vm_act_clear_frame(s, vm, fi);
+            vm_act_sync_scan(vm);
+        }
     }
 
     size_t cover = fr->ip - 1;
@@ -785,13 +1023,12 @@ static JResult vm_do_return(JState* s, JValue retval, JValue* out,
         if ((size_t)e->start <= cover && cover < (size_t)e->end &&
             e->kind == (uint32_t)JVX_FINALLY) {
             vm->stack_len = fr->base + 1 + wf->local_count;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
-            fr->ret_pending = true;
-            vm->pending_ret[fi] = retval;
+            vm_sync_stack_root(s, vm);
+            vm_act_supersede_for_handler(s, vm, fi, (size_t)e->handler);
+            vm_act_push(s, vm, fi, VM_ACT_KIND_RETURN, retval,
+                        (size_t)e->handler, k + 1, cover);
             fr->ip = (size_t)e->handler;
-            vm->scan_frame = fi;
-            vm->scan_entry = k + 1;
-            vm->scan_ip = cover;
+            vm_act_sync_all(s, vm);
             return JR_OK;
         }
     }
@@ -816,12 +1053,17 @@ static void vm_snapshot_take(JState* s, JTask* self) {
     snap->frame_cap = vm->frame_cap;
     snap->pending_ex = vm->pending_ex;
     snap->pending_ret = vm->pending_ret;
+    snap->acts = vm->acts;
+    snap->act_values = vm->act_values;
+    snap->act_len = vm->act_len;
+    snap->act_cap = vm->act_cap;
     snap->scan_frame = vm->scan_frame;
     snap->scan_entry = vm->scan_entry;
     snap->scan_ip = vm->scan_ip;
     snap->stack_root = 0;
     snap->ex_root = 0;
     snap->ret_root = 0;
+    snap->act_root = 0;
 
     /* Unregister the VM's roots, then root the parked buffers through the
      * snapshot fields (whose addresses stay stable inside the JTask). */
@@ -840,15 +1082,22 @@ static void vm_snapshot_take(JState* s, JTask* self) {
         j_root_buffer_drop(s, vm->ret_root);
         vm->ret_root = 0;
     }
+    if (vm->act_root != 0) {
+        j_root_buffer_set(s, vm->act_root, 0);
+        j_root_buffer_drop(s, vm->act_root);
+        vm->act_root = 0;
+    }
     snap->stack_root = j_root_buffer(s, &snap->stack, snap->stack_len);
     snap->ex_root = j_root_buffer(s, &snap->pending_ex, snap->frame_len);
     snap->ret_root = j_root_buffer(s, &snap->pending_ret, snap->frame_len);
+    snap->act_root = j_root_buffer(s, &snap->act_values, snap->act_len);
     /* These three roots belong to self: they are conditional on the owning
      * task being reachable (an unreachable snapshot must not pin its values,
      * or cycle through wait_target/waiter edges forever). */
     s->buffers[snap->stack_root - 1].owner = &self->header;
     s->buffers[snap->ex_root - 1].owner = &self->header;
     s->buffers[snap->ret_root - 1].owner = &self->header;
+    s->buffers[snap->act_root - 1].owner = &self->header;
 
     vm->stack = NULL;
     vm->stack_len = 0;
@@ -858,6 +1107,10 @@ static void vm_snapshot_take(JState* s, JTask* self) {
     vm->frame_cap = 0;
     vm->pending_ex = NULL;
     vm->pending_ret = NULL;
+    vm->acts = NULL;
+    vm->act_values = NULL;
+    vm->act_len = 0;
+    vm->act_cap = 0;
     vm->scan_frame = 0;
     vm->scan_entry = 0;
     vm->scan_ip = 0;
@@ -879,6 +1132,11 @@ static void vm_restore(JState* s, JTask* t) {
         snap->pending_ex == NULL || snap->pending_ret == NULL) {
         abort();
     }
+    if (snap->act_len > snap->act_cap) abort();
+    if (snap->act_len > 0 &&
+        (snap->acts == NULL || snap->act_values == NULL)) {
+        abort();
+    }
     if (snap->stack_len > snap->stack_cap) abort();
     if (snap->frame_len > snap->frame_cap) abort();
     if (snap->frames[0].base != 0) abort();
@@ -898,7 +1156,10 @@ static void vm_restore(JState* s, JTask* t) {
         if (snap->stack_len < base + 1 + tf->local_count) abort();
     }
     if (vm->running || vm->owner != NULL) abort();
-    if (vm->stack_root != 0 || vm->ex_root != 0 || vm->ret_root != 0) abort();
+    if (vm->stack_root != 0 || vm->ex_root != 0 || vm->ret_root != 0 ||
+        vm->act_root != 0) {
+        abort();
+    }
     /* s->vm may still hold empty buffers retained from an earlier completed
      * run; they are not part of this snapshot, so release them before the
      * reverse transfer overwrites the four pointers. */
@@ -906,6 +1167,8 @@ static void vm_restore(JState* s, JTask* t) {
     free(vm->frames);
     free(vm->pending_ex);
     free(vm->pending_ret);
+    free(vm->acts);
+    free(vm->act_values);
 
     vm->stack = snap->stack;
     vm->stack_len = snap->stack_len;
@@ -915,29 +1178,41 @@ static void vm_restore(JState* s, JTask* t) {
     vm->frame_cap = snap->frame_cap;
     vm->pending_ex = snap->pending_ex;
     vm->pending_ret = snap->pending_ret;
+    vm->acts = snap->acts;
+    vm->act_values = snap->act_values;
+    vm->act_len = snap->act_len;
+    vm->act_cap = snap->act_cap;
     vm->scan_frame = snap->scan_frame;
     vm->scan_entry = snap->scan_entry;
     vm->scan_ip = snap->scan_ip;
 
-    if (snap->stack_root == 0 || snap->ex_root == 0 || snap->ret_root == 0) {
+    if (snap->stack_root == 0 || snap->ex_root == 0 || snap->ret_root == 0 ||
+        snap->act_root == 0) {
         abort();
     }
     j_root_buffer_drop(s, snap->stack_root);
     j_root_buffer_drop(s, snap->ex_root);
     j_root_buffer_drop(s, snap->ret_root);
+    j_root_buffer_drop(s, snap->act_root);
     snap->stack = NULL;
     snap->frames = NULL;
     snap->pending_ex = NULL;
     snap->pending_ret = NULL;
+    snap->acts = NULL;
+    snap->act_values = NULL;
+    snap->act_len = 0;
+    snap->act_cap = 0;
     snap->stack_root = 0;
     snap->ex_root = 0;
     snap->ret_root = 0;
+    snap->act_root = 0;
     free(snap);
     t->snap = NULL;
 
     vm->stack_root = j_root_buffer(s, &vm->stack, vm->stack_len);
     vm->ex_root = j_root_buffer(s, &vm->pending_ex, vm->frame_len);
     vm->ret_root = j_root_buffer(s, &vm->pending_ret, vm->frame_len);
+    vm->act_root = j_root_buffer(s, &vm->act_values, vm->act_len);
     vm->running = true;
     vm->owner = t;
     vm->steps_left = vm_effective_steps(vm);
@@ -1027,6 +1302,7 @@ static JResult vm_begin(JState* s, JValue fn, const JValue* args,
     vm->stack_root = j_root_buffer(s, &vm->stack, 0);
     vm->ex_root = j_root_buffer(s, &vm->pending_ex, 0);
     vm->ret_root = j_root_buffer(s, &vm->pending_ret, 0);
+    vm->act_root = j_root_buffer(s, &vm->act_values, 0);
     vm->running = true;
 
     /* Build the entry frame: [fn][args...][null locals...]. */
@@ -1074,7 +1350,7 @@ static JResult vm_begin(JState* s, JValue fn, const JValue* args,
         }
     }
     vm->stack_len = needed;
-    j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+    vm_sync_stack_root(s, vm);
     vm->frames[0].base = 0;
     vm->frames[0].ip = 0;
     vm->frames[0].ret_pending = false;
@@ -1207,7 +1483,7 @@ static JResult vm_bind_bytecode_frame(JState* s, JValue caller, size_t ip,
     free(list);
 
     vm->stack_len = new_len;
-    j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+    vm_sync_stack_root(s, vm);
     vm->frames[vm->frame_len].base = frame_base;
     vm->frames[vm->frame_len].ip = 0;
     vm->frames[vm->frame_len].ret_pending = false;
@@ -1269,7 +1545,7 @@ static JResult vm_call_dispatch(JState* s, JValue caller, size_t ip,
              * the receiver is consumed and never injected into native args. */
             vm->stack[callee_index] = result;
             vm->stack_len = callee_index + 1;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             return JR_OK;
         }
         return vm_error(s, caller, ip, JR_ERR_BAD_TAG);
@@ -1296,7 +1572,7 @@ static JResult vm_call_dispatch(JState* s, JValue caller, size_t ip,
         }
         vm->stack[callee_index] = result;
         vm->stack_len = callee_index + 1;
-        j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+        vm_sync_stack_root(s, vm);
         return JR_OK;
     }
 
@@ -1320,12 +1596,9 @@ static JResult vm_exec(JState* s, JValue* out) {
          * 5.8 trap semantics). */
         if (ip >= cur->code_len) {
             bool finished = false;
-            if (!j_value_is_null(vm->pending_ex[fi])) {
-                vm->pending_ex[fi] = j_value_null();
-                vm->scan_frame = 0;
-                vm->scan_entry = 0;
-                vm->scan_ip = 0;
-            }
+            /* Legacy implicit-end trap semantics: any suspended completion in
+             * this frame is swallowed; clear its activations before returning. */
+            vm_act_clear_frame(s, vm, fi);
             JResult rr = vm_complete_return(s, j_value_null(), out, &finished);
             if (rr != JR_OK) return vm_error(s, cur_val, ip, rr);
             if (finished) return JR_OK;
@@ -1378,7 +1651,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                 return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
             }
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
 
         case JO_DUP:
@@ -1404,7 +1677,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             JValue value = vm->stack[vm->stack_len - 1];
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             vm->stack[base + 1 + arg] = value;
             break;
         }
@@ -1420,7 +1693,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             JValue cond = vm->stack[vm->stack_len - 1];
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             if (cond.tag != JV_BOOL) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
             }
@@ -1459,7 +1732,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             vm->stack[vm->stack_len - 2] = result;
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1472,7 +1745,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             bool equal = j_value_equal(s, lhs, rhs);
             vm->stack[vm->stack_len - 2] = j_value_bool(equal);
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1498,7 +1771,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             vm->stack[vm->stack_len - 2] = j_value_bool(less);
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1547,7 +1820,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             j_array_push(s, arr, v);
             vm->stack_len -= 2;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1590,7 +1863,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                 a->items[idx] = vm->stack[vm->stack_len - 1];
                 vm->stack_len -= 3;
             }
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1609,7 +1882,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             } else {
                 vm->stack[start] = tup;
                 vm->stack_len = start + 1;
-                j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+                vm_sync_stack_root(s, vm);
             }
             break;
         }
@@ -1629,7 +1902,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             if (ir != JR_OK) return vm_error(s, cur_val, ip, ir);
             vm->stack[vm->stack_len - 2] = tp->items[idx];
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1654,7 +1927,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                                     vm->stack[vm->stack_len - 1], &inserted);
             if (rc != JR_OK) return vm_error(s, cur_val, ip, rc);
             vm->stack_len -= 3;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1678,7 +1951,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                 }
                 vm->stack[vm->stack_len - 2] = outv;
                 vm->stack_len--;
-                j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+                vm_sync_stack_root(s, vm);
             } else {
                 vm->stack[vm->stack_len - 2] =
                     found ? outv : j_value_null();
@@ -1703,7 +1976,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                 return vm_error(s, cur_val, ip, JR_ERR_NOT_FOUND);
             }
             vm->stack_len -= 2;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1721,7 +1994,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             if (rc != JR_OK) return vm_error(s, cur_val, ip, rc);
             vm->stack[vm->stack_len - 2] = j_value_bool(found);
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1761,7 +2034,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                                    &inserted);
             if (rc != JR_OK) return vm_error(s, cur_val, ip, rc);
             vm->stack_len -= 2;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1781,7 +2054,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                 return vm_error(s, cur_val, ip, JR_ERR_NOT_FOUND);
             }
             vm->stack_len -= 2;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1799,7 +2072,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             if (rc != JR_OK) return vm_error(s, cur_val, ip, rc);
             vm->stack[vm->stack_len - 2] = j_value_bool(found);
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1883,7 +2156,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             vm->stack[vm->stack_len - 2] = j_value_bool(found);
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1900,7 +2173,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             JValue res = j_string_concat(s, a, b);
             vm->stack[vm->stack_len - 2] = res;
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1915,7 +2188,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             if (er != JR_OK) return vm_error(s, cur_val, ip, er);
             vm->stack[vm->stack_len - 2] = j_value_bool(eq);
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1972,7 +2245,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             vm->stack[vm->stack_len - 2] = res;
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -1997,7 +2270,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             vm->stack[vm->stack_len - 2] = res;
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -2029,7 +2302,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             if (rc != JR_OK) return vm_error(s, cur_val, ip, rc);
             vm->stack[vm->stack_len - 2] = res;
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             break;
         }
 
@@ -2072,7 +2345,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             } else {
                 o->fields[arg] = vm->stack[vm->stack_len - 1];
                 vm->stack_len -= 2;
-                j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+                vm_sync_stack_root(s, vm);
             }
             break;
         }
@@ -2158,7 +2431,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             } else {
                 cls->static_values[arg] = vm->stack[vm->stack_len - 1];
                 vm->stack_len -= 2;
-                j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+                vm_sync_stack_root(s, vm);
             }
             break;
         }
@@ -2226,7 +2499,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             } else {
                 m->globals[arg] = vm->stack[vm->stack_len - 1];
                 vm->stack_len--;
-                j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+                vm_sync_stack_root(s, vm);
             }
             break;
         }
@@ -2269,7 +2542,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                 }
             }
             vm->stack_len = final_len;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             JResult cr = vm_call_dispatch(s, cur_val, ip, callee_index,
                                           argc_call + tail_len, out);
             if (cr != JR_OK) return cr;
@@ -2281,7 +2554,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             if (vm->stack_len > op_base) {
                 retval = vm->stack[vm->stack_len - 1];
                 vm->stack_len--;
-                j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+                vm_sync_stack_root(s, vm);
             }
             bool finished = false;
             JResult rr = vm_do_return(s, retval, out, &finished);
@@ -2296,7 +2569,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             JValue t = vm->stack[vm->stack_len - 1];
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             if (!j_value_is_throwable(t)) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
             }
@@ -2306,50 +2579,81 @@ static JResult vm_exec(JState* s, JValue* out) {
         }
 
         case JO_END_FINALLY: {
-            if (!j_value_is_null(vm->pending_ex[fi])) {
-                /* Exception suspended: resume the table walk at the cursor. */
-                JValue exv = vm->pending_ex[fi];
-                vm->scan_frame = fi;
+            /* Exceptions v1 errata E-05: consume exactly this finally body's
+             * suspended activation.  Compiler-emitted END_FINALLY carries the
+             * fin_entry address as operand; 0 is the legacy top-activation
+             * form used by hand-authored RN-D bytecode.  Inner finally bodies
+             * that never pushed an activation simply fall through to their
+             * action-dispatch code without touching an outer activation. */
+            size_t aidx = 0;
+            bool have = vm_act_top_for_frame(vm, fi, &aidx);
+            bool matches = false;
+            if (have) {
+                if (arg == 0 || vm->acts[aidx].handler == (size_t)arg) {
+                    matches = true;
+                }
+            }
+            if (!matches) break;
+            if (aidx != vm->act_len - 1) abort();
+            uint32_t akind = vm->acts[aidx].kind;
+            JValue aval = vm->act_values[aidx];
+            size_t saved_frame = vm->acts[aidx].scan_frame;
+            size_t saved_entry = vm->acts[aidx].scan_entry;
+            size_t saved_ip = vm->acts[aidx].scan_ip;
+            vm_act_pop(s, vm);
+            vm->scan_frame = saved_frame;
+            vm->scan_entry = saved_entry;
+            vm->scan_ip = saved_ip;
+            if (akind == VM_ACT_KIND_EXCEPTION) {
+                JValue exv = aval;
+                size_t root_mark = j_root_mark(s);
+                j_root_push(s, &exv);
                 JResult dr = vm_walk(s, exv, out);
+                j_root_restore(s, root_mark);
                 if (dr != JR_OK) return dr;
                 break;
             }
-            if (vm->frames[fi].ret_pending) {
-                /* Suspended return: resume scanning the top frame's table
-                 * from scan_entry for another FINALLY covering scan_ip. */
-                JBytecodeFunction* wf =
-                    (JBytecodeFunction*)vm->stack[base].as.ptr;
-                size_t covered_ip = vm->scan_ip;
-                bool found = false;
-                for (size_t k = vm->scan_entry; k < wf->ex_count; ++k) {
-                    const JVmExEntry* e = &wf->ex_table[k];
-                    if ((size_t)e->start <= covered_ip &&
-                        covered_ip < (size_t)e->end &&
-                        e->kind == (uint32_t)JVX_FINALLY) {
-                        vm->stack_len = op_base;
-                        j_root_buffer_set(s, vm->stack_root, vm->stack_len);
-                        vm->frames[fi].ip = (size_t)e->handler;
-                        vm->scan_frame = fi;
-                        vm->scan_entry = k + 1;
-                        found = true;
-                        break;
-                    }
+            /* Suspended return: resume scanning the top frame's table from
+             * scan_entry for another FINALLY covering the covered unit. */
+            vm_act_sync_pending(s, vm);
+            JBytecodeFunction* wf =
+                (JBytecodeFunction*)vm->stack[base].as.ptr;
+            size_t covered_ip = saved_ip;
+            bool found = false;
+            for (size_t k = saved_entry; k < wf->ex_count; ++k) {
+                const JVmExEntry* e = &wf->ex_table[k];
+                if ((size_t)e->start <= covered_ip &&
+                    covered_ip < (size_t)e->end &&
+                    e->kind == (uint32_t)JVX_FINALLY) {
+                    vm->stack_len = op_base;
+                    vm_sync_stack_root(s, vm);
+                    vm_act_supersede_for_handler(s, vm, fi,
+                                                 (size_t)e->handler);
+                    vm_act_push(s, vm, fi, VM_ACT_KIND_RETURN, aval,
+                                (size_t)e->handler, k + 1, covered_ip);
+                    vm->frames[fi].ip = (size_t)e->handler;
+                    vm_act_sync_all(s, vm);
+                    found = true;
+                    break;
                 }
-                if (found) break;
-                JValue rv = vm->pending_ret[fi];
-                vm->frames[fi].ret_pending = false;
-                vm->pending_ret[fi] = j_value_null();
-                vm->scan_frame = 0;
-                vm->scan_entry = 0;
-                vm->scan_ip = 0;
+            }
+            if (found) break;
+            {
                 bool finished = false;
-                JResult rr = vm_complete_return(s, rv, out, &finished);
+                JResult rr = vm_complete_return(s, aval, out, &finished);
                 if (rr != JR_OK) return vm_error(s, cur_val, ip, rr);
                 if (finished) return JR_OK;
-                break;
             }
-            /* Neither pending: the normal-path finally exits by falling
-             * through to the next instruction. */
+            break;
+        }
+
+        case JO_CLEAR_PENDING: {
+            /* Exceptions v1: discard the top frame's suspended exception /
+             * return and idle the dispatch cursor. No stack effect, no
+             * allocation, no GC trigger; exactly one step (already charged
+             * before the switch). Only the current frame is affected. */
+            vm_act_clear_frame(s, vm, fi);
+            vm_act_sync_all(s, vm);
             break;
         }
 
@@ -2364,7 +2668,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             JValue targetv = vm->stack[vm->stack_len - 1];
             vm->stack_len--;
-            j_root_buffer_set(s, vm->stack_root, vm->stack_len);
+            vm_sync_stack_root(s, vm);
             if (targetv.tag != JV_TASK || targetv.as.ptr == NULL ||
                 ((JGcObject*)targetv.as.ptr)->kind != OBJ_TASK) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);

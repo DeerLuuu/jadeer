@@ -16,14 +16,18 @@ typedef struct JHostBuiltinDesc {
     uint32_t    caps;      /* capability bit mask (descriptive only) */
 } JHostBuiltinDesc;
 
-/* The core table, 26 rows in id order (defined in host_builtins.c): the
+/* The core table, 38 rows in id order (defined in host_builtins.c): the
  * frozen RN-J rows 1..14, the appended raw-byte FS rows 15..16, the appended
  * pure string/format rows 17..22 and the appended pure UTF-8-bytes /
- * float-bits rows 23..24 and the appended pure byte-sequence rows 25..26. */
-extern const JHostBuiltinDesc j_host_core_table[26];
+ * float-bits rows 23..24, the appended pure byte-sequence rows 25..26 and
+ * the appended batch-1 rows 27..35 (conv.*, num.abs/min/max, print.render,
+ * assert.fail), and the Exceptions v1 rows 36..38 (exception.new,
+ * exception.message, exception.with_cause). */
+extern const JHostBuiltinDesc j_host_core_table[38];
 
-/* The frozen Host exception class names, base class first (8 rows). */
-extern const char* const j_host_class_names[8];
+/* The Host exception class names, base class first (9 rows; AssertionError
+ * appended as index 8 for batch 1). */
+extern const char* const j_host_class_names[9];
 
 /* Indices into the Host class half of the registry (contract 2.4 order). */
 enum {
@@ -34,7 +38,8 @@ enum {
     JHOST_CLASS_HOST_RANGE = 4,
     JHOST_CLASS_HOST_INVALID_UTF8 = 5,
     JHOST_CLASS_HOST_BAD_STATE = 6,
-    JHOST_CLASS_HOST_UNSERIALIZABLE = 7
+    JHOST_CLASS_HOST_UNSERIALIZABLE = 7,
+    JHOST_CLASS_ASSERTION_ERROR = 8
 };
 
 /* ---- Loader-side binding checks (phase 1; allocation-free) ---- */

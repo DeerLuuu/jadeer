@@ -1,0 +1,19 @@
+from base import A
+from cfg import Cfg
+
+class B:
+    extends A
+    func _init(v: int) -> void:
+        super._init(v)
+    func name() -> String:
+        return "B"
+    func show() -> String:
+        return "B(" + super.show() + ")"
+
+func main() -> void:
+    var b: B = B.new(3)
+    print(b.x, b.show())
+    print(A.shared, A.BASE)
+    print(Cfg.K, Cfg.count)
+    print(Cfg.add(2), Cfg.count)
+    print(Cfg.add(3))

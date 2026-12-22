@@ -47,7 +47,7 @@ _Static_assert(offsetof(JTask, fn) == 24 && offsetof(JTask, args) == 32 &&
                    offsetof(JTask, error) == 88,
                "JTask layout");
 _Static_assert(sizeof(JValue) == 16, "JValue unchanged");
-_Static_assert(sizeof(JVm) == 200 && sizeof(JBytecodeFunction) == 152,
+_Static_assert(sizeof(JVm) == 240 && sizeof(JBytecodeFunction) == 152,
                "RN-F appends JVm.owner; RN-I-A appends bytecode metadata");
 
 /* ---- Small builders ---- */

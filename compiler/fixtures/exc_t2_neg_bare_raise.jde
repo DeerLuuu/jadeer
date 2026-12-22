@@ -1,0 +1,17 @@
+# t2 negative semantics fixture: bare `raise` is only allowed lexically inside
+# an except handler body (BareRaiseOutsideHandler, L1). Nested functions/methods
+# and code after a handler are outside. Expected: exit 4, no .jbc written.
+
+func top_level() -> void:
+    raise
+
+class C:
+    func m() -> void:
+        raise
+
+func main() -> void:
+    try:
+        raise ValueError.new("x")
+    except ValueError:
+        print("h")
+    raise

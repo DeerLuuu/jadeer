@@ -1,0 +1,38 @@
+# batch1_t2_definite_assignment_neg.jde - t2 确定赋值负例（单文件，check 拒绝且不写 .jbc）。
+# 期望恰有 6 条 UnassignedLocal：
+#   read_unassigned / branch_assign / while_assign / while_true_break / for_assign：
+#     local '<name>' is not definitely assigned，span = 读取的名字
+#   compound：local is not definitely assigned（无名字），span = 目标名字
+
+func read_unassigned() -> int:
+    var x: int
+    return x                      # expect[UnassignedLocal]
+
+func branch_assign(c: bool) -> int:
+    var x: int
+    if c:
+        x = 1
+    return x                      # expect[UnassignedLocal]
+
+func while_assign(c: bool) -> int:
+    var x: int
+    while c:
+        x = 1
+    return x                      # expect[UnassignedLocal]
+
+func while_true_break() -> int:
+    var x: int
+    while true:
+        x = 1
+        break
+    return x                      # expect[UnassignedLocal]
+
+func for_assign() -> int:
+    var s: int
+    for i in range(3):
+        s = i
+    return s                      # expect[UnassignedLocal]
+
+func compound() -> void:
+    var z: int
+    z += 1                        # expect[UnassignedLocal]

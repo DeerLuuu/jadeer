@@ -1,0 +1,35 @@
+# Exceptions v1 / t2 frontend positive fixture: catch bindings.
+# handler-scoped `e`, shadowing an outer local, same binding name in two handlers,
+# reassigning the binding to a same-type value, legal duplicate/shadowed handlers.
+
+func main() -> void:
+    var e: String = "outer"
+    try:
+        raise ValueError.new("first")
+    except ValueError as e:
+        print("inner:" + e.message)
+        e = ValueError.new("changed")
+        print("after:" + e.message)
+    print("outer:" + e)
+
+    try:
+        raise TypeError.new("t")
+    except TypeError as same:
+        print("type:" + same.message)
+    except ValueError as same:
+        print("value:" + same.message)
+
+    try:
+        raise ValueError.new("dup")
+    except ValueError as x:
+        print("first:" + x.message)
+    except Exception as x:
+        print("second:" + x.message)
+
+    # duplicate handler types and wider-first order are legal (first match wins).
+    try:
+        raise ValueError.new("wide")
+    except Exception as w:
+        print("wide:" + w.message)
+    except ValueError as w:
+        print("narrow-never:" + w.message)

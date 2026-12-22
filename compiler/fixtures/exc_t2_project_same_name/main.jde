@@ -1,0 +1,10 @@
+# Exceptions v1 / t2 project fixture: entry module.
+# a.jde and b.jde each declare a different class whose simple name is MyError.
+# Link must keep their identities separate (handlers/new-exception indices are
+# relocated by symbol_id, not by simple name).
+from a import handle_a
+from b import handle_b
+
+func main() -> void:
+    handle_a()
+    handle_b()

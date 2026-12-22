@@ -41,7 +41,7 @@ _Static_assert(JO_AWAIT == 0x17 && JO_YIELD == 0x18,
 _Static_assert(JTRK_NONE == 0 && JTRK_RESULT == 1 && JTRK_THROW == 2 &&
                    JTRK_ERROR == 3,
                "JTaskResumeKind values");
-_Static_assert(sizeof(JTaskSnapshot) == 112, "JTaskSnapshot size on x64");
+_Static_assert(sizeof(JTaskSnapshot) == 152, "JTaskSnapshot size on x64");
 _Static_assert(offsetof(JTaskSnapshot, stack) == 0 &&
                    offsetof(JTaskSnapshot, stack_len) == 8 &&
                    offsetof(JTaskSnapshot, stack_cap) == 16 &&
@@ -74,7 +74,7 @@ _Static_assert(offsetof(JTask, fn) == 24 && offsetof(JTask, args) == 32 &&
                    offsetof(JTask, resume_error) == 168 &&
                    offsetof(JTask, resume_kind) == 172,
                "JTask RN-F offsets");
-_Static_assert(sizeof(JVm) == 200, "JVm size on x64 (RN-F)");
+_Static_assert(sizeof(JVm) == 240, "JVm size on x64 (RN-F + Exceptions v1 E-05)");
 _Static_assert(offsetof(JVm, scan_ip) == 184 && offsetof(JVm, owner) == 192,
                "JVm.owner appended at 192");
 _Static_assert(sizeof(JVmFrame) == 24, "JVmFrame unchanged");
@@ -1334,7 +1334,7 @@ static void test_p14_layout(void) {
     volatile int v_cancel = JR_ERR_CANCELLED;
     volatile int v_badstate = JR_ERR_BAD_STATE;
     volatile int v_jtrk[4] = {JTRK_NONE, JTRK_RESULT, JTRK_THROW, JTRK_ERROR};
-    CHECK(vs_snap == 112 && vs_task == 176 && vs_vm == 200 &&
+    CHECK(vs_snap == 152 && vs_task == 176 && vs_vm == 240 &&
           vs_frame == 24 && vs_val == 16 && vs_queue == 32);
     CHECK(toff[0] == 96 && toff[1] == 104 && toff[2] == 120 &&
           toff[3] == 128 && toff[4] == 136 && toff[5] == 144 &&
@@ -2180,7 +2180,7 @@ static void validate_probe(JState* s, uint32_t unit_value, bool expect_ok) {
 static void test_n05_validation(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
-    validate_probe(s, U((JOp)0x47, 0), false);
+    validate_probe(s, U((JOp)0x48, 0), false);
     validate_probe(s, U((JOp)0xFF, 0), false);
     validate_probe(s, U(JO_AWAIT, 0), true);
     validate_probe(s, U(JO_YIELD, 0), true);
@@ -2235,7 +2235,7 @@ static void test_n06_host_await_deadlock(void) {
     CHECK(s->tasks.len == 1);
 
     /* Give last_error a known non-OK value so "not written" is observable. */
-    uint32_t badc[1] = {U((JOp)0x47, 0)};
+    uint32_t badc[1] = {U((JOp)0x48, 0)};
     JValue bad = mkfn(s, "last-error-sentinel", 0, 0, NULL, 0, badc, 1);
     CHECK(j_vm_validate(s, bad) == JR_ERR_BAD_ENCODING);
     JVmErrorInfo before, after;
@@ -2308,12 +2308,13 @@ static void test_n07_cancel_waiting_order(void) {
 
     JTaskSnapshot* old_snap = w2t->snap;
     CHECK(old_snap != NULL);
-    JValue** bases[3];
+    JValue** bases[4];
     bases[0] = &old_snap->stack;
     bases[1] = &old_snap->pending_ex;
     bases[2] = &old_snap->pending_ret;
+    bases[3] = &old_snap->act_values;
     size_t used_before = count_used_buffers(s);
-    CHECK(used_before == 18); /* queue + T waiters + W2 waiters + 5*3 snap */
+    CHECK(used_before == 23); /* queue + T waiters + W2 waiters + 5*4 snap (E-05 act_values root) */
 
     CHECK(j_task_cancel(s, w2) == JR_OK);
     /* 1. removed from the target's waiter list, remaining order intact. */
@@ -2322,12 +2323,13 @@ static void test_n07_cancel_waiting_order(void) {
     /* 2. snapshot discarded; no root registry entry keeps a snapshot base. */
     CHECK(w2t->snap == NULL);
     size_t used_after = count_used_buffers(s);
-    CHECK(used_after == used_before - 4);
+    CHECK(used_after == used_before - 5);
     for (size_t i = 0; i < s->buffer_len; ++i) {
         if (!s->buffers[i].used) continue;
         CHECK(s->buffers[i].base != bases[0]);
         CHECK(s->buffers[i].base != bases[1]);
         CHECK(s->buffers[i].base != bases[2]);
+        CHECK(s->buffers[i].base != bases[3]);
     }
     /* 3. terminal fields frozen once. */
     CHECK(w2t->state == JT_CANCELLED && w2t->error == JR_ERR_CANCELLED);
@@ -3344,7 +3346,7 @@ static void test_gc5_churn_and_destroy(void) {
         CHECK(j_task_state(s, w) == JT_WAITING);
         CHECK(j_task_state(s, t) == JT_READY);
         CHECK(task_raw(t)->waiter_len == 1 && task_raw(w)->snap != NULL);
-        CHECK(count_used_buffers(s) == 5);
+        CHECK(count_used_buffers(s) == 6);
         force_empty_ready_fifo(s); /* drop the FIFO root of the wait forest */
         j_gc_collect(s);
         CHECK(j_gc_object_count(s) == base);

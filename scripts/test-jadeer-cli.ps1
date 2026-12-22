@@ -295,9 +295,10 @@ func main() -> void:
     print(undefined_name)
 '@
 $emitErr = @'
+class C:
+    var x: int = 1
 func main() -> void:
-    var x: float = 1.5
-    print(x)
+    print(C.new())
 '@
 $argsJde = @'
 from std.env import args
@@ -340,9 +341,10 @@ func helper() -> int:
     return (
 '@
 $projUtilEmit = @'
+class C:
+    var x: int = 1
 func helper() -> int:
-    var x: float = 1.5
-    print(x)
+    print(C.new())
     return 42
 '@
 $cycA = @'
@@ -648,7 +650,7 @@ Section 'C-10..C-12 emit/lex/parse failures' {
     Assert ($r.ExitCode -eq 4) "C-10 exit 4 (got $($r.ExitCode))"
     Assert (-not (Test-Path -LiteralPath $e)) 'C-10 no output'
     Assert ($r.Err -match 'error\[emit:EmitError\]' -and $r.Err -match 'jadeer: compilation failed: 1 error\(s\), 0 warning\(s\)') "C-10 human stderr: $($r.Err.Trim())"
-    Assert ($r.Err -match "print argument type 'float' is not supported") 'C-10 emitter message is verbatim'
+    Assert ($r.Err -match "print argument type 'C' is not supported") 'C-10 emitter message is verbatim'
     Assert ($r.Err -notmatch '\.jde:\d+:\d+: error\[emit') 'C-10 emit error has no fabricated location'
 
     $l = W 'out\l.jbc'
@@ -773,7 +775,7 @@ Section 'C-13..C-18/C-21 project mode' {
         Assert (@($doc.diagnostics).Count -eq 1) 'C-21 single diagnostic'
         $d = @($doc.diagnostics)[0]
         Assert ($d.phase -eq 'emit' -and $d.code -eq 'EmitError' -and $d.module -eq '') 'C-21 emit diagnostic fields'
-        Assert ($d.message -match "print argument type 'float' is not supported") 'C-21 message verbatim'
+        Assert ($d.message -match "print argument type 'lib\.util::C' is not supported") 'C-21 message verbatim'
         Assert (-not ($d.PSObject.Properties.Name -contains 'file') -and -not ($d.PSObject.Properties.Name -contains 'span')) 'C-21 no file/span'
     }
 }

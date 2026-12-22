@@ -659,10 +659,10 @@ static void test_p16_layouts(void) {
     CHECK_C(sizeof(JModule) == 88);
     CHECK_C(sizeof(JBytecodeFunction) == 152);
     CHECK_C(sizeof(JBoundMethod) == 56);
-    CHECK_C(sizeof(JVm) == 200);
+    CHECK_C(sizeof(JVm) == 240);
     CHECK_C(sizeof(JVmFrame) == 24);
     CHECK_C(sizeof(JTask) == 176);
-    CHECK_C(sizeof(JTaskSnapshot) == 112);
+    CHECK_C(sizeof(JTaskSnapshot) == 152);
     CHECK_C(sizeof(JValue) == 16);
     CHECK_C(offsetof(JClass, method_names) == 72);
     CHECK_C(offsetof(JClass, static_values) == 104);

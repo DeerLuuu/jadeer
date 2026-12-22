@@ -1,0 +1,51 @@
+# batch1_t2_narrow_pos.jde - t2 nullable 流敏感收窄正例（单文件，run）。
+# 覆盖：if/elif/else、早退 guard、and/or/not、while 不动点、成员访问/方法调用、
+# 下标/算术/传参、以及赋值后收窄复位。期望 stdout（每行一个数）：
+#   6 6 6 22 8 0
+
+class Point:
+    var v: int = 10
+
+    func add(k: int) -> int:
+        return self.v + k
+
+func guard(param: int?) -> int:
+    if param == null:
+        return 0
+    return param + 1
+
+func branches(x: int?) -> int:
+    if x == null:
+        return 0
+    elif x > 10:
+        return x - 10
+    else:
+        return x + 1
+
+func loops(x: int?) -> int:
+    var n: int = 0
+    while x != null and x > 0:
+        n += x
+        x = x - 1
+    return n
+
+func member(c: Point?) -> int:
+    if not (c == null):
+        return c.add(2) + c.v
+    return 0
+
+func sum_or_zero(a: Array[int]?, i: int?) -> int:
+    if a != null and i != null and a[i] > 0:
+        return a[i]
+    return 0
+
+func main() -> void:
+    var x: int? = 5
+    print(guard(x))
+    print(branches(x))
+    print(loops(3))
+    print(member(Point.new()))
+    var a: Array[int]? = [7, 8]
+    var i: int? = 1
+    print(sum_or_zero(a, i))
+    print(sum_or_zero(null, i))

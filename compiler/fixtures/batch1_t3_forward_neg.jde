@@ -1,0 +1,22 @@
+# Batch 1 t3 repair-round-2（t7 F-2/F-3）：模块级符号的前向引用对齐 oracle 文案
+# `'<name>' is referenced before its module-level declaration is initialized`。
+# 覆盖：类 const 初始化器引用更晚的模块 const（F-2）；static var 初始化器引用更晚的模块
+# var / const（F-3）；模块级 var/const 初始化器引用更晚声明的模块 var/const。
+class A:
+    const K: int = LATER
+
+class B:
+    static var x: int = m
+
+class D:
+    static var y: int = M
+
+var m: int = 5
+const LATER: int = 1
+const M: int = 6
+
+var early: int = late
+var late: int = 2
+
+const CEA: int = CEB
+const CEB: int = 3

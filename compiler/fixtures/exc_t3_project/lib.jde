@@ -1,0 +1,45 @@
+# Exceptions v1 / t3 cross-module fixture library.
+# The loop crosses finally frames from a dependency module; lib_rethrow
+# rethrows from an unbound handler inside a nested finally; lib_chain
+# raises a builtin TypeError from a module-local LibBoom cause.
+
+class LibBoom:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+func lib_loop(n: int) -> int:
+    var i: int = 0
+    var total: int = 0
+    while i < n:
+        i = i + 1
+        try:
+            if i == 2:
+                continue
+            if i == 4:
+                break
+            total = total + i
+            if i == 3:
+                raise LibBoom.new("lib-boom")
+        finally:
+            print("lib-fin")
+    return total
+
+func lib_rethrow() -> void:
+    try:
+        raise LibBoom.new("lib-r")
+    except LibBoom:
+        try:
+            print("lib:in-handler")
+        finally:
+            print("lib:fin")
+            raise
+
+func lib_chain() -> void:
+    try:
+        try:
+            raise LibBoom.new("inner")
+        except LibBoom as e:
+            raise TypeError.new("wrap") from e
+    except TypeError as t:
+        print("lib:wrap:" + t.message)

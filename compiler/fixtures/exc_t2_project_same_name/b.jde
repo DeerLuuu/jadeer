@@ -1,0 +1,12 @@
+# Exceptions v1 / t2 project fixture (same simple class name in two modules):
+# module b declares and handles its own MyError (a distinct class identity).
+class MyError:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+func handle_b() -> void:
+    try:
+        raise MyError.new("from-b")
+    except MyError as e:
+        print("b:" + e.message)

@@ -1,0 +1,18 @@
+# Exceptions v1 / t3 cross-module fixture entry: catch a module-defined
+# exception thrown across frames/finally, re-catch its unbound bare rethrow,
+# and catch a builtin exception created with a cause from the library module.
+
+from lib import LibBoom, lib_loop, lib_rethrow, lib_chain
+
+func main() -> void:
+    try:
+        lib_loop(5)
+        print("main:unreachable")
+    except LibBoom as e:
+        print("main:caught:" + e.message)
+    try:
+        lib_rethrow()
+    except LibBoom as e:
+        print("main:rethrow:" + e.message)
+    lib_chain()
+    print("main:done")

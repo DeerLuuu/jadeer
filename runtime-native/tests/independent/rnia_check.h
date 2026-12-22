@@ -100,8 +100,8 @@ _Static_assert(sizeof(JBoundMethod) == 56 && offsetof(JBoundMethod, fn) == 24 &&
                "JBoundMethod frozen x64 layout (fn/receiver after header)");
 /* Zero-change guarantee (contract 1.3 frozen key point): the suspend
  * protocol structs gained no fields. */
-_Static_assert(sizeof(JVm) == 200 && sizeof(JVmFrame) == 24 &&
-                   sizeof(JTask) == 176 && sizeof(JTaskSnapshot) == 112,
+_Static_assert(sizeof(JVm) == 240 && sizeof(JVmFrame) == 24 &&
+               sizeof(JTask) == 176 && sizeof(JTaskSnapshot) == 152,
                "JVm/JVmFrame/JTask/JTaskSnapshot unchanged (snapshot "
                "protocol untouched)");
 

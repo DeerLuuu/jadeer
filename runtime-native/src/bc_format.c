@@ -1589,7 +1589,6 @@ static bool bc_check_code(const BcImage* im, const BcFnInfo* f) {
         case 0x12: /* NOT */
         case 0x14: /* RET */
         case 0x15: /* THROW */
-        case 0x16: /* END_FINALLY */
         case 0x17: /* AWAIT */
         case 0x18: /* YIELD */
         case 0x19: /* NEW_ARRAY */
@@ -1627,6 +1626,9 @@ static bool bc_check_code(const BcImage* im, const BcFnInfo* f) {
         case 0x3A: /* SHR */
             bad = (arg != 0);
             break;
+        case 0x16: /* END_FINALLY: operand tags the fin_entry (0 = legacy) */
+            bad = false;
+            break;
         case 0x04: /* LOAD_CONST */
         case 0x3B: /* NEW_OBJECT */
         case 0x3E: /* IS_KIND */
@@ -1654,6 +1656,9 @@ static bool bc_check_code(const BcImage* im, const BcFnInfo* f) {
         case 0x45: /* SET_GLOBAL */
         case 0x46: /* CALL_TUPLE */
             bad = false;
+            break;
+        case 0x47: /* CLEAR_PENDING: operand must be 0 (Exceptions v1) */
+            bad = (arg != 0);
             break;
         default:
             bad = true;

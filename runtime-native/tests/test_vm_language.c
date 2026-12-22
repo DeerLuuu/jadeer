@@ -67,8 +67,8 @@ _Static_assert(sizeof(JBoundMethod) == 56 &&
                    offsetof(JBoundMethod, fn) == 24 &&
                    offsetof(JBoundMethod, receiver) == 40,
                "JBoundMethod layout");
-_Static_assert(sizeof(JVm) == 200 && sizeof(JVmFrame) == 24 &&
-                   sizeof(JTask) == 176 && sizeof(JTaskSnapshot) == 112 &&
+_Static_assert(sizeof(JVm) == 240 && sizeof(JVmFrame) == 24 &&
+               sizeof(JTask) == 176 && sizeof(JTaskSnapshot) == 152 &&
                    sizeof(JValue) == 16,
                "RN-F frozen layouts unchanged by RN-I-A");
 _Static_assert(J_VALUE_EQ_MAX_DEPTH == 256u, "VALUE_EQ depth constant");
@@ -2948,8 +2948,8 @@ static void test_validation_limits(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
 
-    /* V1: defined set is 0x00..0x46; 0x47..0xFF reserved. */
-    expect_invalid(s, (JOp)0x47, 0, 0, 0);
+    /* V1: defined set is 0x00..0x47; 0x48..0xFF reserved. */
+    expect_invalid(s, (JOp)0x48, 0, 0, 0);
     expect_invalid(s, (JOp)0x48, 0, 0, 0);
     expect_invalid(s, (JOp)0xFF, 0, 0, 0);
     expect_valid(s, JO_NEW_ARRAY, 0, 0, 0);
@@ -3004,7 +3004,7 @@ static void test_validation_limits(void) {
     /* add_function rejects invalid programs without registering them. */
     {
         JValue m = keep(s, j_vm_module_new(s, mkstr(s, "vmod")));
-        uint32_t badc[1] = {U((JOp)0x47, 0)};
+        uint32_t badc[1] = {U((JOp)0x48, 0)};
         JValue bad = mkfn(s, "badprog", 0, 0, NULL, 0, badc, 1);
         CHECK(j_vm_module_add_function(s, m, bad) == JR_ERR_BAD_ENCODING);
         CHECK(j_vm_module_function_count(s, m) == 0);
@@ -3019,7 +3019,7 @@ static void test_validation_limits(void) {
         uint32_t code[3];
         code[0] = U(JO_NOP, 0);
         code[1] = U(JO_ARRAY_PUSH, 1);
-        code[2] = U((JOp)0x47, 0);
+        code[2] = U((JOp)0x48, 0);
         JValue fn = mkfn(s, "vlines", 0, 0, NULL, 0, code, 3);
         uint32_t lines[3] = {10, 55, 99};
         j_vm_function_set_line_table(s, fn, lines);

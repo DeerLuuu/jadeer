@@ -96,3 +96,21 @@ runtime\target\release\jadeer.exe run compiler\src -- compiler\src\main.jde --em
 ```
 
 stage2/stage3 与固定点比较按契约 §9.7 P-06 由 t7 统一重建/验证。
+
+
+## Batch 1 t4 更新（print(float) 合法化）
+
+* `compiler/fixtures/diagnostics_json/emit_print_float.jde`（`var x: float = 1.5` + `print(x)`）
+  自 t4 起是**成功**用例（契约 §6.2）；新增 `test_single_print_float_now_supported` 断言
+  `ok=true`、`JBC: wrote`、无 JBC errors，且编译产物运行输出 `1.5`。
+* 原来依赖该文件制造 emit 失败的用例（`test_single_emit_failure`、`test_determinism` 的
+  `det-emit`、`test_new_flag_is_pure_addition_to_stdout`）改用新增负例
+  `compiler/fixtures/diagnostics_json/emit_print_class.jde`（`print(C.new())`，类实例类型
+  `C` 仍按 §6.2.4 在 emit 阶段拒绝；`EmitError`、无 file/span、`module=""`）。
+* `test_project_emit_error_is_unattributed` 的 util 片段改为定义 `class C` 并 `print(C.new())`；
+  项目模式类类型名为 `lib.util::C`（故项目用例的预期文案与单文件 `C` 相差模块限定）。
+* 正常用例数由 24 增至 25（另 `--selftest` 1 个）。断言口径/键序校验器不变。
+
+t4 单 stage 候选（旧 seed `build/selfhost/stage1.jbc` 编译当前 `compiler/src`）实测：
+`python tests\diagnostics_json\run_tests.py --mode vm --stage1 <candidate> --vm runtime-native\out\build\x64-Debug\jadeer-vm.exe`
+→ `25/25 tests passed`。

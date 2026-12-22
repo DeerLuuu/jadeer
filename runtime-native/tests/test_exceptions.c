@@ -55,7 +55,7 @@ _Static_assert(sizeof(JVmFrame) == 24 && offsetof(JVmFrame, base) == 0 &&
                    offsetof(JVmFrame, ip) == 8 &&
                    offsetof(JVmFrame, ret_pending) == 16,
                "JVmFrame layout (RN-D)");
-_Static_assert(sizeof(JVm) == 200 && offsetof(JVm, stack_root) == 128 &&
+_Static_assert(sizeof(JVm) == 240 && offsetof(JVm, stack_root) == 128 &&
                    offsetof(JVm, pending_ex) == 136 &&
                    offsetof(JVm, pending_ret) == 144 &&
                    offsetof(JVm, ex_root) == 152 &&
@@ -63,8 +63,13 @@ _Static_assert(sizeof(JVm) == 200 && offsetof(JVm, stack_root) == 128 &&
                    offsetof(JVm, scan_frame) == 168 &&
                    offsetof(JVm, scan_entry) == 176 &&
                    offsetof(JVm, scan_ip) == 184 &&
-                   offsetof(JVm, owner) == 192,
-               "JVm layout (RN-D + RN-F owner)");
+                   offsetof(JVm, owner) == 192 &&
+                   offsetof(JVm, acts) == 200 &&
+                   offsetof(JVm, act_values) == 208 &&
+                   offsetof(JVm, act_len) == 216 &&
+                   offsetof(JVm, act_cap) == 224 &&
+                   offsetof(JVm, act_root) == 232,
+               "JVm layout (RN-D + RN-F owner + Exceptions v1 E-05 activation stack)");
 _Static_assert(sizeof(JBytecodeFunction) == 152 &&
                    offsetof(JBytecodeFunction, ex_table) == 96 &&
                    offsetof(JBytecodeFunction, ex_count) == 104 &&
@@ -381,7 +386,7 @@ static void test_validation_extensions(void) {
 
     /* RN-D-N-03: V1/V2. */
     {
-        uint32_t bad[1] = {U((JOp)0x47, 0)};
+        uint32_t bad[1] = {U((JOp)0x48, 0)};
         JValue fn = mkfn(s, "reserved", 0, 0, NULL, 0, bad, 1);
         uint32_t lines[1] = {7};
         j_vm_function_set_line_table(s, fn, lines);
@@ -403,10 +408,12 @@ static void test_validation_extensions(void) {
         CHECK(!j_vm_function_is_validated(s, fn));
     }
     {
-        uint32_t bad[1] = {U(JO_END_FINALLY, 1)};
-        JValue fn = mkfn(s, "endf-arg", 0, 0, NULL, 0, bad, 1);
-        CHECK(j_vm_validate(s, fn) == JR_ERR_BAD_ENCODING);
-        check_error(s, JR_ERR_BAD_ENCODING, fn, 0, 0);
+        /* Exceptions v1 errata E-05: JO_END_FINALLY may carry the finally
+         * prologue address as a tag; 0 remains the legacy form. */
+        uint32_t tagged[2] = {U(JO_END_FINALLY, 1), U(JO_RET, 0)};
+        JValue fn = mkfn(s, "endf-tag-ok", 0, 0, NULL, 0, tagged, 2);
+        CHECK(j_vm_validate(s, fn) == JR_OK);
+        CHECK(j_vm_function_is_validated(s, fn));
     }
     {
         uint32_t good[2] = {U(JO_THROW, 0), U(JO_RET, 0)};
@@ -2630,6 +2637,154 @@ static bool self_aborts(const char* argv0, const char* mode) {
 #endif
 }
 
+/* ---- Exceptions v1 errata E-05: suspended-finally activation stack ----
+ * Nested try statements inside a finally body must not disturb the outer
+ * suspended completion.  These tests are the white-box companions of the
+ * compiler-generated probes/fixtures (F1/F2/F3/F5/F9/R16).  Tagged
+ * JO_END_FINALLY operands (fin_entry addresses) select the activation. */
+static void test_activation_stack_nested_try(void) {
+    JState* s = j_rt_new();
+    CHECK(s != NULL);
+
+    {
+        /* F1-shape: pending exception, finally body contains a normal nested
+         * try/finally.  The inner END_FINALLY (tag 10) must not consume the
+         * outer activation (tag 2); all finally statements run and the outer
+         * exception is still uncaught after the outer END_FINALLY. */
+        JValue cls = mkclass(s, "ActF1", j_value_null());
+        JValue tv = mkthrow(s, cls, "outer", j_value_null());
+        JValue k[3];
+        k[0] = tv;
+        k[1] = mknative(s, "seq1", 0, native_seq1);
+        k[2] = mknative(s, "seq2", 0, native_seq2);
+        uint32_t code[20] = {
+            U(JO_LOAD_CONST, 0), U(JO_THROW, 0),
+            U(JO_LOAD_CONST, 1), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_LOAD_CONST, 1), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_NOP, 0), U(JO_NOP, 0),
+            U(JO_LOAD_CONST, 2), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_END_FINALLY, 10),
+            U(JO_LOAD_CONST, 2), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_END_FINALLY, 2), U(JO_LOAD_NULL, 0), U(JO_RET, 0)};
+        JValue fn = mkfn(s, "act-f1", 0, 0, k, 3, code, 20);
+        JVmExEntry ex[2];
+        ex[0] = mke(0, 2, 2, (uint32_t)JVX_FINALLY, 0);
+        ex[1] = mke(5, 10, 10, (uint32_t)JVX_FINALLY, 0);
+        j_vm_function_set_ex_table(s, fn, ex, 2);
+        g_seq_len = 0;
+        g_seq[0] = '\0';
+        JValue out = j_value_null();
+        CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_ERR_UNCAUGHT);
+        CHECK(out.tag == JV_OBJECT && out.as.ptr == tv.as.ptr);
+        CHECK(strcmp(g_seq, "1122") == 0);
+        check_vm_idle(s);
+    }
+    {
+        /* F2/F9-shape: pending return, same nested normal try/finally.  The
+         * outer return value survives and is delivered after all finally
+         * statements (the old one-slot state skipped ip 14..16 and returned
+         * early with only "112"). */
+        JValue k[3];
+        k[0] = j_value_float(42.0);
+        k[1] = mknative(s, "seq1", 0, native_seq1);
+        k[2] = mknative(s, "seq2", 0, native_seq2);
+        uint32_t code[20] = {
+            U(JO_LOAD_CONST, 0), U(JO_RET, 0),
+            U(JO_LOAD_CONST, 1), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_LOAD_CONST, 1), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_NOP, 0), U(JO_NOP, 0),
+            U(JO_LOAD_CONST, 2), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_END_FINALLY, 10),
+            U(JO_LOAD_CONST, 2), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_END_FINALLY, 2), U(JO_LOAD_NULL, 0), U(JO_RET, 0)};
+        JValue fn = mkfn(s, "act-f2", 0, 0, k, 3, code, 20);
+        JVmExEntry ex[2];
+        ex[0] = mke(0, 2, 2, (uint32_t)JVX_FINALLY, 0);
+        ex[1] = mke(5, 10, 10, (uint32_t)JVX_FINALLY, 0);
+        j_vm_function_set_ex_table(s, fn, ex, 2);
+        g_seq_len = 0;
+        g_seq[0] = '\0';
+        JValue out = j_value_null();
+        CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
+        CHECK(out.tag == JV_FLOAT && out.as.f == 42.0);
+        CHECK(strcmp(g_seq, "1122") == 0);
+        check_vm_idle(s);
+    }
+    {
+        /* F3-shape: pending exception; an inner throw inside the outer
+         * finally body is caught by an EXCEPT whose handler lies inside that
+         * finally body.  Catching it must preserve the outer suspended
+         * exception; after the finally's remaining statements the outer
+         * ValueError is still uncaught. */
+        JValue cls = mkclass(s, "ActF3", j_value_null());
+        JValue outer = mkthrow(s, cls, "outer", j_value_null());
+        JValue inner = mkthrow(s, cls, "inner", j_value_null());
+        JValue k[5];
+        k[0] = outer;
+        k[1] = mknative(s, "seq1", 0, native_seq1);
+        k[2] = inner;
+        k[3] = mknative(s, "seq2", 0, native_seq2);
+        k[4] = j_value_null(); /* wildcard EXCEPT */
+        uint32_t code[19] = {
+            U(JO_LOAD_CONST, 0), U(JO_THROW, 0),
+            U(JO_LOAD_CONST, 1), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_LOAD_CONST, 2), U(JO_THROW, 0),
+            U(JO_LOAD_NULL, 0), U(JO_RET, 0),
+            U(JO_STORE_LOCAL, 0),
+            U(JO_LOAD_CONST, 3), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_LOAD_CONST, 1), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_END_FINALLY, 2), U(JO_LOAD_NULL, 0), U(JO_RET, 0)};
+        JValue fn = mkfn(s, "act-f3", 0, 1, k, 5, code, 19);
+        JVmExEntry ex[2];
+        ex[0] = mke(5, 8, 9, (uint32_t)JVX_EXCEPT, 4);
+        ex[1] = mke(0, 2, 2, (uint32_t)JVX_FINALLY, 0);
+        j_vm_function_set_ex_table(s, fn, ex, 2);
+        g_seq_len = 0;
+        g_seq[0] = '\0';
+        JValue out = j_value_null();
+        CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_ERR_UNCAUGHT);
+        CHECK(out.tag == JV_OBJECT && out.as.ptr == outer.as.ptr);
+        CHECK(strcmp(g_seq, "121") == 0);
+        check_vm_idle(s);
+    }
+    {
+        /* F5-shape: pending return; inner throw caught inside the outer
+         * finally body must preserve the suspended return value and all
+         * following finally statements, then deliver 42.0. */
+        JValue k[5];
+        k[0] = j_value_float(42.0);
+        k[1] = mknative(s, "seq1", 0, native_seq1);
+        JValue cls = mkclass(s, "ActF5", j_value_null());
+        k[2] = mkthrow(s, cls, "inner", j_value_null());
+        k[3] = mknative(s, "seq2", 0, native_seq2);
+        k[4] = j_value_null();
+        uint32_t code[19] = {
+            U(JO_LOAD_CONST, 0), U(JO_RET, 0),
+            U(JO_LOAD_CONST, 1), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_LOAD_CONST, 2), U(JO_THROW, 0),
+            U(JO_LOAD_NULL, 0), U(JO_RET, 0),
+            U(JO_STORE_LOCAL, 0),
+            U(JO_LOAD_CONST, 3), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_LOAD_CONST, 1), U(JO_CALL, 0), U(JO_POP, 0),
+            U(JO_END_FINALLY, 2), U(JO_LOAD_NULL, 0), U(JO_RET, 0)};
+        JValue fn = mkfn(s, "act-f5", 0, 1, k, 5, code, 19);
+        JVmExEntry ex[2];
+        ex[0] = mke(5, 8, 9, (uint32_t)JVX_EXCEPT, 4);
+        ex[1] = mke(0, 2, 2, (uint32_t)JVX_FINALLY, 0);
+        j_vm_function_set_ex_table(s, fn, ex, 2);
+        g_seq_len = 0;
+        g_seq[0] = '\0';
+        JValue out = j_value_null();
+        CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
+        CHECK(out.tag == JV_FLOAT && out.as.f == 42.0);
+        CHECK(strcmp(g_seq, "121") == 0);
+        check_vm_idle(s);
+    }
+
+    j_rt_free(s);
+    printf("activation_stack_nested_try: OK\n");
+}
+
 static void test_abort_cases(const char* argv0) {
     static const char* const modes[] = {
         "tnew-cls-string", "tnew-cls-null", "tnew-msg-bool",
@@ -2673,6 +2828,7 @@ int main(int argc, char** argv) {
     test_finally_overrides_and_supersede();
     test_implicit_end_and_traps();
     test_end_finally_resume_and_except_finally();
+    test_activation_stack_nested_try();
     test_bridge_success_uncaught_channel();
     test_bridge_protocol_violations();
     test_internal_error_boundaries();

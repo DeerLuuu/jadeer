@@ -1,0 +1,11 @@
+# Batch 1 t4 B8: 项目入口——从 util 导入并使用转换/数学/assert/print（§9.2 B8）。
+from util import to_int, half, clamp_lo, describe, check_positive
+
+func main() -> void:
+    print(to_int("007") + to_int("-2"))
+    print(half(-3.0))
+    print(clamp_lo(9, 4, 7))
+    print(describe([1.5, 2.5]))
+    check_positive(3)
+    assert(to_int("5") == 5, "cross conv")
+    print(bool("x"), String(42), float(7))

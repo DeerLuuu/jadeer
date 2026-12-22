@@ -375,7 +375,8 @@ typedef enum JOp {
     JO_END_FINALLY = 0x16,
     JO_AWAIT = 0x17,   /* RN-F: await the task on top of the stack */
     JO_YIELD = 0x18,   /* RN-F: cooperative yield (void) */
-    /* ---- RN-I-A language-level opcodes (append-only 0x19..0x46) ---- */
+    /* ---- RN-I-A language-level opcodes (append-only 0x19..0x46;
+     *      Exceptions v1 appends JO_CLEAR_PENDING = 0x47) ---- */
     JO_NEW_ARRAY = 0x19,
     JO_ARRAY_PUSH = 0x1A,
     JO_ARRAY_POP = 0x1B,
@@ -421,7 +422,10 @@ typedef enum JOp {
     JO_LOAD_SUPER = 0x43,
     JO_GET_GLOBAL = 0x44,
     JO_SET_GLOBAL = 0x45,
-    JO_CALL_TUPLE = 0x46
+    JO_CALL_TUPLE = 0x46,
+    /* Exceptions v1: discard the current frame's pending exception/return
+     * and idle the dispatch cursor (operand must be 0). */
+    JO_CLEAR_PENDING = 0x47
 } JOp;
 
 typedef struct JVmErrorInfo {
@@ -662,11 +666,16 @@ JResult j_bc_load_file(JState* s, const char* path, size_t path_len,
 #define J_BC_FORMAT_VERSION_2 2u
 
 /* Configure the host builtin registry for this JState, exactly once.
- * J_HOST_SET_CORE installs the core table (26 builtins of
+ * J_HOST_SET_CORE installs the core table (38 builtins of
  * J_HOST_ABI_VERSION: the frozen RN-J rows 1..14, the appended raw-byte FS
  * rows 15..16, the appended pure string/format rows 17..22 and the appended
  * pure UTF-8-bytes / float-bits rows 23..24 and the appended pure
- * byte-sequence rows 25..26);
+ * byte-sequence rows 25..26 and the appended batch-1 rows 27..35:
+ * conv.int / conv.float / conv.bool / conv.string / num.abs / num.min /
+ * num.max / print.render / assert.fail and the appended Exceptions v1 rows
+ * 36..38 exception.new / exception.message / exception.with_cause;
+ * Host exception class AssertionError
+ * is appended as Host class index 8);
  * J_HOST_SET_NONE installs an empty registry.
  * A JState that was never configured behaves identically to NONE.
  * Violations abort (programming error): s == NULL; second call (regardless

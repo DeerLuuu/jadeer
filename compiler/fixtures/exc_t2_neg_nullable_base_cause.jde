@@ -1,0 +1,8 @@
+# Exceptions v1 / t8 F-1 regression negative fixture:
+# a nullable BaseException is still NOT assignable to Exception? as a raise cause
+# (L1 TypeMismatch "raise cause must be an Exception or null", span = cause expression).
+# Expected: exit 4, no .jbc written.
+
+func main() -> void:
+    var b: BaseException? = BaseException.new("b")
+    raise ValueError.new("x") from b

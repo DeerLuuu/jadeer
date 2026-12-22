@@ -1,0 +1,70 @@
+# Exceptions v1 / t2 frontend positive fixture: flow analysis interactions
+# (definite assignment, nullable narrowing, MissingReturn, break/return through finally).
+
+func f(flag: bool, x: int?) -> int:
+    var y: int = 0
+    try:
+        if flag:
+            y = 1
+            raise ValueError.new("flag")
+        if x != null:
+            return x + y
+    except ValueError:
+        y = 2
+    else:
+        y = y + 10
+    finally:
+        y = y + 100
+    return y
+
+func g(x: int?) -> int:
+    if x == null:
+        return -1
+    try:
+        return x
+    except Exception:
+        return -2
+    finally:
+        print("g-fin")
+
+func h() -> int:
+    try:
+        raise ValueError.new("h")
+    except ValueError:
+        return 7
+    finally:
+        print("h-fin")
+
+func all_raise() -> int:
+    try:
+        raise ValueError.new("a")
+    except ValueError:
+        raise TypeError.new("b")
+
+func finally_returns() -> int:
+    try:
+        print("body")
+    finally:
+        return 9
+
+func k() -> int:
+    while true:
+        try:
+            break
+        finally:
+            print("k-fin")
+    return 3
+
+func main() -> void:
+    print(f(true, null))
+    print(f(false, 5))
+    print(f(false, null))
+    print(g(9))
+    print(g(null))
+    print(h())
+    print(finally_returns())
+    print(k())
+    try:
+        all_raise()
+    except TypeError as e:
+        print("all-raise:" + e.message)

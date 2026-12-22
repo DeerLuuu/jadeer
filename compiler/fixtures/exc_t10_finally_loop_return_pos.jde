@@ -1,0 +1,54 @@
+# Exceptions v1 / t10 repair fixture (errata E-05 / R16): loops and returns
+# inside finally bodies with nested try/finally frames inside a suspended
+# finally activation.
+
+func f() -> String:
+    var log: String = ""
+    try:
+        log = log + "try"
+        raise ValueError.new("v")
+    except ValueError:
+        log = log + "h"
+        return log + "-ret"
+    finally:
+        var i: int = 0
+        while i < 2:
+            i = i + 1
+            try:
+                if i == 2:
+                    return log + "-fin-ret"
+            finally:
+                log = log + "lf"
+        log = log + "loop-done"
+    return log + "-end"
+
+func pending_ex_over_loop() -> void:
+    try:
+        raise ValueError.new("outer")
+    finally:
+        for i in range(3):
+            try:
+                print("loop-body")
+            finally:
+                print("loop-fin")
+        print("after-loop")
+
+func pending_return_over_loop() -> String:
+    try:
+        return "ret"
+    finally:
+        for i in range(2):
+            try:
+                print("loop-body")
+            finally:
+                print("loop-fin")
+        print("after-loop")
+    return "unused"
+
+func main() -> void:
+    print(f())
+    try:
+        pending_ex_over_loop()
+    except ValueError as e:
+        print("caught:" + e.message)
+    print(pending_return_over_loop())

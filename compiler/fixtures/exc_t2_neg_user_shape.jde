@@ -1,0 +1,46 @@
+# t2 negative semantics fixture: user exception classes outside the v1 canonical
+# shape are rejected (UnsupportedExceptionClass, L3; plus existing L1
+# MissingSuperInit / InvalidConstructor where applicable).
+# Expected: exit 4, no .jbc written.
+
+class ExtraField:
+    extends Exception
+    var code: int = 1
+
+class ExtraMethod:
+    extends Exception
+    func describe() -> String:
+        return "x"
+
+class BadInitBody:
+    extends Exception
+    func _init(message: String) -> void:
+        print(message)
+
+class MultiStmtInit:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+        print(message)
+
+class NonVoidInit:
+    extends Exception
+    func _init(message: String) -> int:
+        super._init(message)
+        return 1
+
+class MissingSuper:
+    extends Exception
+    func _init() -> void:
+        pass
+
+class StaticMember:
+    extends Exception
+    static var count: int = 0
+
+class AbstractShape:
+    extends Exception
+    var value: int = 2
+
+func main() -> void:
+    pass

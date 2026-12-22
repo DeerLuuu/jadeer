@@ -1,0 +1,48 @@
+# batch1_t2_missing_return_neg.jde - t2 MissingReturn 负例（单文件，check 拒绝且不写 .jbc）。
+# 每行 expect[MissingReturn] 标注该函数名（诊断 span = 函数名标识符）。
+# 期望恰有 4 条 MissingReturn：empty / branch / loop_true / inner。
+# ok_all_paths / ok_while_break / void_ok 不得报错。
+
+func empty() -> int:              # expect[MissingReturn]
+    pass
+
+func branch(c: bool) -> int:      # expect[MissingReturn]
+    if c:
+        return 1
+
+func loop_true() -> int:          # expect[MissingReturn]
+    while true:
+        return 1
+
+func inner(a: bool, b: bool) -> int:   # expect[MissingReturn]
+    if a:
+        if b:
+            return 1
+        else:
+            return 2
+
+func ok_all_paths(a: bool, b: bool) -> int:
+    if a:
+        if b:
+            return 1
+        else:
+            return 2
+    else:
+        return 3
+
+func ok_while_break() -> int:
+    while true:
+        break
+    return 0
+
+func ok_early_guard(c: bool) -> int:
+    if c:
+        return 1
+    else:
+        return 2
+
+func nullable_ret() -> int?:
+    return null
+
+func void_ok() -> void:
+    pass

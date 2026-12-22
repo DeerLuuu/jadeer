@@ -1,0 +1,31 @@
+# t2 negative semantics fixture: InvalidRaiseOperand (L1) for int/String/any/
+# nullable exception/BaseException and non-exception class instances.
+# Expected: exit 4, no .jbc written.
+
+class C:
+    var x: int = 1
+
+func r_int() -> void:
+    raise 1
+
+func r_string() -> void:
+    raise "x"
+
+func r_any() -> void:
+    var a: any = 1
+    raise a
+
+func r_nullable(e: Exception?) -> void:
+    raise e
+
+func r_base() -> void:
+    raise BaseException.new("b")
+
+func r_plain() -> void:
+    raise C.new()
+
+func r_class_value() -> void:
+    raise ValueError
+
+func main() -> void:
+    pass

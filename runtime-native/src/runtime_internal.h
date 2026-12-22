@@ -61,7 +61,16 @@ typedef struct JString {
     JGcObject header;      /* must be the first member; kind == OBJ_STRING */
     size_t byte_len;       /* byte count, not including a trailing NUL */
     char* data;
+    /* Lazily computed caches. A JString is immutable, so they never go stale:
+     *   cp_count   : number of Unicode scalars; J_STRING_CP_UNKNOWN until counted.
+     *   cp_offsets : NULL, or cp_count+1 byte offsets (scalar i, plus byte_len).
+     *                Table entries are uint32_t; a table is only built for
+     *                strings of at most UINT32_MAX bytes (see string.c). */
+    size_t cp_count;
+    uint32_t* cp_offsets;
 } JString;
+
+#define J_STRING_CP_UNKNOWN ((size_t)-1)
 
 /* Immutable fixed-length tuple (RN-B). Items follow the header in the same
  * allocation; the object is freed with a single free(). */
@@ -237,6 +246,22 @@ typedef enum JTaskResumeKind {
     JTRK_ERROR  = 3    /* await target FAILED-internal / CANCELLED: vm_fail */
 } JTaskResumeKind;
 
+/* Exceptions v1 (errata E-05): one suspended finally activation, i.e. a
+ * pending exception/return completion parked while its FINALLY handler body
+ * runs.  Activations are kept on a stack so nested try statements inside a
+ * finally body cannot overwrite an outer suspended completion.  Metadata and
+ * values live in parallel arrays (JValue values stay a contiguous rooted
+ * buffer).  kind: 0 = pending exception, 1 = pending return. */
+typedef struct JVmActivation {
+    size_t   frame;        /* owning frame index */
+    uint32_t kind;         /* 0 = exception, 1 = return */
+    size_t   handler;      /* FINALLY entry / fin_entry address; 0 = legacy */
+    size_t   end_ip;       /* matching JO_END_FINALLY ip, SIZE_MAX if untagged */
+    size_t   scan_frame;   /* saved dispatch cursor to resume after END_FINALLY */
+    size_t   scan_entry;
+    size_t   scan_ip;
+} JVmActivation;
+
 typedef struct JTaskSnapshot {
     JValue*   stack;        /* suspended value buffer (fn slots/locals/operands) */
     size_t    stack_len;    /* in-use slots at suspension time */
@@ -252,6 +277,11 @@ typedef struct JTaskSnapshot {
     size_t    stack_root;   /* buffer-root handle for stack while suspended */
     size_t    ex_root;      /* buffer-root handle for pending_ex */
     size_t    ret_root;     /* buffer-root handle for pending_ret */
+    JVmActivation* acts;    /* Exceptions v1: suspended finally activations */
+    JValue*   act_values;   /* parallel activation values (buffer-rooted) */
+    size_t    act_len;
+    size_t    act_cap;
+    size_t    act_root;     /* buffer-root handle for act_values */
 } JTaskSnapshot;
 
 /* Cooperative task object (RN-E), extended by RN-F. */
@@ -311,6 +341,13 @@ typedef struct JVm {
     size_t    scan_entry;      /* dispatch cursor: next table entry */
     size_t    scan_ip;         /* dispatch cursor: covered instruction unit */
     struct JTask* owner;       /* RN-F: task of the active slice (NULL for j_vm_run) */
+    /* Exceptions v1 (errata E-05): append-only activation stack.  Existing
+     * field offsets above are unchanged. */
+    JVmActivation* acts;       /* suspended finally activation stack metadata */
+    JValue*   act_values;      /* parallel activation values (buffer-rooted) */
+    size_t    act_len;
+    size_t    act_cap;
+    size_t    act_root;        /* act_values buffer-root handle (0 = none) */
 } JVm;
 
 /* GC root bookkeeping shared between gc.c and the VM implementation.  The
@@ -354,11 +391,15 @@ typedef struct JPlatform {
  * appended raw-byte FS builtins; rows 17..22 are the appended pure
  * string/format builtins; rows 23..24 are the appended pure UTF-8-bytes /
  * float-bits builtins; rows 25 and 26 are the appended pure byte-sequence
- * builtins); slots[26..33] hold the lazily created Host class
- * handles.  slots is rooted through the buffer-root registry
+ * builtins; rows 27..35 are the appended batch-1 conv.int, conv.float,
+ * conv.bool, conv.string, num.abs, num.min, num.max, print.render and
+ * assert.fail builtins; rows 36..38 are the Exceptions v1 exception.new,
+ * exception.message and exception.with_cause builtins); slots[38..46] hold
+ * the lazily created Host class handles.  slots is rooted through the
+ * buffer-root registry
  * (base == &slots). */
-#define J_HOST_BUILTIN_COUNT 26u
-#define J_HOST_CLASS_COUNT 8u
+#define J_HOST_BUILTIN_COUNT 38u
+#define J_HOST_CLASS_COUNT 9u
 #define J_HOST_REGISTRY_SLOTS (J_HOST_BUILTIN_COUNT + J_HOST_CLASS_COUNT)
 
 typedef struct JHostRegistry {
@@ -417,5 +458,12 @@ JValue j_lang_bound_method_new(JState* s, JValue fn, JValue receiver);
  * J_VALUE_EQ_MAX_DEPTH). Pure read-only recursion. */
 JResult j_lang_value_eq(JState* s, JValue a, JValue b, size_t depth,
                         bool* out);
+
+/* Lazily built table of scalar byte offsets for a JString (perf cache used by
+ * the host str.at builtin): returns cp_count+1 entries, offsets[i] is the byte
+ * offset of scalar i and offsets[cp_count] == byte_len. *out_count receives
+ * cp_count when non-NULL. The table lives in the (immutable) JString until the
+ * string is freed. Implemented in string.c. */
+const uint32_t* j_string_scalar_offsets(JState* s, JValue v, size_t* out_count);
 
 #endif /* JADEER_RUNTIME_INTERNAL_H */

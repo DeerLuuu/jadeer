@@ -113,10 +113,13 @@ static void task_discard_snapshot(JState* s, JTask* t) {
     if (snap->stack_root != 0) j_root_buffer_drop(s, snap->stack_root);
     if (snap->ex_root != 0) j_root_buffer_drop(s, snap->ex_root);
     if (snap->ret_root != 0) j_root_buffer_drop(s, snap->ret_root);
+    if (snap->act_root != 0) j_root_buffer_drop(s, snap->act_root);
     free(snap->stack);
     free(snap->frames);
     free(snap->pending_ex);
     free(snap->pending_ret);
+    free(snap->acts);
+    free(snap->act_values);
     free(snap);
     t->snap = NULL;
 }

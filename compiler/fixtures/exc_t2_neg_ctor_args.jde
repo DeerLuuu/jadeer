@@ -1,0 +1,10 @@
+# t2 negative semantics fixture: exception constructor arguments.
+# L1: CallArgumentType (first arg must be String) and CallArgumentCount (>1 arg).
+# L2: out / spread argument forms are rejected. Expected: exit 4, no .jbc written.
+
+func main() -> void:
+    var a: ValueError = ValueError.new(1)
+    var b: ValueError = ValueError.new("a", "b")
+    var c: TypeError = TypeError.new(out "x")
+    var xs: Array[String] = ["x"]
+    var d: KeyError = KeyError.new(*xs)

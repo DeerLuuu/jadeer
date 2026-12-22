@@ -10,7 +10,7 @@
 
 /* ---- RN-F-P-14: frozen x64 layouts (contract 4.1/4.2/4.4/4.5) ---- */
 
-_Static_assert(sizeof(JTaskSnapshot) == 112, "JTaskSnapshot size on x64");
+_Static_assert(sizeof(JTaskSnapshot) == 152, "JTaskSnapshot size on x64");
 _Static_assert(offsetof(JTaskSnapshot, stack) == 0 &&
                    offsetof(JTaskSnapshot, stack_len) == 8 &&
                    offsetof(JTaskSnapshot, stack_cap) == 16 &&
@@ -44,7 +44,7 @@ _Static_assert(offsetof(JTask, snap) == 96 &&
                    offsetof(JTask, resume_error) == 168 &&
                    offsetof(JTask, resume_kind) == 172,
                "JTask nine appended RN-F offsets on x64");
-_Static_assert(sizeof(JVm) == 200, "JVm size on x64 (RN-F)");
+_Static_assert(sizeof(JVm) == 240, "JVm size on x64 (RN-F + Exceptions v1 E-05)");
 _Static_assert(offsetof(JVm, scan_ip) == 184 && offsetof(JVm, owner) == 192,
                "JVm.owner appended at 192; legacy tail offsets unchanged");
 _Static_assert(offsetof(JVm, stack_root) == 128 &&
@@ -62,7 +62,7 @@ _Static_assert(sizeof(JVmFrame) == 24 && sizeof(JValue) == 16 &&
                 "RN-I-A contract 1.3 append-only migration)");
 
 #if defined(_M_X64) || defined(_M_AMD64) || defined(__x86_64__)
-_Static_assert(sizeof(JTask) == 176 && sizeof(JVm) == 200,
+_Static_assert(sizeof(JTask) == 176 && sizeof(JVm) == 240,
                "x64-guarded RN-F sizes");
 #endif
 
@@ -163,7 +163,7 @@ static void test_p14_layout_runtime(void) {
     volatile int v_bfn14 = JV_BYTECODE_FN;
     volatile int v_throw_op = JO_THROW;
     volatile int v_endfin_op = JO_END_FINALLY;
-    CHECK_C(s_snap == 112 && s_task == 176 && s_vm == 200);
+    CHECK_C(s_snap == 152 && s_task == 176 && s_vm == 240);
     CHECK_C(s_frame == 24 && s_val == 16 && s_queue == 32 && s_bfn == 152);
     CHECK_C(t_off[0] == 96 && t_off[1] == 104 && t_off[2] == 120 &&
             t_off[3] == 128 && t_off[4] == 136 && t_off[5] == 144 &&

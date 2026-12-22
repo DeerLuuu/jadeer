@@ -37,8 +37,8 @@ REPO = HERE.parents[1]
 FIX = REPO / "compiler" / "fixtures" / "diagnostics_json"
 SELFTEST = HERE / "serializer_selftest.jde"
 
-EMIT_FLOAT_MSG = (
-    "print argument type 'float' is not supported by dynamic print "
+EMIT_CLASS_MSG = (
+    "print argument type 'C' is not supported by dynamic print "
     "(supported: String, int, bool, Null and their nullable String?/int?/bool? forms)"
 )
 
@@ -543,23 +543,39 @@ def test_single_parse_failure(ctx):
 
 @test
 def test_single_emit_failure(ctx):
-    entry = FIX / "emit_print_float.jde"
-    diags = [diag("error", "emit", "EmitError", EMIT_FLOAT_MSG, "")]
+    entry = FIX / "emit_print_class.jde"
+    diags = [diag("error", "emit", "EmitError", EMIT_CLASS_MSG, "")]
     r, jbc, raw, dv = ctx.emit_and_validate(entry, tag="single-emit")
-    _expect_doc(dv, doc(False, str(entry), "single", None, "emit_print_float", diags), "single emit failure")
+    _expect_doc(dv, doc(False, str(entry), "single", None, "emit_print_class", diags), "single emit failure")
     if jbc.exists():
         raise ContractError("emit failure must not create the .jbc")
     d = dv["diagnostics"][0]
     if "file" in d or "span" in d:
         raise ContractError("emit error must not fabricate a file/span")
-    if "JBC: errors 1" not in r.stdout or "  JBC ERROR: " + EMIT_FLOAT_MSG not in r.stdout:
+    if "JBC: errors 1" not in r.stdout or "  JBC ERROR: " + EMIT_CLASS_MSG not in r.stdout:
         raise ContractError("existing JBC ERROR stdout lines missing")
+
+
+@test
+def test_single_print_float_now_supported(ctx):
+    # batch1 t4：print(float) 已合法（§6.2），原 emit 负例 emit_print_float.jde 改为成功用例。
+    entry = FIX / "emit_print_float.jde"
+    r, jbc, raw, dv = ctx.emit_and_validate(entry, tag="single-float")
+    _expect_doc(dv, doc(True, str(entry), "single", None, "emit_print_float", []), "single float print success")
+    if "JBC: wrote" not in r.stdout or "JBC: errors" in r.stdout:
+        raise ContractError("print(float) should emit without JBC errors; stdout tail=%r" % (r.stdout[-300:],))
+    if not jbc.exists() or jbc.stat().st_size == 0:
+        raise ContractError("print(float) must write a non-empty .jbc")
+    pr = ctx.runner.run_vm_program(jbc)
+    if pr.rc != 0 or pr.stdout != "1.5\n":
+        raise ContractError("print(float) should print 1.5; rc=%r stdout=%r stderr=%r" % (
+            pr.rc, pr.stdout, pr.stderr[-300:]))
 
 
 @test
 def test_determinism(ctx):
     for entry, tag in ((FIX / "hello.jde", "det-ok"), (FIX / "sema_undefined.jde", "det-fail"),
-                       (FIX / "emit_print_float.jde", "det-emit")):
+                       (FIX / "emit_print_class.jde", "det-emit")):
         a = ctx.run_emit(entry, tag=tag + "-a")[2].read_bytes()
         b = ctx.run_emit(entry, tag=tag + "-b")[2].read_bytes()
         validate_document(a, tag + "-a")
@@ -684,11 +700,13 @@ def test_project_dependency_parse_error_restores_phase_and_code(ctx):
 def test_project_emit_error_is_unattributed(ctx):
     proj = ctx.copy_fixture("proj")
     util = proj / "lib" / "util.jde"
-    util.write_text("func helper() -> int:\n    var x: float = 1.5\n    print(x)\n    return 42\n",
+    util.write_text("class C:\n    var x: int = 1\nfunc helper() -> int:\n    print(C.new())\n    return 42\n",
                     encoding="utf-8", newline="\n")
     entry = proj / "app" / "main.jde"
     r, jbc, raw, dv = ctx.emit_and_validate(entry, sema_root=proj, tag="proj-emit")
-    expected_diags = [diag("error", "emit", "EmitError", EMIT_FLOAT_MSG, "")]
+    # 项目模式下类类型名带模块限定（lib.util::C），emit 错误仍不带 module/file/span。
+    proj_msg = EMIT_CLASS_MSG.replace("'C'", "'lib.util::C'")
+    expected_diags = [diag("error", "emit", "EmitError", proj_msg, "")]
     _expect_doc(dv, doc(False, str(entry), "project", str(proj), "app.main", expected_diags), "project emit error")
     d = dv["diagnostics"][0]
     if "file" in d or "span" in d:
@@ -840,7 +858,7 @@ def test_new_flag_is_pure_addition_to_stdout(ctx):
     cases = [
         (FIX / "hello.jde", None),
         (FIX / "sema_undefined.jde", None),
-        (FIX / "emit_print_float.jde", None),
+        (FIX / "emit_print_class.jde", None),
         (FIX / "lex_unterminated.jde", None),
         (FIX / "parse_expected_token.jde", None),
         (FIX / "outside.jde", FIX / "proj"),

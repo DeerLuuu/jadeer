@@ -1,0 +1,17 @@
+# Batch 1 t4 B8: 跨模块使用的转换 / 数学 / assert / print 新内建（项目模式 --sema-root）。
+func to_int(s: String) -> int:
+    return int(s)
+
+func half(x: float) -> float:
+    return abs(x) / 2.0
+
+func clamp_lo(a: int, b: int, c: int) -> int:
+    return min(a, b, c)
+
+func describe(v: Array[float]) -> String:
+    var t: Tuple[String, Array[float]] = ("v", v)
+    print(t)
+    return String(max(v[0], v[1]))
+
+func check_positive(x: int) -> void:
+    assert(x > 0, "must be positive")

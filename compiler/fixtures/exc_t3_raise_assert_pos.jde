@@ -1,0 +1,56 @@
+# Exceptions v1 / t3 runtime fixture: bare raise from an unbound handler in a
+# nested finally, multi-level active cause chain, self-cause, and the
+# assert -> builtin AssertionError throwable bridge (with and without msg).
+
+func rethrow_unbound() -> void:
+    try:
+        raise ValueError.new("unbound")
+    except ValueError:
+        try:
+            print("ru:in-handler")
+        finally:
+            print("ru:fin")
+            raise
+
+func multi_chain() -> void:
+    try:
+        try:
+            try:
+                raise ValueError.new("inner")
+            except ValueError as e:
+                raise TypeError.new("outer") from e
+        except TypeError as t:
+            raise KeyError.new("final") from t
+    except KeyError as k:
+        print("chain:" + k.message)
+
+func self_cause() -> void:
+    try:
+        raise ValueError.new("self")
+    except ValueError as e:
+        raise e from e
+
+func check_assert(n: int) -> void:
+    assert(n > 0, "positive")
+    assert(n != 99)
+
+func main() -> void:
+    try:
+        rethrow_unbound()
+    except ValueError as e:
+        print("caught:" + e.message)
+    multi_chain()
+    try:
+        self_cause()
+    except ValueError as e:
+        print("self:" + e.message)
+    try:
+        check_assert(0)
+    except AssertionError as e:
+        print("assert:" + e.message)
+    try:
+        check_assert(99)
+    except AssertionError as e:
+        print("assert2:" + e.message)
+    check_assert(5)
+    print("done")

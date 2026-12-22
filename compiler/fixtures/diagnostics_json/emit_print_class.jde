@@ -1,0 +1,6 @@
+# batch1 t4：仍属 emit 阶段拒绝的 print 实参类型（类实例，§6.2.4 / L2）。
+class C:
+    var x: int = 1
+
+func main() -> void:
+    print(C.new())

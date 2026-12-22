@@ -1,0 +1,32 @@
+# Batch 1 t3 负例：静态/实例覆写规则（kind 改变、签名不兼容、静态覆写静态、继承成员重声明）。
+class A:
+    static func f(x: int) -> int:
+        return x + 1
+    func g() -> void:
+        pass
+    static var s: int = 1
+
+class B:
+    extends A
+    static func f(x: int) -> int:
+        return x + 2
+
+class C:
+    extends A
+    static func f(x: String) -> String:
+        return x
+
+class D:
+    extends A
+    static func g() -> void:
+        pass
+
+class E:
+    extends A
+    static var s: int = 2
+
+# t7 F-4：子类方法与继承字段同名 → DuplicateMember（oracle 文案）。
+class F:
+    extends A
+    func s() -> void:
+        pass

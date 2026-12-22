@@ -1,0 +1,63 @@
+# batch1_t2_flow_pos.jde - t2 确定赋值 / 控制流正例（单文件，check）。
+# 期望 SEMA diagnostics 0。
+
+func both_branches(c: bool) -> int:
+    var x: int
+    if c:
+        x = 1
+    else:
+        x = 2
+    return x
+
+func early_exit_assigns(c: bool) -> int:
+    var x: int
+    if c:
+        x = 1
+    else:
+        return 0
+    return x
+
+func loop_assign_break(c: bool) -> int:
+    var x: int = 0
+    while c:
+        if x > 0:
+            break
+        x = 1
+        continue
+    return x
+
+func unreachable_all_assigned() -> int:
+    return 1
+    var x: int
+    return x
+
+func for_target_assigned() -> int:
+    var s: int = 0
+    for i in range(3):
+        s += i
+    return s
+
+func nested_branches(a: bool, b: bool) -> int:
+    var x: int
+    if a:
+        if b:
+            x = 1
+        else:
+            x = 2
+    else:
+        x = 3
+    return x
+
+func elif_exhaustive(a: bool, b: bool) -> int:
+    var x: int
+    if a:
+        x = 1
+    elif b:
+        x = 2
+    else:
+        x = 3
+    return x
+
+func const_and_param_ok(p: int) -> int:
+    const K: int = 2
+    return p + K

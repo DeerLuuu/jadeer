@@ -1,0 +1,10 @@
+# Batch 1 t3 负例：构造器内第二次 super._init(...) → DuplicateSuperInit（只报第二次）。
+class A:
+    func _init() -> void:
+        pass
+
+class B:
+    extends A
+    func _init() -> void:
+        super._init()
+        super._init()

@@ -1,0 +1,13 @@
+# t2 negative semantics fixture: the 19 builtin exception names are reserved
+# top-level names and cannot be redeclared as classes (ReservedName, L2).
+# Expected: exit 4, no .jbc written.
+
+class ValueError:
+    var x: int = 1
+
+class TypeError:
+    func f() -> void:
+        pass
+
+func main() -> void:
+    pass

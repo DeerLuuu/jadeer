@@ -1,0 +1,44 @@
+# Batch 1 t3：super.method / super._init / 三级继承链 / 虚分派 / 字段初始化顺序。
+func mark(s: String) -> int:
+    print(s)
+    return 1
+
+class A:
+    var a: int = mark("A.field")
+    func _init(x: int) -> void:
+        self.a = self.a + x
+        print("A._init", self.a)
+    func who() -> String:
+        return "A"
+    func greet() -> String:
+        return "hi " + self.who()
+    func chain() -> String:
+        return "A"
+
+class B:
+    extends A
+    var b: int = mark("B.field")
+    func _init(x: int) -> void:
+        print("B._init before", self.b)
+        super._init(x)
+        print("B._init after", self.a)
+    func who() -> String:
+        return "B"
+    func super_dispatch() -> String:
+        return super.greet() + " / " + super.who()
+
+class C:
+    extends B
+    func _init(x: int) -> void:
+        super._init(x)
+    func chain() -> String:
+        return "C(" + super.chain() + ")"
+    func who() -> String:
+        return "C"
+
+func main() -> void:
+    var c: C = C.new(5)
+    print(c.a, c.b)
+    print(c.who(), c.greet())
+    print(c.super_dispatch())
+    print(c.chain())

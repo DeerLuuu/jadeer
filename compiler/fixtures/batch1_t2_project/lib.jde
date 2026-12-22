@@ -1,0 +1,19 @@
+# batch1_t2_project/lib.jde - t2 项目模式正例的依赖模块（跨模块 nullable 收窄 + DA）。
+
+func half_plus(x: int?) -> int:
+    if x == null:
+        return 0
+    return x // 2 + 1
+
+func positive(v: int?) -> int:
+    if v != null and v > 0:
+        return v
+    return 1
+
+func both_branches(c: bool) -> int:
+    var r: int
+    if c:
+        r = 10
+    else:
+        r = 20
+    return r

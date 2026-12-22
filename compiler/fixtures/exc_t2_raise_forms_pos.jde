@@ -1,0 +1,58 @@
+# Exceptions v1 / t2 frontend positive fixture: raise forms.
+# `raise expr`, `raise expr from expr`, `raise expr from null`, bare `raise`
+# inside nested try/else/finally of a handler, explicit rethrow and call frames.
+
+func make() -> ValueError:
+    raise ValueError.new("made")
+
+func chain() -> void:
+    var inner: ValueError = ValueError.new("inner")
+    var outer: TypeError = TypeError.new("outer")
+    try:
+        raise outer from inner
+    except TypeError as e:
+        print("got:" + e.message)
+        try:
+            raise
+        except TypeError as again:
+            print("again:" + again.message)
+    try:
+        raise ValueError.new("clear") from null
+    except ValueError as e:
+        print("cleared:" + e.message)
+    finally:
+        print("chain-fin")
+
+func handler_nested_try() -> void:
+    try:
+        raise ValueError.new("orig")
+    except ValueError as e:
+        try:
+            print("in-handler:" + e.message)
+            raise
+        finally:
+            print("nested-fin")
+
+func in_finally() -> void:
+    try:
+        try:
+            raise ValueError.new("kept")
+        except ValueError:
+            try:
+                raise
+            finally:
+                print("finally-runs")
+    except ValueError as e:
+        print("outer:" + e.message)
+
+func main() -> void:
+    try:
+        print(make().message)
+    except ValueError as e:
+        print("caught:" + e.message)
+    chain()
+    try:
+        handler_nested_try()
+    except ValueError as e:
+        print("caller:" + e.message)
+    in_finally()

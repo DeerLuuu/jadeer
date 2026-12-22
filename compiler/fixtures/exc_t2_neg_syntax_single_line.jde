@@ -1,0 +1,5 @@
+# t2 negative syntax fixture: try/except suites must be indented blocks
+# (single-line suites are rejected with ExpectedBlock), no .jbc written.
+func main() -> void:
+    try: pass
+    except ValueError: pass

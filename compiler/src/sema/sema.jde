@@ -17,7 +17,7 @@
 #   - 泛型参数、trait/interface、match/try 等语法尚未纳入；
 #   - 不追求与 Rust Sema 诊断逐字 parity。
 
-from ..lexer.token import Span
+from ..lexer.token import Span, Radix
 from ..ast.ast import *
 from .tuple_index import TupleIndexResult, TupleIndexEnv, eval_tuple_index_expr
 
@@ -56,6 +56,9 @@ class SemaType:
     # 容器/String/Array 的冻结内建方法签名（make_method_type）：诊断文案按 oracle 的
     # "method expects N positional argument(s)"/"argument i has type ..." 形式。
     var is_builtin_method: bool = false
+    # 异常构造器（内置异常 .new 或继承链无 _init 的用户异常类 .new）：参数按
+    # 0/1 个 String 的异常专用规则检查（L1 CallArgumentCount/CallArgumentType）。
+    var is_exception_ctor: bool = false
 
 class Symbol:
     var name: String = ""
@@ -69,10 +72,29 @@ class Symbol:
     var interface_names: Array[String] = []
     var is_abstract: bool = false
     var is_static: bool = false
+    # 类 const 成员（隐式静态常量）：kind 仍为 Field；is_static 同时为 true。
+    var is_const_member: bool = false
+    # 成员在其声明类内的序号（类体成员按源码顺序，含所有成员种类）。
+    # 同类 static 初始化器的前向引用判定（§4.3）使用。
+    var member_pos: int = -1
+    # 成员声明所在类名（仅类成员）；非成员符号为空串。
+    var owner_class: String = ""
+    # 类 const / 模块 const 的编译期求值状态：0 未求值，1 求值中，2 已求值，3 失败。
+    var const_state: int = 0
+    var const_value: ConstValue? = null
+    # 顶层声明在模块 decls 中的序号（模块 const 的声明顺序/前向引用判定）。
+    var decl_pos: int = -1
+    # 符号定义所在模块名（项目模式；单文件为空）。类 const 里枚举值的规范名使用。
+    var module_name: String = ""
     # 常量初始化表达式（用于元组下标的编译期常量求值）。仅顶层/局部 const 填充；
     # 从其它模块 import 的常量（from_import=true）不参与常量下标求值（见 Sema 注释）。
     var const_init: Expr? = null
     var from_import: bool = false
+    # 内置异常类符号（19 个预定义顶层类型名；kind == Class）。
+    var is_builtin_exception: bool = false
+    # 用户异常类的内置异常根类名（如 "Exception" / "ValueError"）；非异常类为空串。
+    # 内置异常符号本身填自己的名字（BaseException 也填 "BaseException"）。
+    var exception_root: String = ""
 
 class Scope:
     var parent: Scope? = null
@@ -112,6 +134,28 @@ class SemaDiagnostic:
 class ModuleExports:
     var name: String = ""
     var symbols: Array[Symbol] = []
+
+# 流敏感分析状态（§2/§5）：
+#   reachable：当前点仍存在正常后继路径（return/break/continue 之后为 false）。
+#   assigned：确定赋值的局部/参数符号（按 Symbol 对象身份）；不可达时视为全部已赋值。
+#   narrowed_*：收窄事实（符号 -> 读取类型）。join 时按交集合并。
+class FlowState:
+    var reachable: bool = true
+    var assigned: Array[Symbol] = []
+    var narrowed_syms: Array[Symbol] = []
+    var narrowed_types: Array[SemaType] = []
+
+# 控制完成集合（异常批次 §5.4）：一个块/语句的正常后继与突然完成出口。
+class FlowOutcome:
+    var normal: FlowState? = null
+    var returns: Array[FlowState] = []
+    var raises: Array[FlowState] = []
+    var breaks: Array[FlowState] = []
+    var continues: Array[FlowState] = []
+
+# 一层 try body 的“被赋值局部集合”（handler 入口据此删除收窄事实）。
+class TryAssignFrame:
+    var syms: Array[Symbol] = []
 
 # ---------------------------------------------------------------------------
 # 模块路径 / 导入目标工具（供 Sema 与 ProjectSema 共用）
@@ -234,9 +278,45 @@ class Sema:
     # 字段初始化器 / static 方法 / 顶层函数为 false（字段初始化器里的 self 必须报 InvalidSelfUse）。
     var in_instance_method: bool = false
     var loop_depth: int = 0
+    # 类成员初始化器分析上下文（§4.3 同类 static 前向引用）：当前正在分析的成员序号。
+    var in_member_initializer: bool = false
+    var current_member_pos: int = -1
+    # 当前顶层声明在 module.decls 中的序号。
+    var current_decl_pos: int = -1
+    # 正在检查模块级 var/const 的初始化器表达式（t7 F-3：模块级前向引用判定）。
+    var in_module_initializer: bool = false
+    # 构造器体内语法形态 super._init(...) 的出现次数（§3.3）。
+    var current_ctor_super_count: int = 0
+    # 类 const 编译期求值的临时上下文。
+    var const_eval_failed: bool = false
+    var const_eval_forward: bool = false
+    var const_eval_class: Symbol? = null
+    var const_eval_decl_pos: int = -1
+    # 流敏感收窄 / 确定赋值（§2/§5）的当前抽象状态与循环出口收集器。
+    var flow: FlowState = FlowState.new()
+    var suppress_diag: bool = false
+    # 正在分析不可达语句（oracle 的 unreachable 标志）：DA 读取视为已赋值，
+    # 但语句内的条件收窄照常生效（analyze_block 对 normal=None 的每条语句
+    # 用"全部已赋值、无事实"的新状态重新分析，故顶层死语句由 check_stmt 重置）。
+    var dead_context: bool = false
+    var loop_breaks: Array[FlowState] = []
+    var loop_continues: Array[FlowState] = []
     # 最近一次 check_expr(IndexExpr) 成功解析的下标容器种类（0=非下标/未解析，1=Array，
     # 2=String，3=Tuple，4=Dictionary）。供 check_assign_target 判断可写性与不可变诊断。
     var last_index_kind: int = 0
+    # ---------------------------------------------------------------- 异常处理（Exceptions v1）
+    # 裸 raise 合法性：每进入一个 except handler 体 +1；analyze_function 入口重置为 0。
+    var handler_depth: int = 0
+    # 正在分析对当前出口不可达的死代码（check_stmt 的 dead 路径 / 不可达 else）：
+    # 仍照常诊断，但突然完成状态不进入任何出口收集器。
+    var in_dead_stmt: bool = false
+    # 当前活动的 return / raise 出口收集器（try 分析期间临时换成自己的数组）。
+    var outcome_returns: Array[FlowState] = []
+    var outcome_raises: Array[FlowState] = []
+    var try_assign_stack: Array[TryAssignFrame] = []
+    # 最近一次 check_member 解析的异常 `.message` 读取节点；赋值目标检查据此报
+    # InvalidAssignmentTarget（只读成员）。
+    var last_exception_message_expr: MemberExpr? = null
 
     var type_unknown: SemaType = SemaType.new()
     var type_error: SemaType = SemaType.new()
@@ -294,6 +374,157 @@ class Sema:
             sym.kind = SymbolKind.Builtin
             sym.type = self.type_any
             self.top_scope.symbols.append(sym)
+        self.init_exception_builtins()
+
+    # 19 个内置异常类作为预定义 Class 符号进入顶层作用域（异常批次 §3.1/§5.1）。
+    # 每个类带一个只读实例成员 `message: String`（由 check_class_member_access /
+    # check_member 按普通实例字段解析；写 .message 在 check_assign_target 拒绝）。
+    func init_exception_builtins() -> void:
+        var names: Array[String] = builtin_exception_names()
+        var i: int = 0
+        while i < len(names):
+            var name: String = names[i]
+            var zspan: Span = Span.new(0, 0, 1, 1, 1, 1)
+            var ety: SemaType = self.make_type(TypeKind.Class, name)
+            var esym: Symbol = self.make_symbol(name, SymbolKind.Class, ety, zspan)
+            esym.is_builtin_exception = true
+            esym.exception_root = name
+            esym.base_name = builtin_exception_parent(name)
+            var msg_sym: Symbol = self.make_symbol("message", SymbolKind.Field, self.type_string, zspan)
+            msg_sym.is_static = false
+            msg_sym.owner_class = name
+            esym.members.append(msg_sym)
+            self.top_scope.symbols.append(esym)
+            i = i + 1
+
+    # ---------------------------------------------------------------- 异常类型工具
+
+    # 类型名是否为异常类（内置或 exception_root 非空的用户类）；不含可空/Error。
+    func is_exception_class_name(type_text: String) -> bool:
+        if type_text == "":
+            return false
+        var sym_opt: Symbol? = self.lookup_class_symbol(type_text)
+        if sym_opt == null:
+            return false
+        var sym: Symbol = sym_opt as Symbol
+        if sym.kind != SymbolKind.Class:
+            return false
+        if sym.is_builtin_exception:
+            return true
+        self.ensure_exception_root(sym, 0)
+        return sym.exception_root != ""
+
+    func sema_type_is_exception_type(t: SemaType) -> bool:
+        if t.kind != TypeKind.Class or t.is_nullable:
+            return false
+        return self.is_exception_class_name(t.name)
+
+    # 可抛：异常类且内置根不是 BaseException（即 Exception 及其后代/用户类）。
+    func sema_type_is_raisable(t: SemaType) -> bool:
+        if t.kind != TypeKind.Class or t.is_nullable:
+            return false
+        var sym_opt: Symbol? = self.lookup_class_symbol(t.name)
+        if sym_opt == null:
+            return false
+        var sym: Symbol = sym_opt as Symbol
+        if sym.kind != SymbolKind.Class:
+            return false
+        if sym.is_builtin_exception:
+            return sym.name != "BaseException"
+        self.ensure_exception_root(sym, 0)
+        if sym.exception_root == "":
+            return false
+        return sym.exception_root != "BaseException"
+
+    func is_exception_class_symbol(csym: Symbol) -> bool:
+        if csym.kind != SymbolKind.Class:
+            return false
+        if csym.is_builtin_exception:
+            return true
+        self.ensure_exception_root(csym, 0)
+        return csym.exception_root != ""
+
+    # 递归解析用户异常类的内置根（支持前向基类/用户父类链）；环由 depth 保护。
+    func ensure_exception_root(sym: Symbol, depth: int) -> String:
+        if sym.exception_root != "":
+            return sym.exception_root
+        if sym.is_builtin_exception:
+            sym.exception_root = sym.name
+            return sym.exception_root
+        if sym.kind != SymbolKind.Class or depth > 64:
+            return ""
+        if sym.base_name == "":
+            return ""
+        var base_opt: Symbol? = self.lookup_class_symbol(sym.base_name)
+        if base_opt == null:
+            return ""
+        var base_sym: Symbol = base_opt as Symbol
+        var root: String = self.ensure_exception_root(base_sym, depth + 1)
+        if root != "":
+            sym.exception_root = root
+        return sym.exception_root
+
+    # oracle ty_name 的异常相关子集（仅用于异常构造器 CallArgumentType 文案里的 <T>）。
+    func oracle_ty_name(t: SemaType) -> String:
+        if t.is_nullable:
+            return "nullable"
+        if t.kind == TypeKind.Int:
+            return "int"
+        if t.kind == TypeKind.Float:
+            return "float"
+        if t.kind == TypeKind.Bool:
+            return "bool"
+        if t.kind == TypeKind.String:
+            return "String"
+        if t.kind == TypeKind.Void:
+            return "void"
+        if t.kind == TypeKind.Any:
+            return "any"
+        if t.kind == TypeKind.Error or t.kind == TypeKind.Unknown:
+            return "error"
+        if t.kind == TypeKind.Class:
+            if self.sema_type_is_exception_type(t):
+                return "exception"
+            return "class"
+        if t.kind == TypeKind.Enum:
+            return "enum"
+        if t.kind == TypeKind.Array:
+            return "Array"
+        if t.kind == TypeKind.Tuple:
+            return "tuple"
+        if t.kind == TypeKind.Dictionary:
+            return "Dictionary"
+        if t.kind == TypeKind.Set:
+            return "Set"
+        if t.kind == TypeKind.Interface:
+            return "interface"
+        if t.kind == TypeKind.TypeParam:
+            return "type parameter"
+        if t.kind == TypeKind.Task:
+            return "Task"
+        if t.kind == TypeKind.Function:
+            return "Callable"
+        if t.kind == TypeKind.Null:
+            return "null"
+        return "error"
+
+    # raise 操作数/cause 是“类名值”（如 raise ValueError / from TypeError）？
+    # oracle 报 TypeNameValue；这里在 Sema 拒绝，避免它被当作异常实例通过静态检查。
+    func is_type_name_value_expr(expr: Expr) -> bool:
+        if not (expr is NameExpr):
+            return false
+        var ne: NameExpr = expr as NameExpr
+        if self.lookup_non_module_symbol(ne.name.name) != null:
+            return false
+        if self.current_class != null:
+            var ccs: Symbol = self.current_class as Symbol
+            if self.find_member_inherited(ccs, ne.name.name) != null:
+                return false
+        var sym_opt: Symbol? = self.lookup_value_symbol(ne.name.name)
+        if sym_opt == null:
+            return false
+        var sym: Symbol = sym_opt as Symbol
+        return sym.kind == SymbolKind.Class or sym.kind == SymbolKind.Interface or sym.kind == SymbolKind.Enum
 
     func set_project_context(name: String, exports: Array[ModuleExports]) -> void:
         self.module_name = name
@@ -309,6 +540,8 @@ class Sema:
         return null
 
     func add_error(code: String, message: String, span: Span) -> void:
+        if self.suppress_diag:
+            return
         var d: SemaDiagnostic = SemaDiagnostic.new()
         d.code = code
         d.message = message
@@ -400,6 +633,294 @@ class Sema:
     func current_span(tok_span: Span) -> Span:
         return tok_span
 
+    # ------------------------------------------------------------------ 流敏感状态工具
+
+    func flow_clone(s: FlowState) -> FlowState:
+        var c: FlowState = FlowState.new()
+        c.reachable = s.reachable
+        var i: int = 0
+        while i < len(s.assigned):
+            c.assigned.append(s.assigned[i])
+            i = i + 1
+        i = 0
+        while i < len(s.narrowed_syms):
+            c.narrowed_syms.append(s.narrowed_syms[i])
+            c.narrowed_types.append(s.narrowed_types[i])
+            i = i + 1
+        return c
+
+    func flow_set_unreachable(s: FlowState) -> void:
+        s.reachable = false
+        s.narrowed_syms = []
+        s.narrowed_types = []
+
+    func flow_assigned_index(s: FlowState, sym: Symbol) -> int:
+        var i: int = 0
+        while i < len(s.assigned):
+            if s.assigned[i] == sym:
+                return i
+            i = i + 1
+        return -1
+
+    func flow_is_assigned(s: FlowState, sym: Symbol) -> bool:
+        if self.dead_context:
+            return true
+        if not s.reachable:
+            return true
+        return self.flow_assigned_index(s, sym) >= 0
+
+    func flow_add_assigned(s: FlowState, sym: Symbol) -> void:
+        if self.flow_assigned_index(s, sym) < 0:
+            s.assigned.append(sym)
+
+    func flow_remove_assigned(s: FlowState, sym: Symbol) -> void:
+        var idx: int = self.flow_assigned_index(s, sym)
+        if idx < 0:
+            return
+        var i: int = idx
+        while i + 1 < len(s.assigned):
+            s.assigned[i] = s.assigned[i + 1]
+            i = i + 1
+        s.assigned.pop()
+
+    func flow_narrow_index(s: FlowState, sym: Symbol) -> int:
+        var i: int = 0
+        while i < len(s.narrowed_syms):
+            if s.narrowed_syms[i] == sym:
+                return i
+            i = i + 1
+        return -1
+
+    func flow_set_narrow(s: FlowState, sym: Symbol, ty: SemaType) -> void:
+        var idx: int = self.flow_narrow_index(s, sym)
+        if idx >= 0:
+            s.narrowed_types[idx] = ty
+            return
+        s.narrowed_syms.append(sym)
+        s.narrowed_types.append(ty)
+
+    func flow_remove_narrow(s: FlowState, sym: Symbol) -> void:
+        var idx: int = self.flow_narrow_index(s, sym)
+        if idx < 0:
+            return
+        var i: int = idx
+        while i + 1 < len(s.narrowed_syms):
+            s.narrowed_syms[i] = s.narrowed_syms[i + 1]
+            s.narrowed_types[i] = s.narrowed_types[i + 1]
+            i = i + 1
+        s.narrowed_syms.pop()
+        s.narrowed_types.pop()
+
+    func flow_same_type(a: SemaType, b: SemaType) -> bool:
+        if a.is_nullable != b.is_nullable:
+            return false
+        return self.same_nonnull(a, b)
+
+    # join：DA = 交集；收窄事实只保留两侧都存在且类型相同的项；不可达状态不参与 join。
+    func flow_join(a: FlowState, b: FlowState) -> FlowState:
+        if not a.reachable:
+            return self.flow_clone(b)
+        if not b.reachable:
+            return self.flow_clone(a)
+        var out_state: FlowState = FlowState.new()
+        var i: int = 0
+        while i < len(a.assigned):
+            if self.flow_assigned_index(b, a.assigned[i]) >= 0:
+                out_state.assigned.append(a.assigned[i])
+            i = i + 1
+        i = 0
+        while i < len(a.narrowed_syms):
+            var bi: int = self.flow_narrow_index(b, a.narrowed_syms[i])
+            if bi >= 0 and self.flow_same_type(a.narrowed_types[i], b.narrowed_types[bi]):
+                out_state.narrowed_syms.append(a.narrowed_syms[i])
+                out_state.narrowed_types.append(a.narrowed_types[i])
+            i = i + 1
+        return out_state
+
+    func flow_equal(a: FlowState, b: FlowState) -> bool:
+        if a.reachable != b.reachable:
+            return false
+        if len(a.assigned) != len(b.assigned):
+            return false
+        var i: int = 0
+        while i < len(a.assigned):
+            if self.flow_assigned_index(b, a.assigned[i]) < 0:
+                return false
+            i = i + 1
+        if len(a.narrowed_syms) != len(b.narrowed_syms):
+            return false
+        i = 0
+        while i < len(a.narrowed_syms):
+            var bi: int = self.flow_narrow_index(b, a.narrowed_syms[i])
+            if bi < 0 or not self.flow_same_type(a.narrowed_types[i], b.narrowed_types[bi]):
+                return false
+            i = i + 1
+        return true
+
+    func flow_prune_state(s: FlowState, scope: Scope) -> void:
+        var i: int = 0
+        while i < len(scope.symbols):
+            var sym: Symbol = scope.symbols[i]
+            self.flow_remove_assigned(s, sym)
+            self.flow_remove_narrow(s, sym)
+            i = i + 1
+
+    func flow_prune_states(states: Array[FlowState], scope: Scope) -> void:
+        var i: int = 0
+        while i < len(states):
+            self.flow_prune_state(states[i], scope)
+            i = i + 1
+
+    # 剪除当前活动出口收集器（return/raise/break/continue）中的块内绑定。
+    func flow_prune_active_outcomes(scope: Scope) -> void:
+        self.flow_prune_states(self.outcome_returns, scope)
+        self.flow_prune_states(self.outcome_raises, scope)
+        self.flow_prune_states(self.loop_breaks, scope)
+        self.flow_prune_states(self.loop_continues, scope)
+
+    # 记录“try body 内被赋值的局部”（嵌套 try 的每个活动 frame 都记录）。
+    func record_try_assignment(sym: Symbol) -> void:
+        var fi: int = 0
+        while fi < len(self.try_assign_stack):
+            var frame: TryAssignFrame = self.try_assign_stack[fi]
+            var exists: bool = false
+            var si: int = 0
+            while si < len(frame.syms):
+                if frame.syms[si] == sym:
+                    exists = true
+                    break
+                si = si + 1
+            if not exists:
+                frame.syms.append(sym)
+            fi = fi + 1
+
+    # 当前正常出口：reachable 则 clone，否则 null。
+    func flow_current_normal() -> FlowState?:
+        if self.flow.reachable:
+            return self.flow_clone(self.flow)
+        return null
+
+    func flow_make_unreachable() -> FlowState:
+        var s: FlowState = FlowState.new()
+        s.reachable = false
+        return s
+
+    # join 一组出口状态（忽略不可达者）；全不可达返回 null。
+    func flow_join_list(states: Array[FlowState]) -> FlowState?:
+        var acc: FlowState? = null
+        var i: int = 0
+        while i < len(states):
+            var s: FlowState = states[i]
+            if s.reachable:
+                if acc == null:
+                    acc = self.flow_clone(s)
+                else:
+                    var acc_s: FlowState = acc as FlowState
+                    acc = self.flow_join(acc_s, s)
+            i = i + 1
+        return acc
+
+    func flow_append_states(dst: Array[FlowState], src: Array[FlowState]) -> void:
+        var i: int = 0
+        while i < len(src):
+            dst.append(src[i])
+            i = i + 1
+
+    func flow_inner_type(t: SemaType) -> SemaType:
+        var inner: SemaType = self.clone_type(t)
+        inner.is_nullable = false
+        return inner
+
+    # 不可达语句分析用的初始状态（oracle 的 unreachable_state）：
+    # 当前作用域链内全部局部绑定均视为已赋值，无收窄事实。
+    func flow_all_assigned_state() -> FlowState:
+        var s: FlowState = FlowState.new()
+        var scope: Scope? = self.current_scope
+        while scope != null:
+            var sc: Scope = scope as Scope
+            if sc == self.top_scope:
+                break
+            var i: int = 0
+            while i < len(sc.symbols):
+                self.flow_add_assigned(s, sc.symbols[i])
+                i = i + 1
+            scope = sc.parent
+        return s
+
+    # 可收窄绑定：解析为局部 var 或普通参数的简单名字，且声明类型是 nullable。
+    func flow_narrowable_symbol(expr: Expr) -> Symbol?:
+        if not (expr is NameExpr):
+            return null
+        var ne: NameExpr = expr as NameExpr
+        var local_opt: Symbol? = self.lookup_non_module_symbol(ne.name.name)
+        if local_opt == null:
+            return null
+        var sym: Symbol = local_opt as Symbol
+        if sym.kind == SymbolKind.Variable or sym.kind == SymbolKind.Parameter:
+            if sym.type.is_nullable:
+                return sym
+        return null
+
+    # 纯函数：在假定 cond 求值为 truth 时细化 state（§2.3）。
+    func narrow_condition(cond: Expr, state: FlowState, truth: bool) -> FlowState:
+        if cond is UnaryExpr:
+            var ue: UnaryExpr = cond as UnaryExpr
+            if ue.op == UnaryOp.Not and ue.operand != null:
+                var uo: Expr = ue.operand as Expr
+                return self.narrow_condition(uo, state, not truth)
+            return self.flow_clone(state)
+        if cond is BinaryExpr:
+            var be: BinaryExpr = cond as BinaryExpr
+            if be.left == null or be.right == null:
+                return self.flow_clone(state)
+            var le: Expr = be.left as Expr
+            var re: Expr = be.right as Expr
+            if be.op == BinaryOp.And:
+                if truth:
+                    var lt: FlowState = self.narrow_condition(le, state, true)
+                    return self.narrow_condition(re, lt, true)
+                var lf: FlowState = self.narrow_condition(le, state, false)
+                var lt2: FlowState = self.narrow_condition(le, state, true)
+                var rf: FlowState = self.narrow_condition(re, lt2, false)
+                return self.flow_join(lf, rf)
+            if be.op == BinaryOp.Or:
+                if not truth:
+                    var lf2: FlowState = self.narrow_condition(le, state, false)
+                    return self.narrow_condition(re, lf2, false)
+                var lt3: FlowState = self.narrow_condition(le, state, true)
+                var lf3: FlowState = self.narrow_condition(le, state, false)
+                var rt3: FlowState = self.narrow_condition(re, lf3, true)
+                return self.flow_join(lt3, rt3)
+            if be.op == BinaryOp.Equal or be.op == BinaryOp.NotEqual:
+                var left_null: bool = le is NullLiteralExpr
+                var right_null: bool = re is NullLiteralExpr
+                if left_null != right_null:
+                    var other: Expr = le
+                    if left_null:
+                        other = re
+                    var sym_opt: Symbol? = self.flow_narrowable_symbol(other)
+                    if sym_opt != null:
+                        var sym: Symbol = sym_opt as Symbol
+                        var add: bool = (be.op == BinaryOp.NotEqual) == truth
+                        if add:
+                            if self.flow_is_assigned(state, sym):
+                                var out_state: FlowState = self.flow_clone(state)
+                                self.flow_set_narrow(out_state, sym, self.flow_inner_type(sym.type))
+                                return out_state
+                            return self.flow_clone(state)
+                        var out2: FlowState = self.flow_clone(state)
+                        self.flow_remove_narrow(out2, sym)
+                        return out2
+                return self.flow_clone(state)
+        return self.flow_clone(state)
+
+    # 简单名字的赋值目标解析到局部/参数符号（不含字段/模块全局/下标）。
+    func local_target_symbol(expr: Expr) -> Symbol?:
+        if not (expr is NameExpr):
+            return null
+        var ne: NameExpr = expr as NameExpr
+        return self.lookup_non_module_symbol(ne.name.name)
+
     # ------------------------------------------------------------------ 类型工具
 
     func type_name(t: SemaType) -> String:
@@ -489,6 +1010,7 @@ class Sema:
         c.return_type = t.return_type
         c.rejects_out = t.rejects_out
         c.is_builtin_method = t.is_builtin_method
+        c.is_exception_ctor = t.is_exception_ctor
         return c
 
     func nullable_type(t: SemaType) -> SemaType:
@@ -565,7 +1087,7 @@ class Sema:
     func class_is_subclass(child: String, base: String) -> bool:
         if child == base:
             return true
-        var symbol: Symbol? = self.top_scope.lookup_local(child)
+        var symbol: Symbol? = self.lookup_class_symbol(child)
         var depth: int = 0
         while symbol != null and depth < 64:
             var s: Symbol = symbol as Symbol
@@ -575,7 +1097,7 @@ class Sema:
                 return true
             if s.base_name == "":
                 return false
-            symbol = self.top_scope.lookup_local(s.base_name)
+            symbol = self.lookup_class_symbol(s.base_name)
             depth = depth + 1
         return false
 
@@ -608,7 +1130,10 @@ class Sema:
                 src_non.is_nullable = false
                 var dst_non: SemaType = self.clone_type(dst)
                 dst_non.is_nullable = false
-                return self.same_nonnull(src_non, dst_non)
+                # 两侧去掉可空后按普通可赋值规则判定（含类继承 / 接口实现）：oracle 接受
+                # `ValueError?` 赋给 `Exception?`、`raise ... from <ValueError?>` 等；
+                # `BaseException?` 仍因不是 Exception 后代而被拒绝（F-1）。
+                return self.is_assignable(src_non, dst_non)
             var dst_non2: SemaType = self.clone_type(dst)
             dst_non2.is_nullable = false
             return self.is_assignable(src, dst_non2)
@@ -1375,8 +1900,18 @@ class Sema:
         s.base_names = source.base_names
         s.interface_names = source.interface_names
         s.is_abstract = source.is_abstract
+        s.is_static = source.is_static
+        s.is_const_member = source.is_const_member
+        s.member_pos = source.member_pos
+        s.owner_class = source.owner_class
+        s.const_state = source.const_state
+        s.const_value = source.const_value
+        s.decl_pos = source.decl_pos
+        s.module_name = source.module_name
         s.const_init = source.const_init
         s.from_import = true
+        s.is_builtin_exception = source.is_builtin_exception
+        s.exception_root = source.exception_root
         return s
 
     func find_export_symbol(exports: ModuleExports, name: String) -> Symbol?:
@@ -1469,6 +2004,10 @@ class Sema:
         for decl in self.module.decls:
             if decl is ClassDecl:
                 var cls: ClassDecl = decl as ClassDecl
+                if is_builtin_exception_name(cls.name.name):
+                    # 19 个内置异常名是保留顶层名；类声明不能重声明它们。
+                    self.add_error("ReservedName", "'" + cls.name.name + "' is a reserved name", cls.name.span)
+                    continue
                 var ty: SemaType = self.make_type(TypeKind.Class, cls.name.name)
                 var sym: Symbol = self.make_symbol(cls.name.name, SymbolKind.Class, ty, cls.name.span)
                 sym.type_param_names = self.type_param_names_of(cls.type_params)
@@ -1487,22 +2026,33 @@ class Sema:
                 self.insert_symbol(self.top_scope, isym)
 
     func predeclare_values() -> void:
-        for decl in self.module.decls:
+        var decl_i: int = 0
+        while decl_i < len(self.module.decls):
+            var decl: Decl = self.module.decls[decl_i]
             if decl is FuncDecl:
                 var fn: FuncDecl = decl as FuncDecl
+                if fn.is_static:
+                    # Batch 1 §4.1 / D-11：native 也在 sema 拒绝模块级 static 成员。
+                    self.add_error("UnsupportedStaticMember", "module-level static members are not supported", fn.name.span)
                 var prev_active: Array[String] = self.active_type_params
                 self.active_type_params = self.type_param_names_of(fn.type_params)
                 var fty: SemaType = self.make_function_type(fn.params, fn.ret_ty)
                 self.active_type_params = prev_active
                 var fsym: Symbol = self.make_symbol(fn.name.name, SymbolKind.Function, fty, fn.name.span)
+                fsym.decl_pos = decl_i
+                fsym.module_name = self.module_name
                 self.insert_symbol(self.top_scope, fsym)
             elif decl is VarDecl:
                 var vd: VarDecl = decl as VarDecl
+                if vd.is_static:
+                    self.add_error("UnsupportedStaticMember", "module-level static members are not supported", vd.name.span)
                 var vt: SemaType = self.type_unknown
                 if vd.ty != null:
                     var vty: TypeExpr = vd.ty as TypeExpr
                     vt = self.resolve_type(vty)
                 var vsym: Symbol = self.make_symbol(vd.name.name, SymbolKind.Variable, vt, vd.name.span)
+                vsym.decl_pos = decl_i
+                vsym.module_name = self.module_name
                 self.insert_symbol(self.top_scope, vsym)
             elif decl is ConstDecl:
                 var cd: ConstDecl = decl as ConstDecl
@@ -1512,7 +2062,10 @@ class Sema:
                     ct = self.resolve_type(cty)
                 var csym: Symbol = self.make_symbol(cd.name.name, SymbolKind.Constant, ct, cd.name.span)
                 csym.const_init = cd.init
+                csym.decl_pos = decl_i
+                csym.module_name = self.module_name
                 self.insert_symbol(self.top_scope, csym)
+            decl_i = decl_i + 1
 
     func find_symbol_in(scope: Scope, name: String) -> Symbol?:
         return scope.lookup_local(name)
@@ -1535,14 +2088,60 @@ class Sema:
                 return direct
             if cs.base_name == "":
                 return null
-            current = self.top_scope.lookup_local(cs.base_name)
+            current = self.lookup_class_symbol(cs.base_name)
             depth = depth + 1
         return null
+
+    # 模块顶层/导入绑定里的类符号（按可见名字）。
+    func lookup_class_symbol(name: String) -> Symbol?:
+        if name == "":
+            return null
+        var s_opt: Symbol? = self.top_scope.lookup_local(name)
+        if s_opt != null:
+            var s: Symbol = s_opt as Symbol
+            if s.kind == SymbolKind.Class:
+                return s
+        # 导入别名：clone_import_symbol 的 type.name 保留来源类名；按类型名回退查找。
+        # 仅对异常类启用回退（本批新增的异常别名捕获/raise from 需要）；普通类保持旧种子
+        # 对别名导入的行为，不扩大接受面。不同模块同名异常类经别名导入的静态类型仍按
+        # 简单类名混同（v1 已知宽松口径，见契约 §13 errata）——运行期/link 用 symbol_id
+        # 保持类身份正确。
+        var i: int = 0
+        while i < len(self.top_scope.symbols):
+            var cs: Symbol = self.top_scope.symbols[i]
+            if cs.kind == SymbolKind.Class and cs.from_import and cs.type.name == name and cs.exception_root != "":
+                return cs
+            i = i + 1
+        return null
+
+    # 成员是否为实例成员（实例字段或实例方法）；static var / static func / 类 const 不是。
+    func member_is_instance(m: Symbol) -> bool:
+        if m.kind == SymbolKind.Field:
+            return not m.is_static and not m.is_const_member
+        if m.kind == SymbolKind.Method:
+            return not m.is_static
+        return false
+
+    # `C.member` 的 receiver 是否“类型名”形态（类名未被局部/参数/类成员/全局遮蔽）。
+    # 仅这种形态走“经类名访问成员”的规则（§4.2）；否则按实例/值处理。
+    func receiver_class_symbol(expr: Expr?) -> Symbol?:
+        if expr == null:
+            return null
+        if not (expr is NameExpr):
+            return null
+        var ne: NameExpr = expr as NameExpr
+        if self.lookup_non_module_symbol(ne.name.name) != null:
+            return null
+        if self.current_class != null:
+            var ccs: Symbol = self.current_class as Symbol
+            if self.find_member_inherited(ccs, ne.name.name) != null:
+                return null
+        return self.lookup_class_symbol(ne.name.name)
 
     func check_class_overrides(class_sym: Symbol, cls: ClassDecl) -> void:
         if class_sym.base_name == "":
             return
-        var base_opt: Symbol? = self.top_scope.lookup_local(class_sym.base_name)
+        var base_opt: Symbol? = self.lookup_class_symbol(class_sym.base_name)
         if base_opt == null:
             return
         var base: Symbol = base_opt as Symbol
@@ -1555,11 +2154,25 @@ class Sema:
             var old: Symbol = inherited as Symbol
             var old_is_method: bool = old.kind == SymbolKind.Method
             var new_is_method: bool = member.kind == SymbolKind.Method
-            if old_is_method != new_is_method:
-                self.add_error("MemberKindMismatch", "member '" + member.name + "' changes field/method kind from base class", member.span)
-            elif new_is_method:
-                if not self.same_nonnull(member.type, old.type):
-                    self.add_error("OverrideSignatureMismatch", "method '" + member.name + "' does not match base signature", member.span)
+            if not new_is_method:
+                # §4.6：子类用字段/静态字段/const 重声明继承成员（L1）。
+                self.add_error("DuplicateMember", "field '" + member.name + "' redeclares an inherited member", member.span)
+                continue
+            if not old_is_method:
+                # t7 F-4：子类方法同名继承字段 → 与 oracle 对齐的 DuplicateMember 文案。
+                self.add_error("DuplicateMember", "method '" + member.name + "' conflicts with an inherited field", member.span)
+                continue
+            if member.is_static != old.is_static:
+                # §4.5.1：static/instance 种类改变（L1）。
+                self.add_error("OverrideStaticMismatch", "method '" + member.name + "' changes the static/instance kind of the overridden method", member.span)
+                continue
+            if not self.same_nonnull(member.type, old.type):
+                # §4.5.2：静态方法覆写签名不兼容（L1）；实例方法沿同一文案。
+                self.add_error("OverrideSignatureMismatch", "method '" + member.name + "' is not signature-compatible with the overridden method", member.span)
+                continue
+            if member.is_static:
+                # §4.5.3 / D-09：签名兼容的静态方法覆写 → sema 拒绝（契约定义）。
+                self.add_error("UnsupportedStaticOverride", "static method '" + member.name + "' cannot override an inherited static method", member.span)
 
     func check_interface_impls(class_sym: Symbol) -> void:
         for iface_name in class_sym.interface_names:
@@ -1593,7 +2206,7 @@ class Sema:
             var cs: Symbol = current as Symbol
             if cs.base_name == "":
                 return false
-            var next_opt: Symbol? = self.top_scope.lookup_local(cs.base_name)
+            var next_opt: Symbol? = self.lookup_class_symbol(cs.base_name)
             if next_opt == null:
                 return false
             var next_sym: Symbol = next_opt as Symbol
@@ -1615,10 +2228,119 @@ class Sema:
             return true
         return false
 
+    # 异常类 `_init` 的 v1 规范形状：唯一参数（String，普通位置形参），函数体恰为
+    # 一条 `super._init(<该参数名>)`（契约 §3.3）。
+    func exception_init_shape_ok(fn: FuncDecl) -> bool:
+        if len(fn.params) != 1:
+            return false
+        var p: Param = fn.params[0]
+        if p.kind != ParamKind.Normal or p.is_out or p.default != null:
+            return false
+        if p.ty == null:
+            return false
+        var pty_expr: TypeExpr = p.ty as TypeExpr
+        if not (pty_expr is NamedType):
+            return false
+        var pnt: NamedType = pty_expr as NamedType
+        if self.path_name(pnt.name) != "String":
+            return false
+        if fn.body == null:
+            return false
+        var body: Block = fn.body as Block
+        if len(body.stmts) != 1:
+            return false
+        var only_stmt: Stmt = body.stmts[0]
+        if not (only_stmt is ExprStmt):
+            return false
+        var es: ExprStmt = only_stmt as ExprStmt
+        if es.expr == null:
+            return false
+        var only_expr: Expr = es.expr as Expr
+        if not (only_expr is CallExpr):
+            return false
+        var call: CallExpr = only_expr as CallExpr
+        if call.callee == null:
+            return false
+        var callee_expr: Expr = call.callee as Expr
+        if not (callee_expr is MemberExpr):
+            return false
+        var me: MemberExpr = callee_expr as MemberExpr
+        if me.object == null:
+            return false
+        var mobj: Expr = me.object as Expr
+        if not (mobj is SuperExpr):
+            return false
+        if me.member.name != "_init":
+            return false
+        if len(call.args) != 1:
+            return false
+        var ca: CallArg = call.args[0]
+        if ca.name != null or ca.is_out or ca.is_spread or ca.is_keyword_spread or ca.value == null:
+            return false
+        var ca_val: Expr = ca.value as Expr
+        if not (ca_val is NameExpr):
+            return false
+        var ca_ne: NameExpr = ca_val as NameExpr
+        if ca_ne.name.name != p.name.name:
+            return false
+        return true
+
+    # 用户异常类 v1 规范形状（契约 §3.3）：仅允许一个可选的标准 `_init`；其它成员/
+    # generic/abstract/trait/interface 以 UnsupportedExceptionClass（L3）拒绝。
+    func check_exception_class_shape(cls: ClassDecl) -> void:
+        var found: Symbol? = self.top_scope.lookup_local(cls.name.name)
+        if found == null:
+            return
+        var class_sym: Symbol = found as Symbol
+        if not self.is_exception_class_symbol(class_sym):
+            return
+        if len(cls.type_params) > 0 or cls.is_abstract or len(cls.trait_uses) > 0 or len(cls.implements_types) > 0:
+            self.add_error("UnsupportedExceptionClass", "exception classes do not support type parameters, abstract, traits or interfaces", cls.name.span)
+        var mi: int = 0
+        while mi < len(cls.members):
+            var member: Member = cls.members[mi]
+            if member is VarMember:
+                var vm: VarMember = member as VarMember
+                if vm.decl.name.name == "message":
+                    self.add_error("DuplicateMember", "exception classes cannot declare a member named 'message'", vm.decl.name.span)
+                else:
+                    self.add_error("UnsupportedExceptionClass", "exception classes can only declare an optional '_init(message: String) -> void' constructor", vm.decl.name.span)
+            elif member is ConstMember:
+                var cm: ConstMember = member as ConstMember
+                if cm.decl.name.name == "message":
+                    self.add_error("DuplicateMember", "exception classes cannot declare a member named 'message'", cm.decl.name.span)
+                else:
+                    self.add_error("UnsupportedExceptionClass", "exception classes can only declare an optional '_init(message: String) -> void' constructor", cm.decl.name.span)
+            elif member is FuncMember:
+                var fm: FuncMember = member as FuncMember
+                if fm.decl.name.name == "message":
+                    self.add_error("DuplicateMember", "exception classes cannot declare a member named 'message'", fm.decl.name.span)
+                elif fm.decl.name.name == "_init":
+                    if not self.exception_init_shape_ok(fm.decl):
+                        self.add_error("UnsupportedExceptionClass", "exception class '_init' must have a single 'super._init(message)' statement", fm.decl.name.span)
+                else:
+                    self.add_error("UnsupportedExceptionClass", "exception classes can only declare an optional '_init(message: String) -> void' constructor", fm.decl.name.span)
+            elif member is ErrorMember:
+                var em: ErrorMember = member as ErrorMember
+                self.add_error("UnsupportedExceptionClass", "exception classes can only declare an optional '_init(message: String) -> void' constructor", em.span)
+            mi = mi + 1
+        # 与 oracle 一致：报 DuplicateMember 后把 message 成员从语义成员表移除，
+        # 避免后续 override 检查对同一 member 再报一次 DuplicateMember。
+        var kept: Array[Symbol] = []
+        var si: int = 0
+        while si < len(class_sym.members):
+            var msym: Symbol = class_sym.members[si]
+            if msym.name != "message":
+                kept.append(msym)
+            si = si + 1
+        class_sym.members = kept
+
     func prepare_classes() -> void:
         for decl in self.module.decls:
             if decl is ClassDecl:
                 var cls: ClassDecl = decl as ClassDecl
+                if is_builtin_exception_name(cls.name.name):
+                    continue
                 var found: Symbol? = self.top_scope.lookup_local(cls.name.name)
                 if found == null:
                     continue
@@ -1638,7 +2360,9 @@ class Sema:
                         class_sym.interface_names.append(impl_ty.name)
                     elif not self.is_errorish(impl_ty):
                         self.add_error("InvalidInheritance", "implemented type is not an interface", impl_expr.span)
-                for member in cls.members:
+                var member_i: int = 0
+                while member_i < len(cls.members):
+                    var member: Member = cls.members[member_i]
                     if member is VarMember:
                         var vm: VarMember = member as VarMember
                         if self.is_reserved_member_name(vm.decl.name.name):
@@ -1649,6 +2373,8 @@ class Sema:
                             mty = self.resolve_type(mty_expr)
                         var msym: Symbol = self.make_symbol(vm.decl.name.name, SymbolKind.Field, mty, vm.decl.name.span)
                         msym.is_static = vm.decl.is_static
+                        msym.member_pos = member_i
+                        msym.owner_class = class_sym.name
                         self.add_member(class_sym, msym)
                     elif member is ConstMember:
                         var cm: ConstMember = member as ConstMember
@@ -1659,6 +2385,11 @@ class Sema:
                             var cmty_expr: TypeExpr = cm.decl.ty as TypeExpr
                             cmty = self.resolve_type(cmty_expr)
                         var cmsym: Symbol = self.make_symbol(cm.decl.name.name, SymbolKind.Field, cmty, cm.decl.name.span)
+                        # 类内 const：隐式静态常量成员（§4.4）。
+                        cmsym.is_static = true
+                        cmsym.is_const_member = true
+                        cmsym.member_pos = member_i
+                        cmsym.owner_class = class_sym.name
                         self.add_member(class_sym, cmsym)
                     elif member is FuncMember:
                         var fm: FuncMember = member as FuncMember
@@ -1666,18 +2397,24 @@ class Sema:
                             self.add_error("ReservedName", "'" + fm.decl.name.name + "' is a reserved member name", fm.decl.name.span)
                         self.active_type_params = self.combine_type_param_names(class_sym.type_param_names, self.type_param_names_of(fm.decl.type_params))
                         var fmty: SemaType = self.make_function_type(fm.decl.params, fm.decl.ret_ty)
-                        # oracle：`_init` 构造器必须返回 void；否则在发射前由 Sema 拒绝。
-                        if fm.decl.name.name == "_init" and fm.decl.ret_ty != null:
-                            var ctor_ret_expr: TypeExpr = fm.decl.ret_ty as TypeExpr
-                            var ctor_ret: SemaType = self.resolve_type(ctor_ret_expr)
-                            if not (ctor_ret.kind == TypeKind.Void or self.is_errorish(ctor_ret)):
-                                self.add_error("ReturnTypeMismatch", "constructor '_init' must have a void return type", ctor_ret_expr.span)
+                        # `_init` 构造器声明约束（§3.3 / x01 / x02）。
+                        if fm.decl.name.name == "_init":
+                            if fm.decl.is_static:
+                                self.add_error("InvalidConstructor", "constructor '_init' must be an instance method", fm.decl.name.span)
+                            elif fm.decl.ret_ty != null:
+                                var ctor_ret_expr: TypeExpr = fm.decl.ret_ty as TypeExpr
+                                var ctor_ret: SemaType = self.resolve_type(ctor_ret_expr)
+                                if not (ctor_ret.kind == TypeKind.Void or self.is_errorish(ctor_ret)):
+                                    self.add_error("InvalidConstructor", "constructor '_init' must return void", ctor_ret_expr.span)
                         self.active_type_params = class_sym.type_param_names
                         var fmsym: Symbol = self.make_symbol(fm.decl.name.name, SymbolKind.Method, fmty, fm.decl.name.span)
                         fmsym.is_static = fm.decl.is_static
+                        fmsym.member_pos = member_i
+                        fmsym.owner_class = class_sym.name
                         self.add_member(class_sym, fmsym)
                     elif member is ErrorMember:
                         pass
+                    member_i = member_i + 1
                 self.active_type_params = prev_active_class
             elif decl is InterfaceDecl:
                 var iface: InterfaceDecl = decl as InterfaceDecl
@@ -1719,10 +2456,27 @@ class Sema:
                 for variant in en.variants:
                     var vsym: Symbol = self.make_symbol(variant.name.name, SymbolKind.EnumVariant, esym.type, variant.name.span)
                     self.add_member(esym, vsym)
+        # 异常类：先计算用户类的内置根（支持前向基类），再校验 v1 规范形状。
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var er_cls: ClassDecl = decl as ClassDecl
+                if is_builtin_exception_name(er_cls.name.name):
+                    continue
+                var er_opt: Symbol? = self.top_scope.lookup_local(er_cls.name.name)
+                if er_opt != null:
+                    self.ensure_exception_root(er_opt as Symbol, 0)
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var ec_cls: ClassDecl = decl as ClassDecl
+                if is_builtin_exception_name(ec_cls.name.name):
+                    continue
+                self.check_exception_class_shape(ec_cls)
         # 所有类成员就绪后，再检查继承链上的覆写兼容性。
         for decl in self.module.decls:
             if decl is ClassDecl:
                 var cls2: ClassDecl = decl as ClassDecl
+                if is_builtin_exception_name(cls2.name.name):
+                    continue
                 var found_cls: Symbol? = self.top_scope.lookup_local(cls2.name.name)
                 if found_cls != null:
                     var fcs: Symbol = found_cls as Symbol
@@ -1761,19 +2515,46 @@ class Sema:
             return self.type_null
         if expr is NameExpr:
             var ne: NameExpr = expr as NameExpr
-            # oracle：字段初始化器 / static 方法等静态上下文里，裸的实例成员名（字段或方法）
-            # 即使存在同名模块全局/顶层函数也必须报 InstanceMemberInStaticContext，不能被抢走。
-            if self.current_class != null and not self.in_instance_method:
+            # 名字解析优先级（§4.2）：局部/参数 > 当前类（含继承）成员 > 模块顶层。
+            # 局部/参数读取：确定赋值检查 + 收窄事实（§2.2/§5.2）。
+            var local_opt: Symbol? = self.lookup_non_module_symbol(ne.name.name)
+            if local_opt != null:
+                var lsym: Symbol = local_opt as Symbol
+                # 每次检查都必须覆盖写 read_type：未收窄（或本次走到未赋值错误路径）时置空。
+                # while/for 的不动点探针轮可能先写入更窄的类型，而最终轮按声明类型检查；
+                # 若不清空，残留标注会被 lower/emitter 当作静态类型使用（t6 F-1）。
+                ne.read_type = ""
+                if lsym.kind == SymbolKind.Variable or lsym.kind == SymbolKind.Parameter:
+                    if not self.flow_is_assigned(self.flow, lsym):
+                        self.add_error("UnassignedLocal", "local '" + ne.name.name + "' is not definitely assigned", ne.name.span)
+                        return self.type_error
+                    var nidx: int = self.flow_narrow_index(self.flow, lsym)
+                    if nidx >= 0:
+                        var nty: SemaType = self.flow.narrowed_types[nidx]
+                        ne.read_type = self.type_name(nty)
+                        return nty
+                return lsym.type
+            # 类成员（实例/静态/const）：静态上下文中裸的实例成员必须报
+            # InstanceMemberInStaticContext（即使存在同名模块全局/函数，也不能被抢走）。
+            if self.current_class != null:
                 var scls: Symbol = self.current_class as Symbol
                 var scm_opt: Symbol? = self.find_member_inherited(scls, ne.name.name)
                 if scm_opt != null:
                     var scm: Symbol = scm_opt as Symbol
-                    if not scm.is_static:
+                    if self.member_is_instance(scm) and not self.in_instance_method:
                         self.add_error("InstanceMemberInStaticContext", "instance member '" + scm.name + "' cannot be referenced from a static context", ne.name.span)
                         return scm.type
+                    # §4.3：同一类成员初始化器里直接引用后声明的 static var → ForwardReference。
+                    if scm.kind == SymbolKind.Field and scm.is_static and not scm.is_const_member and self.in_member_initializer and scm.owner_class == scls.name and scm.member_pos > self.current_member_pos:
+                        self.add_error("ForwardReference", "static field '" + scm.name + "' is referenced before its declaration", ne.name.span)
+                    return scm.type
             var symbol: Symbol? = self.lookup_value_symbol(ne.name.name)
             if symbol != null:
                 var sym: Symbol = symbol as Symbol
+                # t7 F-3：成员初始化器 / 模块初始化器直接引用更晚声明的模块级 var/const
+                # → ForwardReference（oracle 文案；同模块符号按 decl_pos 判定）。
+                if (sym.kind == SymbolKind.Variable or sym.kind == SymbolKind.Constant) and (self.in_member_initializer or self.in_module_initializer) and sym.decl_pos > self.current_decl_pos and sym.module_name == self.module_name:
+                    self.add_error("ForwardReference", "'" + sym.name + "' is referenced before its module-level declaration is initialized", ne.name.span)
                 if sym.kind == SymbolKind.Class:
                     return sym.type
                 if sym.kind == SymbolKind.Enum:
@@ -1791,14 +2572,10 @@ class Sema:
             self.add_error("InvalidSelfUse", "'self' is only available in instance methods and '_init'", expr.span)
             return self.type_unknown
         if expr is SuperExpr:
-            if self.current_class != null:
-                var cs2: Symbol = self.current_class as Symbol
-                if cs2.base_name != "":
-                    return self.make_type(TypeKind.Class, cs2.base_name)
-            if self.allow_unknown:
-                return self.type_unknown
-            self.add_error("InvalidSuper", "'super' used without a base class", expr.span)
-            return self.type_unknown
+            # §3.1：super 只能作为 super.method(...)/super._init(...) 的 receiver；
+            # 合法调用形态由 check_call 在进入通用表达式检查前特判（check_super_call）。
+            self.add_error("InvalidSuperUse", "'super' is only valid as the receiver of a super method call", expr.span)
+            return self.type_error
         if expr is UnaryExpr:
             var ue: UnaryExpr = expr as UnaryExpr
             var ot: SemaType = self.type_unknown
@@ -1821,6 +2598,43 @@ class Sema:
             var be: BinaryExpr = expr as BinaryExpr
             var lt: SemaType = self.type_unknown
             var rt: SemaType = self.type_unknown
+            # and/or 作为普通表达式求值时的短路流（§2.3）：
+            # 左操作数在 S 下求值；右操作数在 narrow(left, post_left, truth) 下求值；
+            # 整个表达式之后状态 = join(post_left, post_right)。
+            if (be.op == BinaryOp.And or be.op == BinaryOp.Or) and be.left != null and be.right != null:
+                var lce: Expr = be.left as Expr
+                var rce: Expr = be.right as Expr
+                lt = self.check_expr(lce)
+                var post_left: FlowState = self.flow_clone(self.flow)
+                var left_truth: bool = be.op == BinaryOp.And
+                self.flow = self.narrow_condition(lce, post_left, left_truth)
+                rt = self.check_expr(rce)
+                var post_right: FlowState = self.flow_clone(self.flow)
+                self.flow = self.flow_join(post_left, post_right)
+                return self.check_binary(be.op, lt, rt, expr.span)
+            # 与 null 字面量的相等/不等比较（§2.3/§2.6，L1）。
+            if (be.op == BinaryOp.Equal or be.op == BinaryOp.NotEqual) and be.left != null and be.right != null:
+                var lne: Expr = be.left as Expr
+                var rne: Expr = be.right as Expr
+                var left_is_null: bool = lne is NullLiteralExpr
+                var right_is_null: bool = rne is NullLiteralExpr
+                if left_is_null or right_is_null:
+                    if left_is_null and right_is_null:
+                        self.check_expr(lne)
+                        self.check_expr(rne)
+                        return self.type_error
+                    var other_expr: Expr = lne
+                    if left_is_null:
+                        other_expr = rne
+                    var other_t: SemaType = self.check_expr(other_expr)
+                    if self.is_errorish(other_t):
+                        return self.type_error
+                    if other_t.kind == TypeKind.Any:
+                        return self.type_any
+                    if other_t.is_nullable:
+                        return self.type_bool
+                    self.add_error("InvalidOperator", "cannot compare a non-nullable value with null", expr.span)
+                    return self.type_error
             if be.left != null:
                 var le: Expr = be.left as Expr
                 lt = self.check_expr(le)
@@ -2065,11 +2879,91 @@ class Sema:
         self.add_error("InvalidOperator", "operator cannot be applied to " + self.type_name(lt) + " and " + self.type_name(rt), span)
         return self.type_unknown
 
+    # super.method(...) / super._init(...)（§3.1–§3.3，L1 诊断）。
+    func check_super_call(call: CallExpr, me: MemberExpr) -> SemaType:
+        var super_expr: SuperExpr = me.object as SuperExpr
+        var target_opt: Symbol? = null
+        var found_opt: Symbol? = null
+        if self.in_instance_method and self.current_class != null:
+            # 沿直接基类起的唯一基类链查找：只认实例方法（含 _init）。
+            var cc: Symbol = self.current_class as Symbol
+            var cur_opt: Symbol? = self.lookup_class_symbol(cc.base_name)
+            var depth: int = 0
+            while cur_opt != null and depth < 64:
+                var cs: Symbol = cur_opt as Symbol
+                var m_opt: Symbol? = self.find_member(cs, me.member.name)
+                if m_opt != null:
+                    found_opt = m_opt
+                    break
+                cur_opt = self.lookup_class_symbol(cs.base_name)
+                depth = depth + 1
+            if found_opt != null:
+                var fm: Symbol = found_opt as Symbol
+                if fm.kind == SymbolKind.Method and not fm.is_static:
+                    target_opt = fm
+        else:
+            # 顶层函数 / static 方法 / 字段初始化器 / 静态初始化器等非法上下文。
+            self.add_error("InvalidSuperUse", "'super' is only valid as the receiver of a super method call", super_expr.span)
+            for arg in call.args:
+                if arg.value != null:
+                    var ae_bad: Expr = arg.value as Expr
+                    self.check_expr(ae_bad)
+            return self.type_error
+        # 构造器体内 super._init(...) 的语法出现次数（只看形态，不看路径/解析结果）。
+        # 只在非“循环不动点探针轮”（suppress_diag）计数：探针轮会重复分析同一语法节点，
+        # 不能把同一处 super._init(...) 计成多次。
+        if self.current_function != null and me.member.name == "_init" and not self.suppress_diag:
+            var cf: FuncDecl = self.current_function as FuncDecl
+            if cf.name.name == "_init":
+                self.current_ctor_super_count = self.current_ctor_super_count + 1
+                if self.current_ctor_super_count == 2:
+                    self.add_error("DuplicateSuperInit", "subclass constructor calls super._init(...) more than once", call.span)
+        if target_opt == null and found_opt == null and self.in_instance_method and self.current_class != null and self.current_function != null:
+            var sup_cf: FuncDecl = self.current_function as FuncDecl
+            var sup_cc: Symbol = self.current_class as Symbol
+            if sup_cf.name.name == "_init" and self.is_exception_class_symbol(sup_cc):
+                # 异常类 _init 的 super._init(...) 解析为内置异常基类构造器（§5.6）；
+                # 参数按异常构造器规则检查（L1 CallArgumentCount/CallArgumentType）。
+                var sup_exc_ok: bool = self.check_exception_ctor_args(call)
+                if not sup_exc_ok:
+                    return self.type_error
+                return self.type_void
+        if target_opt == null:
+            if found_opt != null:
+                self.add_error("InvalidSuperTarget", "'" + me.member.name + "' is not an instance method of an ancestor", me.member.span)
+            else:
+                self.add_error("UnknownMember", "unknown super member '" + me.member.name + "'", me.member.span)
+            for arg in call.args:
+                if arg.value != null:
+                    var ae_bad2: Expr = arg.value as Expr
+                    self.check_expr(ae_bad2)
+            return self.type_error
+        var target: Symbol = target_opt as Symbol
+        var super_args_ok: bool = self.check_call_args(target.type, call.args, call.span)
+        if not super_args_ok:
+            return self.type_error
+        var target_ft: SemaType = target.type
+        if target_ft.return_type != null:
+            return target_ft.return_type as SemaType
+        return self.type_void
+
     func check_call(call: CallExpr) -> SemaType:
+        if call.callee is MemberExpr:
+            var super_me: MemberExpr = call.callee as MemberExpr
+            if super_me.object is SuperExpr:
+                return self.check_super_call(call, super_me)
         var callee_t: SemaType = self.type_unknown
         if call.callee != null:
             var ce: Expr = call.callee as Expr
             callee_t = self.check_expr(ce)
+        if callee_t.kind == TypeKind.Function and callee_t.is_exception_ctor:
+            # 内置异常类 / 继承链无 _init 的异常类 `.new(...)`：仅位置实参、0/1 个 String。
+            var exc_args_ok: bool = self.check_exception_ctor_args(call)
+            if not exc_args_ok:
+                return self.type_error
+            if callee_t.return_type != null:
+                return callee_t.return_type as SemaType
+            return self.type_error
         if callee_t.kind == TypeKind.Function:
             var call_args_ok: bool = self.check_call_args(callee_t, call.args, call.span)
             if not call_args_ok:
@@ -2096,6 +2990,14 @@ class Sema:
                 if not len_args_ok:
                     return self.type_error
                 return self.type_int
+            if builtin_name == "assert":
+                return self.check_assert_call(call, builtin_arg_types)
+            if builtin_name == "int" or builtin_name == "float" or builtin_name == "bool" or builtin_name == "String":
+                return self.check_conv_call(call, builtin_name, builtin_arg_types)
+            if builtin_name == "abs":
+                return self.check_abs_call(call, builtin_arg_types)
+            if builtin_name == "min" or builtin_name == "max":
+                return self.check_minmax_call(call, builtin_name, builtin_arg_types)
             return self.type_unknown
         self.add_error("NotCallable", "value of type " + self.type_name(callee_t) + " is not callable", call.span)
         for arg in call.args:
@@ -2103,6 +3005,60 @@ class Sema:
                 var ae2: Expr = arg.value as Expr
                 self.check_expr(ae2)
         return self.type_unknown
+
+    # 异常构造器实参（异常批次 §1.3/§5.6）：只接受位置实参；多于 1 个报
+    # CallArgumentCount（span=整个调用）；首个实参必须可赋给 String（span=实参表达式）。
+    func check_exception_ctor_args(call: CallExpr) -> bool:
+        var bad_form: bool = false
+        var positional: Array[SemaType] = []
+        var positional_spans: Array[Span] = []
+        var pi: int = 0
+        while pi < len(call.args):
+            var arg: CallArg = call.args[pi]
+            if arg.name != null:
+                var kn: Ident = arg.name as Ident
+                self.add_error("UnknownKeywordArgument", "unknown keyword argument '" + kn.name + "'", kn.span)
+                bad_form = true
+                if arg.value != null:
+                    self.check_expr(arg.value as Expr)
+            elif arg.is_spread or arg.is_keyword_spread:
+                self.add_error("InvalidSpreadArgument", "this callee does not accept spread arguments", arg.span)
+                bad_form = true
+                if arg.value != null:
+                    self.check_expr(arg.value as Expr)
+            elif arg.is_out:
+                self.add_error("InvalidOutArgument", "this callee does not accept 'out' arguments", arg.span)
+                bad_form = true
+                if arg.value != null:
+                    self.check_expr(arg.value as Expr)
+            else:
+                var at: SemaType = self.type_unknown
+                if arg.value != null:
+                    var ae: Expr = arg.value as Expr
+                    if len(positional) == 0:
+                        at = self.check_expr_expected(ae, self.type_string)
+                    else:
+                        at = self.check_expr(ae)
+                    positional_spans.append(ae.span)
+                else:
+                    positional_spans.append(arg.span)
+                positional.append(at)
+            pi = pi + 1
+        if bad_form:
+            return false
+        var ok: bool = true
+        if len(positional) > 1:
+            ok = false
+            self.add_error("CallArgumentCount", "exception constructor expects 0 or 1 positional argument(s), found " + sema_int_text(len(positional)), call.span)
+        if len(positional) > 0:
+            var first_t: SemaType = positional[0]
+            var first_span: Span = positional_spans[0]
+            if self.is_errorish(first_t):
+                ok = false
+            elif not self.is_assignable(first_t, self.type_string):
+                ok = false
+                self.add_error("CallArgumentType", "exception message must have type String, found " + self.oracle_ty_name(first_t), first_span)
+        return ok
 
     # 修复 F3/F4：仅当 callee 是 NameExpr 且名字解析到内建（Builtin 符号）时返回名字；
     # 用户同名函数/方法/局部变量不在此列。
@@ -2145,6 +3101,159 @@ class Sema:
             return true
         self.add_error("CallArgumentType", "len expects an Array, Tuple, Dictionary, Set, String or Range operand, found " + self.type_name(t), larg.span)
         return false
+
+    # §6.5 assert(cond, msg?)：只接受位置实参；出现关键字/spread/out 时只报这些
+    # 实参形态错误（与 oracle 实测一致，不再报 count/类型），否则检查 1..2 个位置实参。
+    # cond 必须恰为 bool，msg 必须恰为 String；类型文本对 nullable 使用 oracle 的 "nullable"。
+    func check_assert_call(call: CallExpr, arg_types: Array[SemaType]) -> SemaType:
+        var has_bad: bool = false
+        for arg in call.args:
+            if arg.name != null:
+                var nn: Ident = arg.name as Ident
+                self.add_error("UnknownKeywordArgument", "unknown keyword argument '" + nn.name + "'", nn.span)
+                has_bad = true
+            elif arg.is_spread or arg.is_keyword_spread:
+                self.add_error("InvalidSpreadArgument", "this callee does not accept spread arguments", arg.span)
+                has_bad = true
+            elif arg.is_out:
+                self.add_error("InvalidOutArgument", "this callee does not accept 'out' arguments", arg.span)
+                has_bad = true
+        if has_bad:
+            return self.type_error
+        if len(call.args) < 1 or len(call.args) > 2:
+            self.add_error("CallArgumentCount", "assert expects 1 or 2 positional arguments, found " + sema_int_text(len(call.args)), call.span)
+            return self.type_error
+        var ok: bool = true
+        if len(arg_types) >= 1:
+            var ct: SemaType = arg_types[0]
+            if not self.is_errorish(ct):
+                if ct.kind != TypeKind.Bool or ct.is_nullable:
+                    self.add_error("CallArgumentType", "assert condition must have type bool, found " + self.assert_type_text(ct), call.args[0].span)
+                    ok = false
+        if len(arg_types) >= 2:
+            var mt: SemaType = arg_types[1]
+            if not self.is_errorish(mt):
+                if mt.kind != TypeKind.String or mt.is_nullable:
+                    self.add_error("CallArgumentType", "assert message must have type String, found " + self.assert_type_text(mt), call.args[1].span)
+                    ok = false
+        if not ok:
+            return self.type_error
+        return self.type_void
+
+    # assert 类型诊断里的 <T>：nullable 一律渲染为 "nullable"。
+    func assert_type_text(t: SemaType) -> String:
+        if t.is_nullable:
+            return "nullable"
+        return self.type_name(t)
+
+    # 转换内建允许的实参 kind（不含 nullable；调用方先检查 is_nullable）。
+    func conv_kind_allowed(name: String, k: TypeKind) -> bool:
+        if name == "int":
+            return k == TypeKind.Int or k == TypeKind.Bool or k == TypeKind.Float or k == TypeKind.String
+        if name == "float":
+            return k == TypeKind.Float or k == TypeKind.Int or k == TypeKind.Bool or k == TypeKind.String
+        if name == "bool":
+            return k == TypeKind.Bool or k == TypeKind.Int or k == TypeKind.Float or k == TypeKind.String
+        if name == "String":
+            return k == TypeKind.String or k == TypeKind.Int or k == TypeKind.Bool or k == TypeKind.Float
+        return false
+
+    func conv_result_type(name: String) -> SemaType:
+        if name == "int":
+            return self.type_int
+        if name == "float":
+            return self.type_float
+        if name == "bool":
+            return self.type_bool
+        return self.type_string
+
+    # §6.3.1 int/float/bool/String：恰好 1 个位置实参；参数个数或任何非位置实参
+    # 报 CallArgumentCount（found = len(call.args)，span = 整个调用）。
+    func check_conv_call(call: CallExpr, name: String, arg_types: Array[SemaType]) -> SemaType:
+        var bad_form: bool = len(call.args) != 1
+        if len(call.args) == 1:
+            var only: CallArg = call.args[0]
+            if only.name != null or only.is_spread or only.is_keyword_spread or only.is_out:
+                bad_form = true
+        if bad_form:
+            self.add_error("CallArgumentCount", name + " expects 1 positional argument, found " + sema_int_text(len(call.args)), call.span)
+            return self.type_error
+        var rt: SemaType = self.conv_result_type(name)
+        if len(arg_types) == 0:
+            return rt
+        var t: SemaType = arg_types[0]
+        if self.is_errorish(t):
+            return rt
+        var allowed: bool = false
+        if not t.is_nullable:
+            allowed = self.conv_kind_allowed(name, t.kind)
+        if not allowed:
+            var allowed_text: String = "int, bool, float or String"
+            if name == "float":
+                allowed_text = "float, int, bool or String"
+            elif name == "bool":
+                allowed_text = "bool, int, float or String"
+            elif name == "String":
+                allowed_text = "String, int, bool or float"
+            self.add_error("CallArgumentType", name + " expects " + allowed_text + ", found " + self.type_name(t), call.args[0].span)
+            return self.type_error
+        return rt
+
+    # §6.4.1 abs(x)：恰好 1 个位置实参；允许 int 或 float；返回实参同型。
+    func check_abs_call(call: CallExpr, arg_types: Array[SemaType]) -> SemaType:
+        var bad_form: bool = len(call.args) != 1
+        if len(call.args) == 1:
+            var only: CallArg = call.args[0]
+            if only.name != null or only.is_spread or only.is_keyword_spread or only.is_out:
+                bad_form = true
+        if bad_form:
+            self.add_error("CallArgumentCount", "abs expects 1 positional argument, found " + sema_int_text(len(call.args)), call.span)
+            return self.type_error
+        if len(arg_types) == 0:
+            return self.type_int
+        var t: SemaType = arg_types[0]
+        if self.is_errorish(t):
+            return self.type_int
+        if t.is_nullable or (t.kind != TypeKind.Int and t.kind != TypeKind.Float):
+            self.add_error("CallArgumentType", "abs expects int or float, found " + self.type_name(t), call.args[0].span)
+            return self.type_error
+        return t
+
+    # §6.4.1 min/max：至少 2 个位置实参；全部同为 int 或同为 float；返回该类型。
+    func check_minmax_call(call: CallExpr, name: String, arg_types: Array[SemaType]) -> SemaType:
+        var bad_form: bool = len(call.args) < 2
+        for arg in call.args:
+            if arg.name != null or arg.is_spread or arg.is_keyword_spread or arg.is_out:
+                bad_form = true
+        if bad_form:
+            self.add_error("CallArgumentCount", name + " expects at least 2 positional arguments, found " + sema_int_text(len(call.args)), call.span)
+            return self.type_error
+        var bad_type: bool = false
+        var first_numeric: bool = false
+        var first_kind: TypeKind = TypeKind.Unknown
+        var first_type: SemaType = self.type_int
+        var mismatch_reported: bool = false
+        var i: int = 0
+        while i < len(call.args) and i < len(arg_types):
+            var t: SemaType = arg_types[i]
+            if not self.is_errorish(t):
+                if t.is_nullable or (t.kind != TypeKind.Int and t.kind != TypeKind.Float):
+                    self.add_error("CallArgumentType", name + " expects int or float arguments, found " + self.type_name(t), call.args[i].span)
+                    bad_type = true
+                elif not first_numeric:
+                    first_numeric = true
+                    first_kind = t.kind
+                    first_type = t
+                elif t.kind != first_kind and not mismatch_reported:
+                    self.add_error("CallArgumentType", name + " expects arguments of the same type, found " + self.type_name(t), call.args[i].span)
+                    bad_type = true
+                    mismatch_reported = true
+            i = i + 1
+        if bad_type:
+            return self.type_error
+        if not first_numeric:
+            return self.type_int
+        return first_type
 
     func check_call_args(ft: SemaType, args: Array[CallArg], call_span: Span) -> bool:
         var args_ok: bool = true
@@ -2242,7 +3351,57 @@ class Sema:
                 index = index + 1
         return -1
 
+    # 经类名 receiver 的成员访问（§4.2）：static var/static func/类 const 合法；
+    # 实例字段/实例方法 → InstanceMemberViaClass（L1）；`new` 构造。
+    func check_class_member_access(csym: Symbol, member: MemberExpr) -> SemaType:
+        var mname: String = member.member.name
+        var msym_opt: Symbol? = self.find_member_inherited(csym, mname)
+        if msym_opt != null:
+            var ms: Symbol = msym_opt as Symbol
+            if ms.kind == SymbolKind.Field and not ms.is_static and not ms.is_const_member:
+                self.add_error("InstanceMemberViaClass", "instance field '" + mname + "' cannot be accessed through the class name", member.member.span)
+                return self.type_error
+            if ms.kind == SymbolKind.Method and not ms.is_static:
+                self.add_error("InstanceMemberViaClass", "instance method '" + mname + "' cannot be called through the class name", member.member.span)
+                return self.type_error
+            if ms.kind == SymbolKind.Field and ms.is_static and not ms.is_const_member and self.in_member_initializer and ms.owner_class == csym.name and ms.member_pos > self.current_member_pos:
+                self.add_error("ForwardReference", "static field '" + mname + "' is referenced before its declaration", member.member.span)
+            return ms.type
+        if mname == "new":
+            if csym.is_abstract:
+                self.add_error("InstantiateAbstractClass", "cannot instantiate abstract class '" + csym.name + "'", member.span)
+            var ctor: SemaType = SemaType.new()
+            ctor.kind = TypeKind.Function
+            ctor.return_type = self.clone_type(csym.type)
+            var init_opt: Symbol? = self.find_member_inherited(csym, "_init")
+            if init_opt != null:
+                var init_sym: Symbol = init_opt as Symbol
+                if init_sym.type.kind == TypeKind.Function and not init_sym.is_static:
+                    var init_ft: SemaType = init_sym.type
+                    ctor.params = init_ft.params
+                    ctor.param_names = init_ft.param_names
+                    ctor.required_params = init_ft.required_params
+                    ctor.variadic = init_ft.variadic
+            elif self.is_exception_class_symbol(csym):
+                # 内置异常类 / 继承链无 _init 的异常类：`.new(...)` 走异常专用参数检查。
+                ctor.is_exception_ctor = true
+            return ctor
+        if self.allow_unknown:
+            return self.type_unknown
+        self.add_error("UnknownMember", "class '" + csym.name + "' has no member '" + mname + "'", member.member.span)
+        return self.type_unknown
+
     func check_member(member: MemberExpr) -> SemaType:
+        self.last_exception_message_expr = null
+        # `super.x` 作值/取属性/赋值目标等（非调用形态）一律 InvalidSuperUse（span = super）。
+        if member.object is SuperExpr:
+            var su_obj: Expr = member.object as Expr
+            self.check_expr(su_obj)
+            return self.type_error
+        # 类名 receiver：`C.sf`/`C.sm`/`C.K`/`C.new`（及经类名访问实例成员的 L1 诊断）。
+        var cls_recv_opt: Symbol? = self.receiver_class_symbol(member.object)
+        if cls_recv_opt != null:
+            return self.check_class_member_access(cls_recv_opt as Symbol, member)
         var obj_t: SemaType = self.type_unknown
         var obj_span: Span = member.span
         if member.object != null:
@@ -2254,7 +3413,11 @@ class Sema:
             self.add_error("NullableAccess", "nullable value must be narrowed before member access", obj_span)
             return self.type_error
         if obj_t.kind == TypeKind.Class or obj_t.kind == TypeKind.Interface:
-            var csym_opt: Symbol? = self.top_scope.lookup_local(obj_t.name)
+            var csym_opt: Symbol? = null
+            if obj_t.kind == TypeKind.Class:
+                csym_opt = self.lookup_class_symbol(obj_t.name)
+            else:
+                csym_opt = self.top_scope.lookup_local(obj_t.name)
             if csym_opt != null:
                 var csym: Symbol = csym_opt as Symbol
                 var msym: Symbol? = null
@@ -2264,23 +3427,16 @@ class Sema:
                     msym = self.find_member(csym, member.member.name)
                 if msym != null:
                     var ms: Symbol = msym as Symbol
+                    # 经实例访问 static var / static func / 类 const → StaticViaInstance（L1）。
+                    if ms.is_const_member or (ms.kind == SymbolKind.Method and ms.is_static) or (ms.kind == SymbolKind.Field and ms.is_static):
+                        if ms.kind == SymbolKind.Field and not ms.is_const_member:
+                            self.add_error("StaticViaInstance", "static field '" + ms.name + "' cannot be accessed through an instance", member.member.span)
+                        else:
+                            self.add_error("StaticViaInstance", "static method '" + ms.name + "' cannot be called through an instance", member.member.span)
+                        return self.type_error
+                    if obj_t.kind == TypeKind.Class and member.member.name == "message" and self.sema_type_is_exception_type(obj_t):
+                        self.last_exception_message_expr = member
                     return ms.type
-                if member.member.name == "new" and obj_t.kind == TypeKind.Class:
-                    if csym.is_abstract:
-                        self.add_error("InstantiateAbstractClass", "cannot instantiate abstract class '" + csym.name + "'", member.span)
-                    var ctor: SemaType = SemaType.new()
-                    ctor.kind = TypeKind.Function
-                    ctor.return_type = self.clone_type(csym.type)
-                    var init_opt: Symbol? = self.find_member_inherited(csym, "_init")
-                    if init_opt != null:
-                        var init_sym: Symbol = init_opt as Symbol
-                        if init_sym.type.kind == TypeKind.Function:
-                            var init_ft: SemaType = init_sym.type
-                            ctor.params = init_ft.params
-                            ctor.param_names = init_ft.param_names
-                            ctor.required_params = init_ft.required_params
-                            ctor.variadic = init_ft.variadic
-                    return ctor
                 if self.allow_unknown:
                     return self.type_unknown
                 self.add_error("UnknownMember", "class '" + obj_t.name + "' has no member '" + member.member.name + "'", member.member.span)
@@ -2326,10 +3482,330 @@ class Sema:
     func check_block(block: Block, open_scope: bool) -> void:
         if open_scope:
             self.push_scope()
+            for stmt in block.stmts:
+                self.check_stmt(stmt)
+            # 离开块：剪除块内声明的绑定（DA 与收窄事实一并移出）。
+            self.flow_prune_state(self.flow, self.current_scope)
+            # 出口收集器里的状态同样剪除块内绑定（return/raise/break/continue 穿过 finally）。
+            self.flow_prune_active_outcomes(self.current_scope)
+            self.pop_scope()
+            return
         for stmt in block.stmts:
             self.check_stmt(stmt)
-        if open_scope:
+
+    # 不可达 else（try body 无正常出口）的诊断分析：与 oracle analyze_unreachable_block
+    # 一致——用“全部已赋值、无收窄事实”的状态分析、照常产生诊断、丢弃所有出口。
+    func check_unreachable_block(block: Block) -> void:
+        var saved_flow: FlowState = self.flow_clone(self.flow)
+        var saved_dead: bool = self.dead_context
+        var saved_in_dead: bool = self.in_dead_stmt
+        self.flow = self.flow_all_assigned_state()
+        self.dead_context = true
+        self.in_dead_stmt = true
+        self.check_block(block, true)
+        self.flow = saved_flow
+        self.dead_context = saved_dead
+        self.in_dead_stmt = saved_in_dead
+
+    # raise 语句（异常批次 §4.4/§5.2）：值可抛性、裸 raise 的词法 handler、cause 可赋值性；
+    # 正常出口为空，出口状态进入当前 raise 收集器（供 finally 转移）。
+    func check_raise_stmt(rs: RaiseStmt) -> void:
+        if rs.value == null:
+            if self.handler_depth == 0:
+                self.add_error("BareRaiseOutsideHandler", "bare 'raise' is only allowed inside an except handler", rs.span)
+        else:
+            var value_expr: Expr = rs.value as Expr
+            var value_t: SemaType = self.check_expr(value_expr)
+            if value_expr is NullLiteralExpr:
+                self.add_error("NullLiteralNotAllowed", "null literal requires a nullable expected type", value_expr.span)
+            elif self.is_type_name_value_expr(value_expr):
+                self.add_error("TypeNameValue", "type name is not a value", value_expr.span)
+            elif not self.is_errorish(value_t) and not self.sema_type_is_raisable(value_t):
+                self.add_error("InvalidRaiseOperand", "raise operand must be an Exception instance", value_expr.span)
+        if rs.cause != null:
+            var cause_expr: Expr = rs.cause as Expr
+            var exc_sym_opt: Symbol? = self.top_scope.lookup_local("Exception")
+            var cause_expected: SemaType = self.type_error
+            if exc_sym_opt != null:
+                var exc_sym: Symbol = exc_sym_opt as Symbol
+                cause_expected = self.nullable_type(self.clone_type(exc_sym.type))
+            var cause_t: SemaType = self.check_expr_expected(cause_expr, cause_expected)
+            if self.is_type_name_value_expr(cause_expr):
+                self.add_error("TypeNameValue", "type name is not a value", cause_expr.span)
+            elif not self.is_errorish(cause_t) and not self.is_assignable(cause_t, cause_expected):
+                self.add_error("TypeMismatch", "raise cause must be an Exception or null", cause_expr.span)
+        if not self.in_dead_stmt:
+            self.outcome_raises.append(self.flow_clone(self.flow))
+        self.flow_set_unreachable(self.flow)
+
+    # 静默 finally 转移：从一个待续出口状态出发分析一次 finally body（诊断丢弃、诊断/模型
+    # 副作用被 suppress_diag + 独立收集器隔离），返回该状态产生的 outcome。
+    func finally_transfer(block: Block, state: FlowState) -> FlowOutcome:
+        var saved_flow: FlowState = self.flow_clone(self.flow)
+        var saved_returns: Array[FlowState] = self.outcome_returns
+        var saved_raises: Array[FlowState] = self.outcome_raises
+        var saved_breaks: Array[FlowState] = self.loop_breaks
+        var saved_continues: Array[FlowState] = self.loop_continues
+        var saved_suppress: bool = self.suppress_diag
+        var saved_in_dead: bool = self.in_dead_stmt
+        self.suppress_diag = true
+        self.in_dead_stmt = false
+        self.outcome_returns = []
+        self.outcome_raises = []
+        self.loop_breaks = []
+        self.loop_continues = []
+        self.flow = self.flow_clone(state)
+        self.check_block(block, true)
+        var result_out: FlowOutcome = FlowOutcome.new()
+        if self.flow.reachable:
+            result_out.normal = self.flow_clone(self.flow)
+        result_out.returns = self.outcome_returns
+        result_out.raises = self.outcome_raises
+        result_out.breaks = self.loop_breaks
+        result_out.continues = self.loop_continues
+        self.suppress_diag = saved_suppress
+        self.in_dead_stmt = saved_in_dead
+        self.flow = saved_flow
+        self.outcome_returns = saved_returns
+        self.outcome_raises = saved_raises
+        self.loop_breaks = saved_breaks
+        self.loop_continues = saved_continues
+        return result_out
+
+    # try/except/else/finally 的流分析（异常批次 §5.4）：
+    #   T = try body outcome；handler_entry = pre 去掉 try 内被赋值局部的收窄事实；
+    #   else 从 T.normal 开始（不可达时只做死代码诊断）；无 finally 时合并正常出口，
+    #   有 finally 时先在保守 E_fin 上诊断一遍，再对每个待续状态静默转移并合并。
+    func check_try_stmt(stmt: TryStmt) -> void:
+        var pre: FlowState = self.flow_clone(self.flow)
+        var outer_returns: Array[FlowState] = self.outcome_returns
+        var outer_raises: Array[FlowState] = self.outcome_raises
+        var outer_breaks: Array[FlowState] = self.loop_breaks
+        var outer_continues: Array[FlowState] = self.loop_continues
+        # ---- try body
+        var assign_frame: TryAssignFrame = TryAssignFrame.new()
+        self.try_assign_stack.append(assign_frame)
+        self.outcome_returns = []
+        self.outcome_raises = []
+        self.loop_breaks = []
+        self.loop_continues = []
+        self.flow = self.flow_clone(pre)
+        self.check_block(stmt.body, true)
+        var t_normal: FlowState? = self.flow_current_normal()
+        var t_returns: Array[FlowState] = self.outcome_returns
+        var t_raises: Array[FlowState] = self.outcome_raises
+        var t_breaks: Array[FlowState] = self.loop_breaks
+        var t_continues: Array[FlowState] = self.loop_continues
+        self.try_assign_stack.pop()
+        var handler_entry: FlowState = self.flow_clone(pre)
+        var ai: int = 0
+        while ai < len(assign_frame.syms):
+            self.flow_remove_narrow(handler_entry, assign_frame.syms[ai])
+            ai = ai + 1
+        # ---- handlers
+        var handler_outcomes: Array[FlowOutcome] = []
+        var hi: int = 0
+        while hi < len(stmt.handlers):
+            var handler: ExceptHandler = stmt.handlers[hi]
+            var hty_expr: TypeExpr = handler.ty as TypeExpr
+            var hty: SemaType = self.resolve_type(hty_expr)
+            var hty_valid: bool = self.is_errorish(hty) or self.sema_type_is_exception_type(hty)
+            if not hty_valid:
+                self.add_error("InvalidExceptType", "except type must be an exception class", hty_expr.span)
+                hty = self.type_error
+            elif self.is_errorish(hty):
+                hty = self.type_error
+            self.outcome_returns = []
+            self.outcome_raises = []
+            self.loop_breaks = []
+            self.loop_continues = []
+            self.flow = self.flow_clone(handler_entry)
+            self.push_scope()
+            if handler.binding != null:
+                var binding: Ident = handler.binding as Ident
+                if binding.name == "_":
+                    self.add_error("ReservedName", "'_' is a reserved name", binding.span)
+                var bsym: Symbol = self.make_symbol(binding.name, SymbolKind.Variable, hty, binding.span)
+                self.insert_symbol(self.current_scope, bsym)
+                self.flow_add_assigned(self.flow, bsym)
+                self.flow_remove_narrow(self.flow, bsym)
+            self.handler_depth = self.handler_depth + 1
+            self.check_block(handler.body, false)
+            self.handler_depth = self.handler_depth - 1
+            var hscope: Scope = self.current_scope
+            self.flow_prune_state(self.flow, hscope)
+            self.flow_prune_active_outcomes(hscope)
             self.pop_scope()
+            var h_out: FlowOutcome = FlowOutcome.new()
+            if self.flow.reachable:
+                h_out.normal = self.flow_clone(self.flow)
+            h_out.returns = self.outcome_returns
+            h_out.raises = self.outcome_raises
+            h_out.breaks = self.loop_breaks
+            h_out.continues = self.loop_continues
+            handler_outcomes.append(h_out)
+            hi = hi + 1
+        # ---- else
+        var else_normal: FlowState? = null
+        var e_returns: Array[FlowState] = []
+        var e_raises: Array[FlowState] = []
+        var e_breaks: Array[FlowState] = []
+        var e_continues: Array[FlowState] = []
+        if stmt.else_body != null:
+            var else_block: Block = stmt.else_body as Block
+            if t_normal != null:
+                self.outcome_returns = []
+                self.outcome_raises = []
+                self.loop_breaks = []
+                self.loop_continues = []
+                self.flow = self.flow_clone(t_normal as FlowState)
+                self.check_block(else_block, true)
+                if self.flow.reachable:
+                    else_normal = self.flow_clone(self.flow)
+                e_returns = self.outcome_returns
+                e_raises = self.outcome_raises
+                e_breaks = self.loop_breaks
+                e_continues = self.loop_continues
+            else:
+                self.outcome_returns = []
+                self.outcome_raises = []
+                self.loop_breaks = []
+                self.loop_continues = []
+                self.check_unreachable_block(else_block)
+        # ---- pending normal states
+        var pending_states: Array[FlowState] = []
+        if stmt.else_body != null:
+            if else_normal != null:
+                pending_states.append(else_normal as FlowState)
+        else:
+            if t_normal != null:
+                pending_states.append(t_normal as FlowState)
+        var pj: int = 0
+        while pj < len(handler_outcomes):
+            var hout: FlowOutcome = handler_outcomes[pj]
+            if hout.normal != null:
+                pending_states.append(hout.normal as FlowState)
+            pj = pj + 1
+        var pending_normal: FlowState? = self.flow_join_list(pending_states)
+        # ---- staged abrupt completions
+        var staged_returns: Array[FlowState] = []
+        var staged_raises: Array[FlowState] = []
+        var staged_breaks: Array[FlowState] = []
+        var staged_continues: Array[FlowState] = []
+        self.flow_append_states(staged_returns, t_returns)
+        self.flow_append_states(staged_raises, t_raises)
+        self.flow_append_states(staged_breaks, t_breaks)
+        self.flow_append_states(staged_continues, t_continues)
+        var sj: int = 0
+        while sj < len(handler_outcomes):
+            var hout2: FlowOutcome = handler_outcomes[sj]
+            self.flow_append_states(staged_returns, hout2.returns)
+            self.flow_append_states(staged_raises, hout2.raises)
+            self.flow_append_states(staged_breaks, hout2.breaks)
+            self.flow_append_states(staged_continues, hout2.continues)
+            sj = sj + 1
+        self.flow_append_states(staged_returns, e_returns)
+        self.flow_append_states(staged_raises, e_raises)
+        self.flow_append_states(staged_breaks, e_breaks)
+        self.flow_append_states(staged_continues, e_continues)
+        var final_returns: Array[FlowState] = []
+        var final_raises: Array[FlowState] = []
+        var final_breaks: Array[FlowState] = []
+        var final_continues: Array[FlowState] = []
+        var final_normal: FlowState? = null
+        if stmt.finally_body == null:
+            final_normal = pending_normal
+            self.flow_append_states(final_returns, staged_returns)
+            self.flow_append_states(final_raises, staged_raises)
+            self.flow_append_states(final_breaks, staged_breaks)
+            self.flow_append_states(final_continues, staged_continues)
+        else:
+            var finally_block: Block = stmt.finally_body as Block
+            var fin_inputs: Array[FlowState] = []
+            fin_inputs.append(self.flow_clone(pre))
+            if pending_normal != null:
+                fin_inputs.append(pending_normal as FlowState)
+            self.flow_append_states(fin_inputs, staged_returns)
+            self.flow_append_states(fin_inputs, staged_raises)
+            self.flow_append_states(fin_inputs, staged_breaks)
+            self.flow_append_states(fin_inputs, staged_continues)
+            var e_fin_opt: FlowState? = self.flow_join_list(fin_inputs)
+            var e_fin: FlowState = self.flow_clone(pre)
+            if e_fin_opt != null:
+                e_fin = e_fin_opt as FlowState
+            # 1) 对每个待续状态静默转移 finally body。
+            #    （先转移、最后再做带诊断的 E_fin 一遍：静默转移是 suppress_diag 的重复
+            #    分析，会重写 NameExpr.read_type；最后在保守 E_fin 状态上的诊断运行把
+            #    AST 读取类型标注恢复成“纯 E_fin 诊断”的结果，等价于 oracle 克隆 model
+            #    后回滚的“诊断转移不落模型副作用”。）
+            if pending_normal != null:
+                var pn_out: FlowOutcome = self.finally_transfer(finally_block, pending_normal as FlowState)
+                final_normal = pn_out.normal
+                self.flow_append_states(final_returns, pn_out.returns)
+                self.flow_append_states(final_raises, pn_out.raises)
+                self.flow_append_states(final_breaks, pn_out.breaks)
+                self.flow_append_states(final_continues, pn_out.continues)
+            var tri: int = 0
+            while tri < len(staged_returns):
+                var tr_out: FlowOutcome = self.finally_transfer(finally_block, staged_returns[tri])
+                if tr_out.normal != null:
+                    final_returns.append(tr_out.normal as FlowState)
+                self.flow_append_states(final_returns, tr_out.returns)
+                self.flow_append_states(final_raises, tr_out.raises)
+                self.flow_append_states(final_breaks, tr_out.breaks)
+                self.flow_append_states(final_continues, tr_out.continues)
+                tri = tri + 1
+            var rai: int = 0
+            while rai < len(staged_raises):
+                var ra_out: FlowOutcome = self.finally_transfer(finally_block, staged_raises[rai])
+                if ra_out.normal != null:
+                    final_raises.append(ra_out.normal as FlowState)
+                self.flow_append_states(final_returns, ra_out.returns)
+                self.flow_append_states(final_raises, ra_out.raises)
+                self.flow_append_states(final_breaks, ra_out.breaks)
+                self.flow_append_states(final_continues, ra_out.continues)
+                rai = rai + 1
+            var bri: int = 0
+            while bri < len(staged_breaks):
+                var br_out: FlowOutcome = self.finally_transfer(finally_block, staged_breaks[bri])
+                if br_out.normal != null:
+                    final_breaks.append(br_out.normal as FlowState)
+                self.flow_append_states(final_returns, br_out.returns)
+                self.flow_append_states(final_raises, br_out.raises)
+                self.flow_append_states(final_breaks, br_out.breaks)
+                self.flow_append_states(final_continues, br_out.continues)
+                bri = bri + 1
+            var coi: int = 0
+            while coi < len(staged_continues):
+                var co_out: FlowOutcome = self.finally_transfer(finally_block, staged_continues[coi])
+                if co_out.normal != null:
+                    final_continues.append(co_out.normal as FlowState)
+                self.flow_append_states(final_returns, co_out.returns)
+                self.flow_append_states(final_raises, co_out.raises)
+                self.flow_append_states(final_breaks, co_out.breaks)
+                self.flow_append_states(final_continues, co_out.continues)
+                coi = coi + 1
+            # 2) 在保守入口状态 E_fin 上诊断一遍 finally（诊断/副作用只落这一次）。
+            self.outcome_returns = []
+            self.outcome_raises = []
+            self.loop_breaks = []
+            self.loop_continues = []
+            self.flow = self.flow_clone(e_fin)
+            self.check_block(finally_block, true)
+        # ---- deliver final outcomes to the enclosing collectors
+        self.outcome_returns = outer_returns
+        self.outcome_raises = outer_raises
+        self.loop_breaks = outer_breaks
+        self.loop_continues = outer_continues
+        if not self.in_dead_stmt:
+            self.flow_append_states(outer_returns, final_returns)
+            self.flow_append_states(outer_raises, final_raises)
+            self.flow_append_states(outer_breaks, final_breaks)
+            self.flow_append_states(outer_continues, final_continues)
+        if final_normal != null:
+            self.flow = self.flow_clone(final_normal as FlowState)
+        else:
+            self.flow = self.flow_make_unreachable()
 
     func check_var_decl_local(decl: Decl, is_const: bool, span: Span) -> SemaType:
         var dty: TypeExpr? = null
@@ -2375,12 +3851,45 @@ class Sema:
             return declared
         return init_t
 
+    # 语句入口：当前流已不可达（normal=None）且不在某个不可达复合语句内部时，
+    # 与 oracle 的 analyze_block 一致：以"全部在作用域内的局部已赋值、无收窄事实"
+    # 的新状态分析这一条语句；语句内（含嵌套块）的条件收窄照常生效。
     func check_stmt(stmt: Stmt) -> void:
+        if self.flow.reachable:
+            self.check_stmt_inner(stmt)
+            return
+        var dead_saved_flow: FlowState = self.flow_clone(self.flow)
+        var dead_saved_flag: bool = self.dead_context
+        var dead_saved_in_dead: bool = self.in_dead_stmt
+        self.dead_context = true
+        self.in_dead_stmt = true
+        # 新状态 reachable=true：死语句内部按正常流计算条件收窄与分支 join；
+        # 是否已赋值由 dead_context 统一视为真（oracle 的 unreachable_state）。
+        self.flow = self.flow_all_assigned_state()
+        self.check_stmt_inner(stmt)
+        self.flow = dead_saved_flow
+        self.dead_context = dead_saved_flag
+        self.in_dead_stmt = dead_saved_in_dead
+
+    func check_stmt_inner(stmt: Stmt) -> void:
+        if stmt is TryStmt:
+            self.check_try_stmt(stmt as TryStmt)
+            return
+        if stmt is RaiseStmt:
+            self.check_raise_stmt(stmt as RaiseStmt)
+            return
         if stmt is VarStmt:
             var vs: VarStmt = stmt as VarStmt
             var vt: SemaType = self.check_var_decl_local(vs.decl, false, vs.decl.span)
             var vsym: Symbol = self.make_symbol(vs.decl.name.name, SymbolKind.Variable, vt, vs.decl.name.span)
             self.insert_symbol(self.current_scope, vsym)
+            # 声明后：有初始化器 -> DA += x；无初始化器 -> 仍不在 DA。N.remove(x)。
+            var vbound_opt: Symbol? = self.current_scope.lookup_local(vs.decl.name.name)
+            if vbound_opt != null:
+                var vbound: Symbol = vbound_opt as Symbol
+                if vs.decl.init != null:
+                    self.flow_add_assigned(self.flow, vbound)
+                self.flow_remove_narrow(self.flow, vbound)
             return
         if stmt is ConstStmt:
             var cs: ConstStmt = stmt as ConstStmt
@@ -2388,13 +3897,25 @@ class Sema:
             var csym: Symbol = self.make_symbol(cs.decl.name.name, SymbolKind.Constant, ct, cs.decl.name.span)
             csym.const_init = cs.decl.init
             self.insert_symbol(self.current_scope, csym)
+            var cbound_opt: Symbol? = self.current_scope.lookup_local(cs.decl.name.name)
+            if cbound_opt != null:
+                var cbound: Symbol = cbound_opt as Symbol
+                self.flow_add_assigned(self.flow, cbound)
+                self.flow_remove_narrow(self.flow, cbound)
             return
         if stmt is AssignStmt:
             var asg: AssignStmt = stmt as AssignStmt
             var target_t: SemaType = self.type_unknown
+            var assign_local: Symbol? = null
             if asg.target != null:
                 var te: Expr = asg.target as Expr
-                target_t = self.check_expr(te)
+                assign_local = self.local_target_symbol(te)
+                if assign_local != null:
+                    # 简单局部/参数目标：不按读取检查 DA；使用声明类型（不是收窄类型）。
+                    var alsym: Symbol = assign_local as Symbol
+                    target_t = alsym.type
+                else:
+                    target_t = self.check_expr(te)
                 self.check_assign_target(te)
             var value_t: SemaType = self.type_unknown
             if asg.value != null:
@@ -2402,22 +3923,52 @@ class Sema:
                 value_t = self.check_expr_expected(ve, target_t)
             if not self.is_assignable(value_t, target_t):
                 self.add_error("TypeMismatch", "cannot assign " + self.type_name(value_t) + " to " + self.type_name(target_t), stmt.span)
+            # 赋值之后（RHS 已在旧 S 下求值）：DA += x，N.remove(x)。
+            if assign_local != null:
+                var alsym2: Symbol = assign_local as Symbol
+                if alsym2.kind == SymbolKind.Variable or alsym2.kind == SymbolKind.Parameter:
+                    self.flow_add_assigned(self.flow, alsym2)
+                    self.flow_remove_narrow(self.flow, alsym2)
+                    self.record_try_assignment(alsym2)
             return
         if stmt is AugAssignStmt:
             var aug: AugAssignStmt = stmt as AugAssignStmt
             var target_t2: SemaType = self.type_unknown
+            var aug_local: Symbol? = null
+            var aug_unassigned: bool = false
             if aug.target != null:
                 var te2: Expr = aug.target as Expr
-                target_t2 = self.check_expr(te2)
+                aug_local = self.local_target_symbol(te2)
+                if aug_local != null:
+                    var al2: Symbol = aug_local as Symbol
+                    # 复合赋值目标按声明类型检查（不看收窄事实），也不作为读取报 DA。
+                    target_t2 = al2.type
+                    if (al2.kind == SymbolKind.Variable or al2.kind == SymbolKind.Parameter) and self.flow.reachable and self.flow_assigned_index(self.flow, al2) < 0:
+                        self.add_error("UnassignedLocal", "local is not definitely assigned", te2.span)
+                        aug_unassigned = true
+                else:
+                    target_t2 = self.check_expr(te2)
                 self.check_assign_target(te2)
             var value_t2: SemaType = self.type_unknown
             if aug.value != null:
                 var ve2: Expr = aug.value as Expr
                 value_t2 = self.check_expr(ve2)
-            var op_map: BinaryOp = self.aug_to_binary(aug.op)
-            var result_t: SemaType = self.check_binary(op_map, target_t2, value_t2, stmt.span)
-            if not self.is_assignable(result_t, target_t2):
-                self.add_error("TypeMismatch", "augmented assignment result " + self.type_name(result_t) + " is not assignable to " + self.type_name(target_t2), stmt.span)
+            if not aug_unassigned:
+                if target_t2.is_nullable or value_t2.is_nullable:
+                    # oracle：nullable 绑定（即使位于收窄分支内）的复合赋值按声明类型检查并拒绝。
+                    self.add_error("InvalidOperator", "invalid operand types for compound assignment", stmt.span)
+                else:
+                    var op_map: BinaryOp = self.aug_to_binary(aug.op)
+                    var result_t: SemaType = self.check_binary(op_map, target_t2, value_t2, stmt.span)
+                    if not self.is_assignable(result_t, target_t2):
+                        self.add_error("TypeMismatch", "augmented assignment result " + self.type_name(result_t) + " is not assignable to " + self.type_name(target_t2), stmt.span)
+            # 结束后（无论是否报错）：DA += x，N.remove(x)。
+            if aug_local != null:
+                var al3: Symbol = aug_local as Symbol
+                if al3.kind == SymbolKind.Variable or al3.kind == SymbolKind.Parameter:
+                    self.flow_add_assigned(self.flow, al3)
+                    self.flow_remove_narrow(self.flow, al3)
+                    self.record_try_assignment(al3)
             return
         if stmt is ExprStmt:
             var es: ExprStmt = stmt as ExprStmt
@@ -2427,29 +3978,134 @@ class Sema:
             return
         if stmt is IfStmt:
             var ifs: IfStmt = stmt as IfStmt
+            # 分支顺序处理：cond_state 是前面所有条件都为假的状态；所有分支正常出口 join。
+            var if_cond_state: FlowState = self.flow_clone(self.flow)
+            var if_exits: Array[FlowState] = []
             for branch in ifs.branches:
+                self.flow = self.flow_clone(if_cond_state)
                 if branch.cond != null:
                     var ce: Expr = branch.cond as Expr
                     var cty: SemaType = self.check_expr(ce)
                     self.expect_bool(cty, ce.span)
+                var if_after: FlowState = self.flow_clone(self.flow)
+                var if_true_state: FlowState = if_after
+                var if_false_state: FlowState = if_after
+                if branch.cond != null:
+                    var if_cond_expr: Expr = branch.cond as Expr
+                    if_true_state = self.narrow_condition(if_cond_expr, if_after, true)
+                    if_false_state = self.narrow_condition(if_cond_expr, if_after, false)
+                self.flow = if_true_state
                 if branch.body != null:
                     var b: Block = branch.body as Block
                     self.check_block(b, true)
+                if_exits.append(self.flow_clone(self.flow))
+                if_cond_state = if_false_state
             if ifs.else_body != null:
+                self.flow = self.flow_clone(if_cond_state)
                 var eb: Block = ifs.else_body as Block
                 self.check_block(eb, true)
+                if_exits.append(self.flow_clone(self.flow))
+            else:
+                if_exits.append(if_cond_state)
+            var if_result: FlowState = FlowState.new()
+            if_result.reachable = false
+            var if_first: bool = true
+            for if_ex in if_exits:
+                if not if_ex.reachable:
+                    continue
+                if if_first:
+                    if_result = self.flow_clone(if_ex)
+                    if_first = false
+                else:
+                    if_result = self.flow_join(if_result, if_ex)
+            self.flow = if_result
             return
         if stmt is WhileStmt:
             var ws: WhileStmt = stmt as WhileStmt
+            var wpre: FlowState = self.flow_clone(self.flow)
+            var whead: FlowState = self.flow_clone(wpre)
+            var wsaved_sup: bool = self.suppress_diag
+            self.suppress_diag = true
+            var witer: int = 0
+            var wloop: bool = true
+            while wloop:
+                # 不动点探针轮：在 head 下重新求值条件与分析循环体，诊断丢弃。
+                self.flow = self.flow_clone(whead)
+                if ws.cond != null:
+                    var wce0: Expr = ws.cond as Expr
+                    var wct0: SemaType = self.check_expr(wce0)
+                    self.expect_bool(wct0, wce0.span)
+                var w_ac0: FlowState = self.flow_clone(self.flow)
+                var w_entry0: FlowState = w_ac0
+                if ws.cond != null:
+                    var wcond0: Expr = ws.cond as Expr
+                    w_entry0 = self.narrow_condition(wcond0, w_ac0, true)
+                self.flow = w_entry0
+                var w_probe_returns: int = len(self.outcome_returns)
+                var w_probe_raises: int = len(self.outcome_raises)
+                var wprev_breaks: Array[FlowState] = self.loop_breaks
+                var wprev_cont: Array[FlowState] = self.loop_continues
+                self.loop_breaks = []
+                self.loop_continues = []
+                self.loop_depth = self.loop_depth + 1
+                if ws.body != null:
+                    var wb0: Block = ws.body as Block
+                    self.check_block(wb0, true)
+                self.loop_depth = self.loop_depth - 1
+                while len(self.outcome_returns) > w_probe_returns:
+                    self.outcome_returns.pop()
+                while len(self.outcome_raises) > w_probe_raises:
+                    self.outcome_raises.pop()
+                var w_body_exit: FlowState = self.flow_clone(self.flow)
+                var w_cont_probe: Array[FlowState] = self.loop_continues
+                self.loop_breaks = wprev_breaks
+                self.loop_continues = wprev_cont
+                var w_new_head: FlowState = self.flow_clone(wpre)
+                w_new_head = self.flow_join(w_new_head, w_body_exit)
+                var wci: int = 0
+                while wci < len(w_cont_probe):
+                    w_new_head = self.flow_join(w_new_head, w_cont_probe[wci])
+                    wci = wci + 1
+                if self.flow_equal(w_new_head, whead):
+                    wloop = false
+                else:
+                    whead = w_new_head
+                    witer = witer + 1
+                    if witer > 9999:
+                        wloop = false
+            self.suppress_diag = wsaved_sup
+            # 最终轮（head 不变点，带诊断）：条件 -> entry/false_state，收集 break。
+            self.flow = self.flow_clone(whead)
             if ws.cond != null:
-                var wce: Expr = ws.cond as Expr
-                var wct: SemaType = self.check_expr(wce)
-                self.expect_bool(wct, wce.span)
+                var wce1: Expr = ws.cond as Expr
+                var wct1: SemaType = self.check_expr(wce1)
+                self.expect_bool(wct1, wce1.span)
+            var w_ac2: FlowState = self.flow_clone(self.flow)
+            var w_entry2: FlowState = w_ac2
+            var w_false: FlowState = w_ac2
+            if ws.cond != null:
+                var wcond2: Expr = ws.cond as Expr
+                w_entry2 = self.narrow_condition(wcond2, w_ac2, true)
+                w_false = self.narrow_condition(wcond2, w_ac2, false)
+            self.flow = w_entry2
+            var wprev_breaks2: Array[FlowState] = self.loop_breaks
+            var wprev_cont2: Array[FlowState] = self.loop_continues
+            self.loop_breaks = []
+            self.loop_continues = []
             self.loop_depth = self.loop_depth + 1
             if ws.body != null:
-                var wb: Block = ws.body as Block
-                self.check_block(wb, true)
+                var wb1: Block = ws.body as Block
+                self.check_block(wb1, true)
             self.loop_depth = self.loop_depth - 1
+            var w_breaks_final: Array[FlowState] = self.loop_breaks
+            self.loop_breaks = wprev_breaks2
+            self.loop_continues = wprev_cont2
+            var w_exit: FlowState = self.flow_clone(w_false)
+            var wbi: int = 0
+            while wbi < len(w_breaks_final):
+                w_exit = self.flow_join(w_exit, w_breaks_final[wbi])
+                wbi = wbi + 1
+            self.flow = w_exit
             return
         if stmt is ForStmt:
             var fs: ForStmt = stmt as ForStmt
@@ -2481,15 +4137,91 @@ class Sema:
                     self.add_error("ForTargetTypeMismatch", "for target type " + self.type_name(target_t) + " is not assignable from the element type " + self.type_name(iter_elem), tte.span)
             else:
                 target_t = iter_elem
-            self.loop_depth = self.loop_depth + 1
+            # for 流：与 while 同型的不动点；每轮重新声明 target 的作用域并在轮末剪除。
+            var fpre: FlowState = self.flow_clone(self.flow)
+            var fhead: FlowState = self.flow_clone(fpre)
+            var fsaved_sup: bool = self.suppress_diag
+            self.suppress_diag = true
+            var fiter_count: int = 0
+            var floop: bool = true
+            while floop:
+                self.flow = self.flow_clone(fhead)
+                self.push_scope()
+                var f_probe_returns: int = len(self.outcome_returns)
+                var f_probe_raises: int = len(self.outcome_raises)
+                var ftprev_breaks: Array[FlowState] = self.loop_breaks
+                var ftprev_cont: Array[FlowState] = self.loop_continues
+                self.loop_breaks = []
+                self.loop_continues = []
+                var ftsym: Symbol = self.make_symbol(fs.target.name, SymbolKind.Variable, target_t, fs.target.span)
+                self.insert_symbol(self.current_scope, ftsym)
+                self.flow_add_assigned(self.flow, ftsym)
+                self.flow_remove_narrow(self.flow, ftsym)
+                self.loop_depth = self.loop_depth + 1
+                if fs.body != null:
+                    var fb0: Block = fs.body as Block
+                    self.check_block(fb0, false)
+                self.loop_depth = self.loop_depth - 1
+                while len(self.outcome_returns) > f_probe_returns:
+                    self.outcome_returns.pop()
+                while len(self.outcome_raises) > f_probe_raises:
+                    self.outcome_raises.pop()
+                var f_scope: Scope = self.current_scope
+                var f_body_exit: FlowState = self.flow_clone(self.flow)
+                self.flow_prune_state(f_body_exit, f_scope)
+                var f_cont_probe: Array[FlowState] = self.loop_continues
+                var fci: int = 0
+                while fci < len(f_cont_probe):
+                    self.flow_prune_state(f_cont_probe[fci], f_scope)
+                    fci = fci + 1
+                self.loop_breaks = ftprev_breaks
+                self.loop_continues = ftprev_cont
+                self.pop_scope()
+                var f_new_head: FlowState = self.flow_clone(fpre)
+                f_new_head = self.flow_join(f_new_head, f_body_exit)
+                fci = 0
+                while fci < len(f_cont_probe):
+                    f_new_head = self.flow_join(f_new_head, f_cont_probe[fci])
+                    fci = fci + 1
+                if self.flow_equal(f_new_head, fhead):
+                    floop = false
+                else:
+                    fhead = f_new_head
+                    fiter_count = fiter_count + 1
+                    if fiter_count > 9999:
+                        floop = false
+            self.suppress_diag = fsaved_sup
+            # 最终轮（带诊断）。退出状态 = join(循环头, break 状态)。
+            self.flow = self.flow_clone(fhead)
             self.push_scope()
-            var target_sym: Symbol = self.make_symbol(fs.target.name, SymbolKind.Variable, target_t, fs.target.span)
-            self.insert_symbol(self.current_scope, target_sym)
+            var ftprev_breaks2: Array[FlowState] = self.loop_breaks
+            var ftprev_cont2: Array[FlowState] = self.loop_continues
+            self.loop_breaks = []
+            self.loop_continues = []
+            var ftsym2: Symbol = self.make_symbol(fs.target.name, SymbolKind.Variable, target_t, fs.target.span)
+            self.insert_symbol(self.current_scope, ftsym2)
+            self.flow_add_assigned(self.flow, ftsym2)
+            self.flow_remove_narrow(self.flow, ftsym2)
+            self.loop_depth = self.loop_depth + 1
             if fs.body != null:
-                var fb: Block = fs.body as Block
-                self.check_block(fb, false)
-            self.pop_scope()
+                var fb1: Block = fs.body as Block
+                self.check_block(fb1, false)
             self.loop_depth = self.loop_depth - 1
+            var f_scope2: Scope = self.current_scope
+            var f_breaks_final: Array[FlowState] = self.loop_breaks
+            var fbi: int = 0
+            while fbi < len(f_breaks_final):
+                self.flow_prune_state(f_breaks_final[fbi], f_scope2)
+                fbi = fbi + 1
+            self.loop_breaks = ftprev_breaks2
+            self.loop_continues = ftprev_cont2
+            self.pop_scope()
+            var f_exit: FlowState = self.flow_clone(fhead)
+            fbi = 0
+            while fbi < len(f_breaks_final):
+                f_exit = self.flow_join(f_exit, f_breaks_final[fbi])
+                fbi = fbi + 1
+            self.flow = f_exit
             return
         if stmt is ReturnStmt:
             var rs: ReturnStmt = stmt as ReturnStmt
@@ -2498,6 +4230,9 @@ class Sema:
             if rs.value == null:
                 if not ret_is_void and not (ret_expected.kind == TypeKind.Any or self.is_errorish(ret_expected)):
                     self.add_error("MissingReturnValue", "non-void function must return a value", stmt.span)
+                if not self.in_dead_stmt:
+                    self.outcome_returns.append(self.flow_clone(self.flow))
+                self.flow_set_unreachable(self.flow)
                 return
             var re: Expr = rs.value as Expr
             var rt: SemaType = self.type_unknown
@@ -2507,17 +4242,31 @@ class Sema:
                 rt = self.check_expr_expected(re, ret_expected)
             if ret_is_void:
                 self.add_error("ReturnTypeMismatch", "void function cannot return a value", stmt.span)
+                if not self.in_dead_stmt:
+                    self.outcome_returns.append(self.flow_clone(self.flow))
+                self.flow_set_unreachable(self.flow)
                 return
             if not self.is_assignable(rt, ret_expected):
                 self.add_error("ReturnTypeMismatch", "return type " + self.type_name(rt) + " does not match declared " + self.type_name(ret_expected), stmt.span)
+            if not self.in_dead_stmt:
+                self.outcome_returns.append(self.flow_clone(self.flow))
+            self.flow_set_unreachable(self.flow)
             return
         if stmt is BreakStmt:
             if self.loop_depth == 0:
                 self.add_error("InvalidBreak", "'break' outside loop", stmt.span)
+                return
+            if not self.in_dead_stmt:
+                self.loop_breaks.append(self.flow_clone(self.flow))
+            self.flow_set_unreachable(self.flow)
             return
         if stmt is ContinueStmt:
             if self.loop_depth == 0:
                 self.add_error("InvalidContinue", "'continue' outside loop", stmt.span)
+                return
+            if not self.in_dead_stmt:
+                self.loop_continues.append(self.flow_clone(self.flow))
+            self.flow_set_unreachable(self.flow)
             return
         if stmt is PassStmt:
             return
@@ -2533,8 +4282,35 @@ class Sema:
                 var s: Symbol = sym_opt as Symbol
                 if s.kind == SymbolKind.Constant:
                     self.add_error("AssignToConstant", "cannot assign to constant '" + s.name + "'", ne.name.span)
+                    return
+            # 类内裸名写类 const（局部/参数未遮蔽）→ AssignToConst（§4.4，L1）。
+            if self.lookup_non_module_symbol(ne.name.name) == null and self.current_class != null:
+                var ccs: Symbol = self.current_class as Symbol
+                var cm_opt: Symbol? = self.find_member_inherited(ccs, ne.name.name)
+                if cm_opt != null:
+                    var cm: Symbol = cm_opt as Symbol
+                    if cm.is_const_member:
+                        self.add_error("AssignToConst", "cannot assign to const '" + cm.name + "'", ne.name.span)
             return
         if expr is MemberExpr:
+            var me: MemberExpr = expr as MemberExpr
+            # 经类名写类 const：C.K = v → AssignToConst（L1）。
+            var cls_sym_opt: Symbol? = self.receiver_class_symbol(me.object)
+            if cls_sym_opt != null:
+                var csym: Symbol = cls_sym_opt as Symbol
+                var am_opt: Symbol? = self.find_member_inherited(csym, me.member.name)
+                if am_opt != null and (am_opt as Symbol).is_const_member:
+                    self.add_error("AssignToConst", "cannot assign to a const member", me.member.span)
+                return
+            if me.object is SuperExpr:
+                # `super.f = v`：super 形态已报 InvalidSuperUse；oracle 另报既有
+                # InvalidAssignmentTarget（span = 成员名，s27，L2）。
+                self.add_error("InvalidAssignmentTarget", "invalid assignment target", me.member.span)
+            if self.last_exception_message_expr != null:
+                var last_msg_member: MemberExpr = self.last_exception_message_expr as MemberExpr
+                if last_msg_member == expr:
+                    # 异常 `.message` 只读（含复合赋值）：InvalidAssignmentTarget（L1）。
+                    self.add_error("InvalidAssignmentTarget", "invalid assignment target", me.member.span)
             return
         if expr is IndexExpr:
             if self.last_index_kind == 2:
@@ -2553,10 +4329,25 @@ class Sema:
         var old_instance: bool = self.in_instance_method
         var old_loop: int = self.loop_depth
         var old_active: Array[String] = self.active_type_params
+        var old_flow: FlowState = self.flow
+        var old_breaks: Array[FlowState] = self.loop_breaks
+        var old_continues: Array[FlowState] = self.loop_continues
+        var old_suppress: bool = self.suppress_diag
+        var old_dead: bool = self.dead_context
+        var old_member_init: bool = self.in_member_initializer
+        var old_member_pos: int = self.current_member_pos
+        var old_handler_depth: int = self.handler_depth
+        var old_in_dead: bool = self.in_dead_stmt
+        var old_out_returns: Array[FlowState] = self.outcome_returns
+        var old_out_raises: Array[FlowState] = self.outcome_raises
+        var old_try_assign: Array[TryAssignFrame] = self.try_assign_stack
         self.current_function = fn
         self.current_class = owner
         self.in_instance_method = owner != null and not fn.is_static
         self.loop_depth = 0
+        self.in_member_initializer = false
+        self.current_member_pos = -1
+        self.current_ctor_super_count = 0
         var owner_params: Array[String] = []
         if owner != null:
             var owner_sym: Symbol = owner as Symbol
@@ -2567,12 +4358,24 @@ class Sema:
             self.current_return_type = ft.return_type as SemaType
         else:
             self.current_return_type = self.type_void
+        # 每个函数独立的流状态：入口仅普通参数（与 self）在 DA，尚无收窄事实。
+        self.flow = FlowState.new()
+        self.loop_breaks = []
+        self.loop_continues = []
+        self.suppress_diag = false
+        self.dead_context = false
+        self.in_dead_stmt = false
+        self.handler_depth = 0
+        self.outcome_returns = []
+        self.outcome_raises = []
+        self.try_assign_stack = []
         self.push_scope()
         if owner != null and not fn.is_static:
             # 本前端无流敏感收窄：显式 as 取出非空 owner（否则 NullableAccess 检查会报错）。
             var owner_self_sym: Symbol = owner as Symbol
             var self_sym: Symbol = self.make_symbol("self", SymbolKind.Parameter, owner_self_sym.type, fn.name.span)
             self.insert_symbol(self.current_scope, self_sym)
+            self.flow_add_assigned(self.flow, self_sym)
         for p in fn.params:
             var pt: SemaType = self.type_unknown
             if p.ty != null:
@@ -2580,6 +4383,7 @@ class Sema:
                 pt = self.resolve_type(pty)
             var psym: Symbol = self.make_symbol(p.name.name, SymbolKind.Parameter, pt, p.name.span)
             self.insert_symbol(self.current_scope, psym)
+            self.flow_add_assigned(self.flow, psym)
             if p.default != null:
                 var de: Expr = p.default as Expr
                 var dt: SemaType = self.check_expr_expected(de, pt)
@@ -2589,6 +4393,28 @@ class Sema:
             var body: Block = fn.body as Block
             for stmt in body.stmts:
                 self.check_stmt(stmt)
+            # 所有路径返回值检查（§5.1）：非 void、非错误/未知返回类型且仍存在正常落空路径。
+            if self.flow.reachable and not self.is_errorish(self.current_return_type) and self.current_return_type.kind != TypeKind.Void:
+                self.add_error("MissingReturn", "function '" + fn.name.name + "' may fall through without returning a value", fn.name.span)
+            # §3.3 MissingSuperInit：声明了 _init、祖先链有 _init、函数体里无 super._init(...)。
+            if owner != null and not fn.is_static and fn.name.name == "_init":
+                var need_super_init: bool = false
+                var ocs: Symbol = owner as Symbol
+                var anc_opt: Symbol? = self.lookup_class_symbol(ocs.base_name)
+                var anc_depth: int = 0
+                while anc_opt != null and anc_depth < 64:
+                    var anc: Symbol = anc_opt as Symbol
+                    if self.find_member(anc, "_init") != null:
+                        need_super_init = true
+                        break
+                    anc_opt = self.lookup_class_symbol(anc.base_name)
+                    anc_depth = anc_depth + 1
+                # 异常类：内置异常基类构造器也算必须被 super._init(...) 调用
+                # （oracle：builtin_exception_base 存在即要求，即使祖先无用户 _init）。
+                if not need_super_init and self.is_exception_class_symbol(ocs):
+                    need_super_init = true
+                if need_super_init and self.current_ctor_super_count == 0:
+                    self.add_error("MissingSuperInit", "subclass constructor must call super._init(...)", fn.name.span)
         self.pop_scope()
         self.current_scope = old_scope
         self.current_return_type = old_return
@@ -2596,9 +4422,517 @@ class Sema:
         self.in_instance_method = old_instance
         self.loop_depth = old_loop
         self.active_type_params = old_active
+        self.flow = old_flow
+        self.loop_breaks = old_breaks
+        self.loop_continues = old_continues
+        self.suppress_diag = old_suppress
+        self.dead_context = old_dead
+        self.in_member_initializer = old_member_init
+        self.current_member_pos = old_member_pos
+        self.handler_depth = old_handler_depth
+        self.in_dead_stmt = old_in_dead
+        self.outcome_returns = old_out_returns
+        self.outcome_raises = old_out_raises
+        self.try_assign_stack = old_try_assign
         self.current_function = null
 
+    # ------------------------------------------------------------------ 类 const 编译期求值（§4.4）
+
+    func const_digit_value(ch: String) -> int:
+        if ch == "0":
+            return 0
+        if ch == "1":
+            return 1
+        if ch == "2":
+            return 2
+        if ch == "3":
+            return 3
+        if ch == "4":
+            return 4
+        if ch == "5":
+            return 5
+        if ch == "6":
+            return 6
+        if ch == "7":
+            return 7
+        if ch == "8":
+            return 8
+        if ch == "9":
+            return 9
+        if ch == "a" or ch == "A":
+            return 10
+        if ch == "b" or ch == "B":
+            return 11
+        if ch == "c" or ch == "C":
+            return 12
+        if ch == "d" or ch == "D":
+            return 13
+        if ch == "e" or ch == "E":
+            return 14
+        if ch == "f" or ch == "F":
+            return 15
+        return 0
+
+    func const_int_literal_value(ie: IntLiteralExpr) -> int:
+        var base: int = 10
+        if ie.value.radix == Radix.Binary:
+            base = 2
+        elif ie.value.radix == Radix.Octal:
+            base = 8
+        elif ie.value.radix == Radix.Hex:
+            base = 16
+        var result: int = 0
+        var i: int = 0
+        while i < len(ie.value.digits):
+            result = result * base + self.const_digit_value(ie.value.digits[i])
+            i = i + 1
+        return result
+
+    func make_const_int(v: int) -> ConstValue:
+        var cv: ConstValue = ConstValue.new()
+        cv.kind = "int"
+        cv.int_value = v
+        return cv
+
+    func make_const_float(v: float) -> ConstValue:
+        var cv: ConstValue = ConstValue.new()
+        cv.kind = "float"
+        cv.float_value = v
+        return cv
+
+    func make_const_bool(v: bool) -> ConstValue:
+        var cv: ConstValue = ConstValue.new()
+        cv.kind = "bool"
+        cv.bool_value = v
+        return cv
+
+    func make_const_string(v: String) -> ConstValue:
+        var cv: ConstValue = ConstValue.new()
+        cv.kind = "String"
+        cv.string_value = v
+        return cv
+
+    func make_const_enum(es: Symbol, variant: Symbol) -> ConstValue:
+        var ev: ConstValue = ConstValue.new()
+        ev.kind = "enum"
+        ev.enum_member = variant.name
+        if es.module_name != "":
+            ev.enum_type = es.module_name + "::" + es.name
+        elif self.module_name != "":
+            ev.enum_type = self.module_name + "::" + es.name
+        else:
+            ev.enum_type = es.name
+        return ev
+
+    # 非常量表达式：报 NotConstantExpression（span = 最左最内层非常量子表达式）。
+    func const_eval_not_constant(span: Span) -> void:
+        self.const_eval_failed = true
+        self.add_error("NotConstantExpression", "const initializer must be a constant expression", span)
+
+    # 引用一个类成员/顶层名字作为常量：类 const 取值（前向/环 → ForwardReference）；
+    # static var / 实例成员 / 函数等不是常量表达式。
+    func const_symbol_ref(sym: Symbol, ref_span: Span) -> ConstValue?:
+        if sym.is_const_member:
+            if sym.const_state == 2:
+                var cv_opt: ConstValue? = sym.const_value
+                if cv_opt != null:
+                    return cv_opt as ConstValue
+                self.const_eval_not_constant(ref_span)
+                return null
+            if sym.const_state == 3:
+                self.const_eval_not_constant(ref_span)
+                return null
+            # 0 = 尚未求值（更晚声明）；1 = 正在求值（环）：契约要求 sema 拒绝（D-08）。
+            self.const_eval_failed = true
+            self.const_eval_forward = true
+            self.add_error("ForwardReference", "class const '" + sym.name + "' is referenced before its declaration", ref_span)
+            return null
+        if sym.const_state == 4:
+            # 之前因前向引用/环而求值失败：继续按 ForwardReference 报告。
+            self.const_eval_failed = true
+            self.const_eval_forward = true
+            self.add_error("ForwardReference", "class const '" + sym.name + "' is referenced before its declaration", ref_span)
+            return null
+        self.const_eval_not_constant(ref_span)
+        return null
+
+    # 模块级 const 的惰性求值（作为类 const 初始化器的“更早的 const”）。
+    func const_module_ref(sym: Symbol, ref_span: Span) -> ConstValue?:
+        if sym.const_state == 2:
+            var mv_opt: ConstValue? = sym.const_value
+            if mv_opt != null:
+                return mv_opt as ConstValue
+            self.const_eval_not_constant(ref_span)
+            return null
+        if sym.const_state == 1 or sym.const_state == 3:
+            self.const_eval_not_constant(ref_span)
+            return null
+        if sym.decl_pos > self.const_eval_decl_pos:
+            self.const_eval_failed = true
+            self.const_eval_forward = true
+            # 模块级符号用 oracle 文案（t7 F-2；类 const 的前向引用仍用契约 D-08 文案）。
+            self.add_error("ForwardReference", "'" + sym.name + "' is referenced before its module-level declaration is initialized", ref_span)
+            return null
+        if sym.const_init == null or sym.from_import:
+            self.const_eval_not_constant(ref_span)
+            return null
+        var saved_class: Symbol? = self.const_eval_class
+        var saved_pos: int = self.const_eval_decl_pos
+        var saved_failed: bool = self.const_eval_failed
+        var saved_forward: bool = self.const_eval_forward
+        var saved_suppress: bool = self.suppress_diag
+        self.const_eval_class = null
+        self.const_eval_decl_pos = sym.decl_pos
+        self.const_eval_failed = false
+        self.const_eval_forward = false
+        self.suppress_diag = true
+        sym.const_state = 1
+        var minit: Expr = sym.const_init as Expr
+        var mval_opt: ConstValue? = self.eval_const_expr(minit)
+        self.suppress_diag = saved_suppress
+        self.const_eval_failed = saved_failed
+        self.const_eval_forward = saved_forward
+        self.const_eval_class = saved_class
+        self.const_eval_decl_pos = saved_pos
+        if mval_opt == null:
+            sym.const_state = 3
+            self.const_eval_not_constant(ref_span)
+            return null
+        sym.const_state = 2
+        sym.const_value = mval_opt
+        return mval_opt
+
+    # 在 const 求值上下文里：名字若是某个类（且未被当前类成员遮蔽）→ 返回该类符号。
+    func const_class_symbol_for_name(name: String) -> Symbol?:
+        if self.const_eval_class != null:
+            var cec: Symbol = self.const_eval_class as Symbol
+            if self.find_member_inherited(cec, name) != null:
+                return null
+        return self.lookup_class_symbol(name)
+
+    func eval_const_name(ne: NameExpr) -> ConstValue?:
+        var name: String = ne.name.name
+        if self.const_eval_class != null:
+            var cc: Symbol = self.const_eval_class as Symbol
+            var mm_opt: Symbol? = self.find_member_inherited(cc, name)
+            if mm_opt != null:
+                return self.const_symbol_ref(mm_opt as Symbol, ne.span)
+        var ss_opt: Symbol? = self.top_scope.lookup_local(name)
+        if ss_opt != null:
+            var ss: Symbol = ss_opt as Symbol
+            if ss.kind == SymbolKind.Constant:
+                return self.const_module_ref(ss, ne.span)
+        self.const_eval_not_constant(ne.span)
+        return null
+
+    func eval_const_member_expr(me: MemberExpr) -> ConstValue?:
+        if me.object is NameExpr:
+            var mo: NameExpr = me.object as NameExpr
+            var cls_opt: Symbol? = self.const_class_symbol_for_name(mo.name.name)
+            if cls_opt != null:
+                var ccs: Symbol = cls_opt as Symbol
+                var mem_opt: Symbol? = self.find_member_inherited(ccs, me.member.name)
+                if mem_opt != null:
+                    return self.const_symbol_ref(mem_opt as Symbol, me.member.span)
+                self.const_eval_not_constant(me.span)
+                return null
+            var es_opt: Symbol? = self.top_scope.lookup_local(mo.name.name)
+            if es_opt != null:
+                var es: Symbol = es_opt as Symbol
+                if es.kind == SymbolKind.Enum:
+                    var vv_opt: Symbol? = self.find_member(es, me.member.name)
+                    if vv_opt != null and (vv_opt as Symbol).kind == SymbolKind.EnumVariant:
+                        return self.make_const_enum(es, vv_opt as Symbol)
+        self.const_eval_not_constant(me.span)
+        return null
+
+    func eval_const_binary(op: BinaryOp, lv: ConstValue, rv: ConstValue, span: Span) -> ConstValue?:
+        var lk: String = lv.kind
+        var rk: String = rv.kind
+        if lk == "int" and rk == "int":
+            var a: int = lv.int_value
+            var b: int = rv.int_value
+            if op == BinaryOp.Add:
+                return self.make_const_int(a + b)
+            if op == BinaryOp.Sub:
+                return self.make_const_int(a - b)
+            if op == BinaryOp.Mul:
+                return self.make_const_int(a * b)
+            if op == BinaryOp.Div:
+                # `/` 恒产 float：int / int 先把两侧提升为 f64 再除（oracle/K20）。
+                if b == 0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_float(a / b)
+            if op == BinaryOp.FloorDiv:
+                if b == 0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_int(a // b)
+            if op == BinaryOp.Modulo:
+                if b == 0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_int(a % b)
+            if op == BinaryOp.Power:
+                if b < 0:
+                    self.const_eval_not_constant(span)
+                    return null
+                var pw: int = 1
+                var pe: int = b
+                while pe > 0:
+                    pw = pw * a
+                    pe = pe - 1
+                return self.make_const_int(pw)
+            if op == BinaryOp.BitAnd:
+                return self.make_const_int(a & b)
+            if op == BinaryOp.BitOr:
+                return self.make_const_int(a | b)
+            if op == BinaryOp.BitXor:
+                return self.make_const_int(a ^ b)
+            if op == BinaryOp.ShiftLeft:
+                if b < 0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_int(a << b)
+            if op == BinaryOp.ShiftRight:
+                if b < 0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_int(a >> b)
+            if op == BinaryOp.Equal:
+                return self.make_const_bool(a == b)
+            if op == BinaryOp.NotEqual:
+                return self.make_const_bool(a != b)
+            if op == BinaryOp.Less:
+                return self.make_const_bool(a < b)
+            if op == BinaryOp.LessEqual:
+                return self.make_const_bool(a <= b)
+            if op == BinaryOp.Greater:
+                return self.make_const_bool(a > b)
+            if op == BinaryOp.GreaterEqual:
+                return self.make_const_bool(a >= b)
+        # int/float 混合：任一侧为 float 时把 int 操作数提升为 float 后运算
+        # （+ - * / // % ** 与全部比较；与 VM 的数值提升 / oracle 一致）。
+        if (lk == "int" and rk == "float") or (lk == "float" and rk == "int"):
+            var mfa: float = lv.float_value
+            if lk == "int":
+                mfa = lv.int_value * 1.0
+            var mfb: float = rv.float_value
+            if rk == "int":
+                mfb = rv.int_value * 1.0
+            if op == BinaryOp.Add:
+                return self.make_const_float(mfa + mfb)
+            if op == BinaryOp.Sub:
+                return self.make_const_float(mfa - mfb)
+            if op == BinaryOp.Mul:
+                return self.make_const_float(mfa * mfb)
+            if op == BinaryOp.Div:
+                if mfb == 0.0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_float(mfa / mfb)
+            if op == BinaryOp.FloorDiv:
+                if mfb == 0.0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_float(mfa // mfb)
+            if op == BinaryOp.Modulo:
+                if mfb == 0.0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_float(mfa % mfb)
+            if op == BinaryOp.Power:
+                return self.make_const_float(mfa ** mfb)
+            if op == BinaryOp.Equal:
+                return self.make_const_bool(mfa == mfb)
+            if op == BinaryOp.NotEqual:
+                return self.make_const_bool(mfa != mfb)
+            if op == BinaryOp.Less:
+                return self.make_const_bool(mfa < mfb)
+            if op == BinaryOp.LessEqual:
+                return self.make_const_bool(mfa <= mfb)
+            if op == BinaryOp.Greater:
+                return self.make_const_bool(mfa > mfb)
+            if op == BinaryOp.GreaterEqual:
+                return self.make_const_bool(mfa >= mfb)
+            self.const_eval_not_constant(span)
+            return null
+        if lk == "float" and rk == "float":
+            var fa: float = lv.float_value
+            var fb: float = rv.float_value
+            if op == BinaryOp.Add:
+                return self.make_const_float(fa + fb)
+            if op == BinaryOp.Sub:
+                return self.make_const_float(fa - fb)
+            if op == BinaryOp.Mul:
+                return self.make_const_float(fa * fb)
+            if op == BinaryOp.Div:
+                if fb == 0.0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_float(fa / fb)
+            if op == BinaryOp.FloorDiv:
+                if fb == 0.0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_float(fa // fb)
+            if op == BinaryOp.Modulo:
+                if fb == 0.0:
+                    self.const_eval_not_constant(span)
+                    return null
+                return self.make_const_float(fa % fb)
+            if op == BinaryOp.Power:
+                return self.make_const_float(fa ** fb)
+            if op == BinaryOp.Equal:
+                return self.make_const_bool(fa == fb)
+            if op == BinaryOp.NotEqual:
+                return self.make_const_bool(fa != fb)
+            if op == BinaryOp.Less:
+                return self.make_const_bool(fa < fb)
+            if op == BinaryOp.LessEqual:
+                return self.make_const_bool(fa <= fb)
+            if op == BinaryOp.Greater:
+                return self.make_const_bool(fa > fb)
+            if op == BinaryOp.GreaterEqual:
+                return self.make_const_bool(fa >= fb)
+        if lk == "String" and rk == "String":
+            if op == BinaryOp.Add:
+                return self.make_const_string(lv.string_value + rv.string_value)
+            if op == BinaryOp.Equal:
+                return self.make_const_bool(lv.string_value == rv.string_value)
+            if op == BinaryOp.NotEqual:
+                return self.make_const_bool(lv.string_value != rv.string_value)
+        if lk == "bool" and rk == "bool":
+            if op == BinaryOp.Equal:
+                return self.make_const_bool(lv.bool_value == rv.bool_value)
+            if op == BinaryOp.NotEqual:
+                return self.make_const_bool(lv.bool_value != rv.bool_value)
+            if op == BinaryOp.And:
+                return self.make_const_bool(lv.bool_value and rv.bool_value)
+            if op == BinaryOp.Or:
+                return self.make_const_bool(lv.bool_value or rv.bool_value)
+        if lk == "enum" and rk == "enum":
+            if op == BinaryOp.Equal:
+                return self.make_const_bool(lv.enum_type == rv.enum_type and lv.enum_member == rv.enum_member)
+            if op == BinaryOp.NotEqual:
+                return self.make_const_bool(lv.enum_type != rv.enum_type or lv.enum_member != rv.enum_member)
+        if lk == "null" and rk == "null":
+            if op == BinaryOp.Equal:
+                return self.make_const_bool(true)
+            if op == BinaryOp.NotEqual:
+                return self.make_const_bool(false)
+        self.const_eval_not_constant(span)
+        return null
+
+    func eval_const_expr(expr: Expr) -> ConstValue?:
+        if self.const_eval_failed:
+            return null
+        if expr is IntLiteralExpr:
+            var ie: IntLiteralExpr = expr as IntLiteralExpr
+            return self.make_const_int(self.const_int_literal_value(ie))
+        if expr is FloatLiteralExpr:
+            var fe: FloatLiteralExpr = expr as FloatLiteralExpr
+            return self.make_const_float(fe.value)
+        if expr is StringLiteralExpr:
+            var se: StringLiteralExpr = expr as StringLiteralExpr
+            return self.make_const_string(se.value)
+        if expr is BoolLiteralExpr:
+            var be: BoolLiteralExpr = expr as BoolLiteralExpr
+            return self.make_const_bool(be.value)
+        if expr is NullLiteralExpr:
+            var nv: ConstValue = ConstValue.new()
+            nv.kind = "null"
+            return nv
+        if expr is NameExpr:
+            return self.eval_const_name(expr as NameExpr)
+        if expr is MemberExpr:
+            return self.eval_const_member_expr(expr as MemberExpr)
+        if expr is UnaryExpr:
+            var ue: UnaryExpr = expr as UnaryExpr
+            if ue.operand == null:
+                self.const_eval_not_constant(expr.span)
+                return null
+            var uo: Expr = ue.operand as Expr
+            var uv_opt: ConstValue? = self.eval_const_expr(uo)
+            if uv_opt == null:
+                return null
+            var uv: ConstValue = uv_opt as ConstValue
+            if uv.kind == "int":
+                if ue.op == UnaryOp.Plus:
+                    return uv
+                if ue.op == UnaryOp.Minus:
+                    return self.make_const_int(0 - uv.int_value)
+                if ue.op == UnaryOp.BitNot:
+                    return self.make_const_int(0 - uv.int_value - 1)
+            elif uv.kind == "float":
+                if ue.op == UnaryOp.Plus:
+                    return uv
+                if ue.op == UnaryOp.Minus:
+                    return self.make_const_float(-uv.float_value)
+            elif uv.kind == "bool" and ue.op == UnaryOp.Not:
+                return self.make_const_bool(not uv.bool_value)
+            self.const_eval_not_constant(expr.span)
+            return null
+        if expr is BinaryExpr:
+            var be2: BinaryExpr = expr as BinaryExpr
+            if be2.left == null or be2.right == null:
+                self.const_eval_not_constant(expr.span)
+                return null
+            var bl: Expr = be2.left as Expr
+            var br: Expr = be2.right as Expr
+            var lv_opt: ConstValue? = self.eval_const_expr(bl)
+            if lv_opt == null:
+                return null
+            var rv_opt: ConstValue? = self.eval_const_expr(br)
+            if rv_opt == null:
+                return null
+            return self.eval_const_binary(be2.op, lv_opt as ConstValue, rv_opt as ConstValue, expr.span)
+        if expr is TupleExpr:
+            var te: TupleExpr = expr as TupleExpr
+            var tv: ConstValue = ConstValue.new()
+            tv.kind = "tuple"
+            for item in te.elements:
+                var iv_opt: ConstValue? = self.eval_const_expr(item)
+                if iv_opt == null:
+                    return null
+                tv.items.append(iv_opt as ConstValue)
+            return tv
+        self.const_eval_not_constant(expr.span)
+        return null
+
+    # 对一个类 const 成员做编译期求值；结果写入 symbol（并由调用方回填 ConstDecl）。
+    func evaluate_class_const(class_sym: Symbol, member_sym: Symbol, init_expr: Expr, decl_pos: int) -> void:
+        if member_sym.const_state != 0:
+            return
+        member_sym.const_state = 1
+        var saved_class: Symbol? = self.const_eval_class
+        var saved_pos: int = self.const_eval_decl_pos
+        var saved_failed: bool = self.const_eval_failed
+        var saved_forward: bool = self.const_eval_forward
+        self.const_eval_class = class_sym
+        self.const_eval_decl_pos = decl_pos
+        self.const_eval_failed = false
+        self.const_eval_forward = false
+        var v_opt: ConstValue? = self.eval_const_expr(init_expr)
+        var was_forward: bool = self.const_eval_forward
+        self.const_eval_class = saved_class
+        self.const_eval_decl_pos = saved_pos
+        self.const_eval_failed = saved_failed
+        self.const_eval_forward = saved_forward
+        if v_opt == null:
+            if was_forward:
+                member_sym.const_state = 4
+            else:
+                member_sym.const_state = 3
+            member_sym.const_value = null
+        else:
+            member_sym.const_state = 2
+            member_sym.const_value = v_opt
+
     func analyze_class_decl(cls: ClassDecl) -> void:
+        if is_builtin_exception_name(cls.name.name):
+            return
         var found: Symbol? = self.top_scope.lookup_local(cls.name.name)
         if found == null:
             return
@@ -2606,15 +4940,29 @@ class Sema:
         var old_class: Symbol? = self.current_class
         var old_scope: Scope = self.current_scope
         var old_active_cls: Array[String] = self.active_type_params
+        var old_flow_cls: FlowState = self.flow
+        var old_instance_cls: bool = self.in_instance_method
+        var old_member_init_cls: bool = self.in_member_initializer
+        var old_member_pos_cls: int = self.current_member_pos
         self.current_class = class_sym
         self.active_type_params = class_sym.type_param_names
-        for member in cls.members:
+        self.in_instance_method = false
+        self.in_member_initializer = false
+        self.current_member_pos = -1
+        var mi: int = 0
+        while mi < len(cls.members):
+            var member: Member = cls.members[mi]
             if member is VarMember:
                 var vm: VarMember = member as VarMember
-                if vm.decl.init == null and not vm.decl.is_static:
-                    self.add_error("UninitializedField", "instance fields without initializers are not supported in Stage 2", vm.decl.name.span)
+                if vm.decl.init == null:
+                    if vm.decl.is_static:
+                        self.add_error("MissingInitializer", "static field '" + vm.decl.name.name + "' requires an initializer", vm.decl.name.span)
+                    else:
+                        self.add_error("UninitializedField", "instance fields without initializers are not supported in Stage 2", vm.decl.name.span)
                 self.current_scope = self.top_scope
                 self.push_scope()
+                self.in_member_initializer = true
+                self.current_member_pos = mi
                 var decl_t: SemaType = self.type_unknown
                 var has_decl_t: bool = vm.decl.ty != null
                 if has_decl_t:
@@ -2622,6 +4970,7 @@ class Sema:
                     decl_t = self.resolve_type(vty)
                 var init_t: SemaType = self.type_unknown
                 if vm.decl.init != null:
+                    self.flow = FlowState.new()
                     var ie: Expr = vm.decl.init as Expr
                     if has_decl_t:
                         init_t = self.check_expr_expected(ie, decl_t)
@@ -2635,32 +4984,62 @@ class Sema:
                     if msym != null and vm.decl.init != null:
                         var ms: Symbol = msym as Symbol
                         ms.type = init_t
+                self.in_member_initializer = false
+                self.current_member_pos = -1
                 self.pop_scope()
             elif member is ConstMember:
                 var cm: ConstMember = member as ConstMember
                 self.current_scope = self.top_scope
                 self.push_scope()
+                self.in_member_initializer = true
+                self.current_member_pos = mi
                 if cm.decl.init == null:
                     self.add_error("ConstMissingInit", "const member requires an initializer", cm.decl.span)
                 else:
+                    self.flow = FlowState.new()
                     var cie: Expr = cm.decl.init as Expr
-                    if cm.decl.ty != null:
+                    var has_cm_ty: bool = cm.decl.ty != null
+                    var cm_decl: SemaType = self.type_unknown
+                    if has_cm_ty:
                         var cm_ty: TypeExpr = cm.decl.ty as TypeExpr
-                        var cm_decl: SemaType = self.resolve_type(cm_ty)
-                        self.check_expr_expected(cie, cm_decl)
+                        cm_decl = self.resolve_type(cm_ty)
                         if self.const_type_contains_container(cm_decl, 0):
                             self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", cm_ty.span)
+                    var cm_diag_before: int = len(self.diagnostics)
+                    var cm_init_t: SemaType = self.type_unknown
+                    if has_cm_ty:
+                        cm_init_t = self.check_expr_expected(cie, cm_decl)
                     else:
-                        var cm_inferred: SemaType = self.check_expr(cie)
-                        if self.const_type_contains_container(cm_inferred, 0):
-                            self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", cm.decl.span)
+                        cm_init_t = self.check_expr(cie)
+                    var cm_diag_after: int = len(self.diagnostics)
+                    if has_cm_ty and not self.is_errorish(cm_init_t) and not self.is_assignable(cm_init_t, cm_decl):
+                        self.add_error("TypeMismatch", "cannot assign " + self.type_name(cm_init_t) + " to " + self.type_name(cm_decl), cm.decl.span)
+                    # 表达式检查本身没有新增诊断时才做常量求值，避免错误级联。
+                    if cm_diag_after == cm_diag_before:
+                        var cms_opt: Symbol? = self.find_member(class_sym, cm.decl.name.name)
+                        if cms_opt != null:
+                            var cms: Symbol = cms_opt as Symbol
+                            self.evaluate_class_const(class_sym, cms, cie, self.current_decl_pos)
+                            if cms.const_state == 2:
+                                cm.decl.const_value = cms.const_value
+                self.in_member_initializer = false
+                self.current_member_pos = -1
                 self.pop_scope()
             elif member is FuncMember:
                 var fm: FuncMember = member as FuncMember
+                self.in_member_initializer = false
+                self.current_member_pos = -1
                 self.analyze_function(fm.decl, class_sym)
+                self.in_member_initializer = false
+                self.current_member_pos = -1
+            mi = mi + 1
         self.current_class = old_class
         self.current_scope = old_scope
         self.active_type_params = old_active_cls
+        self.flow = old_flow_cls
+        self.in_instance_method = old_instance_cls
+        self.in_member_initializer = old_member_init_cls
+        self.current_member_pos = old_member_pos_cls
 
     func analyze_enum_decl(en: EnumDecl) -> void:
         for variant in en.variants:
@@ -2669,7 +5048,14 @@ class Sema:
                 self.check_expr(ve)
 
     func analyze_decls() -> void:
-        for decl in self.module.decls:
+        var ad_i: int = 0
+        while ad_i < len(self.module.decls):
+            var decl: Decl = self.module.decls[ad_i]
+            self.flow = FlowState.new()
+            self.current_decl_pos = ad_i
+            self.in_member_initializer = false
+            self.in_module_initializer = false
+            self.current_member_pos = -1
             if decl is FuncDecl:
                 var fn: FuncDecl = decl as FuncDecl
                 self.analyze_function(fn, null)
@@ -2683,10 +5069,12 @@ class Sema:
                 var init_t: SemaType = self.type_unknown
                 if vd.init != null:
                     var ie: Expr = vd.init as Expr
+                    self.in_module_initializer = true
                     if ghas_ann:
                         init_t = self.check_expr_expected(ie, gdecl)
                     else:
                         init_t = self.check_expr(ie)
+                    self.in_module_initializer = false
                 var sym_opt: Symbol? = self.top_scope.lookup_local(vd.name.name)
                 if ghas_ann:
                     var declared: SemaType = gdecl
@@ -2712,12 +5100,14 @@ class Sema:
                         if self.const_type_contains_container(cdecl, 0):
                             self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", cty_expr.span)
                     var cinit_t: SemaType = self.type_unknown
+                    self.in_module_initializer = true
                     if has_cdecl:
                         cinit_t = self.check_expr_expected(cie2, cdecl)
                     else:
                         cinit_t = self.check_expr(cie2)
                         if self.const_type_contains_container(cinit_t, 0):
                             self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", cd.span)
+                    self.in_module_initializer = false
                     if has_cdecl:
                         if not self.is_assignable(cinit_t, cdecl):
                             self.add_error("TypeMismatch", "cannot assign " + self.type_name(cinit_t) + " to " + self.type_name(cdecl), cd.span)
@@ -2733,6 +5123,7 @@ class Sema:
                 self.analyze_enum_decl(decl as EnumDecl)
             elif decl is ErrorDecl:
                 pass
+            ad_i = ad_i + 1
 
     # ------------------------------------------------------------------ 入口
 

@@ -1,0 +1,35 @@
+# t2 negative semantics fixture: catch binding scope/type rules.
+# - e has the handler type: assigning a TypeError instance to a ValueError binding fails.
+# - e is local to the handler scope: using it after the handler is UndefinedName.
+# - '_' is a reserved binding name; a `var e` in the same handler scope is a duplicate.
+# Expected: exit 4, no .jbc written.
+
+func reassign_wrong() -> void:
+    try:
+        raise ValueError.new("x")
+    except ValueError as e:
+        e = TypeError.new("y")
+        print(e.message)
+
+func used_after() -> void:
+    try:
+        raise ValueError.new("x")
+    except ValueError as e:
+        print(e.message)
+    print(e)
+
+func reserved_name() -> void:
+    try:
+        raise ValueError.new("x")
+    except ValueError as _:
+        print("h")
+
+func duplicate_local() -> void:
+    try:
+        raise ValueError.new("x")
+    except ValueError as e:
+        var e: int = 1
+        print(e)
+
+func main() -> void:
+    pass

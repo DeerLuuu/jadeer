@@ -68,6 +68,12 @@ class HirFunction:
     var is_method: bool = false
     var self_type: String = ""
     var self_index: int = 0
+    # Batch 1 §3.5：函数体内含 super.method(...)/super._init(...) 调用时，
+    # 函数记录写 flags.bit2 + 尾随 u32 super_target（声明该方法的类的直接基类 class ref）。
+    # super_target_index 是所属模块 program.classes 内的下标（link 时重定位）。
+    var has_super_target: bool = false
+    var super_target_index: int = -1
+    var super_target_module: String = ""
     # 默认参数 / *args / **kwargs / out 参数：最小发射器暂不支持，记录后拒绝发射。
     var has_unsupported_params: bool = false
     var return_type: String = "void"
@@ -86,6 +92,10 @@ class HirField:
     var init: HirExpr? = null
     var is_static: bool = false
     var is_const: bool = false
+    # static var 在声明类的 static 名表中的下标（只有本类声明的 static var 占槽；其余 -1）。
+    var static_slot: int = -1
+    # 类 const 的编译期值（is_const 的类成员；由 Sema 求值、Lower 复制）。
+    var const_value: ConstValue? = null
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
     var owner_class: String = ""
     var module_name: String = ""
@@ -128,6 +138,8 @@ class HirClass:
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
     var module_name: String = ""
     var symbol_id: String = ""
+    # 用户异常类（Exceptions v1 规范形状：无字段/方法/构造器；类记录只带名字与基类）。
+    var is_exception_class: bool = false
 
 class HirEnumMember:
     var name: String = ""
@@ -143,6 +155,14 @@ class HirEnum:
     var module_name: String = ""
     var symbol_id: String = ""
 
+# 模块初始化序列的一项（§4.3 / §7.2.4）：模块级 global 或类 static var 初始化器，
+# 按模块声明顺序交错。index 在单文件/模块内是 global 下标或 class 下标；link 后为合并下标。
+class HirInitItem:
+    var kind: String = ""          # "global" | "static"
+    var index: int = -1           # global 下标（kind=global）或 class 下标（kind=static）
+    var member_index: int = -1    # kind=static：HirClass.fields 下标
+    var module_name: String = ""
+
 class HirProgram:
     var functions: Array[HirFunction] = []
     var globals: Array[HirGlobal] = []
@@ -151,9 +171,15 @@ class HirProgram:
     # 顶层 interface 等超出切片的声明：记录原因，emitter 报错且不落盘，
     # 避免未进入 HIR 的声明被静默丢弃。
     var unsupported_decls: Array[String] = []
+    # 模块初始化序列（global + class static var 初始化器，按源码声明顺序）。
+    # 旧程序（无 static）时与 globals 按序初始化等价（保持旧镜像字节不变）。
+    var init_items: Array[HirInitItem] = []
     var main_index: int = -1
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
     var module_name: String = ""
+    # 程序使用异常特性（try/raise/异常构造/`.message`/异常类声明）；link 时 OR。
+    # 为 false 时 emitter 必须保持旧镜像逐字节不变、不追加异常类记录/表项/内置名。
+    var uses_exceptions: bool = false
 
 # ---------------------------------------------------------------------------
 # 跨模块（项目）HIR 模型
@@ -443,6 +469,17 @@ class HirFieldExpr:
     var field_module: String = ""
     var field_symbol_id: String = ""
 
+# 已解析的 static 字段读取：先压入声明类的 class 常量句柄，再 JO_GET_STATIC <声明类内 static 槽位>。
+class HirStaticFieldExpr:
+    extends HirExpr
+    var field_name: String = ""
+    var class_name: String = ""
+    # class_index 是声明类在 class_module 的 program.classes 内的下标（link 后为合并下标）。
+    var class_index: int = -1
+    var class_module: String = ""
+    var slot: int = -1
+    var symbol_id: String = ""
+
 class HirIndexExpr:
     extends HirExpr
     var object: HirExpr? = null
@@ -481,6 +518,21 @@ class HirSetExpr:
 class HirErrorExpr:
     extends HirExpr
 
+# 异常类构造：内置异常 `.new(...)` 或用户异常类 `.new(...)`（契约 §6.1）。
+# 内置异常：class_name 非空、class_index == -1；用户异常类：class_name == ""、
+# class_index 指向 program.classes 的 is_exception_class 类、class_symbol_id 为其稳定 ID。
+class HirNewExceptionExpr:
+    extends HirExpr
+    var class_name: String = ""
+    var class_index: int = -1
+    var class_symbol_id: String = ""
+    var message: HirExpr? = null
+
+# 异常 `.message` 只读成员读取（结果类型 String）。
+class HirExceptionMessageExpr:
+    extends HirExpr
+    var object: HirExpr? = null
+
 # ---------------------------------------------------------------------------
 # Places / lvalues
 # ---------------------------------------------------------------------------
@@ -516,6 +568,17 @@ class HirFieldTarget:
     var type_name: String = ""
     var field_module: String = ""
     var field_symbol_id: String = ""
+
+# 已解析的 static 字段赋值目标（C.sf = v / 类内裸 sf = v）；写发射 cls → value → JO_SET_STATIC。
+class HirStaticFieldTarget:
+    extends HirLValue
+    var field_name: String = ""
+    var type_name: String = ""
+    var class_name: String = ""
+    var class_index: int = -1
+    var class_module: String = ""
+    var slot: int = -1
+    var symbol_id: String = ""
 
 class HirIndexTarget:
     extends HirLValue
@@ -609,3 +672,26 @@ class HirContinueStmt:
 
 class HirPassStmt:
     extends HirStmt
+
+# except 子句（契约 §6.1）。ty_name 为内置异常简单名；用户异常类则 ty_class_index/
+# ty_symbol_id 指向 is_exception_class 的 HirClass。binding_index 是
+# HirFunction.locals 的下标（-1 = 无 `as` 绑定）。
+class HirExceptHandler:
+    var ty_name: String = ""
+    var ty_class_index: int = -1
+    var ty_symbol_id: String = ""
+    var binding_index: int = -1
+    var body: HirBlock = HirBlock.new()
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class HirTryStmt:
+    extends HirStmt
+    var body: HirBlock = HirBlock.new()
+    var handlers: Array[HirExceptHandler] = []
+    var else_body: HirBlock? = null
+    var finally_body: HirBlock? = null
+
+class HirRaiseStmt:
+    extends HirStmt
+    var value: HirExpr? = null
+    var cause: HirExpr? = null

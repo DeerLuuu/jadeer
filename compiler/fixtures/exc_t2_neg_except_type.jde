@@ -1,0 +1,33 @@
+# t2 negative semantics fixture: InvalidExceptType (L1) for non-exception class,
+# builtin value types, nullable exception types and non-exception user classes.
+# Expected: exit 4, no .jbc written.
+
+class Plain:
+    var x: int = 1
+
+func except_int() -> void:
+    try:
+        print("t")
+    except int:
+        print("h")
+
+func except_string() -> void:
+    try:
+        print("t")
+    except String:
+        print("h")
+
+func except_plain() -> void:
+    try:
+        print("t")
+    except Plain:
+        print("h")
+
+func except_nullable() -> void:
+    try:
+        print("t")
+    except TypeError? as e:
+        print("h")
+
+func main() -> void:
+    pass

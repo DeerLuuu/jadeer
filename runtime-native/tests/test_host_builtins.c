@@ -74,9 +74,9 @@ _Static_assert(J_HOST_CAP_NUM == (1u << 6), "J_HOST_CAP_NUM");
 _Static_assert(J_HOST_CAP_BYTES == (1u << 7), "J_HOST_CAP_BYTES");
 _Static_assert(J_BC_FORMAT_VERSION == 1u, "v1 format version unchanged");
 _Static_assert(J_BC_FORMAT_VERSION_2 == 2u, "v2 format version");
-_Static_assert(J_HOST_BUILTIN_COUNT == 26u, "core table size");
-_Static_assert(J_HOST_CLASS_COUNT == 8u, "Host class count");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 34u, "registry slots (26 + 8)");
+_Static_assert(J_HOST_BUILTIN_COUNT == 38u, "core table size");
+_Static_assert(J_HOST_CLASS_COUNT == 9u, "Host class count");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 47u, "registry slots (38 + 9)");
 
 /* ---- Process helper ---- */
 
@@ -449,31 +449,46 @@ static void make_host_image(TBuf* b, unsigned version, int is_class,
 /* RN-J-P-01: registry / frozen core table / lazy binding                    */
 /* ======================================================================== */
 
-static const char* const k_builtin_names[26] = {
+static const char* const k_builtin_names[38] = {
     "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
     "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
     "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
     "time.unix_ms", "bc.save_file", "fs.write_bytes", "fs.read_bytes",
     "str.len", "str.at", "str.starts_with", "str.ends_with",
     "str.from_int", "str.from_bool", "str.utf8_bytes", "num.float_bits",
-    "bytes.concat", "bytes.fnv1a64"
+    "bytes.concat", "bytes.fnv1a64",
+    "conv.int", "conv.float", "conv.bool", "conv.string", "num.abs",
+    "num.min", "num.max", "print.render", "assert.fail",
+    "exception.new", "exception.message", "exception.with_cause"
 };
-static const size_t k_builtin_arity[26] = {
+static const size_t k_builtin_arity[38] = {
     1, 2, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1,
-    1, 1
+    1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1,
+    2, 1, 2
 };
-static const uint32_t k_builtin_caps[26] = {
+static const uint32_t k_builtin_caps[38] = {
     J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS,
     J_HOST_CAP_FS, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
     J_HOST_CAP_IO, J_HOST_CAP_PROC, J_HOST_CAP_PROC, J_HOST_CAP_TIME,
     J_HOST_CAP_TIME, J_HOST_CAP_BC, J_HOST_CAP_FS, J_HOST_CAP_FS,
     J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR,
     J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_NUM,
-    J_HOST_CAP_BYTES, J_HOST_CAP_BYTES
+    J_HOST_CAP_BYTES, J_HOST_CAP_BYTES,
+    J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR,
+    J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_STR,
+    J_HOST_CAP_STR,
+    J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR
 };
-static const char* const k_class_names[8] = {
+static const bool k_builtin_variadic[38] = {
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false,
+    false, false, false, false, false, true, true, false, false,
+    false, false, false
+};
+static const char* const k_class_names[9] = {
     "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
-    "HostInvalidUtf8", "HostBadState", "HostUnserializable"
+    "HostInvalidUtf8", "HostBadState", "HostUnserializable", "AssertionError"
 };
 
 static void test_registry_table(void) {
@@ -482,16 +497,16 @@ static void test_registry_table(void) {
     JValue sentinel;
 
     /* Frozen table rows: id/name/arity/variadic/caps. */
-    for (i = 0; i < 26; ++i) {
+    for (i = 0; i < 38; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK(d->id == (uint32_t)(i + 1u));
         CHECK(strcmp(d->name, k_builtin_names[i]) == 0);
         CHECK(d->arity == k_builtin_arity[i]);
-        CHECK(d->variadic == false);
+        CHECK(d->variadic == k_builtin_variadic[i]);
         CHECK(d->caps == k_builtin_caps[i]);
         CHECK(strlen(d->name) <= 64u);
     }
-    for (i = 0; i < 8; ++i) {
+    for (i = 0; i < 9; ++i) {
         CHECK(strcmp(j_host_class_names[i], k_class_names[i]) == 0);
     }
 
@@ -505,15 +520,15 @@ static void test_registry_table(void) {
     CHECK(j_host_builtin(s, "proc.args", 9).tag == JV_NULL);
     j_rt_free(s);
 
-    /* CORE: 26 names hit, JV_FUNCTION, arity/variadic/name, identity stable. */
+    /* CORE: 38 names hit, JV_FUNCTION, arity/variadic/name, identity stable. */
     s = new_core_state();
-    for (i = 0; i < 26; ++i) {
+    for (i = 0; i < 38; ++i) {
         JValue h = j_host_builtin(s, k_builtin_names[i],
                                   strlen(k_builtin_names[i]));
         JValue h2;
         CHECK(h.tag == JV_FUNCTION);
         CHECK(j_function_arity(s, h) == k_builtin_arity[i]);
-        CHECK(j_function_is_variadic(s, h) == false);
+        CHECK(j_function_is_variadic(s, h) == k_builtin_variadic[i]);
         expect_string(s, j_function_name(s, h), k_builtin_names[i]);
         h2 = bind_name(s, k_builtin_names[i]);
         CHECK(h2.tag == JV_FUNCTION && h2.as.ptr == h.as.ptr);
@@ -4263,11 +4278,18 @@ static void test_gc_stress_all_builtins(void) {
             0x00u, 0x01u, 0x7Fu, 0x80u, 0xFFu, 0x07u, 0x08u, 0x09u
         };
         JValue first = out;
+        size_t first_mark = j_root_mark(s);
+        /* Under gc_stress the next call runs a full collection on every
+         * allocation.  `first` is only a C local here, so root it: otherwise
+         * it can be collected and its address reused by the fresh second
+         * result, making the "fresh array" pointer check flaky (t5 F-2). */
+        j_root_push(s, &first);
         expect_byte_array(s, out, stress_cat, 8u);
         out = j_value_null();
         CHECK(call_b(s, "bytes.concat", a, 1, &out) == JR_OK);
         CHECK(out.tag == JV_ARRAY && out.as.ptr != first.as.ptr);
         expect_byte_array(s, out, stress_cat, 8u);
+        j_root_restore(s, first_mark);
     }
     a[0] = j_array_new(s); /* empty parts -> fresh empty array */
     out = j_value_null();
@@ -4361,7 +4383,7 @@ static void test_gc_stress_all_builtins(void) {
     remove(cpath);
     os_rmdir(dpath);
     j_rt_free(s);
-    printf("RN-J-GC1 stress (all 26 builtins + save): OK\n");
+    printf("RN-J-GC1 stress (all 38 builtins + save): OK\n");
 }
 
 static void test_gc_roots_and_lazy_classes(void) {
@@ -4420,7 +4442,7 @@ static void test_gc_roots_and_lazy_classes(void) {
     }
 
     /* create all remaining Host classes */
-    for (i = 0; i < 8; ++i) {
+    for (i = 0; i < 9; ++i) {
         JValue c = j_host_bind_class(s, k_class_names[i],
                                      strlen(k_class_names[i]));
         CHECK(c.tag == JV_OBJECT);
@@ -4428,7 +4450,7 @@ static void test_gc_roots_and_lazy_classes(void) {
     /* base chain: every non-base class is a kind of HostError */
     {
         JValue base_cls = j_host_bind_class(s, "HostError", 9);
-        for (i = 1; i < 8; ++i) {
+        for (i = 1; i < 9; ++i) {
             JValue c = j_host_bind_class(s, k_class_names[i],
                                          strlen(k_class_names[i]));
             CHECK(j_class_is_kind(s, c, base_cls));
@@ -4738,6 +4760,289 @@ static void test_abort_cases(const char* argv0) {
 /* main                                                                      */
 /* ======================================================================== */
 
+/* ---- Batch 1 (t4): conv.* / num.abs|min|max / print.render / assert.fail -- */
+
+static void expect_render(JState* s, JValue v, const char* want) {
+    JValue h = bind_name(s, "print.render");
+    JValue out = j_value_null();
+    JResult rc = j_function_call(s, h, &v, 1, &out);
+    CHECK(rc == JR_OK);
+    expect_string(s, out, want);
+}
+
+static void test_batch1_builtins(void) {
+    JState* s = new_core_state();
+    JValue a[3];
+    JValue out = j_value_null();
+    JResult rc;
+
+    /* ---- conv.int ---- */
+    a[0] = j_bigint_from_i64(s, 42);
+    CHECK(call_b(s, "conv.int", a, 1, &out) == JR_OK);
+    expect_int(s, out, 42);
+    a[0] = j_value_bool(true);
+    CHECK(call_b(s, "conv.int", a, 1, &out) == JR_OK);
+    expect_int(s, out, 1);
+    a[0] = j_value_bool(false);
+    CHECK(call_b(s, "conv.int", a, 1, &out) == JR_OK);
+    expect_int(s, out, 0);
+    a[0] = j_value_float(2.9);
+    CHECK(call_b(s, "conv.int", a, 1, &out) == JR_OK);
+    expect_int(s, out, 2);
+    a[0] = j_value_float(-2.9);
+    CHECK(call_b(s, "conv.int", a, 1, &out) == JR_OK);
+    expect_int(s, out, -2);
+    a[0] = mk_str(s, "  +007 ");
+    CHECK(call_b(s, "conv.int", a, 1, &out) == JR_OK);
+    expect_int(s, out, 7);
+    a[0] = mk_str(s, "-123456789012345678901234567890");
+    CHECK(call_b(s, "conv.int", a, 1, &out) == JR_OK);
+    {
+        JValue back = j_value_null();
+        rc = call_b(s, "conv.string", &out, 1, &back);
+        CHECK(rc == JR_OK);
+        expect_string(s, back, "-123456789012345678901234567890");
+    }
+
+    /* ---- conv.float (int/bool/float/String) ---- */
+    a[0] = j_bigint_from_i64(s, 3);
+    CHECK(call_b(s, "conv.float", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_FLOAT && out.as.f == 3.0);
+    a[0] = j_value_bool(true);
+    CHECK(call_b(s, "conv.float", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_FLOAT && out.as.f == 1.0);
+    a[0] = mk_str(s, "1.5");
+    CHECK(call_b(s, "conv.float", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_FLOAT && out.as.f == 1.5);
+    a[0] = mk_str(s, "  -2.5E-2  ");
+    CHECK(call_b(s, "conv.float", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_FLOAT && out.as.f == -0.025);
+    a[0] = mk_str(s, "+Infinity");
+    CHECK(call_b(s, "conv.float", a, 1, &out) == JR_OK);
+    expect_render(s, out, "inf");
+    a[0] = mk_str(s, "-nan");
+    CHECK(call_b(s, "conv.float", a, 1, &out) == JR_OK);
+    expect_render(s, out, "NaN");
+    a[0] = mk_str(s, "1e-400");
+    CHECK(call_b(s, "conv.float", a, 1, &out) == JR_OK);
+    expect_render(s, out, "0.0");
+    a[0] = mk_str(s, "-1e-400");
+    CHECK(call_b(s, "conv.float", a, 1, &out) == JR_OK);
+    expect_render(s, out, "-0.0");
+    a[0] = mk_str(s, "1e999");
+    CHECK(call_b(s, "conv.float", a, 1, &out) == JR_OK);
+    expect_render(s, out, "inf");
+    /* int(Inf) and int(NaN) are HostBadArg conv.int. */
+    {
+        JValue inf = j_value_null();
+        a[0] = mk_str(s, "1e999");
+        CHECK(call_b(s, "conv.float", a, 1, &inf) == JR_OK);
+        rc = call_b(s, "conv.int", &inf, 1, &out);
+        expect_thrown(s, rc, out, "HostBadArg", "conv.int: bad-arg");
+        a[0] = mk_str(s, "nan");
+        CHECK(call_b(s, "conv.float", a, 1, &inf) == JR_OK);
+        rc = call_b(s, "conv.int", &inf, 1, &out);
+        expect_thrown(s, rc, out, "HostBadArg", "conv.int: bad-arg");
+    }
+    a[0] = mk_str(s, "abc");
+    rc = call_b(s, "conv.int", a, 1, &out);
+    expect_thrown(s, rc, out, "HostBadArg", "conv.int: bad-arg");
+    a[0] = mk_str(s, "1.5");
+    rc = call_b(s, "conv.int", a, 1, &out);
+    expect_thrown(s, rc, out, "HostBadArg", "conv.int: bad-arg");
+    a[0] = mk_str(s, "1e");
+    rc = call_b(s, "conv.float", a, 1, &out);
+    expect_thrown(s, rc, out, "HostBadArg", "conv.float: bad-arg");
+    a[0] = mk_str(s, "0x1p3");
+    rc = call_b(s, "conv.float", a, 1, &out);
+    expect_thrown(s, rc, out, "HostBadArg", "conv.float: bad-arg");
+
+    /* ---- conv.bool / conv.string ---- */
+    a[0] = mk_str(s, "");
+    CHECK(call_b(s, "conv.bool", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_BOOL && out.as.b == false);
+    a[0] = mk_str(s, "x");
+    CHECK(call_b(s, "conv.bool", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_BOOL && out.as.b == true);
+    a[0] = j_value_float(-0.0);
+    CHECK(call_b(s, "conv.bool", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_BOOL && out.as.b == false);
+    a[0] = j_bigint_from_i64(s, 0);
+    CHECK(call_b(s, "conv.bool", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_BOOL && out.as.b == false);
+    a[0] = j_bigint_from_i64(s, 7);
+    CHECK(call_b(s, "conv.bool", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_BOOL && out.as.b == true);
+    a[0] = j_value_bool(true);
+    CHECK(call_b(s, "conv.string", a, 1, &out) == JR_OK);
+    expect_string(s, out, "true");
+    a[0] = j_bigint_from_i64(s, -7);
+    CHECK(call_b(s, "conv.string", a, 1, &out) == JR_OK);
+    expect_string(s, out, "-7");
+
+    /* ---- float text (Rust Debug) through print.render / conv.string ---- */
+    {
+        JValue f = j_value_null();
+        a[0] = mk_str(s, "0.30000000000000004");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "0.30000000000000004");
+        CHECK(call_b(s, "conv.string", &f, 1, &out) == JR_OK);
+        expect_string(s, out, "0.30000000000000004");
+        a[0] = mk_str(s, "1e16");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "1e16");
+        a[0] = mk_str(s, "4.9e-324");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "5e-324");
+        a[0] = mk_str(s, "1.7976931348623157e308");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "1.7976931348623157e308");
+        a[0] = mk_str(s, "-1e999");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "-inf");
+
+        /* Exhaustive-shortest edge cases (t8 F-1 / t17): exact decimal ties
+         * pick the LARGER magnitude (Rust f64 Debug rule), and binade-bottom
+         * values (asymmetric interval) must not fall back to 17 digits. */
+        a[0] = mk_str(s, "110000000000000.12");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "110000000000000.13");
+        CHECK(call_b(s, "conv.string", &f, 1, &out) == JR_OK);
+        expect_string(s, out, "110000000000000.13");
+        a[0] = mk_str(s, "100000000000000.62");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "100000000000000.63");
+        a[0] = mk_str(s, "99999999999999.12");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "99999999999999.13");
+        a[0] = mk_str(s, "-110000000000000.125");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "-110000000000000.13");
+        a[0] = mk_str(s, "2.9802322387695312e-8"); /* 2^-25 */
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "2.9802322387695313e-8");
+        a[0] = mk_str(s, "5.9604644775390625e-8"); /* 2^-24 */
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "5.960464477539063e-8");
+        a[0] = mk_str(s, "6.142758149716505e-238"); /* 2^-788, binade bottom */
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "6.142758149716505e-238");
+        a[0] = mk_str(s, "7.120236347223045e-307");
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "7.120236347223045e-307");
+        a[0] = mk_str(s, "4.9406564584124654e-324"); /* min subnormal */
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "5e-324");
+        a[0] = mk_str(s, "1.7976931348623157e308"); /* max finite */
+        CHECK(call_b(s, "conv.float", a, 1, &f) == JR_OK);
+        expect_render(s, f, "1.7976931348623157e308");
+    }
+
+    /* ---- num.abs / num.min / num.max ---- */
+    a[0] = j_bigint_from_i64(s, -5);
+    CHECK(call_b(s, "num.abs", a, 1, &out) == JR_OK);
+    expect_int(s, out, 5);
+    a[0] = j_value_float(-0.0);
+    CHECK(call_b(s, "num.abs", a, 1, &out) == JR_OK);
+    expect_render(s, out, "0.0");
+    a[0] = j_value_float(-2.5);
+    CHECK(call_b(s, "num.abs", a, 1, &out) == JR_OK);
+    CHECK(out.tag == JV_FLOAT && out.as.f == 2.5);
+    a[0] = j_bigint_from_i64(s, 3);
+    a[1] = j_bigint_from_i64(s, 1);
+    a[2] = j_bigint_from_i64(s, 2);
+    CHECK(call_b(s, "num.min", a, 3, &out) == JR_OK);
+    expect_int(s, out, 1);
+    CHECK(call_b(s, "num.max", a, 3, &out) == JR_OK);
+    expect_int(s, out, 3);
+    {
+        JValue nan = j_value_null();
+        JValue one = j_value_float(1.0);
+        JValue zero = j_value_float(0.0);
+        a[0] = mk_str(s, "nan");
+        CHECK(call_b(s, "conv.float", a, 1, &nan) == JR_OK);
+        a[0] = one;
+        a[1] = nan;
+        a[2] = zero;
+        CHECK(call_b(s, "num.min", a, 3, &out) == JR_OK);
+        expect_render(s, out, "0.0");
+        a[0] = nan;
+        a[1] = one;
+        CHECK(call_b(s, "num.min", a, 2, &out) == JR_OK);
+        expect_render(s, out, "NaN");
+        a[0] = one;
+        a[1] = nan;
+        CHECK(call_b(s, "num.min", a, 2, &out) == JR_OK);
+        expect_render(s, out, "1.0");
+        /* equal values keep the first argument: min(-0.0, 0.0) == -0.0 */
+        a[0] = j_value_float(-0.0);
+        a[1] = j_value_float(0.0);
+        CHECK(call_b(s, "num.min", a, 2, &out) == JR_OK);
+        expect_render(s, out, "-0.0");
+        CHECK(call_b(s, "num.max", a, 2, &out) == JR_OK);
+        expect_render(s, out, "-0.0");
+    }
+
+    /* ---- print.render: values, containers, escaping, insertion order ---- */
+    expect_render(s, j_value_null(), "null");
+    expect_render(s, j_value_bool(true), "true");
+    expect_render(s, mk_str(s, "top"), "top");
+    {
+        JValue arr = j_array_new(s);
+        JValue d = j_dict_new(s);
+        JValue st = j_set_new(s);
+        JValue tup;
+        JValue titem;
+        bool ins = false;
+        j_array_push(s, arr, j_bigint_from_i64(s, 1));
+        j_array_push(s, arr, j_bigint_from_i64(s, 2));
+        j_array_push(s, arr, j_bigint_from_i64(s, 3));
+        expect_render(s, arr, "[1, 2, 3]");
+        j_array_clear(s, arr);
+        expect_render(s, arr, "[]");
+        j_array_push(s, arr, mk_str(s, "a'b\nc"));
+        expect_render(s, arr, "['a\\'b\\nc']");
+        expect_render(s, d, "{}");
+        CHECK(j_dict_put(s, d, mk_str(s, "a"), j_bigint_from_i64(s, 1), &ins) == JR_OK);
+        CHECK(j_dict_put(s, d, mk_str(s, "b"), j_bigint_from_i64(s, 2), &ins) == JR_OK);
+        expect_render(s, d, "{'a': 1, 'b': 2}");
+        CHECK(j_dict_put(s, d, mk_str(s, "a"), j_bigint_from_i64(s, 9), &ins) == JR_OK);
+        expect_render(s, d, "{'a': 9, 'b': 2}");
+        expect_render(s, st, "set()");
+        CHECK(j_set_add(s, st, j_bigint_from_i64(s, 3), &ins) == JR_OK);
+        CHECK(j_set_add(s, st, j_bigint_from_i64(s, 1), &ins) == JR_OK);
+        CHECK(j_set_add(s, st, j_bigint_from_i64(s, 3), &ins) == JR_OK);
+        expect_render(s, st, "{3, 1}");
+        titem = j_bigint_from_i64(s, 7);
+        tup = j_tuple_new(s, &titem, 1);
+        expect_render(s, tup, "(7,)");
+        tup = j_tuple_new(s, &titem, 0);
+        expect_render(s, tup, "()");
+    }
+
+    /* ---- assert.fail: always throws AssertionError with the given text ---- */
+    a[0] = mk_str(s, "assertion failed: boom");
+    rc = call_b(s, "assert.fail", a, 1, &out);
+    expect_thrown(s, rc, out, "AssertionError", "assertion failed: boom");
+    a[0] = mk_str(s, "assertion failed");
+    rc = call_b(s, "assert.fail", a, 1, &out);
+    expect_thrown(s, rc, out, "AssertionError", "assertion failed");
+
+    /* wrong runtime tags / arity stay on the VM internal channel */
+    a[0] = j_array_new(s);
+    rc = call_b(s, "conv.int", a, 1, &out);
+    CHECK(rc == JR_ERR_BAD_TAG);
+    rc = call_b(s, "conv.int", a, 0, &out);
+    CHECK(rc == JR_ERR_ARITY);
+    rc = call_b(s, "num.min", a, 1, &out);
+    CHECK(rc == JR_ERR_ARITY);
+
+    j_rt_free(s);
+    printf("RN-J batch1 builtins (conv/num/print.render/assert.fail): OK\n");
+}
+
+/* ======================================================================== */
+
 int main(int argc, char** argv) {
     static const char* const args[5] = {"rnj-prog", "alpha", "", "zeta-\xC3\xA9",
                                         "delta"};
@@ -4774,6 +5079,7 @@ int main(int argc, char** argv) {
     test_str_builtins();
     test_stage2_byte_bit_builtins();
     test_stage3_byte_sequence_builtins();
+    test_batch1_builtins();
     test_io_builtins();
     test_time_builtins();
     test_vm_all_builtins();

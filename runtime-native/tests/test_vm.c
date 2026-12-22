@@ -106,7 +106,7 @@ _Static_assert(offsetof(JVm, stack) == 0 && offsetof(JVm, stack_len) == 8 &&
                    offsetof(JVm, scan_entry) == 176 &&
                    offsetof(JVm, scan_ip) == 184,
                "JVm frozen layout");
-_Static_assert(sizeof(JVm) == 200 && offsetof(JVm, owner) == 192,
+_Static_assert(sizeof(JVm) == 240 && offsetof(JVm, owner) == 192,
                "JVm size on x64 (RN-F appends owner)");
 _Static_assert(sizeof(JVmErrorInfo) == 40 &&
                    offsetof(JVmErrorInfo, fn) == 8 &&
@@ -471,7 +471,7 @@ static void test_modules(void) {
 
     /* A structurally invalid program is not registered and its rejection is
      * reported through last_error. */
-    uint32_t badcode[1] = {U((JOp)0x47, 0)};
+    uint32_t badcode[1] = {U((JOp)0x48, 0)};
     JValue bad = make_bc(s, "bad", 0, 0, NULL, 0, badcode, 1);
     uint32_t lines[1] = {41};
     j_vm_function_set_line_table(s, bad, lines);
@@ -527,8 +527,8 @@ static void test_validation_negatives(void) {
     validate_single(s, U(JO_CALL, 0), 0, 0, true);
     validate_single(s, U(JO_CALL, 0x00FFFFFFu), 0, 0, true);
 
-    /* V1: unknown opcodes (RN-I-A: reserved 0x47..0xFF; 0x00..0x46 defined). */
-    validate_single(s, U((JOp)0x47, 0), 0, 0, false);
+    /* V1: unknown opcodes (Exceptions v1: reserved 0x48..0xFF; 0x00..0x47 defined). */
+    validate_single(s, U((JOp)0x48, 0), 0, 0, false);
     validate_single(s, U((JOp)0x48, 0), 0, 0, false);
     validate_single(s, U((JOp)0xFF, 0), 0, 0, false);
     validate_single(s, U(JO_AWAIT, 0), 0, 0, true);
@@ -575,7 +575,7 @@ static void test_validation_negatives(void) {
     uint32_t code[3];
     code[0] = U(JO_NOP, 0);
     code[1] = U(JO_LOAD_CONST, 5);
-    code[2] = U((JOp)0x47, 0);
+    code[2] = U((JOp)0x48, 0);
     JValue multi = make_bc(s, "multi", 0, 1, k, 1, code, 3);
     uint32_t lines[3] = {1, 77, 3};
     j_vm_function_set_line_table(s, multi, lines);

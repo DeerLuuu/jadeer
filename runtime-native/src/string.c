@@ -12,6 +12,15 @@ static JString* string_check(JState* s, JValue v) {
     return (JString*)v.as.ptr;
 }
 
+/* UTF-8 scalar width from its lead byte. JString guarantees valid RFC 3629
+ * UTF-8, so callers only use this on bytes of a validated JString. */
+static size_t utf8_seq_len(unsigned char lead) {
+    if (lead < 0x80u) return 1u;
+    if (lead < 0xE0u) return 2u;
+    if (lead < 0xF0u) return 3u;
+    return 4u;
+}
+
 static bool utf8_is_continuation(unsigned char c) {
     return (c & 0xC0u) == 0x80u;
 }
@@ -123,6 +132,8 @@ JResult j_string_new(JState* s, const char* bytes, size_t len, JValue* out) {
     JString* str = (JString*)gc_alloc_object(s, OBJ_STRING, sizeof(JString));
     str->byte_len = len;
     str->data = data;
+    str->cp_count = J_STRING_CP_UNKNOWN;
+    str->cp_offsets = NULL;
 
     JValue v;
     v.tag = JV_STRING;
@@ -136,7 +147,10 @@ size_t j_string_len(JState* s, JValue v) {
 }
 
 size_t j_string_codepoint_count(JState* s, JValue v) {
-    const JString* str = string_check(s, v);
+    JString* str = string_check(s, v);
+    if (str->cp_count != J_STRING_CP_UNKNOWN) {
+        return str->cp_count;
+    }
     size_t count = 0;
     for (size_t i = 0; i < str->byte_len; ++i) {
         unsigned char c = (unsigned char)str->data[i];
@@ -144,7 +158,40 @@ size_t j_string_codepoint_count(JState* s, JValue v) {
             ++count;
         }
     }
+    str->cp_count = count;
     return count;
+}
+
+const uint32_t* j_string_scalar_offsets(JState* s, JValue v, size_t* out_count) {
+    JString* str = string_check(s, v);
+    if (out_count != NULL) {
+        *out_count = j_string_codepoint_count(s, v);
+    }
+    if (str->byte_len > (size_t)UINT32_MAX) {
+        /* Unrepresentable table; the caller keeps its linear-scan fallback. */
+        return NULL;
+    }
+    if (str->cp_offsets == NULL) {
+        size_t count = str->cp_count;
+        /* count+1 entries; a JString cannot be large enough to overflow this
+         * in practice, but keep the multiplication guarded. */
+        if (count > SIZE_MAX / sizeof(uint32_t) - 1) {
+            j_rt_oom();
+        }
+        uint32_t* offsets = (uint32_t*)malloc((count + 1) * sizeof(uint32_t));
+        if (offsets == NULL) {
+            j_rt_oom();
+        }
+        size_t off = 0;
+        size_t i = 0;
+        while (off < str->byte_len) {
+            offsets[i++] = (uint32_t)off;
+            off += utf8_seq_len((unsigned char)str->data[off]);
+        }
+        offsets[count] = (uint32_t)str->byte_len;
+        str->cp_offsets = offsets;
+    }
+    return str->cp_offsets;
 }
 
 const char* j_string_data(JState* s, JValue v) {
@@ -213,6 +260,8 @@ JValue j_string_concat(JState* s, JValue av, JValue bv) {
     JString* str = (JString*)gc_alloc_object(s, OBJ_STRING, sizeof(JString));
     str->byte_len = total;
     str->data = data;
+    str->cp_count = J_STRING_CP_UNKNOWN;
+    str->cp_offsets = NULL;
 
     JValue v;
     v.tag = JV_STRING;
