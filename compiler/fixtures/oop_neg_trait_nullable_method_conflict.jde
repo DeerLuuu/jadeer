@@ -1,0 +1,9 @@
+trait T:
+    func f(x: int?) -> int:
+        return 1
+class C:
+    uses T
+    func f(x: int) -> int:
+        return 2
+func main() -> void:
+    pass

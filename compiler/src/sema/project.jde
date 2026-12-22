@@ -18,7 +18,7 @@ from ..lexer.lexer import Lexer
 from ..lexer.token import Span, Token, LexDiagnostic
 from ..parser.parser import Parser, ParseDiagnostic
 from ..ast.ast import *
-from .sema import Sema, SemaDiagnostic, ModuleExports, Symbol, Scope, split_dot, import_target_name, is_external_module
+from .sema import Sema, SemaDiagnostic, ModuleExports, Symbol, Scope, SemaType, SymbolKind, TypeKind, split_dot, import_target_name, is_external_module
 
 # ---------------------------------------------------------------------------
 # 路径工具
@@ -86,8 +86,8 @@ func decl_name_of(decl: Decl) -> String:
         var f: FuncDecl = decl as FuncDecl
         return f.name.name
     if decl is VarDecl:
-        var v: VarDecl = decl as VarDecl
-        return v.name.name
+        var vd: VarDecl = decl as VarDecl
+        return vd.name.name
     if decl is ConstDecl:
         var c: ConstDecl = decl as ConstDecl
         return c.name.name
@@ -101,6 +101,24 @@ func decl_name_of(decl: Decl) -> String:
         var e: EnumDecl = decl as EnumDecl
         return e.name.name
     return ""
+
+# t4：逗号分隔的模块名列表 → 数组（空串/空项忽略）。
+func project_split_csv(csv: String) -> Array[String]:
+    var parts_out: Array[String] = []
+    var cur: String = ""
+    var i: int = 0
+    while i < len(csv):
+        var ch: String = csv[i]
+        if ch == ",":
+            if cur != "":
+                parts_out.append(cur)
+            cur = ""
+        else:
+            cur = cur + ch
+        i = i + 1
+    if cur != "":
+        parts_out.append(cur)
+    return parts_out
 
 # ---------------------------------------------------------------------------
 # ProjectSema
@@ -121,10 +139,23 @@ class ProjectSema:
     # 按“依赖在前”的加载完成顺序（post-order）记录全部项目模块；
     # 这也是项目级 HIR lowering / 模块初始化的确定性顺序。
     var loaded_modules: Array[ProjectModule] = []
+    # t4：全局 trait 注册表（全部解析模块的 TraitDecl 骨架，任一 Sema 运行前建好，
+    # 由各模块 Sema 共享填充；使 trait 全局命名空间无需 import 即可解析）。
+    var trait_symbols: Array[Symbol] = []
+    # t4：解析阶段（先全部 Lex/Parse，再逐模块 Sema）；extra_modules 来自 native CLI
+    # 的 --project-modules（源根下全部 .jde 模块名）。
+    var parsed_modules: Array[ProjectModule] = []
+    var parsed_names: Array[String] = []
+    var extra_modules: Array[String] = []
+    var traits_built: bool = false
 
     func _init(root: String, entry_module: String) -> void:
         self.root = root
         self.entry_module = entry_module
+
+    # t4：native CLI 传入的源根模块名列表（逗号分隔）。
+    func set_extra_modules_csv(csv: String) -> void:
+        self.extra_modules = project_split_csv(csv)
 
     func find_exports(name: String) -> ModuleExports?:
         var i: int = 0
@@ -138,6 +169,14 @@ class ProjectSema:
         var i: int = 0
         while i < len(self.loading):
             if self.loading[i] == name:
+                return true
+            i = i + 1
+        return false
+
+    func is_parsed(name: String) -> bool:
+        var i: int = 0
+        while i < len(self.parsed_names):
+            if self.parsed_names[i] == name:
                 return true
             i = i + 1
         return false
@@ -163,13 +202,13 @@ class ProjectSema:
         d.span = span
         self.diagnostics.append(d)
 
-    func load_module(module_name: String) -> ModuleExports?:
-        var existing: ModuleExports? = self.find_exports(module_name)
-        if existing != null:
-            return existing
+    # 只做读取 + Lex/Parse + 递归 import 项目的解析阶段（post-order 记录）。
+    func parse_module(module_name: String) -> void:
+        if self.is_parsed(module_name):
+            return
         if self.is_loading(module_name):
             self.add_parse_diag(module_name, "ImportCycle", "circular import involving '" + module_name + "'", Span.new(0, 0, 1, 1, 1, 1))
-            return null
+            return
 
         self.loading.append(module_name)
         var file_path: String = module_file_path(self.root, module_name)
@@ -194,34 +233,74 @@ class ProjectSema:
             var target: String = import_target_name(module_name, imp)
             if target == "" or is_external_module(target):
                 continue
-            self.load_module(target)
+            self.parse_module(target)
 
-        var sema: Sema = Sema.new(ast)
-        sema.set_project_context(module_name, self.exports_registry)
-        var diags: Array[SemaDiagnostic] = sema.analyze()
-        for d in diags:
-            self.diagnostics.append(d)
-
-        var exports: ModuleExports = ModuleExports.new()
-        exports.name = module_name
-        # 记录顶层符号的定义模块（类 const 中枚举值的规范名、导入符号的归属）。
-        for defined_sym in sema.top_scope.symbols:
-            if defined_sym.module_name == "" and not defined_sym.is_builtin_exception:
-                defined_sym.module_name = module_name
-        for decl in ast.decls:
-            var dname: String = decl_name_of(decl)
-            if dname == "":
-                continue
-            var sym_opt: Symbol? = sema.top_scope.lookup_local(dname)
-            if sym_opt != null:
-                var sym: Symbol = sym_opt as Symbol
-                exports.symbols.append(sym)
-        self.exports_registry.append(exports)
-        self.loaded_modules.append(project_module)
-
+        self.parsed_names.append(module_name)
+        self.parsed_modules.append(project_module)
         self.loading.pop()
-        return exports
+
+    # t4：由全部已解析模块的 TraitDecl 构建 trait 骨架（全局命名空间）。
+    func build_trait_registry() -> void:
+        if self.traits_built:
+            return
+        self.traits_built = true
+        var mi: int = 0
+        while mi < len(self.parsed_modules):
+            var pm: ProjectModule = self.parsed_modules[mi]
+            for decl in pm.ast.decls:
+                if decl is TraitDecl:
+                    var tr: TraitDecl = decl as TraitDecl
+                    var ts: Symbol = Symbol.new()
+                    ts.name = tr.name.name
+                    ts.kind = SymbolKind.Trait
+                    var tty: SemaType = SemaType.new()
+                    tty.kind = TypeKind.Class
+                    tty.name = tr.name.name
+                    ts.type = tty
+                    ts.span = tr.name.span
+                    ts.module_name = pm.name
+                    ts.trait_decl = tr
+                    for u in tr.trait_uses:
+                        ts.base_names.append(u.name)
+                        ts.trait_use_spans.append(u.span)
+                    self.trait_symbols.append(ts)
+            mi = mi + 1
 
     func analyze() -> Array[SemaDiagnostic]:
-        self.load_module(self.entry_module)
+        self.parse_module(self.entry_module)
+        # t4：额外模块（源根下全部 .jde）——让未 import 的模块参与 trait 全局命名空间。
+        var ei: int = 0
+        while ei < len(self.extra_modules):
+            var em: String = self.extra_modules[ei]
+            if em != "":
+                self.parse_module(em)
+            ei = ei + 1
+        self.build_trait_registry()
+        var mi: int = 0
+        while mi < len(self.parsed_modules):
+            var pm: ProjectModule = self.parsed_modules[mi]
+            var sema: Sema = Sema.new(pm.ast)
+            sema.set_project_context(pm.name, self.exports_registry)
+            sema.set_project_trait_symbols(self.trait_symbols)
+            var diags: Array[SemaDiagnostic] = sema.analyze()
+            for d in diags:
+                self.diagnostics.append(d)
+
+            var exports: ModuleExports = ModuleExports.new()
+            exports.name = pm.name
+            # 记录顶层符号的定义模块（类 const 中枚举值的规范名、导入符号的归属）。
+            for defined_sym in sema.top_scope.symbols:
+                if defined_sym.module_name == "" and not defined_sym.is_builtin_exception:
+                    defined_sym.module_name = pm.name
+            for decl in pm.ast.decls:
+                var dname: String = decl_name_of(decl)
+                if dname == "":
+                    continue
+                var sym_opt: Symbol? = sema.top_scope.lookup_local(dname)
+                if sym_opt != null:
+                    var sym: Symbol = sym_opt as Symbol
+                    exports.symbols.append(sym)
+            self.exports_registry.append(exports)
+            self.loaded_modules.append(pm)
+            mi = mi + 1
         return self.diagnostics

@@ -1,0 +1,29 @@
+interface Counter:
+    var n: int
+    var label: String
+    func bump() -> int
+
+class C:
+    implements Counter
+    var n: int = 2
+    var label: String = "c"
+    func bump() -> int:
+        self.n = self.n + 1
+        return self.n
+
+func inc(c: Counter) -> int:
+    c.n += 3
+    return c.n
+
+func main() -> void:
+    var c: C = C.new()
+    var i: Counter = c
+    print(i.n)
+    i.n += 4
+    print(i.n)
+    i.label += "!"
+    print(i.label)
+    print(inc(i))
+    print(c.n)
+    print(i.bump())
+    print(c.n)

@@ -1,0 +1,4 @@
+# 期望：解析错误（v1 只支持块式 trait；文件级 trait 拒绝，D-02）。
+trait Greeter
+func main() -> void:
+    pass

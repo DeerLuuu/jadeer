@@ -1,0 +1,6 @@
+# 期望：解析错误（v1 trait 不带类型参数）。
+trait Greeter[T]:
+    func hi() -> String:
+        return "hi"
+func main() -> void:
+    pass

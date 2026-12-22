@@ -464,6 +464,8 @@ class AstView:
         rows = rows + field_row("async", bool_text(decl.is_async))
         rows = rows + field_row("params", int_text(len(decl.params)))
         rows = rows + field_row("type_params", int_text(len(decl.type_params)))
+        if decl.qualifier != "":
+            rows = rows + field_row("qualifier", decl.qualifier)
         var summary: String = "name=" + decl.name.name + ", params=" + int_text(len(decl.params))
         var children: String = self.ident_node(decl.name)
         for tp in decl.type_params:
@@ -577,12 +579,28 @@ class AstView:
             return self.class_decl_node(decl as ClassDecl)
         if decl is InterfaceDecl:
             return self.interface_decl_node(decl as InterfaceDecl)
+        if decl is TraitDecl:
+            return self.trait_decl_node(decl as TraitDecl)
         if decl is EnumDecl:
             return self.enum_decl_node(decl as EnumDecl)
         if decl is ErrorDecl:
             var err: ErrorDecl = decl as ErrorDecl
             return self.node("ErrorDecl", "decl", err.message, err.span, field_row("message", err.message), "")
         return self.node("Decl", "decl", "", decl.span, "", "")
+
+    func trait_decl_node(decl: TraitDecl) -> String:
+        var rows: String = field_row("name", decl.name.name)
+        rows = rows + field_row("uses", int_text(len(decl.trait_uses)))
+        rows = rows + field_row("members", int_text(len(decl.members)))
+        var children: String = self.ident_node(decl.name)
+        for use_id in decl.trait_uses:
+            children = children + "\n" + self.ident_node(use_id)
+        for member in decl.members:
+            children = children + "\n" + self.member_node(member)
+        var meta: String = self.decl_meta(decl)
+        if meta != "":
+            children = children + "\n" + meta
+        return self.node("TraitDecl", "decl", "name=" + decl.name.name + ", members=" + int_text(len(decl.members)), decl.span, rows, children)
 
     # ------------------------------------------------------------------ statements
 
@@ -887,6 +905,17 @@ class AstView:
                     children_ix = children_ix + "\n"
                 children_ix = children_ix + self.expr_node(index_expr)
             return self.node("IndexExpr", "expr", "", expr.span, "", children_ix)
+        if expr is TypeApplyExpr:
+            var ta_v: TypeApplyExpr = expr as TypeApplyExpr
+            var children_ta: String = ""
+            if ta_v.base != null:
+                var ta_base_expr: Expr = ta_v.base as Expr
+                children_ta = self.expr_node(ta_base_expr)
+            for ta_arg in ta_v.type_args:
+                if children_ta != "":
+                    children_ta = children_ta + "\n"
+                children_ta = children_ta + self.type_arg_node(ta_arg)
+            return self.node("TypeApplyExpr", "expr", "args=" + int_text(len(ta_v.type_args)), expr.span, field_row("resolution", int_text(ta_v.resolution)), children_ta)
         if expr is ArrayExpr:
             var arr: ArrayExpr = expr as ArrayExpr
             var children_arr: String = ""

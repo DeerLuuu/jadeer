@@ -1,0 +1,7 @@
+# 期望：TypeArgumentCount（generic class requires type arguments）@ extends 的 Box。
+class Box[T]:
+    var items: Array[T] = []
+class IntBox:
+    extends Box
+func main() -> void:
+    pass

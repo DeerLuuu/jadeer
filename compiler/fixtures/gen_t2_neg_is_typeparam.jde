@@ -1,0 +1,5 @@
+# 期望：InvalidTypeTest（type-parameter targets are not valid 'is' target types）。
+func f[T](t: T) -> bool:
+    return t is T
+func main() -> void:
+    pass

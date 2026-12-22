@@ -1,0 +1,12 @@
+class E:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+trait T:
+    func f() -> int:
+        return 1
+class Bad:
+    extends E
+    uses T
+func main() -> void:
+    pass

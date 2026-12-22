@@ -1,0 +1,9 @@
+trait T:
+    func m() -> int:
+        return 2
+class C:
+    uses T
+    func m() -> String:
+        return "x"
+func main() -> void:
+    pass

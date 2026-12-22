@@ -1,0 +1,4 @@
+class C:
+    uses Nope
+func main() -> void:
+    pass

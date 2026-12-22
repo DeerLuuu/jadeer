@@ -1,0 +1,9 @@
+# 期望：TypeArgumentBoundMismatch @ extends Box[int] 的 int。
+class Animal:
+    var n: int = 1
+class Box[T: Animal]:
+    var items: Array[T] = []
+class IntBox:
+    extends Box[int]
+func main() -> void:
+    pass

@@ -1,0 +1,20 @@
+class Box[T]:
+    uses Loud
+    var items: Array[T] = []
+
+class Base:
+    uses Greet
+    var tag: String = "b"
+
+class Sub:
+    extends Base
+
+func main() -> void:
+    var b: Box[int] = Box[int].new()
+    print(b.greet())
+    print(b.loud())
+    print(b is Loud)
+    print(b is Greet)
+    var s: Sub = Sub.new()
+    print(s.greet())
+    print(s is Greet)

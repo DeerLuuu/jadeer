@@ -1,0 +1,89 @@
+# t3 泛型运行期：无上界类型参数值的动态 print（契约 §3.10 / §5.6.2）。
+# T 擦除为 any（运行期无类型实参），print 按运行期实际值渲染：
+# null / int / float / bool / String / 容器（Array / Tuple / Dictionary / Set）。
+# 有上界的 T 擦除为上界文本，仍走既有静态 print 路径。
+
+func show[T](x: T) -> void:
+    print(x)
+
+func show_opt[T](x: T?) -> void:
+    print(x)
+
+func show_many[T](a: T, b: T) -> void:
+    print("pair", a, b)
+
+func forward[T](x: T) -> T:
+    show[T](x)
+    var y: T = x
+    print(y)
+    return y
+
+func id[T](x: T) -> T:
+    return x
+
+func show_returned[T](x: T) -> void:
+    print(id[T](x))
+
+func show_array[T](xs: Array[T]) -> void:
+    print(xs)
+    print(len(xs))
+    for x in xs:
+        print(x)
+
+func show_nested_array[T](xss: Array[Array[T]]) -> void:
+    print(xss)
+    print(xss[0][0])
+
+func show_tuple[T](t: Tuple[T, int]) -> void:
+    print(t)
+    print(t[0])
+
+func show_dict[T](d: Dictionary[String, T], k: String) -> void:
+    print(d)
+    print(d[k])
+
+func show_bounded_int[T: int](x: T) -> void:
+    print(x)
+
+func show_bounded_string[T: String](x: T) -> void:
+    print(x)
+
+func show_bounded_float[T: float](x: T) -> void:
+    print(x)
+
+func show_bounded_array[T: Array[int]](x: T) -> void:
+    print(x)
+
+func main() -> void:
+    show[int](3)
+    show[String]("s")
+    show[bool](true)
+    show[float](1.5)
+    show[Array[int]]([1, 2])
+    show[Array[String]](["a", "b"])
+    show[Tuple[int, String]]((1, "x"))
+    show[Dictionary[String, int]]({"a": 1})
+    show[Set[int]]({1, 2})
+    show_opt[int](null)
+    show_opt[int](5)
+    show_opt[String]("z")
+    show_many[int](1, 2)
+    show_many[String]("a", "b")
+    print(forward[int](9))
+    print(forward[String]("w"))
+    show_returned[int](4)
+    show_returned[String]("r")
+    show_array[int]([1, 2])
+    show_array[String](["a", "b"])
+    show_nested_array[int]([[1, 2], [3]])
+    show_nested_array[String]([["x"]])
+    show_tuple[int]((1, 2))
+    show_tuple[String](("a", 2))
+    var d: Dictionary[String, int] = {"k": 7}
+    show_dict[int](d, "k")
+    var e: Dictionary[String, String] = {"m": "v"}
+    show_dict[String](e, "m")
+    show_bounded_int[int](12)
+    show_bounded_string[String]("bs")
+    show_bounded_float[float](2.25)
+    show_bounded_array[Array[int]]([3, 4])

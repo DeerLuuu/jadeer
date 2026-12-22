@@ -1,0 +1,7 @@
+# 期望：TypeParamNameConflict（method-level type parameter 'T' shadows a class-level type parameter）。
+class Box[T]:
+    var items: Array[T] = []
+    func f[T](x: T) -> void:
+        pass
+func main() -> void:
+    pass

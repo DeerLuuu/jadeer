@@ -1,0 +1,7 @@
+class X:
+    var v: int = 1
+interface I:
+    extends X
+    func f() -> int
+func main() -> void:
+    pass

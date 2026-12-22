@@ -1,0 +1,5 @@
+# 期望：TypeParamBoundCycle（type-parameter bound cannot reference 'T'）@ 上界中的 T。
+func f[T, U: T](a: T, b: U) -> void:
+    pass
+func main() -> void:
+    pass

@@ -627,6 +627,15 @@ class BytecodeEmitter:
     #   String?/int?/bool? → 运行时判空后按内层类型转换/输出 "null"。
     func emit_print_arg_string(arg: HirExpr) -> void:
         var tn: String = arg.type_name
+        # t3（§3.10/§5.6.2）：无上界类型参数的擦除值（T / T? / Array[T] / Tuple[T, ...] /
+        # Dictionary[K, T] ...）运行期就是 any：按运行期实际值动态渲染，走既有
+        # HOST_BUILTIN print.render（null/int/float/bool/String/容器）。有上界的 T 擦除为
+        # 上界文本，仍走下面的静态路径；显式 any 不置此标记，保持批次 1 的 emit 拒绝边界。
+        if arg.erased_type_param:
+            self.load_const_ref(self.intern_builtin("print.render"))
+            self.emit_expr(arg)
+            self.emit_op(0x13, 1)
+            return
         if tn == "String":
             self.emit_expr(arg)
             return
@@ -690,7 +699,7 @@ class BytecodeEmitter:
             return
         # 动态 print：逐参数运行时转 String，按源码参数顺序以单空格连接并追加换行。
         for arg1 in call.args:
-            if not self.print_type_supported(arg1.type_name):
+            if not arg1.erased_type_param and not self.print_type_supported(arg1.type_name):
                 self.errors.append("print argument type '" + arg1.type_name + "' is not supported by dynamic print (supported: String, int, bool, Null and their nullable String?/int?/bool? forms)")
         # callee 先入栈（CALL 约定）；随后在栈顶构造整行文本。
         self.load_const_ref(self.intern_builtin("stdout.write"))
@@ -1002,6 +1011,13 @@ class BytecodeEmitter:
                 elif self.builtin_exception_index(cls.base_name) < 0:
                     self.errors.append("exception class '" + cls.name + "': base class '" + cls.base_name + "' was not resolved")
             return
+        if cls.is_interface:
+            # t4（§6.2/§6.8）：接口记录只有名字/flags=2/直接父接口，无字段/方法体/槽条目。
+            if len(cls.fields) > 0 or len(cls.methods) > 0 or len(cls.slot_entries) > 0:
+                self.errors.append("interface '" + cls.name + "': interface records must not carry fields, methods or slots")
+            if cls.base_index >= 0:
+                self.errors.append("interface '" + cls.name + "': interface record must not have a base class")
+            return
         var base_total: int = 0
         var bi: int = cls.base_index
         if bi >= 0:
@@ -1056,7 +1072,13 @@ class BytecodeEmitter:
             var m: HirMethod = cls.methods[j]
             if not m.is_static:
                 var mfi: int = m.function_index
-                if mfi < 0 or mfi >= len(self.program.functions):
+                if mfi < 0:
+                    # t4：抽象方法（仅抽象类）无发射函数；不需要方法表条目。
+                    if cls.is_abstract and not m.is_explicit:
+                        j = j + 1
+                        continue
+                    self.errors.append("class '" + cls.name + "': method '" + m.name + "' has no function body index")
+                elif mfi >= len(self.program.functions):
                     self.errors.append("class '" + cls.name + "': method '" + m.name + "' has no function body index")
                 else:
                     var fn: HirFunction = self.program.functions[mfi]
@@ -1105,16 +1127,36 @@ class BytecodeEmitter:
         for fld2 in cls.fields:
             if not fld2.is_static and not fld2.is_const:
                 body.u32(self.intern_string(fld2.name))
-        body.u8(0)
-        body.u32(0)
-        body.u32(0)
+        # t4（§6.2）：flags：bit0 is_abstract，bit1 is_interface；旧程序恒为 0。
+        var class_flags: int = 0
+        if cls.is_abstract:
+            class_flags = 1
+        if cls.is_interface:
+            class_flags = 2
+        body.u8(class_flags)
+        # 本类直接 uses 的 trait 名（有序；不含基类/传递得到者）。
+        body.u32(len(cls.trait_names))
+        for tn in cls.trait_names:
+            body.u32(self.intern_string(tn))
+        # 本类 implements 行（接口记录则是 extends 行）直接列出的接口类记录引用。
+        var direct_refs: Array[int] = []
+        for ifn in cls.direct_interfaces:
+            var ifidx: int = self.class_index_by_name(ifn)
+            if ifidx >= 0:
+                direct_refs.append(self.class_refs[ifidx])
+            else:
+                self.errors.append("class '" + cls.name + "': interface record '" + ifn + "' was not found")
+        body.u32(len(direct_refs))
+        for dref in direct_refs:
+            body.u32(dref)
         var method_count: int = 0
         for mth in cls.methods:
-            if mth.function_index >= 0 and not mth.is_static:
+            if mth.function_index >= 0 and not mth.is_static and not mth.is_explicit:
                 method_count = method_count + 1
+        method_count = method_count + len(cls.slot_entries)
         body.u32(method_count)
         for mth2 in cls.methods:
-            if mth2.function_index >= 0 and not mth2.is_static:
+            if mth2.function_index >= 0 and not mth2.is_static and not mth2.is_explicit:
                 body.u32(self.intern_string(mth2.name))
                 var mfj: int = mth2.function_index
                 if mfj < len(self.function_refs):
@@ -1122,6 +1164,15 @@ class BytecodeEmitter:
                 else:
                     self.errors.append("class '" + cls.name + "': method '" + mth2.name + "' function ref out of range")
                     body.u32(0)
+        # t4（§6.3/§6.4）：接口方法槽/属性访问器槽（追加在公开方法之后；旧程序无条目）。
+        for se in cls.slot_entries:
+            body.u32(self.intern_string(se.name))
+            var sefi: int = se.function_index
+            if sefi >= 0 and sefi < len(self.function_refs):
+                body.u32(self.function_refs[sefi])
+            else:
+                self.errors.append("class '" + cls.name + "': interface slot '" + se.name + "' function ref out of range")
+                body.u32(0)
         # static 名表：只含本类声明的 static var（按声明顺序）；不含继承/const/实例字段/方法。
         var static_count: int = 0
         for sfld in cls.fields:
@@ -1383,6 +1434,22 @@ class BytecodeEmitter:
                         self.load_const_ref(self.class_refs[sft_ci])
                         self.emit_expr(ve2)
                         self.emit_op(0x41, sft.slot)
+                elif atgt is HirIfacePropTarget:
+                    # t4（§6.4）：接口属性赋值 → setter 槽调用。oracle 普通字段赋值先求值 RHS
+                    # 再求值 receiver：RHS → 临时槽；receiver → LOAD_METHOD(setter) → LOAD RHS → CALL 1。
+                    var ipt_asg: HirIfacePropTarget = atgt as HirIfacePropTarget
+                    if ipt_asg.object == null or ipt_asg.set_slot == "":
+                        self.errors.append("interface property assignment target has no object/slot in HIR")
+                    else:
+                        var ipt_rhs: int = self.alloc_temp_local()
+                        self.emit_expr(ve2)
+                        self.emit_op(0x08, ipt_rhs)
+                        self.emit_expr(ipt_asg.object as HirExpr)
+                        var ipt_ref: int = self.intern_string(ipt_asg.set_slot)
+                        var ipt_ci: int = self.const_index_of(ipt_ref)
+                        self.emit_op(0x42, ipt_ci)
+                        self.emit_op(0x07, ipt_rhs)
+                        self.emit_op(0x13, 1)
                 else:
                     self.emit_expr(ve2)
                     self.emit_store_target(atgt)
@@ -1884,6 +1951,41 @@ class BytecodeEmitter:
                     self.emit_binary_op(aug.op)
                 self.emit_op(0x3D, aft.slot)
                 return
+            if aug_target is HirIfacePropTarget:
+                # t4（§6.4）：接口属性 `i.x += v` → 接收者求值一次；getter 槽读旧值；
+                # RHS；运算；setter 槽写回。
+                var iaug: HirIfacePropTarget = aug_target as HirIfacePropTarget
+                if iaug.object == null or iaug.get_slot == "" or iaug.set_slot == "":
+                    self.errors.append("augmented interface property assignment target has no object/slot in HIR")
+                    return
+                var ia_recv: int = self.alloc_temp_local()
+                self.emit_expr(iaug.object as HirExpr)
+                self.emit_op(0x08, ia_recv)
+                self.emit_op(0x07, ia_recv)
+                var ia_get_ref: int = self.intern_string(iaug.get_slot)
+                var ia_get_ci: int = self.const_index_of(ia_get_ref)
+                self.emit_op(0x42, ia_get_ci)
+                self.emit_op(0x13, 0)
+                var ia_fr: HirExpr = aug.value as HirExpr
+                self.emit_expr(ia_fr)
+                if aug.target_type == "float" and ia_fr.type_name == "int":
+                    self.emit_int_to_float()
+                if aug.is_string_concat:
+                    self.emit_op(0x2F, 0)
+                elif aug.target_type == "int" or aug.target_type == "float":
+                    self.emit_binary_op(aug.op)
+                else:
+                    self.errors.append("augmented assignment target type not supported by minimal emitter: " + aug.target_type)
+                    self.emit_binary_op(aug.op)
+                var ia_val: int = self.alloc_temp_local()
+                self.emit_op(0x08, ia_val)
+                self.emit_op(0x07, ia_recv)
+                var ia_set_ref: int = self.intern_string(iaug.set_slot)
+                var ia_set_ci: int = self.const_index_of(ia_set_ref)
+                self.emit_op(0x42, ia_set_ci)
+                self.emit_op(0x07, ia_val)
+                self.emit_op(0x13, 1)
+                return
             if aug_target is HirStaticFieldTarget:
                 # 类句柄只求值/加载一次：cls → DUP → GET_STATIC → value → op → SET_STATIC。
                 var ast_aug: HirStaticFieldTarget = aug_target as HirStaticFieldTarget
@@ -2366,6 +2468,15 @@ class BytecodeEmitter:
             self.emit_op(0x01, 0)
         self.patch_jump(jend, len(self.code))
 
+    # t4：按规范名在 program.classes（含接口记录）中查找下标。
+    func class_index_by_name(name: String) -> int:
+        var ci: int = 0
+        while ci < len(self.program.classes):
+            if self.program.classes[ci].name == name:
+                return ci
+            ci = ci + 1
+        return -1
+
     # is/as 目标：类记录（class_refs）或顶层 enum 的合成类记录（enum_class_refs）。
     # 返回池引用；不支持返回 -1。
     func is_target_class_ref(target_type: String) -> int:
@@ -2384,6 +2495,19 @@ class BytecodeEmitter:
     # is：求值操作数 → JO_IS_KIND(常量下标；该常量槽的值为类记录) →（is not 时 JO_NOT）。
     # JO_IS_KIND 沿 native 类 base 链匹配继承（子类实例 is 基类 == true），非对象值 == false。
     func emit_is(ise: HirIsExpr) -> void:
+        if ise.is_trait:
+            # t4（§4.6）：is TraitName → JO_HAS_TRAIT（常量槽为 trait 名字符串）。
+            if ise.expr != null:
+                var ie_tr: HirExpr = ise.expr as HirExpr
+                self.emit_expr(ie_tr)
+            else:
+                self.emit_op(0x01, 0)
+            var tr_ref: int = self.intern_string(ise.target_type)
+            var tr_cidx: int = self.const_index_of(tr_ref)
+            self.emit_op(0x3F, tr_cidx)
+            if ise.negated:
+                self.emit_op(0x12, 0)
+            return
         var cref: int = self.is_target_class_ref(ise.target_type)
         if cref < 0:
             self.errors.append("is target type '" + ise.target_type + "' is not supported by the bootstrap emitter (only class and enum types)")
@@ -2637,7 +2761,10 @@ class BytecodeEmitter:
         # 跨 tag 按数值比较（BIGINT 经 binary64 提升），并递归作用于 Array/Tuple 元素、
         # Dictionary 的值与嵌套其中的容器；Set 元素与 Dictionary/Set 的键相等/查找仍走
         # tag-sensitive 的 j_value_equal/j_value_hash（与 oracle key_eq 一致：1 与 1.0 仍是不同键）。
-        if (be.op == BinaryOp.Equal or be.op == BinaryOp.NotEqual) and (self.is_container_operand_type(left.type_name) or self.is_container_operand_type(right.type_name)):
+        # t3（§3.6.2/§5.6.3）：无上界类型参数的擦除值（T 及其容器）静态类型看不到运行期真实
+        # 形态，等值/不等必须按运行期实际值动态比较 → JO_VALUE_EQ（与 oracle values_equal 对齐：
+        # 标量跨 int/float 数值、容器递归内容、对象身份）。显式 any 的类型参数不置标记。
+        if (be.op == BinaryOp.Equal or be.op == BinaryOp.NotEqual) and (self.is_container_operand_type(left.type_name) or self.is_container_operand_type(right.type_name) or left.erased_type_param or right.erased_type_param):
             self.emit_expr(left)
             self.emit_expr(right)
             self.emit_op(0x30, 0)
@@ -2994,27 +3121,44 @@ class BytecodeEmitter:
                 if len(call.args) > 0:
                     self.errors.append("class '" + new_cls.name + "': no _init constructor found for " + bb_int_text(len(call.args)) + " argument(s)")
             return
+        if call.kind == "iface_method":
+            # t4（§6.3/§6.4）：接口类型的方法调用 / 属性访问器槽 → LOAD_METHOD(槽名) 动态分派。
+            if call.receiver == null or call.method_name == "":
+                self.errors.append("interface method call has no receiver/slot name in HIR")
+                self.emit_op(0x01, 0)
+                return
+            self.emit_expr(call.receiver as HirExpr)
+            var smname_ref: int = self.intern_string(call.method_name)
+            var smname_ci: int = self.const_index_of(smname_ref)
+            self.emit_op(0x42, smname_ci)
+            for sarg in call.args:
+                self.emit_expr(sarg)
+            self.emit_op(0x13, len(call.args))
+            return
         if call.kind == "method":
             if call.receiver == null or call.method_name == "":
                 self.errors.append("method call has no receiver/method name in HIR")
                 self.emit_op(0x01, 0)
                 return
-            if call.method_index < 0 or call.function_index < 0:
+            if call.method_index < 0 and call.function_index < 0:
                 self.errors.append("method call not resolved to an instance method in minimal emitter: " + call.target_class + "." + call.method_name)
                 self.emit_op(0x01, 0)
                 return
             var mfidx: int = call.function_index
-            if mfidx >= len(self.program.functions):
-                self.errors.append("method call function index out of range: " + call.method_name)
-                self.emit_op(0x01, 0)
-                return
-            var mfn: HirFunction = self.program.functions[mfidx]
-            if not mfn.is_method:
-                self.errors.append("method call resolved to a non-method function: " + call.method_name)
-                self.emit_op(0x01, 0)
-                return
-            if len(call.args) != mfn.param_count - 1:
-                self.errors.append("method call argument count mismatch for " + call.target_class + "." + call.method_name)
+            # t4：抽象类类型 receiver 的调用（如 s.area()，s 静态类型是抽象类）按公开方法名
+            # 动态分派；目标声明方法可无函数体（function_index=-1），不需静态函数存在。
+            if mfidx >= 0:
+                if mfidx >= len(self.program.functions):
+                    self.errors.append("method call function index out of range: " + call.method_name)
+                    self.emit_op(0x01, 0)
+                    return
+                var mfn: HirFunction = self.program.functions[mfidx]
+                if not mfn.is_method:
+                    self.errors.append("method call resolved to a non-method function: " + call.method_name)
+                    self.emit_op(0x01, 0)
+                    return
+                if len(call.args) != mfn.param_count - 1:
+                    self.errors.append("method call argument count mismatch for " + call.target_class + "." + call.method_name)
             # receiver → LOAD_METHOD(name) → args → CALL argc（argc 不含绑定的 receiver）。
             self.emit_expr(call.receiver as HirExpr)
             var mname_ref: int = self.intern_string(call.method_name)

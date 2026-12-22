@@ -543,6 +543,10 @@ class ProjectLinker:
         for m in cls.methods:
             if m.function_index >= 0:
                 m.function_index = self.map_function_index(m.module_name, m.function_index, "method '" + m.symbol_id + "'")
+        # t4（§6.3/§6.4）：接口槽条目（方法槽/属性访问器槽）指向的函数下标重定位。
+        for se in cls.slot_entries:
+            if se.function_index >= 0:
+                se.function_index = self.map_function_index(se.module_name, se.function_index, "interface slot '" + se.name + "'")
 
     func relink_unit(unit: HirModuleUnit, module_index: int) -> void:
         self.current_module = unit.name

@@ -1,0 +1,8 @@
+# t10 F-2：T 遮蔽同名类时 T.K 不得走类 const 访问 → G7。
+# 期望：InvalidTypeParamUse @ T.K 的 T。
+class T:
+    const K: int = 2
+func f[T]() -> void:
+    var y: int = T.K
+func main() -> void:
+    pass

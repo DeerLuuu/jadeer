@@ -345,7 +345,11 @@ func dump_func_decl(decl: FuncDecl, level: int) -> String:
     result = result + ", static=" + bool_text(decl.is_static)
     result = result + ", async=" + bool_text(decl.is_async)
     result = result + ", params=" + int_text(len(decl.params))
-    result = result + ", type_params=" + int_text(len(decl.type_params)) + ")"
+    result = result + ", type_params=" + int_text(len(decl.type_params))
+    # 追加式字段：仅显式接口实现（old 节点无 qualifier，输出保持逐字节不变）。
+    if decl.qualifier != "":
+        result = result + ", qualifier=" + quote_text(decl.qualifier)
+    result = result + ")"
     for tp in decl.type_params:
         result = result + "\n" + dump_type_param(tp, level + 1)
     for param in decl.params:
@@ -442,6 +446,8 @@ func dump_decl(decl: Decl, level: int) -> String:
         return dump_class_decl(decl as ClassDecl, level)
     if decl is InterfaceDecl:
         return dump_interface_decl(decl as InterfaceDecl, level)
+    if decl is TraitDecl:
+        return dump_trait_decl(decl as TraitDecl, level)
     if decl is EnumDecl:
         return dump_enum_decl(decl as EnumDecl, level)
     if decl is ErrorDecl:
@@ -450,6 +456,17 @@ func dump_decl(decl: Decl, level: int) -> String:
         result = result + decl_meta_text(decl, level + 1)
         return result
     return indent_text(level) + "Decl"
+
+func dump_trait_decl(decl: TraitDecl, level: int) -> String:
+    var result: String = indent_text(level) + "TraitDecl(name=" + ident_text(decl.name)
+    result = result + ", uses=" + int_text(len(decl.trait_uses))
+    result = result + ", members=" + int_text(len(decl.members)) + ")"
+    for use_id in decl.trait_uses:
+        result = result + "\n" + indent_text(level + 1) + "uses=" + ident_text(use_id)
+    for member in decl.members:
+        result = result + "\n" + dump_member(member, level + 1)
+    result = result + decl_meta_text(decl, level + 1)
+    return result
 
 # ---------------------------------------------------------------------------
 # Statements
@@ -723,6 +740,15 @@ func dump_expr(expr: Expr, level: int) -> String:
             var index_value: Expr = index_expr.index as Expr
             result_ix = result_ix + "\n" + indent_text(level + 1) + "index:\n" + dump_expr(index_value, level + 2)
         return result_ix
+    if expr is TypeApplyExpr:
+        var type_apply: TypeApplyExpr = expr as TypeApplyExpr
+        var result_ta: String = indent_text(level) + "TypeApplyExpr(args=" + int_text(len(type_apply.type_args)) + ", resolution=" + int_text(type_apply.resolution) + ")"
+        if type_apply.base != null:
+            var ta_base: Expr = type_apply.base as Expr
+            result_ta = result_ta + "\n" + indent_text(level + 1) + "base:\n" + dump_expr(ta_base, level + 2)
+        for ta_arg in type_apply.type_args:
+            result_ta = result_ta + "\n" + dump_type_arg(ta_arg, level + 1)
+        return result_ta
     if expr is ArrayExpr:
         var arr: ArrayExpr = expr as ArrayExpr
         var result_arr: String = indent_text(level) + "ArrayExpr(elements=" + int_text(len(arr.elements)) + ")"

@@ -1,0 +1,37 @@
+# t10 F-1 / t14 旧回归：表达式位置 `[obj.field]` 是多段 NamedType，
+# `[s.picks[i]]` 是「多段 base + 类型实参」的 AppliedType 试探，都不得被当作类型实参；
+# Parser 试探回退旧下标语义（不引入任何泛型语法；旧种子与新候选 .jbc 须逐字节一致）。
+# 期望 stdout: 2, 5, 7, 1（每行一个；末尾 `xs[s.picks[i]].bump(4)` 不新增输出）。
+class Obj:
+    var field: int = 1
+    var key: String = "k"
+
+class Cell:
+    var v: int = 0
+    func m() -> void:
+        self.v = self.v + 1
+    func bump(n: int) -> void:
+        self.v = self.v + n
+    func get() -> int:
+        return self.v
+
+class Selector:
+    var picks: Array[int] = [1, 0]
+
+func main() -> void:
+    var obj: Obj = Obj.new()
+    var xs: Array[Cell] = [Cell.new(), Cell.new()]
+    xs[obj.field].m()
+    xs[obj.field].m()
+    print(xs[obj.field].get())
+    var d: Dictionary[String, Array[int]] = {}
+    d[obj.key] = []
+    d[obj.key].append(5)
+    d[obj.key].append(7)
+    print(d[obj.key][0])
+    print(d[obj.key][1])
+    var i: int = 0
+    xs[i].m()
+    print(xs[i].get())
+    var s: Selector = Selector.new()
+    xs[s.picks[i]].bump(4)

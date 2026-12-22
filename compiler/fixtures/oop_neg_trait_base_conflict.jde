@@ -1,0 +1,9 @@
+trait T:
+    const K: int = 1
+class Base:
+    const K: int = 2
+class C:
+    extends Base
+    uses T
+func main() -> void:
+    pass

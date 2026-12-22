@@ -48,6 +48,8 @@ func hir_project_decl_kind(decl: Decl) -> String:
         return "global"
     if decl is ClassDecl:
         return "class"
+    if decl is InterfaceDecl:
+        return "interface"
     if decl is EnumDecl:
         return "enum"
     return ""
@@ -65,6 +67,9 @@ func hir_project_decl_name(decl: Decl) -> String:
     if decl is ClassDecl:
         var cl: ClassDecl = decl as ClassDecl
         return cl.name.name
+    if decl is InterfaceDecl:
+        var idl: InterfaceDecl = decl as InterfaceDecl
+        return idl.name.name
     if decl is EnumDecl:
         var e: EnumDecl = decl as EnumDecl
         return e.name.name
@@ -198,6 +203,14 @@ func hir_project_export_local_index(unit: HirModuleUnit, kind: String, decl_name
                 return ci
             ci = ci + 1
         return -1
+    if kind == "interface":
+        # t4：接口记录与类记录共用 program.classes（is_interface=true）。
+        var ici: int = 0
+        while ici < len(prog.classes):
+            if prog.classes[ici].name == canonical_name:
+                return ici
+            ici = ici + 1
+        return -1
     if kind == "enum":
         var ei: int = 0
         while ei < len(prog.enums):
@@ -230,11 +243,19 @@ func hir_project_collect_exports(unit: HirModuleUnit) -> void:
 # 项目级 lowering：加载入口模块及其全部项目依赖，按依赖在前顺序 lower 每个模块，
 # 返回 HirProject（模块顺序 = 初始化顺序；诊断保留 ProjectSema 结果）。
 func lower_project(root: String, entry_module: String) -> HirProject:
+    return lower_project_with_modules(root, entry_module, "")
+
+# t4：项目级 lowering 的扩展入口。modules_csv 为 native CLI 传入的“--sema-root 下
+# 全部 .jde 模块名（逗号分隔）”提示（可能为空）：额外加载未 import 的模块，使 trait
+# 全局命名空间无需 import 即可解析（旧调用方 lower_project 传空串，行为不变）。
+func lower_project_with_modules(root: String, entry_module: String, modules_csv: String) -> HirProject:
     var proj: HirProject = HirProject.new()
     proj.root = root
     proj.entry_module = entry_module
 
     var ps: ProjectSema = ProjectSema.new(root, entry_module)
+    if modules_csv != "":
+        ps.set_extra_modules_csv(modules_csv)
     var diags: Array[SemaDiagnostic] = ps.analyze()
     proj.diagnostics = diags
 

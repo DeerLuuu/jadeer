@@ -1,0 +1,19 @@
+const M: int = 5
+var G: int = 7
+
+func bump() -> int:
+    return 1
+
+trait T:
+    var a: int = M
+    var b: int = G + M
+    var c: int = bump()
+
+class C:
+    uses T
+
+func main() -> void:
+    var c: C = C.new()
+    print(c.a)
+    print(c.b)
+    print(c.c)

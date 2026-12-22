@@ -1,0 +1,33 @@
+abstract class Repo[T]:
+    func find(id: int) -> T
+    func pick[U](x: U) -> U
+    func first(x: T) -> T:
+        return x
+
+class IntRepo:
+    extends Repo[int]
+    var v: int = 9
+    func find(id: int) -> int:
+        return self.v + id
+    func pick[U](x: U) -> U:
+        return x
+
+class StrRepo:
+    extends Repo[String]
+    func find(id: int) -> String:
+        return "s"
+    func pick[U](x: U) -> U:
+        return x
+
+func show[T: Repo[int]](r: T) -> int:
+    return r.find(2)
+
+func main() -> void:
+    var r: Repo[int] = IntRepo.new()
+    print(r.find(1))
+    print(r.pick[int](4))
+    print(r.first(7))
+    print(show[IntRepo](IntRepo.new()))
+    var s: Repo[String] = StrRepo.new()
+    print(s.find(0))
+    print(s.pick[String]("ok"))

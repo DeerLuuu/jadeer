@@ -1,0 +1,7 @@
+# 期望：ClassTypeParamInStaticMember（类级类型参数 T 在 static 成员类型位置，每处一条）。
+class Box[T]:
+    var items: Array[T] = []
+    static func make(x: T) -> T:
+        return x
+func main() -> void:
+    pass

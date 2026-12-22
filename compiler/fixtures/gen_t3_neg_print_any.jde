@@ -1,0 +1,5 @@
+# t3 边界：显式 any 值的 print 保持批次 1 D-14 既有边界（emitter 拒绝，不写镜像）。
+# 仅由“无上界类型参数”擦除出来的 T 值才启用动态 print（见 gen_t3_runtime_print.jde）。
+func main() -> void:
+    var a: any = 5
+    print(a)

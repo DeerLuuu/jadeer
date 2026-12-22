@@ -1,0 +1,4 @@
+abstract class A:
+    static func f() -> int
+func main() -> void:
+    pass

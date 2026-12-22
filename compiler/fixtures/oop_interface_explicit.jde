@@ -1,0 +1,34 @@
+interface I:
+    func f() -> int
+    func g(n: int) -> int
+
+class A:
+    implements I
+    func I.f() -> int:
+        return 5
+    func g(n: int) -> int:
+        return n + 1
+
+class B:
+    extends A
+    func I.f() -> int:
+        return 6
+
+class C:
+    implements I
+    func f() -> int:
+        return 7
+    func g(n: int) -> int:
+        return n + 2
+
+func call_i(x: I) -> int:
+    return x.f() + x.g(1)
+
+func main() -> void:
+    var a: I = A.new()
+    var b: I = B.new()
+    var c: I = C.new()
+    print(call_i(a))
+    print(call_i(b))
+    print(call_i(c))
+    print(a.f())

@@ -1,0 +1,7 @@
+# 期望：InvalidTypeParamUse（type parameter 'T' cannot be used as a value）@ T.new 的 T。
+class Box[T]:
+    var items: Array[T] = []
+    func make() -> void:
+        var x: int = T.new()
+func main() -> void:
+    pass

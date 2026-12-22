@@ -1,0 +1,81 @@
+trait Base:
+    var x: int = 1
+    func a() -> int:
+        return self.x
+    const K: int = 9
+
+trait Mid:
+    uses Base
+    var y: int = 2
+    func b() -> int:
+        return self.a() + self.y + K
+
+trait Left:
+    uses Base
+    func l() -> int:
+        return 1
+
+trait Right:
+    uses Base
+    func r() -> int:
+        return 2
+
+trait Hook:
+    func who() -> String:
+        return "trait"
+    func call_who() -> String:
+        return self.who()
+
+trait Stat:
+    static var count: int = 0
+    static func bump() -> int:
+        count = count + 1
+        return count
+
+class Base1:
+    func ping() -> int:
+        return 10
+    var basev: int = 3
+
+trait Over:
+    func ping() -> int:
+        return 20
+    var basev: int = 3
+
+class C:
+    uses Mid
+    uses Left
+    uses Right
+    uses Hook
+    uses Stat
+    func who() -> String:
+        return "class"
+
+class D:
+    extends Base1
+    uses Stat
+    uses Over
+    func base_ping() -> int:
+        return super.ping()
+
+func main() -> void:
+    var c: C = C.new()
+    print(c.x)
+    print(c.a())
+    print(c.b())
+    print(c.l() + c.r())
+    print(c.who())
+    print(c.call_who())
+    print(C.K)
+    print(C.bump())
+    print(C.bump())
+    print(D.bump())
+    print(c is Mid)
+    print(c is Hook)
+    print(c is Base)
+    var d: D = D.new()
+    print(d.ping())
+    print(d.base_ping())
+    print(d.basev)
+    print(d is Over)
+    print(d is Base1)

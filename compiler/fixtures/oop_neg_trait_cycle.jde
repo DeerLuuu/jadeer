@@ -1,0 +1,8 @@
+trait A:
+    uses B
+trait B:
+    uses A
+class C:
+    uses A
+func main() -> void:
+    pass

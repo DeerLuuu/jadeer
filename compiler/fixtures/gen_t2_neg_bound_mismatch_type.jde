@@ -1,0 +1,9 @@
+# 期望：TypeArgumentBoundMismatch（type argument for 'Box' does not satisfy its upper bound）@ int。
+class Animal:
+    var n: int = 1
+class Box[T: Animal]:
+    var items: Array[T] = []
+func f(b: Box[int]) -> void:
+    pass
+func main() -> void:
+    pass

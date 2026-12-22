@@ -1,0 +1,34 @@
+from lib import Named, Boxed, Advanced
+
+class P:
+    implements Advanced
+    var name: String = "p"
+    func label() -> String:
+        return "P:" + self.name
+    func level() -> int:
+        return 1
+
+class IntBox:
+    implements Boxed[int]
+    var v: int = 5
+    func get() -> int:
+        return self.v
+
+class Explicit:
+    implements Named
+    var name: String = "e"
+    func Named.label() -> String:
+        return "E:" + self.name
+
+func main() -> void:
+    var n: Named = P.new()
+    print(n.label())
+    print(n.name)
+    var a: Advanced = P.new()
+    print(a.level())
+    var b: Boxed[int] = IntBox.new()
+    print(b.get())
+    var e: Named = Explicit.new()
+    print(e.label())
+    var anyv: any = b
+    print(anyv is Boxed[int])

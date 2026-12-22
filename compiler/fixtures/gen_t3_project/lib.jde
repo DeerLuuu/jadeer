@@ -1,0 +1,12 @@
+class Box[T]:
+    var items: Array[T] = []
+    func add(x: T) -> void:
+        self.items.append(x)
+
+func make_box() -> Box[int]:
+    var b: Box[int] = Box[int].new()
+    b.add(5)
+    return b
+
+func show_box(b: Box[int]) -> void:
+    print(b.items[0])

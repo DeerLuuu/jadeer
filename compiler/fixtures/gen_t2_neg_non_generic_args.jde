@@ -1,0 +1,5 @@
+# 期望：TypeArgumentCount（this target does not accept explicit type arguments）@ f[int]。
+func f(x: int) -> int:
+    return x
+func main() -> void:
+    print(f[int](1))

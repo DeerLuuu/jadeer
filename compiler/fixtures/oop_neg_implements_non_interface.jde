@@ -1,0 +1,6 @@
+class X:
+    var v: int = 1
+class C:
+    implements X
+func main() -> void:
+    pass

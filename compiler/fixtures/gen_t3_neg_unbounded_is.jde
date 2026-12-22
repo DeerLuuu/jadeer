@@ -1,0 +1,5 @@
+# t3 边界：无上界 T 不可 is 具体类型（InvalidTypeTest）。
+func f[T](x: T) -> bool:
+    return x is int
+func main() -> void:
+    print(f[int](3))

@@ -1,0 +1,5 @@
+# 期望：TypeArgumentCount（expected 1 type argument(s), found 2）@ id[int, String]。
+func id[T](x: T) -> T:
+    return x
+func main() -> void:
+    print(id[int, String](1))

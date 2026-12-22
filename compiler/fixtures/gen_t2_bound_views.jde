@@ -1,0 +1,37 @@
+# t2 上界视图正例（§3.6）：标量、容器、类、String 上界下的能力操作；
+# 无界 T 只允许同型 == / 赋值传递（见 gen_t2_positive_matrix.jde 中 id/pick）。
+# 运行期望输出见 gen_t2_README.md。
+
+class Animal:
+    var name: String = "a"
+    func sound() -> String:
+        return "..."
+
+class Dog:
+    extends Animal
+    func sound() -> String:
+        return "woof"
+
+func sum3[T: int](a: T, b: T, c: T) -> int:
+    return a + b + c
+
+func first_plus_len[T: Array[int]](xs: T) -> int:
+    return xs[0] + len(xs)
+
+func speak_of[T: Animal](x: T) -> String:
+    return x.sound()
+
+func initial_of[T: String](s: T) -> String:
+    return s[0]
+
+func same[T](a: T, b: T) -> bool:
+    return a == b
+
+func main() -> void:
+    print(sum3[int](1, 2, 3))
+    print(first_plus_len[Array[int]]([9, 8]))
+    print(speak_of[Dog](Dog.new()))
+    print(speak_of[Animal](Animal.new()))
+    print(initial_of[String]("jade"))
+    print(same[int](1, 1))
+    print(same[String]("x", "y"))

@@ -1,0 +1,4 @@
+abstract class A:
+    func f() -> int
+func main() -> void:
+    var a: A = A.new()

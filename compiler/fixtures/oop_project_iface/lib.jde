@@ -1,0 +1,10 @@
+interface Named:
+    var name: String
+    func label() -> String
+
+interface Boxed[T]:
+    func get() -> T
+
+interface Advanced:
+    extends Named
+    func level() -> int

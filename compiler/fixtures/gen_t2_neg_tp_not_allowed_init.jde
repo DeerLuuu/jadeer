@@ -1,0 +1,7 @@
+# 期望：TypeParamNotAllowed（this declaration cannot declare its own type parameters）@ _init 的 U。
+class Box[T]:
+    var items: Array[T] = []
+    func _init[U](u: U) -> void:
+        pass
+func main() -> void:
+    pass

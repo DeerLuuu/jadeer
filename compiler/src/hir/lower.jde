@@ -79,6 +79,14 @@ class Lowerer:
     # 由 member_call_param_types 填充；lower_call 在 lower 实参前一次性拷入 arg_expected。
     var peek_param_types: Array[String] = []
     var peek_param_names: Array[String] = []
+    # ------------------------------------------------------------------ 泛型擦除（t2）
+    # erase_names[i] 是当前类型参数作用域里的参数名；erase_types[i] 是其擦除后的
+    # 表示（无上界 → any；有上界 → 上界的擦除结果）。HIR/lowering 只见擦除后的 AST。
+    var erase_names: Array[String] = []
+    var erase_types: Array[TypeExpr] = []
+    # 当前模块是否使用了泛型语法（类型参数/显式类型实参）。只有这种模块才用 Sema 的
+    # 精确表达式类型覆盖 Lower 的类型推断；旧程序（无泛型）保持逐字节不变。
+    var generic_erased: bool = false
 
     func _init(module: Module) -> void:
         self.module = module
@@ -167,7 +175,7 @@ class Lowerer:
         var b_opt: HirImportBinding? = self.find_binding(raw)
         if b_opt != null:
             var b: HirImportBinding = b_opt as HirImportBinding
-            if b.binding_kind == "class" or b.binding_kind == "enum":
+            if b.binding_kind == "class" or b.binding_kind == "enum" or b.binding_kind == "interface":
                 return hir_symbol_id(b.target_module, b.target_name)
         return raw
 
@@ -181,7 +189,7 @@ class Lowerer:
         var b_opt: HirImportBinding? = self.find_binding(name)
         if b_opt != null:
             var b: HirImportBinding = b_opt as HirImportBinding
-            if b.binding_kind == "class":
+            if b.binding_kind == "class" or b.binding_kind == "interface":
                 return hir_symbol_id(b.target_module, b.target_name)
         return cname
 
@@ -749,9 +757,644 @@ class Lowerer:
             i = i + 1
         return ""
 
+    # ------------------------------------------------------------------ 泛型擦除（t2，§3.10/§6.9）
+    # 在 lowering 之前原地改写 AST：类型参数列表删除；类型位置的应用类型擦除为
+    # 原始类/接口名（容器保留）；类型参数引用擦除为其上界（无界 → any）；
+    # 表达式位置的显式类型实参（TypeApplyExpr.resolution==1）去掉，仅保留 base；
+    # 语义为下标的歧义节点（resolution==2）改写为普通 IndexExpr。
+    # 这样既有 HIR/link/emitter 只看见非泛型程序：泛型类/函数/方法各只有一份表示。
+
+    func erase_names_index(name: String) -> int:
+        var i: int = 0
+        while i < len(self.erase_names):
+            if self.erase_names[i] == name:
+                return i
+            i = i + 1
+        return -1
+
+    func make_named_type_expr(name: String, span: Span) -> TypeExpr:
+        var id: Ident = Ident.new()
+        id.name = name
+        id.span = span
+        var np: NamePath = NamePath.new()
+        np.segments.append(id)
+        np.span = span
+        var nt: NamedType = NamedType.new()
+        nt.name = np
+        nt.span = span
+        return nt
+
+    func erase_type_expr(ty: TypeExpr) -> TypeExpr:
+        if ty is NamedType:
+            var nt: NamedType = ty as NamedType
+            if len(nt.name.segments) == 1:
+                var ri: int = self.erase_names_index(nt.name.segments[0].name)
+                if ri >= 0:
+                    self.generic_erased = true
+                    return self.erase_types[ri]
+            return nt
+        if ty is AppliedType:
+            var ap: AppliedType = ty as AppliedType
+            var base_name: String = self.path_text(ap.base)
+            if base_name == "Array" or base_name == "Dictionary" or base_name == "Set" or base_name == "Tuple" or base_name == "Task":
+                var nap: AppliedType = AppliedType.new()
+                nap.base = ap.base
+                nap.span = ap.span
+                for a in ap.args:
+                    var na: TypeArg = TypeArg.new()
+                    na.is_ellipsis = a.is_ellipsis
+                    na.span = a.span
+                    if a.ty != null:
+                        na.ty = self.erase_type_expr(a.ty as TypeExpr)
+                    nap.args.append(na)
+                return nap
+            # 用户泛型类/接口应用 → 只保留原始名（类型实参在运行期不存在）。
+            # t3：只要本模块擦除了用户泛型应用（即使只出现在类型标注里、没有显式类型实参
+            # 表达式），Lower 自己的类型推断就会丢失替换后的静态类型 → 必须启用 Sema
+            # sema_type 覆盖（与声明类型参数/TypeApplyExpr 的启用条件一致）。
+            self.generic_erased = true
+            var nn: NamedType = NamedType.new()
+            nn.name = ap.base
+            nn.span = ap.span
+            return nn
+        if ty is NullableType:
+            var nl: NullableType = ty as NullableType
+            if nl.inner != null:
+                var ein: TypeExpr = self.erase_type_expr(nl.inner as TypeExpr)
+                if ein is NamedType:
+                    var eint: NamedType = ein as NamedType
+                    if len(eint.name.segments) == 1 and eint.name.segments[0].name == "any":
+                        return ein
+                var n2: NullableType = NullableType.new()
+                n2.span = nl.span
+                n2.inner = ein
+                return n2
+            return nl
+        return ty
+
+    # 把 params 依次加入当前擦除作用域（上界用当前外层作用域擦除后作为该参数的表示）。
+    func erase_push_type_params(params: Array[TypeParam]) -> void:
+        for p in params:
+            var rep: TypeExpr = self.make_named_type_expr("any", p.span)
+            if p.bound != null:
+                rep = self.erase_type_expr(p.bound as TypeExpr)
+            self.erase_names.append(p.name.name)
+            self.erase_types.append(rep)
+
+    func erase_func_decl(fn: FuncDecl, is_member: bool) -> void:
+        var sn: Array[String] = self.erase_names
+        var stx: Array[TypeExpr] = self.erase_types
+        if len(fn.type_params) > 0:
+            self.generic_erased = true
+        if is_member and fn.is_static:
+            # 静态成员不使用类级类型参数作用域（Sema 已拒绝其类型位置使用）。
+            self.erase_names = []
+            self.erase_types = []
+        self.erase_push_type_params(fn.type_params)
+        fn.type_params = []
+        for p in fn.params:
+            if p.ty != null:
+                p.ty = self.erase_type_expr(p.ty as TypeExpr)
+            p.default = self.erase_expr_tree(p.default)
+        if fn.ret_ty != null:
+            fn.ret_ty = self.erase_type_expr(fn.ret_ty as TypeExpr)
+        self.erase_block_tree(fn.body)
+        self.erase_names = sn
+        self.erase_types = stx
+
+    func erase_expr_tree(expr: Expr?) -> Expr?:
+        if expr == null:
+            return null
+        var e: Expr = expr as Expr
+        if e is TypeApplyExpr:
+            self.generic_erased = true
+            var ta: TypeApplyExpr = e as TypeApplyExpr
+            if ta.resolution == 2:
+                var ix: IndexExpr = IndexExpr.new()
+                ix.span = ta.span
+                ix.sema_type = ta.sema_type
+                ix.object = self.erase_expr_tree(ta.base)
+                if len(ta.type_args) == 1 and ta.type_args[0].ty != null and ta.type_args[0].ty is NamedType:
+                    var nt2: NamedType = ta.type_args[0].ty as NamedType
+                    if len(nt2.name.segments) == 1:
+                        var ne2: NameExpr = NameExpr.new()
+                        ne2.name = nt2.name.segments[0]
+                        ne2.span = nt2.span
+                        ix.index = ne2
+                    else:
+                        var ee2: ErrorExpr = ErrorExpr.new()
+                        ee2.span = ta.span
+                        ix.index = ee2
+                else:
+                    var ee3: ErrorExpr = ErrorExpr.new()
+                    ee3.span = ta.span
+                    ix.index = ee3
+                return ix
+            # resolution==1（泛型应用）：类型实参不进入 HIR，只保留 base。
+            return self.erase_expr_tree(ta.base)
+        if e is NameExpr:
+            var ne: NameExpr = e as NameExpr
+            if ne.read_type != "":
+                var ri: int = self.erase_names_index(ne.read_type)
+                if ri >= 0:
+                    ne.read_type = self.type_text(self.erase_types[ri])
+            return e
+        if e is UnaryExpr:
+            var ue: UnaryExpr = e as UnaryExpr
+            ue.operand = self.erase_expr_tree(ue.operand)
+            return e
+        if e is BinaryExpr:
+            var be: BinaryExpr = e as BinaryExpr
+            be.left = self.erase_expr_tree(be.left)
+            be.right = self.erase_expr_tree(be.right)
+            return e
+        if e is ConditionalExpr:
+            var ce: ConditionalExpr = e as ConditionalExpr
+            ce.then_branch = self.erase_expr_tree(ce.then_branch)
+            ce.condition = self.erase_expr_tree(ce.condition)
+            ce.else_branch = self.erase_expr_tree(ce.else_branch)
+            return e
+        if e is IsExpr:
+            var ise: IsExpr = e as IsExpr
+            ise.expr = self.erase_expr_tree(ise.expr)
+            if ise.ty != null:
+                ise.ty = self.erase_type_expr(ise.ty as TypeExpr)
+            return e
+        if e is AsExpr:
+            var ase: AsExpr = e as AsExpr
+            ase.expr = self.erase_expr_tree(ase.expr)
+            if ase.ty != null:
+                ase.ty = self.erase_type_expr(ase.ty as TypeExpr)
+            return e
+        if e is CallExpr:
+            var call: CallExpr = e as CallExpr
+            call.callee = self.erase_expr_tree(call.callee)
+            for arg in call.args:
+                arg.value = self.erase_expr_tree(arg.value)
+            return e
+        if e is MemberExpr:
+            var me: MemberExpr = e as MemberExpr
+            me.object = self.erase_expr_tree(me.object)
+            return e
+        if e is IndexExpr:
+            var ixe: IndexExpr = e as IndexExpr
+            ixe.object = self.erase_expr_tree(ixe.object)
+            ixe.index = self.erase_expr_tree(ixe.index)
+            return e
+        if e is ArrayExpr:
+            var ae: ArrayExpr = e as ArrayExpr
+            var new_elems: Array[Expr] = []
+            for el in ae.elements:
+                var el2: Expr? = self.erase_expr_tree(el)
+                if el2 != null:
+                    new_elems.append(el2 as Expr)
+            ae.elements = new_elems
+            return e
+        if e is TupleExpr:
+            var te: TupleExpr = e as TupleExpr
+            var new_tels: Array[Expr] = []
+            for tel in te.elements:
+                var tel2: Expr? = self.erase_expr_tree(tel)
+                if tel2 != null:
+                    new_tels.append(tel2 as Expr)
+            te.elements = new_tels
+            return e
+        if e is BraceExpr:
+            var bre: BraceExpr = e as BraceExpr
+            for ent in bre.entries:
+                ent.key = self.erase_expr_tree(ent.key)
+                ent.value = self.erase_expr_tree(ent.value)
+            return e
+        return e
+
+    func erase_block_tree(block: Block?) -> void:
+        if block == null:
+            return
+        var b: Block = block as Block
+        for st in b.stmts:
+            self.erase_stmt_tree(st)
+
+    func erase_stmt_tree(stmt: Stmt) -> void:
+        if stmt is VarStmt:
+            var vs: VarStmt = stmt as VarStmt
+            if vs.decl.ty != null:
+                vs.decl.ty = self.erase_type_expr(vs.decl.ty as TypeExpr)
+            vs.decl.init = self.erase_expr_tree(vs.decl.init)
+        elif stmt is ConstStmt:
+            var cs: ConstStmt = stmt as ConstStmt
+            if cs.decl.ty != null:
+                cs.decl.ty = self.erase_type_expr(cs.decl.ty as TypeExpr)
+            cs.decl.init = self.erase_expr_tree(cs.decl.init)
+        elif stmt is AssignStmt:
+            var asg: AssignStmt = stmt as AssignStmt
+            asg.target = self.erase_expr_tree(asg.target)
+            asg.value = self.erase_expr_tree(asg.value)
+        elif stmt is AugAssignStmt:
+            var aug: AugAssignStmt = stmt as AugAssignStmt
+            aug.target = self.erase_expr_tree(aug.target)
+            aug.value = self.erase_expr_tree(aug.value)
+        elif stmt is ExprStmt:
+            var es: ExprStmt = stmt as ExprStmt
+            es.expr = self.erase_expr_tree(es.expr)
+        elif stmt is IfStmt:
+            var ifs: IfStmt = stmt as IfStmt
+            for br in ifs.branches:
+                br.cond = self.erase_expr_tree(br.cond)
+                self.erase_block_tree(br.body)
+            self.erase_block_tree(ifs.else_body)
+        elif stmt is WhileStmt:
+            var ws: WhileStmt = stmt as WhileStmt
+            ws.cond = self.erase_expr_tree(ws.cond)
+            self.erase_block_tree(ws.body)
+        elif stmt is ForStmt:
+            var fs: ForStmt = stmt as ForStmt
+            if fs.target_ty != null:
+                fs.target_ty = self.erase_type_expr(fs.target_ty as TypeExpr)
+            fs.iterable = self.erase_expr_tree(fs.iterable)
+            self.erase_block_tree(fs.body)
+        elif stmt is ReturnStmt:
+            var rs: ReturnStmt = stmt as ReturnStmt
+            rs.value = self.erase_expr_tree(rs.value)
+        elif stmt is TryStmt:
+            var ts: TryStmt = stmt as TryStmt
+            self.erase_block_tree(ts.body)
+            for h in ts.handlers:
+                h.ty = self.erase_type_expr(h.ty as TypeExpr)
+                self.erase_block_tree(h.body)
+            self.erase_block_tree(ts.else_body)
+            self.erase_block_tree(ts.finally_body)
+        elif stmt is RaiseStmt:
+            var rase: RaiseStmt = stmt as RaiseStmt
+            rase.value = self.erase_expr_tree(rase.value)
+            rase.cause = self.erase_expr_tree(rase.cause)
+
+    func erase_module_generics() -> void:
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var cls: ClassDecl = decl as ClassDecl
+                var sn: Array[String] = self.erase_names
+                var stx: Array[TypeExpr] = self.erase_types
+                self.erase_names = []
+                self.erase_types = []
+                if len(cls.type_params) > 0:
+                    self.generic_erased = true
+                self.erase_push_type_params(cls.type_params)
+                cls.type_params = []
+                if cls.extends_type != null:
+                    cls.extends_type = self.erase_type_expr(cls.extends_type as TypeExpr)
+                var new_impls: Array[TypeExpr] = []
+                for it in cls.implements_types:
+                    new_impls.append(self.erase_type_expr(it))
+                cls.implements_types = new_impls
+                for member in cls.members:
+                    if member is VarMember:
+                        var vm: VarMember = member as VarMember
+                        if vm.decl.ty != null:
+                            vm.decl.ty = self.erase_type_expr(vm.decl.ty as TypeExpr)
+                        vm.decl.init = self.erase_expr_tree(vm.decl.init)
+                    elif member is ConstMember:
+                        var cm: ConstMember = member as ConstMember
+                        if cm.decl.ty != null:
+                            cm.decl.ty = self.erase_type_expr(cm.decl.ty as TypeExpr)
+                        cm.decl.init = self.erase_expr_tree(cm.decl.init)
+                    elif member is FuncMember:
+                        var fm: FuncMember = member as FuncMember
+                        self.erase_func_decl(fm.decl, true)
+                self.erase_names = sn
+                self.erase_types = stx
+            elif decl is InterfaceDecl:
+                var iface: InterfaceDecl = decl as InterfaceDecl
+                var sn_i: Array[String] = self.erase_names
+                var stx_i: Array[TypeExpr] = self.erase_types
+                self.erase_names = []
+                self.erase_types = []
+                if len(iface.type_params) > 0:
+                    self.generic_erased = true
+                self.erase_push_type_params(iface.type_params)
+                iface.type_params = []
+                var new_ext: Array[TypeExpr] = []
+                for et in iface.extends_types:
+                    new_ext.append(self.erase_type_expr(et))
+                iface.extends_types = new_ext
+                for member in iface.members:
+                    if member is InterfacePropertyMember:
+                        var ip: InterfacePropertyMember = member as InterfacePropertyMember
+                        if ip.ty != null:
+                            ip.ty = self.erase_type_expr(ip.ty as TypeExpr)
+                    elif member is InterfaceMethodMember:
+                        var im: InterfaceMethodMember = member as InterfaceMethodMember
+                        self.erase_func_decl(im.decl, true)
+                self.erase_names = sn_i
+                self.erase_types = stx_i
+            elif decl is TraitDecl:
+                var tr: TraitDecl = decl as TraitDecl
+                var sn_t: Array[String] = self.erase_names
+                var stx_t: Array[TypeExpr] = self.erase_types
+                self.erase_names = []
+                self.erase_types = []
+                for member in tr.members:
+                    if member is VarMember:
+                        var tvm: VarMember = member as VarMember
+                        if tvm.decl.ty != null:
+                            tvm.decl.ty = self.erase_type_expr(tvm.decl.ty as TypeExpr)
+                        tvm.decl.init = self.erase_expr_tree(tvm.decl.init)
+                    elif member is ConstMember:
+                        var tcm: ConstMember = member as ConstMember
+                        if tcm.decl.ty != null:
+                            tcm.decl.ty = self.erase_type_expr(tcm.decl.ty as TypeExpr)
+                        tcm.decl.init = self.erase_expr_tree(tcm.decl.init)
+                    elif member is FuncMember:
+                        var tfm: FuncMember = member as FuncMember
+                        self.erase_func_decl(tfm.decl, true)
+                self.erase_names = sn_t
+                self.erase_types = stx_t
+            elif decl is FuncDecl:
+                self.erase_func_decl(decl as FuncDecl, false)
+            elif decl is VarDecl:
+                var vd: VarDecl = decl as VarDecl
+                if vd.ty != null:
+                    vd.ty = self.erase_type_expr(vd.ty as TypeExpr)
+                vd.init = self.erase_expr_tree(vd.init)
+            elif decl is ConstDecl:
+                var cd: ConstDecl = decl as ConstDecl
+                if cd.ty != null:
+                    cd.ty = self.erase_type_expr(cd.ty as TypeExpr)
+                cd.init = self.erase_expr_tree(cd.init)
+            elif decl is EnumDecl:
+                var en: EnumDecl = decl as EnumDecl
+                for v in en.variants:
+                    v.value = self.erase_expr_tree(v.value)
+
+    # ------------------------------------------------------------------ t4: traits / interfaces lowering 辅助
+
+    # 类的有效成员 AST 顺序：trait 复制成员（uses 展开序）在前、自身声明在后（§4.5）。
+    # 旧程序 copied_members 恒为空 → 与旧循环完全一致。
+    func class_members_in_order(cls: ClassDecl) -> Array[Member]:
+        var all: Array[Member] = []
+        for cm in cls.copied_members:
+            all.append(cm)
+        for om in cls.members:
+            all.append(om)
+        return all
+
+    func lower_list_has(items: Array[String], value: String) -> bool:
+        var i: int = 0
+        while i < len(items):
+            if items[i] == value:
+                return true
+            i = i + 1
+        return false
+
+    # 接口槽名（§6.3/§6.4）：`$iface$<接口规范名>$<方法名>` / `$get$<属性>` / `$set$<属性>`。
+    func iface_slot_name(iface_name: String, member_key: String) -> String:
+        return "$iface$" + iface_name + "$" + member_key
+
+    func explicit_iface_canonical(qualifier: String) -> String:
+        if self.project == null:
+            return qualifier
+        return self.resolve_class_ref_name(qualifier)
+
+    func explicit_internal(iface_canonical: String, method_name: String) -> String:
+        return "$impl$" + iface_canonical + "$" + method_name
+
+    # 接口实例闭包（父接口先、自身后，按原始接口规范名去重）。
+    func iface_direct_closure(cls: HirClass, dest: Array[String]) -> void:
+        var i: int = 0
+        while i < len(cls.direct_interfaces):
+            var parent_opt: HirClass? = self.find_class(cls.direct_interfaces[i])
+            if parent_opt != null:
+                self.iface_direct_closure(parent_opt as HirClass, dest)
+            i = i + 1
+        if not self.lower_list_has(dest, cls.name):
+            dest.append(cls.name)
+
+    # 类的实现闭包：基类闭包先，再自身直接接口的闭包（父接口先、自身后）。
+    func class_iface_closure(cls: HirClass, dest: Array[String]) -> void:
+        if cls.base_index >= 0:
+            var base_opt: HirClass? = self.base_class_of(cls)
+            if base_opt != null:
+                self.class_iface_closure(base_opt as HirClass, dest)
+        var i: int = 0
+        while i < len(cls.direct_interfaces):
+            var ic_opt: HirClass? = self.find_class(cls.direct_interfaces[i])
+            if ic_opt != null:
+                self.iface_direct_closure(ic_opt as HirClass, dest)
+            i = i + 1
+
+    func iface_find_method_return(cls: HirClass, mname: String) -> String:
+        for im in cls.iface_methods:
+            if im.name == mname:
+                return im.type_name
+        var i: int = 0
+        while i < len(cls.direct_interfaces):
+            var pc_opt: HirClass? = self.find_class(cls.direct_interfaces[i])
+            if pc_opt != null:
+                var r: String = self.iface_find_method_return(pc_opt as HirClass, mname)
+                if r != "":
+                    return r
+            i = i + 1
+        return ""
+
+    func iface_find_method_param_types(cls: HirClass, mname: String) -> Array[String]:
+        for im in cls.iface_methods:
+            if im.name == mname:
+                return im.param_types
+        var none: Array[String] = []
+        var i: int = 0
+        while i < len(cls.direct_interfaces):
+            var pc_opt: HirClass? = self.find_class(cls.direct_interfaces[i])
+            if pc_opt != null:
+                var r: Array[String] = self.iface_find_method_param_types(pc_opt as HirClass, mname)
+                if len(r) > 0:
+                    return r
+            i = i + 1
+        return none
+
+    # 声明该方法的原始接口（槽名按声明接口，而不是调用处的子接口静态类型）。
+    func iface_find_method_owner(cls: HirClass, mname: String) -> String:
+        for im in cls.iface_methods:
+            if im.name == mname:
+                return cls.name
+        var i: int = 0
+        while i < len(cls.direct_interfaces):
+            var pc_opt: HirClass? = self.find_class(cls.direct_interfaces[i])
+            if pc_opt != null:
+                var r: String = self.iface_find_method_owner(pc_opt as HirClass, mname)
+                if r != "":
+                    return r
+            i = i + 1
+        return ""
+
+    func iface_find_prop_owner(cls: HirClass, pname: String) -> String:
+        for ip in cls.iface_props:
+            if ip.name == pname:
+                return cls.name
+        var i: int = 0
+        while i < len(cls.direct_interfaces):
+            var pc_opt: HirClass? = self.find_class(cls.direct_interfaces[i])
+            if pc_opt != null:
+                var r: String = self.iface_find_prop_owner(pc_opt as HirClass, pname)
+                if r != "":
+                    return r
+            i = i + 1
+        return ""
+
+    func iface_find_prop_type(cls: HirClass, pname: String) -> String:
+        for ip in cls.iface_props:
+            if ip.name == pname:
+                return ip.type_name
+        var i: int = 0
+        while i < len(cls.direct_interfaces):
+            var pc_opt: HirClass? = self.find_class(cls.direct_interfaces[i])
+            if pc_opt != null:
+                var r: String = self.iface_find_prop_type(pc_opt as HirClass, pname)
+                if r != "":
+                    return r
+            i = i + 1
+        return ""
+
+    # 沿类继承链找显式实现（最派生优先；用于接口槽目标）。
+    func find_explicit_method_in_hierarchy(cls: HirClass, iface_name: String, method_name: String) -> HirMethod?:
+        var cur: HirClass = cls
+        var depth: int = 0
+        while depth < 64:
+            for m in cur.methods:
+                if m.is_explicit and m.explicit_iface == iface_name and m.name == self.explicit_internal(iface_name, method_name):
+                    return m
+            if cur.base_index < 0:
+                return null
+            var b_opt: HirClass? = self.base_class_of(cur)
+            if b_opt == null:
+                return null
+            cur = b_opt as HirClass
+            depth = depth + 1
+        return null
+
+    # 合成接口属性访问器（§6.4）：getter `LOAD_LOCAL 0; GET_FIELD slot; RET`；
+    # setter `LOAD_LOCAL 0; LOAD_LOCAL 1; SET_FIELD slot; RET`。函数加入 program.functions，
+    # 槽名加入 cls.slot_entries（类记录方法表末尾）。
+    func add_iface_accessor(cls: HirClass, fld: HirField, iface_name: String, is_set: bool) -> void:
+        var sname: String = "$iface$" + iface_name + "$get$" + fld.name
+        if is_set:
+            sname = "$iface$" + iface_name + "$set$" + fld.name
+        var fn: HirFunction = HirFunction.new()
+        fn.name = cls.name + "." + sname
+        fn.owner_class = cls.name
+        fn.method_name = sname
+        fn.is_method = true
+        fn.self_type = cls.name
+        fn.self_index = 0
+        fn.module_name = self.module_name
+        fn.symbol_id = cls.symbol_id + "." + sname
+        fn.span = cls.span
+        var l0: HirLocal = HirLocal.new()
+        l0.name = "self"
+        l0.type_name = cls.name
+        l0.index = 0
+        l0.is_param = true
+        fn.locals.append(l0)
+        fn.param_count = 1
+        var body: HirBlock = HirBlock.new()
+        body.span = cls.span
+        if not is_set:
+            fn.return_type = fld.type_name
+            var obj: HirLocalExpr = HirLocalExpr.new()
+            obj.index = 0
+            obj.name = "self"
+            obj.type_name = cls.name
+            var fe: HirFieldExpr = HirFieldExpr.new()
+            fe.object = obj
+            fe.field_name = fld.name
+            fe.class_name = cls.name
+            fe.slot = fld.slot
+            fe.type_name = fld.type_name
+            var ret: HirReturnStmt = HirReturnStmt.new()
+            ret.value = fe
+            body.stmts.append(ret)
+        else:
+            fn.return_type = "void"
+            var l1: HirLocal = HirLocal.new()
+            l1.name = "value"
+            l1.type_name = fld.type_name
+            l1.index = 1
+            l1.is_param = true
+            fn.locals.append(l1)
+            fn.param_count = 2
+            var obj2: HirLocalExpr = HirLocalExpr.new()
+            obj2.index = 0
+            obj2.name = "self"
+            obj2.type_name = cls.name
+            var val2: HirLocalExpr = HirLocalExpr.new()
+            val2.index = 1
+            val2.name = "value"
+            val2.type_name = fld.type_name
+            var ft: HirFieldTarget = HirFieldTarget.new()
+            ft.object = obj2
+            ft.field_name = fld.name
+            ft.class_name = cls.name
+            ft.slot = fld.slot
+            ft.type_name = fld.type_name
+            var asg: HirAssignStmt = HirAssignStmt.new()
+            asg.target = ft
+            asg.value = val2
+            body.stmts.append(asg)
+        fn.body = body
+        self.program.functions.append(fn)
+        var entry: HirSlotEntry = HirSlotEntry.new()
+        entry.name = sname
+        entry.function_index = len(self.program.functions) - 1
+        entry.module_name = self.module_name
+        cls.slot_entries.append(entry)
+
+    # 为每个类生成其实现闭包内全部接口方法槽与属性访问器槽（§6.3/§6.4）。
+    func build_interface_slots() -> void:
+        var ci: int = 0
+        while ci < len(self.program.classes):
+            var cls: HirClass = self.program.classes[ci]
+            if not cls.is_interface:
+                var names: Array[String] = []
+                self.class_iface_closure(cls, names)
+                var ni: int = 0
+                while ni < len(names):
+                    var iname: String = names[ni]
+                    var icls_opt: HirClass? = self.find_class(iname)
+                    if icls_opt != null:
+                        var icls: HirClass = icls_opt as HirClass
+                        if icls.is_interface:
+                            for im in icls.iface_methods:
+                                var impl_opt: HirMethod? = self.find_explicit_method_in_hierarchy(cls, iname, im.name)
+                                if impl_opt == null:
+                                    var pub_opt: HirMethod? = self.find_method_in_hierarchy(cls, im.name)
+                                    if pub_opt != null and not (pub_opt as HirMethod).is_static and (pub_opt as HirMethod).function_index >= 0:
+                                        impl_opt = pub_opt
+                                if impl_opt != null:
+                                    var implm: HirMethod = impl_opt as HirMethod
+                                    if implm.function_index >= 0:
+                                        var sentry: HirSlotEntry = HirSlotEntry.new()
+                                        sentry.name = self.iface_slot_name(iname, im.name)
+                                        sentry.function_index = implm.function_index
+                                        sentry.module_name = implm.module_name
+                                        cls.slot_entries.append(sentry)
+                            for ip in icls.iface_props:
+                                var pfld_opt: HirField? = self.find_field_in_hierarchy(cls, ip.name)
+                                if pfld_opt != null:
+                                    var pfld: HirField = pfld_opt as HirField
+                                    if not pfld.is_static and not pfld.is_const and pfld.slot >= 0:
+                                        self.add_iface_accessor(cls, pfld, iname, false)
+                                        self.add_iface_accessor(cls, pfld, iname, true)
+                    ni = ni + 1
+            ci = ci + 1
+
     # ------------------------------------------------------------------ program
 
     func lower_program() -> HirProgram:
+        # t3：Sema 标记了“本模块表达式类型涉及泛型”（例如只调用导入的泛型工厂/成员，而
+        # 自身没有泛型声明/类型标注）时，也必须启用 sema_type 覆盖，避免 Lower 自己的
+        # 擦除后推断丢失替换类型（旧程序该标记恒为 false）。
+        if self.module.uses_generics:
+            self.generic_erased = true
+        # 泛型静态擦除：lowering 只处理擦除后的非泛型 AST（§3.10/§6.9）。
+        self.erase_module_generics()
         # 0) 标准库函数的显式导入绑定（别名在 lower 阶段必须仍可还原规范名）。
         self.collect_std_imports()
         self.program.module_name = self.module_name
@@ -761,6 +1404,9 @@ class Lowerer:
             if decl is ClassDecl:
                 var shell_cls: ClassDecl = decl as ClassDecl
                 self.predeclare_class_shell(shell_cls)
+            elif decl is InterfaceDecl:
+                var shell_iface: InterfaceDecl = decl as InterfaceDecl
+                self.predeclare_interface_shell(shell_iface)
             elif decl is EnumDecl:
                 var shell_enum: EnumDecl = decl as EnumDecl
                 self.predeclare_enum(shell_enum)
@@ -824,9 +1470,6 @@ class Lowerer:
             elif decl is ClassDecl:
                 var cls_decl: ClassDecl = decl as ClassDecl
                 self.populate_class(cls_decl)
-            elif decl is InterfaceDecl:
-                var iface_decl: InterfaceDecl = decl as InterfaceDecl
-                self.program.unsupported_decls.append("interface '" + iface_decl.name.name + "' is not supported by the minimal emitter")
 
         # main 索引
         var mi: int = self.find_function_index("main")
@@ -886,9 +1529,11 @@ class Lowerer:
                         self.program.init_items.append(gc_item)
             elif init_decl is ClassDecl:
                 var init_cls: ClassDecl = init_decl as ClassDecl
-                if init_ci < len(self.program.classes):
-                    var init_hc: HirClass = self.program.classes[init_ci]
-                    for init_member in init_cls.members:
+                var init_hc_opt: HirClass? = self.find_class(self.canonical_top_name(init_cls.name.name))
+                if init_hc_opt != null:
+                    var init_hc: HirClass = init_hc_opt as HirClass
+                    var init_hc_index: int = self.find_class_index(init_hc.name)
+                    for init_member in self.class_members_in_order(init_cls):
                         if init_member is VarMember:
                             var init_vm: VarMember = init_member as VarMember
                             if init_vm.decl.is_static and init_vm.decl.init != null:
@@ -909,7 +1554,7 @@ class Lowerer:
                                     self.static_init_class = ""
                                     var sf_item: HirInitItem = HirInitItem.new()
                                     sf_item.kind = "static"
-                                    sf_item.index = init_ci
+                                    sf_item.index = init_hc_index
                                     sf_item.member_index = sf_index
                                     sf_item.module_name = self.module_name
                                     self.program.init_items.append(sf_item)
@@ -928,6 +1573,8 @@ class Lowerer:
                     self.lower_function(fd, self.program.functions[fi])
         # 3c) 类方法体（HirMethod.function_index 指回 program.functions）。
         self.lower_class_method_bodies()
+        # 3d) t4：接口方法槽 / 属性访问器（旧程序无接口 → 不产生任何条目/函数）。
+        self.build_interface_slots()
 
         self.program.span = self.module.span
         return self.program
@@ -944,7 +1591,7 @@ class Lowerer:
         if hc.is_exception_class:
             self.program.uses_exceptions = true
         if cls.is_abstract:
-            hc.unsupported_reasons.append("abstract class is not supported by the minimal emitter")
+            hc.is_abstract = true
         if len(cls.type_params) > 0:
             hc.unsupported_reasons.append("generic class is not supported by the minimal emitter")
         if cls.extends_type != null:
@@ -953,10 +1600,39 @@ class Lowerer:
                 hc.base_name = self.resolve_type_name(self.path_text(bnt.name))
             else:
                 hc.unsupported_reasons.append("class inheritance from a non-named/generic base type is not supported by the minimal emitter")
-        if len(cls.implements_types) > 0:
-            hc.unsupported_reasons.append("implements is not supported by the minimal emitter")
-        if len(cls.trait_uses) > 0:
-            hc.unsupported_reasons.append("trait use is not supported by the minimal emitter")
+        for impl_e in cls.implements_types:
+            hc.direct_interfaces.append(self.type_text(impl_e))
+        for use_id in cls.trait_uses:
+            hc.trait_names.append(use_id.name)
+        self.program.classes.append(hc)
+
+    # t4：接口声明 → 接口 class record 的 HIR 壳（flags is_interface；直接父接口；自身
+    # 声明的方法签名/属性要求供 Lowerer 生成槽名与返回类型）。
+    # 接口只发一条类记录、不发函数/字段/静态；不进入 init_items。
+    func predeclare_interface_shell(iface: InterfaceDecl) -> void:
+        var hc: HirClass = HirClass.new()
+        hc.name = self.canonical_top_name(iface.name.name)
+        hc.module_name = self.module_name
+        hc.symbol_id = hc.name
+        hc.span = iface.span
+        hc.is_interface = true
+        for ext_e in iface.extends_types:
+            hc.direct_interfaces.append(self.type_text(ext_e))
+        for member in iface.members:
+            if member is InterfaceMethodMember:
+                var im: InterfaceMethodMember = member as InterfaceMethodMember
+                var imem: HirIfaceMember = HirIfaceMember.new()
+                imem.name = im.decl.name.name
+                imem.type_name = self.type_text_or(im.decl.ret_ty, "void")
+                for p in im.decl.params:
+                    imem.param_types.append(self.type_text_or(p.ty, ""))
+                hc.iface_methods.append(imem)
+            elif member is InterfacePropertyMember:
+                var ip: InterfacePropertyMember = member as InterfacePropertyMember
+                var ipem: HirIfaceMember = HirIfaceMember.new()
+                ipem.name = ip.name.name
+                ipem.type_name = self.type_text_or(ip.ty, "")
+                hc.iface_props.append(ipem)
         self.program.classes.append(hc)
 
     func find_class_decl(name: String) -> ClassDecl?:
@@ -1066,7 +1742,7 @@ class Lowerer:
                     hc.own_field_base = bhc.total_fields
         var slot: int = hc.own_field_base
         var static_slot: int = 0
-        for member in cls.members:
+        for member in self.class_members_in_order(cls):
             if member is VarMember:
                 var vm: VarMember = member as VarMember
                 var hf: HirField = HirField.new()
@@ -1331,12 +2007,16 @@ class Lowerer:
         hm.module_name = hc.module_name
         hm.symbol_id = hc.symbol_id + "." + hm.name
         hm.is_static = fd.is_static
+        hm.return_type = self.type_text_or(fd.ret_ty, "void")
+        if fd.qualifier != "":
+            hm.is_explicit = true
+            hm.explicit_iface = self.explicit_iface_canonical(fd.qualifier)
+            hm.name = self.explicit_internal(hm.explicit_iface, fd.name.name)
+            hm.symbol_id = hc.symbol_id + "." + hm.name
         if len(fd.type_params) > 0:
             hc.unsupported_reasons.append("generic method '" + hm.name + "' is not supported by the minimal emitter")
         if fd.is_async:
             hc.unsupported_reasons.append("async method '" + hm.name + "' is not supported by the minimal emitter")
-        if fd.body == null:
-            hc.unsupported_reasons.append("method '" + hm.name + "' without a body is not supported by the minimal emitter")
         if fd.is_static:
             # static func：普通字节码函数（is_method=false、无 self 槽、param_count=声明参数数）；
             # 不进入类记录的方法表（§4.5/§4.7）。
@@ -1345,6 +2025,10 @@ class Lowerer:
             hm.self_index = -1
         else:
             hm.arity = 1 + len(fd.params)
+        if fd.body == null and fd.qualifier == "":
+            # t4（§4.1/§6.5）：抽象方法无体、无发射函数；仅保留签名条目（不进方法表）。
+            hc.methods.append(hm)
+            return
         var fn: HirFunction = HirFunction.new()
         # 方法 BYTECODE_FN 记录用 owner.method 限定名避免与顶层函数/其它类方法重名；
         # HirMethod.name 与类记录方法表中的 name_ref 仍是不带限定的方法名。
@@ -1380,9 +2064,10 @@ class Lowerer:
         for decl in self.module.decls:
             if decl is ClassDecl:
                 var cls: ClassDecl = decl as ClassDecl
-                if ci < len(self.program.classes):
-                    var hc: HirClass = self.program.classes[ci]
-                    for member in cls.members:
+                var fic_hc_opt: HirClass? = self.find_class(self.canonical_top_name(cls.name.name))
+                if fic_hc_opt != null:
+                    var hc: HirClass = fic_hc_opt as HirClass
+                    for member in self.class_members_in_order(cls):
                         if member is VarMember:
                             var vm: VarMember = member as VarMember
                             var fld_i: int = self.find_field_index(hc, vm.decl.name.name)
@@ -1409,12 +2094,18 @@ class Lowerer:
         for decl in self.module.decls:
             if decl is ClassDecl:
                 var cls: ClassDecl = decl as ClassDecl
-                if ci < len(self.program.classes):
-                    var hc: HirClass = self.program.classes[ci]
-                    for member in cls.members:
+                var lmb_hc_opt: HirClass? = self.find_class(self.canonical_top_name(cls.name.name))
+                if lmb_hc_opt != null:
+                    var hc: HirClass = lmb_hc_opt as HirClass
+                    for member in self.class_members_in_order(cls):
                         if member is FuncMember:
                             var fm: FuncMember = member as FuncMember
-                            var mi: int = self.find_method_index(hc, fm.decl.name.name)
+                            var mi: int = -1
+                            if fm.decl.qualifier != "":
+                                var qcanon: String = self.explicit_iface_canonical(fm.decl.qualifier)
+                                mi = self.find_method_index(hc, self.explicit_internal(qcanon, fm.decl.name.name))
+                            else:
+                                mi = self.find_method_index(hc, fm.decl.name.name)
                             if mi >= 0:
                                 var hm: HirMethod = hc.methods[mi]
                                 var mfi: int = hm.function_index
@@ -1950,6 +2641,9 @@ class Lowerer:
         if target is HirIndexTarget:
             var it: HirIndexTarget = target as HirIndexTarget
             return it.type_name
+        if target is HirIfacePropTarget:
+            var ipt_lv: HirIfacePropTarget = target as HirIfacePropTarget
+            return ipt_lv.type_name
         return ""
 
     func param_name_index(names: Array[String], name: String) -> int:
@@ -2146,6 +2840,21 @@ class Lowerer:
                 cls_opt = self.find_class(self.strip_nullable_type(obj_type))
             if cls_opt != null:
                 var cls: HirClass = cls_opt as HirClass
+                if cls.is_interface:
+                    # t4（§6.4）：接口属性赋值 → 合成 setter 槽目标。
+                    var ipw_ty: String = self.iface_find_prop_type(cls, me.member.name)
+                    if ipw_ty != "":
+                        var ipw_owner: String = self.iface_find_prop_owner(cls, me.member.name)
+                        if ipw_owner == "":
+                            ipw_owner = cls.name
+                        var ipt: HirIfacePropTarget = HirIfacePropTarget.new()
+                        ipt.span = expr.span
+                        ipt.object = mt.object
+                        ipt.property_name = me.member.name
+                        ipt.get_slot = self.iface_slot_name(ipw_owner, "get$" + me.member.name)
+                        ipt.set_slot = self.iface_slot_name(ipw_owner, "set$" + me.member.name)
+                        ipt.type_name = ipw_ty
+                        return ipt
                 var fld_opt: HirField? = self.find_field_in_hierarchy(cls, me.member.name)
                 if fld_opt != null:
                     var fld: HirField = fld_opt as HirField
@@ -2219,7 +2928,38 @@ class Lowerer:
             return self.lower_expr(expr)
         return self.lower_expr_expected(expr, expected)
 
+    # 表达式 lowering 包装：泛型模块中，Sema 解析出的擦除后静态类型文本优先于
+    # Lower 自己的推断（类型实参擦除后 Lower 只能看到 any/上界；调用点替换后的
+    # 返回类型/容器元素类型由 Sema 的 sema_type 提供，运行时才足够精确）。
+    # t4：Sema sema_type 覆盖的可用性守卫。trait 成员体在 trait 视图 Sema 作用域里分析
+    # 时，`self` 的静态类型文本是 trait 名（项目模式还带声明模块前缀）；trait 被复制进
+    # 普通/泛型类后 Lower 作用域里没有这个类型。此类不可解析的文本不得覆盖 Lower 的
+    # 推断类型（Lower 已从 self 局部得到使用类类型）。其它合法类型文本保持原覆盖行为。
+    func sema_type_override_ok(tname: String) -> bool:
+        var tn: String = self.strip_nullable_type(tname)
+        if tn == "":
+            return false
+        if tn == "int" or tn == "float" or tn == "String" or tn == "bool" or tn == "void" or tn == "any" or tn == "null" or tn == "Function":
+            return true
+        if tn.starts_with("Array[") or tn.starts_with("Set[") or tn.starts_with("Dictionary[") or tn.starts_with("Tuple[") or tn.starts_with("Task["):
+            return true
+        if self.find_class(tn) != null:
+            return true
+        if self.find_enum(tn) != null:
+            return true
+        return false
+
     func lower_expr(expr: Expr) -> HirExpr:
+        var h_sema: HirExpr = self.lower_expr_inner(expr)
+        if self.generic_erased and expr.sema_type != "" and self.sema_type_override_ok(expr.sema_type):
+            h_sema.type_name = expr.sema_type
+        # t3：无上界类型参数的擦除值（含容器元素）——运行期是 any 形状，但 emitter 需要
+        # 为 print / == / != 选择动态运行期路径（§3.10、§5.6.2/3）。旧程序不置位。
+        if self.generic_erased and expr.erased_type_param:
+            h_sema.erased_type_param = true
+        return h_sema
+
+    func lower_expr_inner(expr: Expr) -> HirExpr:
         # 期望类型只属于当前表达式节点：先取出并清零，子表达式由显式下传决定是否携带。
         var expected_here: String = self.expected_type
         self.expected_type = ""
@@ -2363,6 +3103,9 @@ class Lowerer:
             if ise.ty != null:
                 var ity: TypeExpr = ise.ty as TypeExpr
                 his.target_type = self.type_text(ity)
+            if ise.is_trait:
+                his.is_trait = true
+                his.target_type = ise.trait_name
             his.type_name = "bool"
             return his
         if expr is AsExpr:
@@ -2452,6 +3195,20 @@ class Lowerer:
                 cls_opt = self.find_class(self.strip_nullable_type(obj_type))
             if cls_opt != null:
                 var cls: HirClass = cls_opt as HirClass
+                if cls.is_interface:
+                    # t4（§6.4）：接口属性读取 → 合成 getter 槽调用（按运行期实际类字段槽）。
+                    var ip_ty: String = self.iface_find_prop_type(cls, me.member.name)
+                    if ip_ty != "":
+                        var ip_owner: String = self.iface_find_prop_owner(cls, me.member.name)
+                        if ip_owner == "":
+                            ip_owner = cls.name
+                        var ipc: HirCallExpr = HirCallExpr.new()
+                        ipc.span = expr.span
+                        ipc.kind = "iface_method"
+                        ipc.method_name = self.iface_slot_name(ip_owner, "get$" + me.member.name)
+                        ipc.receiver = hm.object
+                        ipc.type_name = ip_ty
+                        return ipc
                 var fld_opt: HirField? = self.find_field_in_hierarchy(cls, me.member.name)
                 if fld_opt != null:
                     var fld: HirField = fld_opt as HirField
@@ -2835,6 +3592,9 @@ class Lowerer:
             mcls_opt = self.find_class(self.strip_nullable_type(recv_type))
         if mcls_opt != null:
             var mcls: HirClass = mcls_opt as HirClass
+            if mcls.is_interface:
+                self.peek_param_types = self.iface_find_method_param_types(mcls, mname)
+                return
             var mh_opt: HirMethod? = self.find_method_in_hierarchy(mcls, mname)
             if mh_opt != null:
                 var mh: HirMethod = mh_opt as HirMethod
@@ -3373,6 +4133,25 @@ class Lowerer:
                     if has_special or has_keyword:
                         hc.unsupported_args = true
                     return hc
+            # t4（§6.3）：接口类型 receiver 的方法调用 → 接口槽名（JO_LOAD_METHOD 动态分派）。
+            var iface_recv_opt: HirClass? = self.find_class(recv_type)
+            if iface_recv_opt == null:
+                iface_recv_opt = self.find_class(self.strip_nullable_type(recv_type))
+            if iface_recv_opt != null and (iface_recv_opt as HirClass).is_interface:
+                var iface_recv: HirClass = iface_recv_opt as HirClass
+                var iface_ret: String = self.iface_find_method_return(iface_recv, hc.method_name)
+                var iface_owner: String = self.iface_find_method_owner(iface_recv, hc.method_name)
+                if iface_owner == "":
+                    iface_owner = iface_recv.name
+                hc.kind = "iface_method"
+                hc.method_name = self.iface_slot_name(iface_owner, me.member.name)
+                hc.type_name = iface_ret
+                hc.target_class = iface_recv.name
+                for v in values:
+                    hc.args.append(v)
+                if has_special or has_keyword:
+                    hc.unsupported_args = true
+                return hc
             # 静态解析：receiver 类型名 → HirClass → HirMethod（function_index 指回 BYTECODE_FN）。
             var mcls_opt: HirClass? = self.find_class(recv_type)
             if mcls_opt == null:
@@ -3397,6 +4176,8 @@ class Lowerer:
                     if mfn2_opt != null:
                         var mfn2: HirFunction = mfn2_opt as HirFunction
                         hc.type_name = mfn2.return_type
+                    if hc.type_name == "":
+                        hc.type_name = mh.return_type
             for v in values:
                 hc.args.append(v)
             if has_special or has_keyword:

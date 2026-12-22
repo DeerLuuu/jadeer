@@ -1,0 +1,5 @@
+# 期望：InvalidOperator（无界类型参数不能做算术）。
+func add[T](a: T, b: T) -> T:
+    return a + b
+func main() -> void:
+    print(add[int](1, 2))

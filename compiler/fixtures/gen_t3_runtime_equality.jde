@@ -1,0 +1,67 @@
+# t3 泛型运行期：无上界类型参数值的动态相等（契约 §3.6.2 / §5.6.3）。
+# T 擦除为 any：==/!= 必须按运行期实际值比较（与 oracle values_equal 对齐）：
+#   - 标量跨 int/float 数值相等（1 == 1.0）、String/bool/null 既有规则；
+#   - Array/Tuple/Dictionary/Set 递归内容相等；类实例按身份相等。
+# 有上界的 T 擦除为上界文本（例如 T: int → int），仍走既有静态相等路径。
+
+func same[T](a: T, b: T) -> bool:
+    return a == b
+
+func diff[T](a: T, b: T) -> bool:
+    return a != b
+
+class C:
+    var x: int = 1
+
+class Box[T]:
+    var items: Array[T] = []
+
+func same_box[T](a: Box[T], b: Box[T]) -> bool:
+    return a == b
+
+func main() -> void:
+    print(same[int](1, 1))
+    print(same[int](1, 2))
+    print(same[String]("a", "a"))
+    print(same[String]("a", "b"))
+    print(same[bool](true, false))
+    print(same[float](1.0, 1.0))
+    print(same[float](1.0, 2.5))
+    print(same[Array[int]]([1, 2], [1, 2]))
+    print(same[Array[int]]([1, 2], [1, 3]))
+    print(same[Array[String]](["a"], ["a"]))
+    print(same[Tuple[int, int]]((1, 2), (1, 2)))
+    print(same[Tuple[int, String]]((1, "a"), (1, "b")))
+    var d1: Dictionary[String, int] = {"a": 1, "b": 2}
+    var d2: Dictionary[String, int] = {"a": 1, "b": 2}
+    var d3: Dictionary[String, int] = {"a": 1, "b": 3}
+    print(same[Dictionary[String, int]](d1, d2))
+    print(same[Dictionary[String, int]](d1, d3))
+    var s1: Set[int] = {1, 2}
+    var s2: Set[int] = {1, 2}
+    var s3: Set[int] = {1, 3}
+    print(same[Set[int]](s1, s2))
+    print(same[Set[int]](s1, s3))
+    print(same[any](1, 1.0))
+    print(same[any](1, 2))
+    print(same[any]("1", "1"))
+    print(same[any](true, true))
+    print(same[any]([1], [1]))
+    print(same[any]([1], [2]))
+    print(same[any]({"a": 1}, {"a": 1}))
+    print(same[any](null, null))
+    print(same[any](null, 0))
+    print(diff[int](1, 2))
+    print(diff[int](1, 1))
+    print(diff[Array[int]]([1], [1]))
+    print(diff[Array[int]]([1], [2]))
+    print(diff[any](1, 1.0))
+    var c: C = C.new()
+    print(same[C](c, c))
+    print(same[C](C.new(), C.new()))
+    var b1: Box[int] = Box[int].new()
+    var b2: Box[int] = Box[int].new()
+    print(same_box[int](b1, b1))
+    print(same_box[int](b1, b2))
+    print(same[Box[int]](b1, b2))
+    print(same[Box[int]](b1, b1))

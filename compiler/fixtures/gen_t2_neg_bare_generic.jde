@@ -1,0 +1,7 @@
+# 期望：TypeArgumentCount（generic class requires type arguments）@ Box。
+class Box[T]:
+    var items: Array[T] = []
+func f(b: Box) -> void:
+    pass
+func main() -> void:
+    pass

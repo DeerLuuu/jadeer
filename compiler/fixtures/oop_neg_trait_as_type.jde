@@ -1,0 +1,7 @@
+trait T:
+    func f() -> int:
+        return 1
+func g(x: T) -> void:
+    pass
+func main() -> void:
+    pass

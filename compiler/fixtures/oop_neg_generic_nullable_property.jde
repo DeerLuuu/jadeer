@@ -1,0 +1,7 @@
+interface Boxed[T]:
+    var value: T
+class Cell[T]:
+    implements Boxed[T]
+    var value: T? = null
+func main() -> void:
+    pass

@@ -1,0 +1,22 @@
+# t10 F-3/F-4：有界 T 的 is Derived 合法；有界 T 的 as Derived 合法（源取上界视图），
+# 结果类型是 as_target。期望 stdout: true / false / woof（每行一个）。
+class Animal:
+    var name: String = "a"
+    func sound() -> String:
+        return "..."
+
+class Dog:
+    extends Animal
+    func sound() -> String:
+        return "woof"
+
+func kind[T: Animal](t: T) -> bool:
+    return t is Dog
+
+func to_sound[T: Animal](t: T) -> String:
+    return (t as Dog).sound()
+
+func main() -> void:
+    print(kind[Dog](Dog.new()))
+    print(kind[Animal](Animal.new()))
+    print(to_sound[Dog](Dog.new()))

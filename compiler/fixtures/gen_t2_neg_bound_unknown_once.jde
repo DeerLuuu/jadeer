@@ -1,0 +1,6 @@
+# t10 F-6：未知名作上界只报一次 UnknownType（签名多趟解析不得重复）。
+# 期望：UnknownType 恰好 1 条（unknown type 'Nope'）。
+func f[T: Nope](t: T) -> void:
+    pass
+func main() -> void:
+    pass

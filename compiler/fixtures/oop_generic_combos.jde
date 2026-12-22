@@ -1,0 +1,45 @@
+interface Boxed[T]:
+    var value: T
+    func get() -> T
+
+trait Shown:
+    func show() -> String:
+        return "shown"
+    var value: int = 4
+    func get() -> int:
+        return self.value
+
+abstract class Base[T]:
+    func first(x: T) -> T
+
+class Cell[T]:
+    extends Base[T]
+    uses Shown
+    implements Boxed[int]
+    func first(x: T) -> T:
+        return x
+    func pair(a: T, b: T) -> T:
+        return b
+
+class StrCell:
+    extends Base[String]
+    func first(x: String) -> String:
+        return x + "!"
+
+func main() -> void:
+    var c: Cell[int] = Cell[int].new()
+    print(c.first(3))
+    print(c.pair(1, 2))
+    print(c.show())
+    print(c.get())
+    print(c.value)
+    c.value = 8
+    print(c.value)
+    var b: Boxed[int] = c
+    print(b.get())
+    var abs: Base[int] = c
+    print(abs.first(5))
+    var s: StrCell = StrCell.new()
+    print(s.first("hi"))
+    var sa: Base[String] = s
+    print(sa.first("ok"))

@@ -123,6 +123,11 @@ class Module:
     var imports: Array[ImportDecl] = []
     var decls: Array[Decl] = []
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # t3（§3.10/§6.9）：Sema 在本模块的表达式静态类型里看到“泛型相关信息”（类型参数、
+    # 泛型类/接口实例的 type_args 等）时置位。Lower 据此启用 Sema sema_type 覆盖，使
+    # “只导入/调用泛型声明、自身没有泛型语法”的模块也能得到替换后的精确静态类型。
+    # 旧程序（Sema 从不置位）的 lower/emitter 路径逐字节不变；不进入 AST dump。
+    var uses_generics: bool = false
 
 # ---------------------------------------------------------------------------
 # 类型
@@ -209,6 +214,9 @@ class ConstDecl:
 class FuncDecl:
     extends Decl
     var name: Ident = Ident.new()
+    # 显式接口实现：`func IFoo.method(...)` 时记录原始接口名（不带类型实参）；
+    # 普通函数/方法为空串。name 始终是方法名本身。
+    var qualifier: String = ""
     var is_static: bool = false
     var is_async: bool = false
     var type_params: Array[TypeParam] = []
@@ -268,6 +276,11 @@ class ClassDecl:
     var trait_uses: Array[Ident] = []
     var implements_types: Array[TypeExpr] = []
     var members: Array[Member] = []
+    # t4（§4.4/§6.7）：Sema 把 uses 展开后实际生效的 trait 成员（实例字段/方法/静态/const）
+    # 的原始声明节点按有效顺序复制到这里；Lower 在类自身 members 之前发射它们。
+    # 只含被接受的来源（目标自身优先/冲突吸收/被基类同型字段遮蔽者不进入）。
+    # 旧程序（无 uses）恒为空，Lower/emitter 行为与字节不变。不进入 AST dump。
+    var copied_members: Array[Member] = []
 
 # 接口成员与接口声明（纯契约；方法/属性没有函数体）。
 class InterfaceMember:
@@ -290,6 +303,13 @@ class InterfaceDecl:
     var type_params: Array[TypeParam] = []
     var extends_types: Array[TypeExpr] = []
     var members: Array[InterfaceMember] = []
+
+# 块式 trait 声明（`trait Name:`）：成员/uses 的语义由 Sema 处理。
+class TraitDecl:
+    extends Decl
+    var name: Ident = Ident.new()
+    var trait_uses: Array[Ident] = []
+    var members: Array[Member] = []
 
 # ---------------------------------------------------------------------------
 # 语句
@@ -400,6 +420,14 @@ class RaiseStmt:
 
 class Expr:
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # Sema 解析出的表达式的擦除后静态类型文本（供 HIR lowering 处理泛型擦除后的
+    # 精确类型：调用的替换返回类型、容器元素、成员访问结果等）。空串 = 尚未分析/
+    # 不可用（Lower 回退到自己的类型推断）。
+    var sema_type: String = ""
+    # t3（§3.10/§5.6）：该表达式的擦除后静态类型是否含“无上界类型参数”（无界 T 本身，
+    # 或 Array[T]/Tuple[T,...]/Dictionary[K,T] 等容器元素）。这类值在运行期就是 any，
+    # 但语义上必须按运行期实际值走动态规则（print、==/!=）；显式 any 表达式不走此标记。
+    var erased_type_param: bool = false
 
 # 整数字面量保留 radix + 去掉前缀/下划线后的 digits，支持任意精度。
 class IntLiteral:
@@ -476,6 +504,10 @@ class IsExpr:
     var expr: Expr? = null
     var ty: TypeExpr? = null
     var negated: bool = false
+    # t4（§4.6）：`expr is TraitName`（trait 测试）。Sema 在右侧单段名不是可解析类型、
+    # 而全局 trait 命名空间命中时置位；Lower 降为 JO_HAS_TRAIT。旧程序恒为 false。
+    var is_trait: bool = false
+    var trait_name: String = ""
 
 class AsExpr:
     extends Expr
@@ -501,6 +533,19 @@ class MemberExpr:
     extends Expr
     var object: Expr? = null
     var member: Ident = Ident.new()
+
+# 表达式位置 `[...]` 的类型实参试探结果（歧义节点，语义阶段消歧）：
+#   `f[int](x)` / `obj.m[int](x)` / `Box[int].new(...)` / `Box[int].K`。
+# Sema 在 check_expr 中把 resolution 置为：
+#   1 = 泛型应用（类型实参；Lower 擦除后只保留 base）；
+#   2 = 回退为下标（base 是值；args 按单个表达式重新解释为 IndexExpr）；
+#   0 = 尚未解析。
+# span 覆盖 base 起点到 `]` 末。
+class TypeApplyExpr:
+    extends Expr
+    var base: Expr? = null
+    var type_args: Array[TypeArg] = []
+    var resolution: int = 0
 
 # 下标访问 `base[index]`。
 # 对应 Rust AST 的 Bracket 表达式形式（当前最小版只支持单个表达式下标）。

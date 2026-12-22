@@ -1,0 +1,55 @@
+# t3 泛型运行期：泛型类实例方法 / 静态方法 / 方法自有类型参数在擦除后的发射与动态 print。
+# 泛型类、函数、方法各只发一份（类型参数在运行期无表示）；方法体内的 T / U 值为擦除后的
+# any，print 按运行期实际值渲染；方法自有类型实参在调用点被擦除（不传、不做运行期检查）。
+
+class Box[T]:
+    var v: T? = null
+    func set(x: T) -> void:
+        self.v = x
+    func show() -> void:
+        print(self.v)
+    func show_label(label: String) -> void:
+        print(label, self.v)
+    func pick[U](x: U) -> U:
+        print(x)
+        return x
+    func pair[U](a: T, b: U) -> T:
+        print(a, b)
+        return a
+    static func emit[U](x: U) -> void:
+        print(x)
+
+class Base[T]:
+    var items: Array[T] = []
+    func add(x: T) -> void:
+        self.items.append(x)
+    func show_all() -> void:
+        for x in self.items:
+            print(x)
+
+class Sub[U]:
+    extends Base[U]
+    func put(x: U) -> void:
+        self.items.append(x)
+
+func main() -> void:
+    var bi: Box[int] = Box[int].new()
+    bi.set(5)
+    bi.show()
+    bi.show_label("v=")
+    var bs: Box[String] = Box[String].new()
+    bs.set("hi")
+    bs.show()
+    bs.show_label("s=")
+    print(bi.pick[String]("p"))
+    print(bs.pick[int](7))
+    print(bi.pair[String](8, "q"))
+    Box[int].emit[bool](true)
+    Box[String].emit[float](2.5)
+    var s: Sub[String] = Sub[String].new()
+    s.put("a")
+    s.put("b")
+    s.show_all()
+    var i: Sub[int] = Sub[int].new()
+    i.put(4)
+    i.show_all()

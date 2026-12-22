@@ -1,0 +1,8 @@
+class A:
+    func f() -> int:
+        return 1
+abstract class B:
+    extends A
+    func f() -> int
+func main() -> void:
+    pass

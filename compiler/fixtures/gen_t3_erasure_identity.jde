@@ -1,0 +1,74 @@
+# t3 泛型运行期：擦除身份（契约 §3.8 / §3.10 / §6.1 / §6.2）。
+# 每个泛型类只有一个运行期类记录（Box[int] 与 Box[String] 是同一个 Box 类记录）；
+# is/as 只看原始类；静态成员（static var / static func）在全部实例化间共享；
+# 类 const 可经任意足额实参的类指定访问；泛型基类实例化布局/继承方法沿用普通类规则。
+
+class Box[T]:
+    var items: Array[T] = []
+    const K: int = 7
+    static var made: int = 0
+    static func bump() -> int:
+        made = made + 1
+        return made
+    func add(x: T) -> void:
+        self.items.append(x)
+    func first() -> T:
+        return self.items[0]
+    func count() -> int:
+        return len(self.items)
+
+class Counter[T]:
+    static var n: int = 0
+    static func bump() -> int:
+        n = n + 1
+        return n
+
+class Base[T]:
+    var items: Array[T] = []
+    func add(x: T) -> void:
+        self.items.append(x)
+    func first() -> T:
+        return self.items[0]
+
+class IntBase:
+    extends Base[int]
+    func get0() -> int:
+        return self.items[0]
+
+func main() -> void:
+    var a: Box[int] = Box[int].new()
+    var b: Box[String] = Box[String].new()
+    a.add(10)
+    b.add("s")
+    print(a.first())
+    print(b.first())
+    print(a.count())
+    print(b.count())
+    var x: any = a
+    var y: any = b
+    print(x is Box[int])
+    print(x is Box[String])
+    print(y is Box[int])
+    print(y is Box[String])
+    var z: any = 5
+    print(z is Box[int])
+    var back: Box[int] = x as Box[int]
+    back.add(20)
+    print(back.count())
+    print(a.count())
+    print(Box[int].K)
+    print(Box[String].K)
+    print(Counter[int].bump())
+    print(Counter[String].bump())
+    print(Counter[int].n)
+    print(Box[int].bump())
+    print(Box[String].bump())
+    print(Box[int].made)
+    var ib: IntBase = IntBase.new()
+    ib.add(4)
+    print(ib.first())
+    print(ib.get0())
+    var base: Base[int] = ib
+    base.add(6)
+    print(base.first())
+    print(ib.items[1])

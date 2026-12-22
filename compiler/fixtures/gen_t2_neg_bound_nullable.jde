@@ -1,0 +1,7 @@
+# 期望：InvalidTypeParamBound @ `A?`。
+class A:
+    var x: int = 1
+func f[T: A?](t: T) -> void:
+    pass
+func main() -> void:
+    pass

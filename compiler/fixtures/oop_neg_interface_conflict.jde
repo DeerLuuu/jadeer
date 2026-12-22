@@ -1,0 +1,8 @@
+interface A:
+    func f() -> int
+interface B:
+    func f() -> int
+interface C:
+    extends A, B
+func main() -> void:
+    pass

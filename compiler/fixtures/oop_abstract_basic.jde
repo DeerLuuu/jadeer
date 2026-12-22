@@ -1,0 +1,39 @@
+abstract class Shape:
+    var tag: String = "s"
+    func _init(t: String) -> void:
+        self.tag = t
+    func area() -> int
+    func name() -> String
+
+abstract class NamedShape:
+    extends Shape
+    func name() -> String
+
+class Square:
+    extends NamedShape
+    func _init(t: String) -> void:
+        super._init(t)
+    func area() -> int:
+        return 4
+    func name() -> String:
+        return "sq:" + self.tag
+
+class BoxShape:
+    extends Shape
+    func _init(t: String) -> void:
+        super._init(t)
+    func area() -> int:
+        return 6
+    func name() -> String:
+        return "box:" + self.tag
+
+func main() -> void:
+    var xs: Array[Shape] = [Square.new("a"), BoxShape.new("b")]
+    for x in xs:
+        print(x.area())
+        print(x.name())
+        print(x.tag)
+    var sq: Shape = Square.new("q")
+    print(sq is Square)
+    print(sq is Shape)
+    print(sq is BoxShape)

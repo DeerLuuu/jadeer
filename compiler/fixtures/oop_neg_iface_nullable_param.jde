@@ -1,0 +1,8 @@
+interface I:
+    func m(x: int) -> int
+class C:
+    implements I
+    func m(x: int?) -> int:
+        return 1
+func main() -> void:
+    pass

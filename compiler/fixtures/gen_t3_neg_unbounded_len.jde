@@ -1,0 +1,5 @@
+# t3 边界：无上界 T 没有视图，len(T) 由 Sema 拒绝（CallArgumentType）。
+func f[T](x: T) -> int:
+    return len(x)
+func main() -> void:
+    print(f[int](3))

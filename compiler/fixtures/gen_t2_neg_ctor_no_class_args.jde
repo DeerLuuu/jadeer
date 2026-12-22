@@ -1,0 +1,6 @@
+# 期望：TypeArgumentCount（generic class requires explicit type arguments）@ Box。
+class Box[T]:
+    var items: Array[T] = []
+func main() -> void:
+    var b: Box[int] = Box.new()
+    print(len(b.items))

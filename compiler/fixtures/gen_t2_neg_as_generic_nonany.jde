@@ -1,0 +1,9 @@
+# t10 F-5：as 的泛型实例目标要求源为 any（非 any 源 → InvalidTypeTest）。
+# 期望：InvalidTypeTest（type-argument targets of 'as' require an 'any' source）。
+class Box[T]:
+    var items: Array[T] = []
+func f(b: Box[int]) -> void:
+    var c: Box[int] = b as Box[int]
+    print(len(c.items))
+func main() -> void:
+    pass

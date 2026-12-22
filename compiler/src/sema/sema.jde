@@ -23,7 +23,7 @@ from .tuple_index import TupleIndexResult, TupleIndexEnv, eval_tuple_index_expr
 
 enum SymbolKind {
     Variable, Constant, Function, Parameter, Class, Interface, Enum, EnumVariant,
-    Field, Method, Builtin, Unknown
+    Field, Method, Builtin, Unknown, Trait
 }
 
 enum TypeKind {
@@ -59,6 +59,15 @@ class SemaType:
     # 异常构造器（内置异常 .new 或继承链无 _init 的用户异常类 .new）：参数按
     # 0/1 个 String 的异常专用规则检查（L1 CallArgumentCount/CallArgumentType）。
     var is_exception_ctor: bool = false
+    # 泛型应用（v1）：Class/Interface 的已解析类型实参（Box[int] → [int]）；
+    # 非泛型/非应用类型为空。不变量：实参结构相等才可赋。
+    var type_args: Array[SemaType] = []
+    # TypeParam 的上界（TypeParam.kind 专用）；无上界/被吸收时为 null。
+    # 上界视图（view）与可赋性（T <: Bound）读取。
+    var bound: SemaType? = null
+    # 函数/方法类型携带的“自有类型参数”声明（显式类型实参调用检查用）。
+    var own_type_param_names: Array[String] = []
+    var own_type_param_bounds: Array[SemaType] = []
 
 class Symbol:
     var name: String = ""
@@ -95,6 +104,33 @@ class Symbol:
     # 用户异常类的内置异常根类名（如 "Exception" / "ValueError"）；非异常类为空串。
     # 内置异常符号本身填自己的名字（BaseException 也填 "BaseException"）。
     var exception_root: String = ""
+    # 泛型（v1）：
+    #   type_param_names 是 class/interface 级类型参数名；type_param_bounds 与之一一对齐
+    #   （TypeKind.Unknown 表示无上界）。
+    #   own_type_param_names/own_type_param_bounds 是函数/方法自己的类型参数。
+    #   base_type 是 extends 解析后的类实例化（含实参，可能含本类类型参数）；
+    #   interface_types 是 implements 解析后的接口实例化（含实参）。
+    var type_param_bounds: Array[SemaType] = []
+    var own_type_param_names: Array[String] = []
+    var own_type_param_bounds: Array[SemaType] = []
+    var base_type: SemaType? = null
+    var interface_types: Array[SemaType] = []
+    # t4（§4）：implements / interface extends 各项 TypeExpr 的 span（与 interface_types 对齐）。
+    var interface_spans: Array[Span] = []
+    # trait 符号（SymbolKind.Trait）的扩展字段：声明 AST、直接 uses 引用及其 span、
+    # 成员解析状态、每个成员的最初来源 trait/序号（菱形去重）、原始成员 AST 节点。
+    var trait_decl: TraitDecl? = null
+    var trait_use_spans: Array[Span] = []
+    var trait_resolved: bool = false
+    var trait_resolving: bool = false
+    var origin_trait: String = ""
+    var origin_pos: int = -1
+    var trait_member_node: Member? = null
+    # 显式接口实现符号（只存于 class_sym.explicit_methods，不在公开成员表）。
+    var explicit_iface: String = ""
+    var explicit_methods: Array[Symbol] = []
+    # t4：该类的 uses 成员合并是否已完成（递归基类优先；import 的类由来源 Sema 完成）。
+    var traits_merged: bool = false
 
 class Scope:
     var parent: Scope? = null
@@ -134,6 +170,18 @@ class SemaDiagnostic:
 class ModuleExports:
     var name: String = ""
     var symbols: Array[Symbol] = []
+
+# t16（t13 review medium）：trait 同名 const 兼容判定需要常量的编译期值（契约 §4.4
+# “const：类型相同且常量值相同”）。trait 合并发生在 prepare_classes，早于
+# analyze_decls 的类 const 求值；trait 间的 const 合并也早于 trait 成员体求值。
+# 合并时无法判定的 const 对记录在此，analyze_decls 之后统一复核（同值→兼容跳过；
+# 异值→TraitMemberConflict，消息/span 取 trait 侧成员声明）。
+class TraitConstCheck:
+    var owner_name: String = ""
+    var owner_is_trait: bool = false
+    var member_name: String = ""
+    var origin_trait: String = ""
+    var cand_span: Span = Span.new(0, 0, 1, 1, 1, 1)
 
 # 流敏感分析状态（§2/§5）：
 #   reachable：当前点仍存在正常后继路径（return/break/continue 之后为 false）。
@@ -270,6 +318,28 @@ class Sema:
     var project_exports: Array[ModuleExports] = []
     var has_project_context: bool = false
     var active_type_params: Array[String] = []
+    # 与 active_type_params 一一对应的上界（TypeKind.Unknown = 无上界）。
+    var active_type_param_bounds: Array[SemaType] = []
+    # static 成员上下文（§3.8）：类级类型参数不在作用域内；一旦在类型位置出现
+    # 类级参数名就报 ClassTypeParamInStaticMember（G5）。
+    var in_static_member: bool = false
+    var static_class_params: Array[String] = []
+    # TypeApplyExpr 显式实参解析时临时抑制“缺少类型实参”类诊断。
+    var suppress_missing_type_args: bool = false
+    # t10（F-6）：check_type_apply_as_index 的回退下标路径若已在 caller 里检查过 base
+    # （MemberExpr base），把其结果类型/span 暂存给 IndexExpr 分支消费，避免重复诊断。
+    var pending_index_base_ready: bool = false
+    var pending_index_base_type: SemaType = SemaType.new()
+    var pending_index_base_span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # t4：trait 全局命名空间。trait_symbols 是共享注册表（项目模式下由 ProjectSema 预填
+    # 全部模块的 trait 骨架并传给每个 Sema；单文件模式由本 Sema 自建）。trait 不是类型，
+    # 不进入 top_scope；this_trait_scope 非空表示当前正在 trait 体内分析（self 视图 = trait）。
+    var trait_symbols: Array[Symbol] = []
+    var in_trait_body: bool = false
+    # 最近一次分析是否有 error 级诊断（severity != 0）；供调用方区分 warning。
+    var saw_error: bool = false
+    # t16：待复核的 trait 同名 const 兼容对（见 TraitConstCheck）。
+    var pending_trait_const_checks: Array[TraitConstCheck] = []
 
     var current_function: FuncDecl? = null
     var current_return_type: SemaType = SemaType.new()
@@ -630,6 +700,285 @@ class Sema:
             i = i + 1
         return false
 
+    # ------------------------------------------------------------------ 泛型辅助（v1）
+    func str_list_contains(items: Array[String], value: String) -> bool:
+        var i: int = 0
+        while i < len(items):
+            if items[i] == value:
+                return true
+            i = i + 1
+        return false
+
+    func str_list_index(items: Array[String], value: String) -> int:
+        var i: int = 0
+        while i < len(items):
+            if items[i] == value:
+                return i
+            i = i + 1
+        return -1
+
+    func combine_type_param_bounds(a: Array[SemaType], b: Array[SemaType]) -> Array[SemaType]:
+        var r: Array[SemaType] = []
+        for x in a:
+            r.append(x)
+        for y in b:
+            r.append(y)
+        return r
+
+    func set_active_type_params(names: Array[String], bounds: Array[SemaType]) -> void:
+        self.active_type_params = names
+        self.active_type_param_bounds = bounds
+
+    func active_type_param_index(name: String) -> int:
+        return self.str_list_index(self.active_type_params, name)
+
+    # 当前作用域里类型参数 name 的已解析上界；无界/未找到返回 null。
+    func active_type_param_bound(name: String) -> SemaType?:
+        var idx: int = self.str_list_index(self.active_type_params, name)
+        if idx < 0 or idx >= len(self.active_type_param_bounds):
+            return null
+        var b: SemaType = self.active_type_param_bounds[idx]
+        if b.kind == TypeKind.Unknown:
+            return null
+        return b
+
+    func make_type_param_type(name: String) -> SemaType:
+        var t: SemaType = self.make_type(TypeKind.TypeParam, name)
+        var b_opt: SemaType? = self.active_type_param_bound(name)
+        if b_opt != null:
+            t.bound = b_opt as SemaType
+        return t
+
+    # 上界视图（§3.6，仅静态检查用）：TypeParam(p) 且有上界 B → view(B)。
+    # 可空包裹的类型不在此展开（可空访问/运算按既有规则先拒绝）。
+    func view_type(t: SemaType) -> SemaType:
+        var cur: SemaType = t
+        var depth: int = 0
+        while cur.kind == TypeKind.TypeParam and cur.bound != null and depth < 32:
+            cur = cur.bound as SemaType
+            depth = depth + 1
+        return cur
+
+    # 类型参数替换：把 names[i] 替换为 args[i]（结构复制，含嵌套实参与函数签名）。
+    func subst_type(t: SemaType, names: Array[String], args: Array[SemaType]) -> SemaType:
+        if len(names) == 0:
+            return t
+        if t.kind == TypeKind.TypeParam:
+            var idx: int = self.str_list_index(names, t.name)
+            if idx >= 0 and idx < len(args):
+                var rep: SemaType = args[idx]
+                if t.is_nullable and not rep.is_nullable:
+                    return self.nullable_type(rep)
+                return rep
+            return t
+        var c: SemaType = SemaType.new()
+        c.kind = t.kind
+        c.name = t.name
+        c.is_nullable = t.is_nullable
+        c.tuple_variadic = t.tuple_variadic
+        c.required_params = t.required_params
+        c.variadic = t.variadic
+        c.rejects_out = t.rejects_out
+        c.is_builtin_method = t.is_builtin_method
+        c.is_exception_ctor = t.is_exception_ctor
+        if t.element != null:
+            c.element = self.subst_type(t.element as SemaType, names, args)
+        if t.key_type != null:
+            c.key_type = self.subst_type(t.key_type as SemaType, names, args)
+        if t.value_type != null:
+            c.value_type = self.subst_type(t.value_type as SemaType, names, args)
+        for te in t.tuple_elements:
+            c.tuple_elements.append(self.subst_type(te, names, args))
+        for p in t.params:
+            c.params.append(self.subst_type(p, names, args))
+        for pn in t.param_names:
+            c.param_names.append(pn)
+        if t.return_type != null:
+            c.return_type = self.subst_type(t.return_type as SemaType, names, args)
+        for ta in t.type_args:
+            c.type_args.append(self.subst_type(ta, names, args))
+        for on in t.own_type_param_names:
+            c.own_type_param_names.append(on)
+        for ob in t.own_type_param_bounds:
+            c.own_type_param_bounds.append(self.subst_type(ob, names, args))
+        return c
+
+    func same_type_args(a: Array[SemaType], b: Array[SemaType]) -> bool:
+        if len(a) != len(b):
+            return false
+        var i: int = 0
+        while i < len(a):
+            if not self.same_nonnull(a[i], b[i]):
+                return false
+            i = i + 1
+        return true
+
+    # 类级类型参数的“自指”实例化实参：[TypeParam(T1), ...]。
+    func class_type_param_args(sym: Symbol) -> Array[SemaType]:
+        var r: Array[SemaType] = []
+        var i: int = 0
+        while i < len(sym.type_param_names):
+            var tp: SemaType = self.make_type(TypeKind.TypeParam, sym.type_param_names[i])
+            if i < len(sym.type_param_bounds):
+                var tb: SemaType = sym.type_param_bounds[i]
+                if tb.kind != TypeKind.Unknown:
+                    tp.bound = tb
+            r.append(tp)
+            i = i + 1
+        return r
+
+    func type_symbol_by_name(name: String) -> Symbol?:
+        if name == "":
+            return null
+        var s_opt: Symbol? = self.top_scope.lookup_local(name)
+        if s_opt == null:
+            # t4：trait 符号（self 视图/成员类型替换）也按名字可查。
+            return self.lookup_trait_symbol(name)
+        var s: Symbol = s_opt as Symbol
+        if s.kind == SymbolKind.Class or s.kind == SymbolKind.Interface or s.kind == SymbolKind.Trait:
+            return s
+        return null
+
+    # 从接收者类型沿 extends/接口父链走到 target_name，返回替换后的实例化类型。
+    func find_ancestor_instance(recv_t: SemaType, target_name: String) -> SemaType?:
+        return self.find_ancestor_instance_depth(recv_t, target_name, 0)
+
+    func find_ancestor_instance_depth(recv_t: SemaType, target_name: String, depth: int) -> SemaType?:
+        var cur: SemaType = recv_t
+        var steps: int = depth
+        while steps < 64:
+            if cur.name == target_name:
+                return cur
+            if cur.kind != TypeKind.Class and cur.kind != TypeKind.Interface:
+                return null
+            var sym_opt: Symbol? = self.type_symbol_by_name(cur.name)
+            if sym_opt == null:
+                return null
+            var cs: Symbol = sym_opt as Symbol
+            var cargs: Array[SemaType] = cur.type_args
+            if len(cs.type_param_names) > 0 and len(cargs) == 0:
+                cargs = self.class_type_param_args(cs)
+            if cs.kind == SymbolKind.Interface:
+                var parent_hit: SemaType? = null
+                for pit in cs.interface_types:
+                    var pinst: SemaType = self.subst_type(pit, cs.type_param_names, cargs)
+                    var hit: SemaType? = self.find_ancestor_instance_depth(pinst, target_name, steps + 1)
+                    if hit != null:
+                        parent_hit = hit
+                        break
+                return parent_hit
+            if cs.base_type == null:
+                # 内置异常类等仅有 base_name 的符号（旧模型）按名字走到基类。
+                if cs.base_name == "":
+                    return null
+                var fb_opt: Symbol? = self.type_symbol_by_name(cs.base_name)
+                if fb_opt == null:
+                    return null
+                var fb: Symbol = fb_opt as Symbol
+                cur = self.clone_type(fb.type)
+                steps = steps + 1
+                continue
+            var bt: SemaType = cs.base_type as SemaType
+            cur = self.subst_type(bt, cs.type_param_names, cargs)
+            steps = steps + 1
+        return null
+
+    # 接口类型（含父接口闭包）是否到达 target_name[target_args]。
+    func iface_closure_matches(iface_t: SemaType, target_name: String, target_args: Array[SemaType]) -> bool:
+        return self.iface_closure_matches_depth(iface_t, target_name, target_args, 0)
+
+    func iface_closure_matches_depth(iface_t: SemaType, target_name: String, target_args: Array[SemaType], depth: int) -> bool:
+        if depth > 64:
+            return false
+        if iface_t.name == target_name:
+            if len(target_args) == 0 or len(iface_t.type_args) == 0:
+                return true
+            return self.same_type_args(iface_t.type_args, target_args)
+        var sym_opt: Symbol? = self.type_symbol_by_name(iface_t.name)
+        if sym_opt == null:
+            return false
+        var cs: Symbol = sym_opt as Symbol
+        if cs.kind != SymbolKind.Interface:
+            return false
+        var cargs: Array[SemaType] = iface_t.type_args
+        if len(cs.type_param_names) > 0 and len(cargs) == 0:
+            cargs = self.class_type_param_args(cs)
+        for pit2 in cs.interface_types:
+            var pinst2: SemaType = self.subst_type(pit2, cs.type_param_names, cargs)
+            if self.iface_closure_matches_depth(pinst2, target_name, target_args, depth + 1):
+                return true
+        return false
+
+    # 类类型（沿基类链，替换类级实参）是否满足接口 target。
+    func class_satisfies_interface(recv_t: SemaType, target_name: String, target_args: Array[SemaType]) -> bool:
+        var cur: SemaType = recv_t
+        var depth: int = 0
+        while depth < 64:
+            var sym_opt: Symbol? = self.type_symbol_by_name(cur.name)
+            if sym_opt == null:
+                return false
+            var cs: Symbol = sym_opt as Symbol
+            if cs.kind == SymbolKind.Interface:
+                return self.iface_closure_matches(cur, target_name, target_args)
+            var cargs: Array[SemaType] = cur.type_args
+            if len(cs.type_param_names) > 0 and len(cargs) == 0:
+                cargs = self.class_type_param_args(cs)
+            for it_raw in cs.interface_types:
+                var it_inst: SemaType = self.subst_type(it_raw, cs.type_param_names, cargs)
+                if self.iface_closure_matches(it_inst, target_name, target_args):
+                    return true
+            if cs.base_type == null:
+                if cs.base_name == "":
+                    return false
+                var fb2_opt: Symbol? = self.type_symbol_by_name(cs.base_name)
+                if fb2_opt == null:
+                    return false
+                var fb2: Symbol = fb2_opt as Symbol
+                cur = self.clone_type(fb2.type)
+                depth = depth + 1
+                continue
+            var bt: SemaType = cs.base_type as SemaType
+            cur = self.subst_type(bt, cs.type_param_names, cargs)
+            depth = depth + 1
+        return false
+
+    # 成员（声明在 owner_class）在接收者类型下的替换后类型。
+    func member_type_for_receiver(recv_t: SemaType, msym: Symbol) -> SemaType:
+        if msym.owner_class == "":
+            return msym.type
+        var owner_opt: Symbol? = self.type_symbol_by_name(msym.owner_class)
+        if owner_opt == null:
+            return msym.type
+        var owner: Symbol = owner_opt as Symbol
+        if len(owner.type_param_names) == 0:
+            return msym.type
+        var inst_opt: SemaType? = self.find_ancestor_instance(recv_t, owner.name)
+        if inst_opt == null:
+            return msym.type
+        var inst: SemaType = inst_opt as SemaType
+        return self.subst_type(msym.type, owner.type_param_names, inst.type_args)
+
+    # G1-G7 等 L1 码：同一 (code, span) 只发一次（多趟签名解析/固定点分析去重）。
+    # 其它通用诊断（TypeArgumentCount 等）也复用此去重以避免级联重复。
+    func add_generic_error(code: String, message: String, span: Span) -> void:
+        if self.suppress_diag:
+            return
+        var i: int = 0
+        while i < len(self.diagnostics):
+            var d: SemaDiagnostic = self.diagnostics[i]
+            if d.code == code and d.span.start_line == span.start_line and d.span.start_col == span.start_col and d.span.end_line == span.end_line and d.span.end_col == span.end_col:
+                return
+            i = i + 1
+        self.add_error(code, message, span)
+
+    # 严格的上界满足判定：any 不满足任何具体上界（§3.3 第 6 条/§3.5 第 7 条）。
+    func satisfies_bound(arg_t: SemaType, bound_t: SemaType) -> bool:
+        if self.is_errorish(arg_t):
+            return true
+        if arg_t.kind == TypeKind.Any:
+            return false
+        return self.is_assignable(arg_t, bound_t)
+
     func current_span(tok_span: Span) -> Span:
         return tok_span
 
@@ -949,6 +1298,15 @@ class Sema:
         if t.kind == TypeKind.Error:
             return "<error>"
         if t.kind == TypeKind.Class or t.kind == TypeKind.Interface or t.kind == TypeKind.Enum:
+            if (t.kind == TypeKind.Class or t.kind == TypeKind.Interface) and len(t.type_args) > 0:
+                var applied_text: String = t.name + "["
+                var tai: int = 0
+                while tai < len(t.type_args):
+                    if tai > 0:
+                        applied_text = applied_text + ", "
+                    applied_text = applied_text + self.type_name(t.type_args[tai])
+                    tai = tai + 1
+                return applied_text + "]"
             return t.name
         if t.kind == TypeKind.TypeParam:
             return t.name
@@ -993,6 +1351,130 @@ class Sema:
             return "Function"
         return "type"
 
+    # 擦除后的静态类型文本（供 HIR lowering）：泛型应用 → 原始名；TypeParam → 上界的
+    # 擦除文本（无界 → any）；容器逐元素递归擦除；项目模式使用规范模块前缀类名。
+    func canonical_sema_type_name(name: String) -> String:
+        if self.module_name == "":
+            return name
+        var s_opt: Symbol? = self.top_scope.lookup_local(name)
+        if s_opt != null:
+            var s: Symbol = s_opt as Symbol
+            if s.is_builtin_exception:
+                return name
+            if s.module_name != "":
+                return s.module_name + "::" + name
+        return self.module_name + "::" + name
+
+    func semantic_type_base_text(t: SemaType) -> String:
+        if t.kind == TypeKind.Unknown or t.kind == TypeKind.Error:
+            return ""
+        if t.kind == TypeKind.Int:
+            return "int"
+        if t.kind == TypeKind.Float:
+            return "float"
+        if t.kind == TypeKind.String:
+            return "String"
+        if t.kind == TypeKind.Bool:
+            return "bool"
+        if t.kind == TypeKind.Void:
+            return "void"
+        if t.kind == TypeKind.Null:
+            return "null"
+        if t.kind == TypeKind.Any:
+            return "any"
+        if t.kind == TypeKind.TypeParam:
+            if t.bound != null:
+                return self.semantic_type_text(t.bound as SemaType)
+            return "any"
+        if t.kind == TypeKind.Class or t.kind == TypeKind.Interface or t.kind == TypeKind.Enum:
+            return self.canonical_sema_type_name(t.name)
+        if t.kind == TypeKind.Array:
+            if t.element != null:
+                return "Array[" + self.semantic_type_text(t.element as SemaType) + "]"
+            return "Array[any]"
+        if t.kind == TypeKind.Set:
+            if t.element != null:
+                return "Set[" + self.semantic_type_text(t.element as SemaType) + "]"
+            return "Set[any]"
+        if t.kind == TypeKind.Task:
+            if t.element != null:
+                return "Task[" + self.semantic_type_text(t.element as SemaType) + "]"
+            return ""
+        if t.kind == TypeKind.Dictionary:
+            var ks: String = "any"
+            var vs: String = "any"
+            if t.key_type != null:
+                ks = self.semantic_type_text(t.key_type as SemaType)
+            if t.value_type != null:
+                vs = self.semantic_type_text(t.value_type as SemaType)
+            return "Dictionary[" + ks + ", " + vs + "]"
+        if t.kind == TypeKind.Tuple:
+            var tuple_text: String = "Tuple["
+            var ti: int = 0
+            while ti < len(t.tuple_elements):
+                if ti > 0:
+                    tuple_text = tuple_text + ", "
+                tuple_text = tuple_text + self.semantic_type_text(t.tuple_elements[ti])
+                ti = ti + 1
+            if t.tuple_variadic and len(t.tuple_elements) > 0:
+                tuple_text = tuple_text + ", ..."
+            return tuple_text + "]"
+        return ""
+
+    func semantic_type_text(t: SemaType) -> String:
+        var base_text: String = self.semantic_type_base_text(t)
+        if t.is_nullable and base_text != "" and base_text != "any":
+            return base_text + "?"
+        return base_text
+
+    # t3（§3.10/§5.6）：擦除后的静态类型是否含“无上界类型参数”的值（无界 T 本身，或该 T
+    # 作为元素/值的容器）。这类表达式在 HIR 里 type_name 仍是擦除文本（any / Array[any] /
+    # Tuple[any, int] ...），但运行期必须按实际值走动态 print / 动态相等；显式 any 不含
+    # 类型参数，不受影响（保持批次 1 边界）。有上界的 T 擦除为上界文本，也不需要动态路径。
+    func sema_type_has_unbounded_type_param(t: SemaType) -> bool:
+        if t.kind == TypeKind.TypeParam:
+            return t.bound == null
+        if t.kind == TypeKind.Array or t.kind == TypeKind.Set or t.kind == TypeKind.Task:
+            if t.element != null:
+                return self.sema_type_has_unbounded_type_param(t.element as SemaType)
+            return false
+        if t.kind == TypeKind.Dictionary:
+            if t.key_type != null and self.sema_type_has_unbounded_type_param(t.key_type as SemaType):
+                return true
+            if t.value_type != null and self.sema_type_has_unbounded_type_param(t.value_type as SemaType):
+                return true
+            return false
+        if t.kind == TypeKind.Tuple:
+            for te in t.tuple_elements:
+                if self.sema_type_has_unbounded_type_param(te):
+                    return true
+            return false
+        return false
+
+    # t3：表达式的静态类型是否携有泛型相关信息（类型参数，或泛型类/接口实例的实参）。
+    # 用于给 Module 置 uses_generics：让 Lower 对这些模块启用 Sema sema_type 覆盖。
+    func sema_type_involves_generics(t: SemaType) -> bool:
+        if t.kind == TypeKind.TypeParam:
+            return true
+        if len(t.type_args) > 0:
+            return true
+        if t.kind == TypeKind.Array or t.kind == TypeKind.Set or t.kind == TypeKind.Task:
+            if t.element != null:
+                return self.sema_type_involves_generics(t.element as SemaType)
+            return false
+        if t.kind == TypeKind.Dictionary:
+            if t.key_type != null and self.sema_type_involves_generics(t.key_type as SemaType):
+                return true
+            if t.value_type != null and self.sema_type_involves_generics(t.value_type as SemaType):
+                return true
+            return false
+        if t.kind == TypeKind.Tuple:
+            for te2 in t.tuple_elements:
+                if self.sema_type_involves_generics(te2):
+                    return true
+            return false
+        return false
+
     func clone_type(t: SemaType) -> SemaType:
         var c: SemaType = SemaType.new()
         c.kind = t.kind
@@ -1011,6 +1493,13 @@ class Sema:
         c.rejects_out = t.rejects_out
         c.is_builtin_method = t.is_builtin_method
         c.is_exception_ctor = t.is_exception_ctor
+        for ta in t.type_args:
+            c.type_args.append(ta)
+        for on in t.own_type_param_names:
+            c.own_type_param_names.append(on)
+        for ob in t.own_type_param_bounds:
+            c.own_type_param_bounds.append(ob)
+        c.bound = t.bound
         return c
 
     func nullable_type(t: SemaType) -> SemaType:
@@ -1024,7 +1513,7 @@ class Sema:
         return t.kind == TypeKind.Int or t.kind == TypeKind.Float
 
     func is_errorish(t: SemaType) -> bool:
-        return t.kind == TypeKind.Unknown or t.kind == TypeKind.Error or t.kind == TypeKind.TypeParam
+        return t.kind == TypeKind.Unknown or t.kind == TypeKind.Error
 
     func same_nonnull(a: SemaType, b: SemaType) -> bool:
         # Unknown/Error 是错误恢复占位：嵌套在数组/字典/函数类型中时也不产生级联误报。
@@ -1032,7 +1521,13 @@ class Sema:
             return true
         if a.kind != b.kind:
             return false
-        if a.kind == TypeKind.Class or a.kind == TypeKind.Interface or a.kind == TypeKind.Enum or a.kind == TypeKind.Function:
+        if a.kind == TypeKind.TypeParam:
+            return a.name == b.name
+        if a.kind == TypeKind.Class or a.kind == TypeKind.Interface:
+            if a.name != b.name:
+                return false
+            return self.same_type_args(a.type_args, b.type_args)
+        if a.kind == TypeKind.Enum or a.kind == TypeKind.Function:
             if a.kind == TypeKind.Function:
                 if len(a.params) != len(b.params):
                     return false
@@ -1084,6 +1579,80 @@ class Sema:
             return self.same_nonnull(ak, bk) and self.same_nonnull(av, bv)
         return true
 
+    # t12（t8 F-1）：严格结构相等——契约要求“结构完全相同”的场景（§4.4 trait 字段/const/
+    # 方法兼容；§4.10 接口属性与方法参数；§4.12 x15 的 T? vs T）。与 same_nonnull 不同：
+    # 递归比较 is_nullable（含容器元素、Tuple 分量、函数参数/返回、泛型类型实参）。
+    # Unknown/Error 仍是错误恢复占位（返回 true 以免级联）。same_nonnull 保留给既有
+    # 覆写签名路径（§3.7，t2 行为不变）。
+    func same_structural_type(a: SemaType, b: SemaType) -> bool:
+        if self.is_errorish(a) or self.is_errorish(b):
+            return true
+        if a.is_nullable != b.is_nullable:
+            return false
+        if a.kind != b.kind:
+            return false
+        if a.kind == TypeKind.TypeParam:
+            return a.name == b.name
+        if a.kind == TypeKind.Class or a.kind == TypeKind.Interface:
+            if a.name != b.name:
+                return false
+            return self.same_type_args_structural(a.type_args, b.type_args)
+        if a.kind == TypeKind.Function:
+            if len(a.params) != len(b.params):
+                return false
+            var spi: int = 0
+            while spi < len(a.params):
+                if not self.same_structural_type(a.params[spi], b.params[spi]):
+                    return false
+                spi = spi + 1
+            if a.variadic != b.variadic:
+                return false
+            if a.return_type == null or b.return_type == null:
+                return a.return_type == null and b.return_type == null
+            var sar: SemaType = a.return_type as SemaType
+            var sbr: SemaType = b.return_type as SemaType
+            return self.same_structural_type(sar, sbr)
+        if a.kind == TypeKind.Enum:
+            return a.name == b.name
+        if a.kind == TypeKind.Tuple:
+            if a.tuple_variadic != b.tuple_variadic:
+                return false
+            if len(a.tuple_elements) != len(b.tuple_elements):
+                return false
+            if a.tuple_variadic and len(a.tuple_elements) == 1:
+                return self.same_structural_type(a.tuple_elements[0], b.tuple_elements[0])
+            var stsi: int = 0
+            while stsi < len(a.tuple_elements):
+                if not self.same_structural_type(a.tuple_elements[stsi], b.tuple_elements[stsi]):
+                    return false
+                stsi = stsi + 1
+            return true
+        if a.kind == TypeKind.Array or a.kind == TypeKind.Set or a.kind == TypeKind.Task:
+            if a.element == null or b.element == null:
+                return a.element == null and b.element == null
+            var sae: SemaType = a.element as SemaType
+            var sbe: SemaType = b.element as SemaType
+            return self.same_structural_type(sae, sbe)
+        if a.kind == TypeKind.Dictionary:
+            if a.key_type == null or b.key_type == null or a.value_type == null or b.value_type == null:
+                return a.key_type == null and b.key_type == null and a.value_type == null and b.value_type == null
+            var sak: SemaType = a.key_type as SemaType
+            var sbk: SemaType = b.key_type as SemaType
+            var sav: SemaType = a.value_type as SemaType
+            var sbv: SemaType = b.value_type as SemaType
+            return self.same_structural_type(sak, sbk) and self.same_structural_type(sav, sbv)
+        return true
+
+    func same_type_args_structural(a: Array[SemaType], b: Array[SemaType]) -> bool:
+        if len(a) != len(b):
+            return false
+        var i: int = 0
+        while i < len(a):
+            if not self.same_structural_type(a[i], b[i]):
+                return false
+            i = i + 1
+        return true
+
     func class_is_subclass(child: String, base: String) -> bool:
         if child == base:
             return true
@@ -1120,7 +1689,7 @@ class Sema:
     func is_assignable(src: SemaType, dst: SemaType) -> bool:
         if self.is_errorish(src) or self.is_errorish(dst):
             return true
-        if dst.kind == TypeKind.Any or src.kind == TypeKind.Any:
+        if dst.kind == TypeKind.Any:
             return true
         if src.kind == TypeKind.Null:
             return dst.kind == TypeKind.Null or dst.is_nullable or dst.kind == TypeKind.Any
@@ -1139,10 +1708,35 @@ class Sema:
             return self.is_assignable(src, dst_non2)
         if src.is_nullable:
             return false
+        # 类型参数（§3.4 第 4 条）：T 可赋给自身、any（已处理）、T?（已处理）与上界可达的目标；
+        # 目标为 T 时只有同型 TypeParam 可赋（any/int/null 均不可）。
+        if src.kind == TypeKind.TypeParam:
+            if dst.kind == TypeKind.TypeParam:
+                return src.name == dst.name
+            if src.bound != null:
+                var src_bound_ty: SemaType = src.bound as SemaType
+                return self.is_assignable(src_bound_ty, dst)
+            return false
+        if dst.kind == TypeKind.TypeParam:
+            return false
+        if src.kind == TypeKind.Any:
+            # 保留既有 native 的宽松 any 规则（any → 具体类型的旧行为不变）；
+            # any → TypeParam 已在上方拒绝。
+            return true
         if src.kind == TypeKind.Class and dst.kind == TypeKind.Class:
-            return self.class_is_subclass(src.name, dst.name)
+            if src.name == dst.name:
+                return self.same_type_args(src.type_args, dst.type_args)
+            var class_anc_opt: SemaType? = self.find_ancestor_instance(src, dst.name)
+            if class_anc_opt == null:
+                return false
+            if len(dst.type_args) == 0:
+                return true
+            var class_anc: SemaType = class_anc_opt as SemaType
+            return self.same_type_args(class_anc.type_args, dst.type_args)
         if src.kind == TypeKind.Class and dst.kind == TypeKind.Interface:
-            return self.class_implements(src.name, dst.name)
+            return self.class_satisfies_interface(src, dst.name, dst.type_args)
+        if src.kind == TypeKind.Interface and dst.kind == TypeKind.Interface:
+            return self.iface_closure_matches(src, dst.name, dst.type_args)
         if src.kind == TypeKind.Tuple and dst.kind == TypeKind.Tuple:
             if dst.tuple_variadic:
                 if len(dst.tuple_elements) == 0:
@@ -1188,7 +1782,8 @@ class Sema:
         return self.type_any
 
     func expect_bool(t: SemaType, span: Span) -> void:
-        if t.kind == TypeKind.Bool or t.kind == TypeKind.Any or self.is_errorish(t):
+        var et_bool: SemaType = self.view_type(t)
+        if et_bool.kind == TypeKind.Bool or et_bool.kind == TypeKind.Any or self.is_errorish(et_bool):
             return
         self.add_error("InvalidCondition", "condition must be bool, got " + self.type_name(t), span)
 
@@ -1228,6 +1823,10 @@ class Sema:
             return false
         if t.is_nullable:
             return false
+        if t.kind == TypeKind.TypeParam:
+            if t.bound != null:
+                return self.is_hashable_type(t.bound as SemaType, depth + 1)
+            return false
         if t.kind == TypeKind.Int or t.kind == TypeKind.Float or t.kind == TypeKind.Bool or t.kind == TypeKind.String or t.kind == TypeKind.Enum or t.kind == TypeKind.Class or t.kind == TypeKind.Interface or t.kind == TypeKind.Any:
             return true
         if t.kind == TypeKind.Unknown or t.kind == TypeKind.Error or t.kind == TypeKind.Null or t.kind == TypeKind.Void:
@@ -1256,7 +1855,9 @@ class Sema:
         if self.is_errorish(l) or self.is_errorish(r):
             return true
         if l.kind == TypeKind.TypeParam or r.kind == TypeKind.TypeParam:
-            return l.kind == TypeKind.TypeParam and r.kind == TypeKind.TypeParam and l.name == r.name
+            if l.kind == TypeKind.TypeParam and r.kind == TypeKind.TypeParam:
+                return l.name == r.name
+            return self.is_assignable(l, r) or self.is_assignable(r, l)
         if l.kind == TypeKind.Class or l.kind == TypeKind.Interface:
             if r.kind == TypeKind.Class or r.kind == TypeKind.Interface:
                 return self.is_assignable(l, r) or self.is_assignable(r, l)
@@ -1574,6 +2175,13 @@ class Sema:
         return s
 
     func named_type(name: String, span: Span) -> SemaType:
+        # 类型参数优先于模块级类型名与内建类型名（§3.1 第 5 条）；static 成员中
+        # 类级参数不在作用域内：类型位置出现即 G5（§3.8）。
+        if self.is_active_type_param(name):
+            return self.make_type_param_type(name)
+        if self.in_static_member and self.str_list_contains(self.static_class_params, name):
+            self.add_generic_error("ClassTypeParamInStaticMember", "class-level type parameter '" + name + "' cannot be used in a static member", span)
+            return self.type_unknown
         if name == "int":
             return self.type_int
         if name == "float":
@@ -1586,20 +2194,31 @@ class Sema:
             return self.type_void
         if name == "any":
             return self.type_any
-        if self.is_active_type_param(name):
-            return self.make_type(TypeKind.TypeParam, name)
         var symbol: Symbol? = self.top_scope.lookup_local(name)
         if symbol != null:
             var s: Symbol = symbol as Symbol
             if s.kind == SymbolKind.Class or s.kind == SymbolKind.Interface:
+                if len(s.type_param_names) > 0:
+                    # 裸泛型名（未写类型实参）→ TypeArgumentCount（§3.4 第 1 条）。
+                    var bare_kind: String = "generic class"
+                    if s.kind == SymbolKind.Interface:
+                        bare_kind = "generic interface"
+                    self.add_generic_error("TypeArgumentCount", bare_kind + " requires type arguments", span)
+                    return self.type_unknown
                 return self.clone_type(s.type)
             if s.kind == SymbolKind.Enum:
                 return self.clone_type(s.type)
             if s.kind == SymbolKind.Unknown:
                 return self.type_unknown
+        # t4（§4.2 第 6 条）：trait 名不能作类型标注/参数/返回/容器元素等。
+        if self.lookup_trait_symbol(name) != null:
+            self.add_generic_error("InvalidTraitUse", "'" + name + "' is a trait and cannot be used as a type", span)
+            return self.type_error
         if self.allow_unknown:
             return self.type_unknown
-        self.add_error("UnknownType", "unknown type '" + name + "'", span)
+        # t10（F-6）：未知类型（含作为类型参数上界出现的未知名）按 code+span 去重，
+        # 避免签名多趟解析（predeclare/prepare/analyze）重复报告同一 UnknownType。
+        self.add_generic_error("UnknownType", "unknown type '" + name + "'", span)
         return self.type_unknown
 
     func resolve_type_arg(arg: TypeArg) -> SemaType:
@@ -1607,6 +2226,43 @@ class Sema:
             var t: TypeExpr = arg.ty as TypeExpr
             return self.resolve_type(t)
         return self.type_unknown
+
+    # 用户泛型类/接口应用（类型位置）：数量/`...` 与逐参上界检查（G4 消息模板按
+    # 'type argument for <Class> ...'）。错误时返回 Unknown（Error 吸收）；上界不满足时
+    # 仍返回实例化类型以便后续继续检查（与 oracle 恢复行为一致）。
+    func resolve_user_application(sym: Symbol, targs: Array[TypeArg], span: Span) -> SemaType:
+        var is_iface: bool = sym.kind == SymbolKind.Interface
+        var gname: String = sym.name
+        var expected: int = len(sym.type_param_names)
+        var kind_word: String = "generic class"
+        if is_iface:
+            kind_word = "generic interface"
+        var has_ellipsis: bool = false
+        for a in targs:
+            if a.is_ellipsis:
+                has_ellipsis = true
+        if has_ellipsis or len(targs) != expected:
+            self.add_generic_error("TypeArgumentCount", kind_word + " '" + gname + "' expects " + sema_int_text(expected) + " type argument(s), found " + sema_int_text(len(targs)), span)
+            return self.type_unknown
+        var resolved: Array[SemaType] = []
+        var ti: int = 0
+        while ti < len(targs):
+            var at: SemaType = self.resolve_type_arg(targs[ti])
+            resolved.append(at)
+            if ti < len(sym.type_param_bounds):
+                var bnd: SemaType = sym.type_param_bounds[ti]
+                if bnd.kind != TypeKind.Unknown and not self.is_errorish(bnd) and not self.is_errorish(at):
+                    if not self.satisfies_bound(at, bnd):
+                        self.add_generic_error("TypeArgumentBoundMismatch", "type argument for '" + gname + "' does not satisfy its upper bound", targs[ti].span)
+            ti = ti + 1
+        var res: SemaType = SemaType.new()
+        if is_iface:
+            res.kind = TypeKind.Interface
+        else:
+            res.kind = TypeKind.Class
+        res.name = gname
+        res.type_args = resolved
+        return res
 
     func resolve_type(ty: TypeExpr) -> SemaType:
         if ty is NamedType:
@@ -1698,16 +2354,26 @@ class Sema:
                 if tuple_bad:
                     return self.type_unknown
                 return self.make_tuple_type(tuple_items, false)
+            if self.is_active_type_param(base):
+                self.add_generic_error("TypeArgumentCount", "type arguments cannot be applied to type parameter '" + base + "'", ty.span)
+                return self.type_unknown
+            if base == "int" or base == "float" or base == "bool" or base == "String" or base == "void" or base == "any":
+                self.add_generic_error("TypeArgumentCount", "this target does not accept explicit type arguments", ty.span)
+                return self.type_unknown
             var generic_opt: Symbol? = self.top_scope.lookup_local(base)
-            if generic_opt != null and len(applied.args) > 0:
+            if generic_opt != null:
                 var gs: Symbol = generic_opt as Symbol
-                if gs.kind == SymbolKind.Class or gs.kind == SymbolKind.Interface or gs.kind == SymbolKind.Enum:
-                    if len(applied.args) != len(gs.type_param_names):
-                        self.add_error("TypeArgumentCount", "type argument count mismatch for '" + base + "'", ty.span)
-                    return self.clone_type(gs.type)
+                if gs.kind == SymbolKind.Class or gs.kind == SymbolKind.Interface:
+                    return self.resolve_user_application(gs, applied.args, ty.span)
+                if gs.kind == SymbolKind.Enum or gs.kind == SymbolKind.Unknown:
+                    self.add_generic_error("TypeArgumentCount", "this target does not accept explicit type arguments", ty.span)
+                    return self.type_unknown
+            if self.lookup_trait_symbol(base) != null:
+                self.add_generic_error("InvalidTraitUse", "'" + base + "' is a trait and cannot be used as a type", ty.span)
+                return self.type_error
             if self.allow_unknown:
                 return self.type_unknown
-            self.add_error("UnknownType", "unknown generic type '" + base + "'", ty.span)
+            self.add_generic_error("UnknownType", "unknown generic type '" + base + "'", ty.span)
             return self.type_unknown
         if ty is NullableType:
             var nullable: NullableType = ty as NullableType
@@ -1884,7 +2550,7 @@ class Sema:
     func is_supported_type_test_target(t: SemaType) -> bool:
         if t.is_nullable:
             return false
-        return t.kind == TypeKind.Class or t.kind == TypeKind.Enum
+        return t.kind == TypeKind.Class or t.kind == TypeKind.Enum or t.kind == TypeKind.Interface
 
     # ------------------------------------------------------------------ 声明预处理
 
@@ -1897,6 +2563,14 @@ class Sema:
         s.members = source.members
         s.base_name = source.base_name
         s.type_param_names = source.type_param_names
+        s.type_param_bounds = source.type_param_bounds
+        s.own_type_param_names = source.own_type_param_names
+        s.own_type_param_bounds = source.own_type_param_bounds
+        s.base_type = source.base_type
+        s.interface_types = source.interface_types
+        s.interface_spans = source.interface_spans
+        s.explicit_methods = source.explicit_methods
+        s.traits_merged = source.traits_merged
         s.base_names = source.base_names
         s.interface_names = source.interface_names
         s.is_abstract = source.is_abstract
@@ -2000,7 +2674,108 @@ class Sema:
                     var unknown_sym: Symbol = self.make_symbol(name, SymbolKind.Unknown, self.type_unknown, item.span)
                     self.insert_symbol(self.top_scope, unknown_sym)
 
+    # ------------------------------------------------------------------ 类型参数声明校验
+
+    # 收集 bound TypeExpr 中引用 names 中任一名字的 TypeExpr（源码顺序）。
+    func collect_bound_cycle_refs(ty: TypeExpr, names: Array[String], out_names: Array[String], out_spans: Array[Span]) -> void:
+        if ty is NamedType:
+            var nt: NamedType = ty as NamedType
+            if len(nt.name.segments) == 1:
+                var nm: String = nt.name.segments[0].name
+                if self.str_list_contains(names, nm):
+                    out_names.append(nm)
+                    out_spans.append(ty.span)
+        elif ty is AppliedType:
+            var ap: AppliedType = ty as AppliedType
+            for a in ap.args:
+                if a.ty != null:
+                    self.collect_bound_cycle_refs(a.ty as TypeExpr, names, out_names, out_spans)
+        elif ty is NullableType:
+            var nl: NullableType = ty as NullableType
+            if nl.inner != null:
+                self.collect_bound_cycle_refs(nl.inner as TypeExpr, names, out_names, out_spans)
+
+    # 合法的类型参数上界（解析为非可空类型后）：类/接口/枚举/标量/容器。
+    func is_allowed_bound_type(t: SemaType) -> bool:
+        if t.is_nullable:
+            return false
+        if t.kind == TypeKind.Class or t.kind == TypeKind.Interface or t.kind == TypeKind.Enum:
+            return true
+        if t.kind == TypeKind.Int or t.kind == TypeKind.Float or t.kind == TypeKind.String or t.kind == TypeKind.Bool:
+            return true
+        if t.kind == TypeKind.Array or t.kind == TypeKind.Dictionary or t.kind == TypeKind.Set or t.kind == TypeKind.Tuple:
+            return true
+        return false
+
+    # 校验一个声明的类型参数列表的名字部分（G1/G6/ReservedName）：返回进入作用域的
+    # 参数名（去重；不含 '_' 与 not-allowed 列表）。重名/遮蔽每条冲突各报一次。
+    #   check_shadow=true 时 outer_names 是外层类级参数（实例方法自有参数不得遮蔽）。
+    func type_param_scope_names(params: Array[TypeParam], outer_names: Array[String], check_shadow: bool) -> Array[String]:
+        var names: Array[String] = []
+        for p in params:
+            var nm: String = p.name.name
+            if nm == "_":
+                self.add_generic_error("ReservedName", "'_' is a reserved type-parameter name", p.name.span)
+                continue
+            if self.str_list_contains(names, nm):
+                self.add_generic_error("TypeParamNameConflict", "duplicate type parameter '" + nm + "'", p.name.span)
+                continue
+            if check_shadow and self.str_list_contains(outer_names, nm):
+                self.add_generic_error("TypeParamNameConflict", "method-level type parameter '" + nm + "' shadows a class-level type parameter", p.name.span)
+                names.append(nm)
+                continue
+            names.append(nm)
+        return names
+
+    # 在 active 作用域（outer + 本列表 names）下解析每个类型参数的上界。
+    # 返回与 params 对齐的 bounds（TypeKind.Unknown = 无界/被吸收）。
+    func resolve_type_param_bounds(params: Array[TypeParam], scope_names: Array[String], outer_names: Array[String], outer_bounds: Array[SemaType]) -> Array[SemaType]:
+        var saved_names: Array[String] = self.active_type_params
+        var saved_bounds: Array[SemaType] = self.active_type_param_bounds
+        var all_list_names: Array[String] = []
+        for p0 in params:
+            var n0: String = p0.name.name
+            if n0 != "_" and not self.str_list_contains(all_list_names, n0):
+                all_list_names.append(n0)
+        var unk_names: Array[String] = []
+        var unk_bounds: Array[SemaType] = []
+        for sn in scope_names:
+            unk_names.append(sn)
+            unk_bounds.append(self.type_unknown)
+        self.active_type_params = self.combine_type_param_names(outer_names, unk_names)
+        self.active_type_param_bounds = self.combine_type_param_bounds(outer_bounds, unk_bounds)
+        var result: Array[SemaType] = []
+        for p in params:
+            var nm: String = p.name.name
+            if p.bound == null or nm == "_":
+                result.append(self.type_unknown)
+                continue
+            var b_ty: TypeExpr = p.bound as TypeExpr
+            var cyc_names: Array[String] = []
+            var cyc_spans: Array[Span] = []
+            self.collect_bound_cycle_refs(b_ty, all_list_names, cyc_names, cyc_spans)
+            if len(cyc_spans) > 0:
+                var ci: int = 0
+                while ci < len(cyc_spans):
+                    self.add_generic_error("TypeParamBoundCycle", "type-parameter bound cannot reference '" + cyc_names[ci] + "'", cyc_spans[ci])
+                    ci = ci + 1
+                result.append(self.type_unknown)
+                continue
+            var bt: SemaType = self.resolve_type(b_ty)
+            if self.is_errorish(bt):
+                result.append(self.type_unknown)
+                continue
+            if self.is_allowed_bound_type(bt):
+                result.append(bt)
+            else:
+                self.add_generic_error("InvalidTypeParamBound", "type-parameter bound must be a non-nullable concrete type", b_ty.span)
+                result.append(self.type_unknown)
+        self.active_type_params = saved_names
+        self.active_type_param_bounds = saved_bounds
+        return result
+
     func predeclare_type_names() -> void:
+        # pass 1：登记全部类型名（含类型参数名字与冲突/保留名诊断）。
         for decl in self.module.decls:
             if decl is ClassDecl:
                 var cls: ClassDecl = decl as ClassDecl
@@ -2010,7 +2785,7 @@ class Sema:
                     continue
                 var ty: SemaType = self.make_type(TypeKind.Class, cls.name.name)
                 var sym: Symbol = self.make_symbol(cls.name.name, SymbolKind.Class, ty, cls.name.span)
-                sym.type_param_names = self.type_param_names_of(cls.type_params)
+                sym.type_param_names = self.type_param_scope_names(cls.type_params, [], false)
                 sym.is_abstract = cls.is_abstract
                 self.insert_symbol(self.top_scope, sym)
             elif decl is EnumDecl:
@@ -2022,8 +2797,31 @@ class Sema:
                 var iface: InterfaceDecl = decl as InterfaceDecl
                 var ity: SemaType = self.make_type(TypeKind.Interface, iface.name.name)
                 var isym: Symbol = self.make_symbol(iface.name.name, SymbolKind.Interface, ity, iface.name.span)
-                isym.type_param_names = self.type_param_names_of(iface.type_params)
+                isym.type_param_names = self.type_param_scope_names(iface.type_params, [], false)
                 self.insert_symbol(self.top_scope, isym)
+        # pass 2：所有类型名已登记后解析类型参数上界；并把泛型类/接口的 sym.type 设为
+        # “自指实例化” ClassInst(C,[T...])（self 的静态类型、成员替换的起点）。
+        for decl2 in self.module.decls:
+            if decl2 is ClassDecl:
+                var cls2: ClassDecl = decl2 as ClassDecl
+                if is_builtin_exception_name(cls2.name.name):
+                    continue
+                var found2: Symbol? = self.top_scope.lookup_local(cls2.name.name)
+                if found2 == null:
+                    continue
+                var csym2: Symbol = found2 as Symbol
+                csym2.type_param_bounds = self.resolve_type_param_bounds(cls2.type_params, csym2.type_param_names, [], [])
+                if len(csym2.type_param_names) > 0:
+                    csym2.type.type_args = self.class_type_param_args(csym2)
+            elif decl2 is InterfaceDecl:
+                var iface2: InterfaceDecl = decl2 as InterfaceDecl
+                var ifound2: Symbol? = self.top_scope.lookup_local(iface2.name.name)
+                if ifound2 == null:
+                    continue
+                var isym2: Symbol = ifound2 as Symbol
+                isym2.type_param_bounds = self.resolve_type_param_bounds(iface2.type_params, isym2.type_param_names, [], [])
+                if len(isym2.type_param_names) > 0:
+                    isym2.type.type_args = self.class_type_param_args(isym2)
 
     func predeclare_values() -> void:
         var decl_i: int = 0
@@ -2035,10 +2833,25 @@ class Sema:
                     # Batch 1 §4.1 / D-11：native 也在 sema 拒绝模块级 static 成员。
                     self.add_error("UnsupportedStaticMember", "module-level static members are not supported", fn.name.span)
                 var prev_active: Array[String] = self.active_type_params
-                self.active_type_params = self.type_param_names_of(fn.type_params)
+                var prev_bounds: Array[SemaType] = self.active_type_param_bounds
+                var fn_own_names: Array[String] = []
+                var fn_own_bounds: Array[SemaType] = []
+                if len(fn.type_params) > 0:
+                    if fn.name.name == "main":
+                        # G6：main 不得声明自有类型参数；该列表不进入作用域。
+                        self.add_generic_error("TypeParamNotAllowed", "this declaration cannot declare its own type parameters", fn.type_params[0].name.span)
+                    else:
+                        fn_own_names = self.type_param_scope_names(fn.type_params, [], false)
+                        self.set_active_type_params(fn_own_names, [])
+                        fn_own_bounds = self.resolve_type_param_bounds(fn.type_params, fn_own_names, [], [])
+                self.set_active_type_params(fn_own_names, fn_own_bounds)
                 var fty: SemaType = self.make_function_type(fn.params, fn.ret_ty)
-                self.active_type_params = prev_active
+                fty.own_type_param_names = fn_own_names
+                fty.own_type_param_bounds = fn_own_bounds
+                self.set_active_type_params(prev_active, prev_bounds)
                 var fsym: Symbol = self.make_symbol(fn.name.name, SymbolKind.Function, fty, fn.name.span)
+                fsym.own_type_param_names = fn_own_names
+                fsym.own_type_param_bounds = fn_own_bounds
                 fsym.decl_pos = decl_i
                 fsym.module_name = self.module_name
                 self.insert_symbol(self.top_scope, fsym)
@@ -2092,7 +2905,641 @@ class Sema:
             depth = depth + 1
         return null
 
-    # 模块顶层/导入绑定里的类符号（按可见名字）。
+    # ------------------------------------------------------------------ t4: trait 展开 / 复制（§4.2-§4.5）
+
+    func lookup_trait_symbol(name: String) -> Symbol?:
+        var i: int = 0
+        while i < len(self.trait_symbols):
+            if self.trait_symbols[i].name == name:
+                return self.trait_symbols[i]
+            i = i + 1
+        return null
+
+    func find_symbol_in_list(items: Array[Symbol], name: String) -> Symbol?:
+        var i: int = 0
+        while i < len(items):
+            if items[i].name == name:
+                return items[i]
+            i = i + 1
+        return null
+
+    # `TraitName`（单段、当前作用域没有同名可解析类型/类型参数/内建类型）的 trait 判定（§4.6）。
+    func is_resolvable_type_name(name: String) -> bool:
+        if name == "int" or name == "float" or name == "String" or name == "bool" or name == "void" or name == "any":
+            return true
+        if self.is_active_type_param(name):
+            return true
+        var s_opt: Symbol? = self.top_scope.lookup_local(name)
+        if s_opt != null:
+            var s: Symbol = s_opt as Symbol
+            if s.kind == SymbolKind.Class or s.kind == SymbolKind.Interface or s.kind == SymbolKind.Enum:
+                return true
+        return false
+
+    # 类型表达式若是单段 trait 名（且没有同名可解析类型）返回该名字，否则空串。
+    func type_expr_trait_name(ty: TypeExpr) -> String:
+        if ty is NamedType:
+            var nt: NamedType = ty as NamedType
+            if len(nt.name.segments) == 1:
+                var nm: String = nt.name.segments[0].name
+                if not self.is_resolvable_type_name(nm) and self.lookup_trait_symbol(nm) != null:
+                    return nm
+        return ""
+
+    func find_class_decl_by_name(name: String) -> ClassDecl?:
+        var i: int = 0
+        while i < len(self.module.decls):
+            var d: Decl = self.module.decls[i]
+            if d is ClassDecl:
+                var cd: ClassDecl = d as ClassDecl
+                if cd.name.name == name:
+                    return cd
+            i = i + 1
+        return null
+
+    # 把 trait 成员符号复制到新的归属（使用类/组合 trait）：保留类型、来源身份与原始 AST 节点。
+    func copy_trait_member_symbol(src: Symbol, owner: String) -> Symbol:
+        var s: Symbol = Symbol.new()
+        s.name = src.name
+        s.kind = src.kind
+        s.type = src.type
+        s.span = src.span
+        s.is_static = src.is_static
+        s.is_const_member = src.is_const_member
+        s.is_abstract = src.is_abstract
+        s.member_pos = src.member_pos
+        s.owner_class = owner
+        s.module_name = src.module_name
+        s.own_type_param_names = src.own_type_param_names
+        s.own_type_param_bounds = src.own_type_param_bounds
+        s.origin_trait = src.origin_trait
+        s.origin_pos = src.origin_pos
+        s.trait_member_node = src.trait_member_node
+        s.const_state = src.const_state
+        s.const_value = src.const_value
+        return s
+
+    func const_values_equal(a: ConstValue?, b: ConstValue?) -> bool:
+        if a == null or b == null:
+            return a == null and b == null
+        var av: ConstValue = a as ConstValue
+        var bv: ConstValue = b as ConstValue
+        if av.kind != bv.kind:
+            return false
+        if av.kind == "int":
+            return av.int_value == bv.int_value
+        if av.kind == "float":
+            return av.float_value == bv.float_value
+        if av.kind == "bool":
+            return av.bool_value == bv.bool_value
+        if av.kind == "String":
+            return av.string_value == bv.string_value
+        if av.kind == "enum":
+            return av.enum_type == bv.enum_type and av.enum_member == bv.enum_member
+        if av.kind == "tuple":
+            if len(av.items) != len(bv.items):
+                return false
+            var i: int = 0
+            while i < len(av.items):
+                if not self.const_values_equal(av.items[i], bv.items[i]):
+                    return false
+                i = i + 1
+            return true
+        return av.kind == "null" or av.kind == ""
+    # 规则 1/4 的“兼容”：方法按重写兼容；字段同 static 性且同型；const 同型同值；
+    # enum 同名义类型；其它不兼容。
+    func trait_member_compatible(cand: Symbol, own: Symbol) -> bool:
+        if cand.kind == SymbolKind.Method and own.kind == SymbolKind.Method:
+            return self.trait_signature_compatible(cand.type, own.type)
+        if cand.kind == SymbolKind.Field and own.kind == SymbolKind.Field:
+            if cand.is_const_member or own.is_const_member:
+                if cand.is_const_member != own.is_const_member:
+                    return false
+                if not self.same_structural_type(cand.type, own.type):
+                    return false
+                return self.const_values_equal(cand.const_value, own.const_value)
+            return cand.is_static == own.is_static and self.same_structural_type(cand.type, own.type)
+        if cand.kind == SymbolKind.EnumVariant and own.kind == SymbolKind.EnumVariant:
+            return cand.type.name == own.type.name
+        return false
+
+    # t16：双方均为 const、static 相同、类型严格相同，但至少一方尚未求值
+    # （const_state != 2）→ 值相等性暂不可判，登记待复核（返回 true）。
+    # 已求值的情况仍走 trait_member_compatible 的 const_values_equal。
+    func const_compat_deferred(cand: Symbol, own: Symbol) -> bool:
+        if cand.kind != SymbolKind.Field or own.kind != SymbolKind.Field:
+            return false
+        if not cand.is_const_member or not own.is_const_member:
+            return false
+        if cand.is_static != own.is_static:
+            return false
+        if not self.same_structural_type(cand.type, own.type):
+            return false
+        return cand.const_state != 2 or own.const_state != 2
+
+    func defer_trait_const_check(owner_name: String, owner_is_trait: bool, cand: Symbol) -> void:
+        var chk: TraitConstCheck = TraitConstCheck.new()
+        chk.owner_name = owner_name
+        chk.owner_is_trait = owner_is_trait
+        chk.member_name = cand.name
+        chk.origin_trait = cand.origin_trait
+        chk.cand_span = cand.span
+        self.pending_trait_const_checks.append(chk)
+
+    # t16：在 analyze_decls（类 const 求值）与 prepare_traits（trait const 求值）之后
+    # 复核待定 const 对：值相同 → 自身 const 兼容并已跳过 trait 成员（无诊断）；
+    # 值不同 → TraitMemberConflict @ trait 成员声明 span。
+    func finalize_pending_trait_const_checks() -> void:
+        for chk in self.pending_trait_const_checks:
+            var owner_opt: Symbol? = null
+            if chk.owner_is_trait:
+                owner_opt = self.lookup_trait_symbol(chk.owner_name)
+            else:
+                owner_opt = self.lookup_class_symbol(chk.owner_name)
+            if owner_opt == null:
+                continue
+            var owner: Symbol = owner_opt as Symbol
+            var own_opt: Symbol? = self.find_member(owner, chk.member_name)
+            if own_opt == null:
+                continue
+            var own: Symbol = own_opt as Symbol
+            if not own.is_const_member or own.const_state != 2:
+                continue
+            var orig_opt: Symbol? = self.lookup_trait_symbol(chk.origin_trait)
+            if orig_opt == null:
+                continue
+            var orig: Symbol = orig_opt as Symbol
+            var cand_opt: Symbol? = self.find_member(orig, chk.member_name)
+            if cand_opt == null:
+                continue
+            var cand: Symbol = cand_opt as Symbol
+            if not cand.is_const_member or cand.const_state != 2:
+                continue
+            if not self.const_values_equal(own.const_value, cand.const_value):
+                if chk.owner_is_trait:
+                    self.add_generic_error("TraitMemberConflict", "trait member '" + chk.member_name + "' conflicts with the trait's own declaration", chk.cand_span)
+                else:
+                    self.add_generic_error("TraitMemberConflict", "trait member '" + chk.member_name + "' conflicts with the class's own declaration", chk.cand_span)
+
+    # 一个 uses 列表的直接诊断（§4.3 第 2 条）：UnknownTrait / DuplicateTraitUse（按列表顺序）。
+    func check_uses_list(idents: Array[Ident]) -> void:
+        var seen: Array[String] = []
+        for idt in idents:
+            var tn: String = idt.name
+            if self.lookup_trait_symbol(tn) == null:
+                self.add_generic_error("UnknownTrait", "unknown trait '" + tn + "'", idt.span)
+                continue
+            if str_list_contains(seen, tn):
+                self.add_generic_error("DuplicateTraitUse", "trait '" + tn + "' is listed more than once in this uses row", idt.span)
+                continue
+            seen.append(tn)
+
+    # uses 图上的可达性（用于判定环上的边）。
+    func trait_reaches(from_name: String, to_name: String, depth: int) -> bool:
+        if depth > 48:
+            return false
+        var ts_opt: Symbol? = self.lookup_trait_symbol(from_name)
+        if ts_opt == null:
+            return false
+        var ts: Symbol = ts_opt as Symbol
+        for un in ts.base_names:
+            if un == to_name:
+                return true
+            if self.trait_reaches(un, to_name, depth + 1):
+                return true
+        return false
+
+    # 本模块声明的 trait 在 uses 环上的每条出边 → TraitUseCycle @ 该 uses 的 trait 名 span。
+    func report_trait_cycles(ts: Symbol) -> void:
+        var i: int = 0
+        while i < len(ts.base_names):
+            var un: String = ts.base_names[i]
+            var sp: Span = ts.span
+            if i < len(ts.trait_use_spans):
+                sp = ts.trait_use_spans[i]
+            if self.lookup_trait_symbol(un) != null:
+                var on_cycle: bool = false
+                if un == ts.name:
+                    on_cycle = true
+                elif self.trait_reaches(un, ts.name, 0):
+                    on_cycle = true
+                if on_cycle:
+                    self.add_generic_error("TraitUseCycle", "trait '" + un + "' is part of a uses cycle", sp)
+            i = i + 1
+
+    # 解析一个 trait 的有效成员（组合在前、自身声明在后；规则 1/2 的自身优先与两来源冲突）。
+    func resolve_trait_members(tsym: Symbol, depth: int) -> void:
+        if tsym.trait_resolved or tsym.trait_resolving or depth > 40:
+            return
+        var decl_opt: TraitDecl? = tsym.trait_decl
+        if decl_opt == null:
+            tsym.trait_resolved = true
+            return
+        var decl: TraitDecl = decl_opt as TraitDecl
+        tsym.trait_resolving = true
+        for un in tsym.base_names:
+            var us_opt: Symbol? = self.lookup_trait_symbol(un)
+            if us_opt != null:
+                self.resolve_trait_members(us_opt as Symbol, depth + 1)
+        # 1) 组合来源（展开顺序，按来源成员身份去重）。
+        var cands: Array[Symbol] = []
+        var seen_origin: Array[String] = []
+        for un2 in tsym.base_names:
+            var us2_opt: Symbol? = self.lookup_trait_symbol(un2)
+            if us2_opt == null:
+                continue
+            var us2: Symbol = us2_opt as Symbol
+            if not us2.trait_resolved:
+                continue
+            for um in us2.members:
+                var key: String = um.origin_trait + "#" + sema_int_text(um.origin_pos)
+                if str_list_contains(seen_origin, key):
+                    continue
+                seen_origin.append(key)
+                cands.append(self.copy_trait_member_symbol(um, tsym.name))
+        # 2) 自身声明成员符号。
+        var own_syms: Array[Symbol] = []
+        var mi: int = 0
+        while mi < len(decl.members):
+            var member: Member = decl.members[mi]
+            if member is VarMember:
+                var vm: VarMember = member as VarMember
+                if self.is_reserved_member_name(vm.decl.name.name):
+                    self.add_generic_error("ReservedName", "'" + vm.decl.name.name + "' is a reserved member name", vm.decl.name.span)
+                if vm.decl.init == null:
+                    if vm.decl.is_static:
+                        self.add_generic_error("MissingInitializer", "static field '" + vm.decl.name.name + "' requires an initializer", vm.decl.name.span)
+                    else:
+                        self.add_generic_error("UninitializedField", "instance fields without initializers are not supported in Stage 2", vm.decl.name.span)
+                var vty: SemaType = self.type_unknown
+                if vm.decl.ty != null:
+                    var vty_e: TypeExpr = vm.decl.ty as TypeExpr
+                    vty = self.resolve_type(vty_e)
+                var vsym: Symbol = self.make_symbol(vm.decl.name.name, SymbolKind.Field, vty, vm.decl.name.span)
+                vsym.is_static = vm.decl.is_static
+                vsym.member_pos = mi
+                vsym.owner_class = tsym.name
+                vsym.module_name = tsym.module_name
+                vsym.origin_trait = tsym.name
+                vsym.origin_pos = mi
+                vsym.trait_member_node = member
+                if self.find_symbol_in_list(own_syms, vsym.name) != null:
+                    self.add_generic_error("DuplicateMember", "duplicate member '" + vsym.name + "'", vsym.span)
+                else:
+                    own_syms.append(vsym)
+            elif member is ConstMember:
+                var cm: ConstMember = member as ConstMember
+                if self.is_reserved_member_name(cm.decl.name.name):
+                    self.add_generic_error("ReservedName", "'" + cm.decl.name.name + "' is a reserved member name", cm.decl.name.span)
+                var cty: SemaType = self.type_unknown
+                if cm.decl.ty != null:
+                    var cty_e: TypeExpr = cm.decl.ty as TypeExpr
+                    cty = self.resolve_type(cty_e)
+                var csym: Symbol = self.make_symbol(cm.decl.name.name, SymbolKind.Field, cty, cm.decl.name.span)
+                csym.is_static = true
+                csym.is_const_member = true
+                csym.member_pos = mi
+                csym.owner_class = tsym.name
+                csym.module_name = tsym.module_name
+                csym.origin_trait = tsym.name
+                csym.origin_pos = mi
+                csym.trait_member_node = member
+                if self.find_symbol_in_list(own_syms, csym.name) != null:
+                    self.add_generic_error("DuplicateMember", "duplicate member '" + csym.name + "'", csym.span)
+                else:
+                    own_syms.append(csym)
+            elif member is FuncMember:
+                var fm: FuncMember = member as FuncMember
+                var fd: FuncDecl = fm.decl
+                if fd.name.name == "_init":
+                    self.add_generic_error("InvalidConstructor", "a trait cannot declare a constructor '_init'", fd.name.span)
+                    mi = mi + 1
+                    continue
+                if self.is_reserved_member_name(fd.name.name):
+                    self.add_generic_error("ReservedName", "'" + fd.name.name + "' is a reserved member name", fd.name.span)
+                if fd.body == null:
+                    self.add_generic_error("AbstractMethodNotAllowed", "a body-less method is only allowed in an abstract class", fd.name.span)
+                var own_names: Array[String] = []
+                var own_bounds: Array[SemaType] = []
+                if fd.is_static:
+                    self.set_active_type_params([], [])
+                    self.in_static_member = true
+                    self.static_class_params = []
+                    own_names = self.type_param_scope_names(fd.type_params, [], false)
+                    self.set_active_type_params(own_names, [])
+                    own_bounds = self.resolve_type_param_bounds(fd.type_params, own_names, [], [])
+                    self.set_active_type_params(own_names, own_bounds)
+                else:
+                    own_names = self.type_param_scope_names(fd.type_params, [], false)
+                    var tmp_unknown_t: Array[SemaType] = []
+                    for tn_t in own_names:
+                        tmp_unknown_t.append(self.type_unknown)
+                    self.set_active_type_params(own_names, tmp_unknown_t)
+                    own_bounds = self.resolve_type_param_bounds(fd.type_params, own_names, [], [])
+                    self.set_active_type_params(own_names, own_bounds)
+                var fmty: SemaType = self.make_function_type(fd.params, fd.ret_ty)
+                self.in_static_member = false
+                self.static_class_params = []
+                self.set_active_type_params([], [])
+                fmty.own_type_param_names = own_names
+                fmty.own_type_param_bounds = own_bounds
+                var fmsym: Symbol = self.make_symbol(fd.name.name, SymbolKind.Method, fmty, fd.name.span)
+                fmsym.own_type_param_names = own_names
+                fmsym.own_type_param_bounds = own_bounds
+                fmsym.is_static = fd.is_static
+                fmsym.is_abstract = fd.body == null
+                fmsym.member_pos = mi
+                fmsym.owner_class = tsym.name
+                fmsym.module_name = tsym.module_name
+                fmsym.origin_trait = tsym.name
+                fmsym.origin_pos = mi
+                fmsym.trait_member_node = member
+                if self.find_symbol_in_list(own_syms, fmsym.name) != null:
+                    self.add_generic_error("DuplicateMember", "duplicate member '" + fmsym.name + "'", fmsym.span)
+                else:
+                    own_syms.append(fmsym)
+            mi = mi + 1
+        # 3) 合并：自身优先（兼容→跳过 trait 成员；不兼容→冲突），两 trait 同名→后来源冲突。
+        var accepted: Array[Symbol] = []
+        for cand in cands:
+            var own_opt: Symbol? = self.find_symbol_in_list(own_syms, cand.name)
+            if own_opt != null:
+                var own_trait_sym: Symbol = own_opt as Symbol
+                if self.const_compat_deferred(cand, own_trait_sym):
+                    # t16：trait 间 const 值在成员体求值后才确定，延迟到 analyze 末尾复核。
+                    self.defer_trait_const_check(tsym.name, true, cand)
+                elif not self.trait_member_compatible(cand, own_trait_sym):
+                    self.add_generic_error("TraitMemberConflict", "trait member '" + cand.name + "' conflicts with the trait's own declaration", cand.span)
+                continue
+            var dup: bool = false
+            for a in accepted:
+                if a.name == cand.name:
+                    dup = true
+            if dup:
+                self.add_generic_error("TraitMemberConflict", "trait member '" + cand.name + "' is provided by two different traits", cand.span)
+                continue
+            accepted.append(cand)
+        for a2 in accepted:
+            tsym.members.append(a2)
+        for o in own_syms:
+            tsym.members.append(o)
+        tsym.trait_resolved = true
+        tsym.trait_resolving = false
+
+    # trait 成员体分析（trait 作用域 / self 视图；成员类型已在 resolve_trait_members 定好）。
+    func analyze_trait_decl(tr: TraitDecl, tsym: Symbol) -> void:
+        var old_class: Symbol? = self.current_class
+        var old_scope: Scope = self.current_scope
+        var old_active: Array[String] = self.active_type_params
+        var old_bounds: Array[SemaType] = self.active_type_param_bounds
+        var old_static_flag: bool = self.in_static_member
+        var old_static_params: Array[String] = self.static_class_params
+        var old_flow: FlowState = self.flow
+        var old_instance: bool = self.in_instance_method
+        var old_member_init: bool = self.in_member_initializer
+        var old_member_pos: int = self.current_member_pos
+        var old_in_trait: bool = self.in_trait_body
+        # t12（t8 F-2）：trait 成员体/初始化器在 prepare_traits 阶段分析（早于 analyze_decls
+        # 设置 current_decl_pos）。按 trait 契约 §4.2.5/§4.5.2，trait 作用域含声明模块的
+        # 模块级名称：current_decl_pos 必须取该 TraitDecl 在 module.decls 的下标，否则
+        # 字段初始化器引用先声明的模块级 var/const 会被误判为 ForwardReference。
+        var old_decl_pos: int = self.current_decl_pos
+        var trait_decl_pos: int = -1
+        var tdi: int = 0
+        while tdi < len(self.module.decls):
+            var tdecl: Decl = self.module.decls[tdi]
+            if tdecl is TraitDecl:
+                var tdecl_t: TraitDecl = tdecl as TraitDecl
+                if tdecl_t.name.name == tr.name.name:
+                    trait_decl_pos = tdi
+            tdi = tdi + 1
+        self.current_decl_pos = trait_decl_pos
+        self.current_class = tsym
+        self.in_trait_body = true
+        self.set_active_type_params([], [])
+        self.in_static_member = false
+        self.static_class_params = []
+        self.in_instance_method = false
+        self.in_member_initializer = false
+        self.current_member_pos = -1
+        var mi: int = 0
+        while mi < len(tr.members):
+            var member: Member = tr.members[mi]
+            if member is VarMember:
+                var vm: VarMember = member as VarMember
+                var msym_opt: Symbol? = self.find_member(tsym, vm.decl.name.name)
+                if msym_opt != null and vm.decl.init != null:
+                    var msym: Symbol = msym_opt as Symbol
+                    if vm.decl.is_static:
+                        self.in_static_member = true
+                    else:
+                        self.in_static_member = false
+                    self.current_scope = self.top_scope
+                    self.push_scope()
+                    self.in_member_initializer = true
+                    self.current_member_pos = mi
+                    self.flow = FlowState.new()
+                    var ie: Expr = vm.decl.init as Expr
+                    var init_t: SemaType = self.check_expr_expected(ie, msym.type)
+                    if not self.is_assignable(init_t, msym.type):
+                        self.add_generic_error("TypeMismatch", "field initializer type " + self.type_name(init_t) + " does not match " + self.type_name(msym.type), vm.decl.span)
+                    self.in_member_initializer = false
+                    self.current_member_pos = -1
+                    self.pop_scope()
+                    self.in_static_member = false
+            elif member is ConstMember:
+                var cm: ConstMember = member as ConstMember
+                self.current_scope = self.top_scope
+                self.push_scope()
+                self.in_member_initializer = true
+                self.current_member_pos = mi
+                var cms_opt: Symbol? = self.find_member(tsym, cm.decl.name.name)
+                if cm.decl.init != null and cms_opt != null:
+                    var cms: Symbol = cms_opt as Symbol
+                    self.flow = FlowState.new()
+                    var cie: Expr = cm.decl.init as Expr
+                    var cm_diag_before: int = len(self.diagnostics)
+                    var cm_init_t: SemaType = self.check_expr_expected(cie, cms.type)
+                    var cm_diag_after: int = len(self.diagnostics)
+                    if not self.is_errorish(cm_init_t) and not self.is_assignable(cm_init_t, cms.type):
+                        self.add_generic_error("TypeMismatch", "cannot assign " + self.type_name(cm_init_t) + " to " + self.type_name(cms.type), cm.decl.span)
+                    if cm_diag_after == cm_diag_before:
+                        self.evaluate_class_const(tsym, cms, cie, trait_decl_pos)
+                        if cms.const_state == 2:
+                            cm.decl.const_value = cms.const_value
+                self.in_member_initializer = false
+                self.current_member_pos = -1
+                self.pop_scope()
+            elif member is FuncMember:
+                var fm: FuncMember = member as FuncMember
+                self.in_member_initializer = false
+                self.current_member_pos = -1
+                if fm.decl.name.name != "_init" and fm.decl.body != null:
+                    self.analyze_function(fm.decl, tsym)
+                self.in_member_initializer = false
+                self.current_member_pos = -1
+                self.in_trait_body = true
+            mi = mi + 1
+        self.current_class = old_class
+        self.current_scope = old_scope
+        self.active_type_params = old_active
+        self.active_type_param_bounds = old_bounds
+        self.in_static_member = old_static_flag
+        self.static_class_params = old_static_params
+        self.flow = old_flow
+        self.in_instance_method = old_instance
+        self.in_member_initializer = old_member_init
+        self.current_member_pos = old_member_pos
+        self.in_trait_body = old_in_trait
+        self.current_decl_pos = old_decl_pos
+
+    # prepare_traits：登记骨架、uses 诊断/环、解析成员、分析 trait 成员体（只处理本模块声明）。
+    func prepare_traits() -> void:
+        for decl in self.module.decls:
+            if decl is TraitDecl:
+                var tr: TraitDecl = decl as TraitDecl
+                var ts_opt: Symbol? = self.lookup_trait_symbol(tr.name.name)
+                if ts_opt == null:
+                    var ts: Symbol = self.make_symbol(tr.name.name, SymbolKind.Trait, self.make_type(TypeKind.Class, tr.name.name), tr.name.span)
+                    ts.module_name = self.module_name
+                    ts.trait_decl = tr
+                    for u in tr.trait_uses:
+                        ts.base_names.append(u.name)
+                        ts.trait_use_spans.append(u.span)
+                    self.trait_symbols.append(ts)
+                else:
+                    var ts2: Symbol = ts_opt as Symbol
+                    if ts2.trait_decl == null:
+                        ts2.trait_decl = tr
+                        ts2.module_name = self.module_name
+                        ts2.base_names = []
+                        ts2.trait_use_spans = []
+                        for u2 in tr.trait_uses:
+                            ts2.base_names.append(u2.name)
+                            ts2.trait_use_spans.append(u2.span)
+        for decl in self.module.decls:
+            if decl is TraitDecl:
+                var tr2: TraitDecl = decl as TraitDecl
+                var ts3_opt: Symbol? = self.lookup_trait_symbol(tr2.name.name)
+                if ts3_opt != null:
+                    var ts3: Symbol = ts3_opt as Symbol
+                    self.check_uses_list(tr2.trait_uses)
+                    self.report_trait_cycles(ts3)
+        for decl in self.module.decls:
+            if decl is TraitDecl:
+                var tr3: TraitDecl = decl as TraitDecl
+                var ts4_opt: Symbol? = self.lookup_trait_symbol(tr3.name.name)
+                if ts4_opt != null:
+                    self.resolve_trait_members(ts4_opt as Symbol, 0)
+        var pdi: int = 0
+        while pdi < len(self.module.decls):
+            var pdecl: Decl = self.module.decls[pdi]
+            if pdecl is TraitDecl:
+                var tr4: TraitDecl = pdecl as TraitDecl
+                var ts5_opt: Symbol? = self.lookup_trait_symbol(tr4.name.name)
+                if ts5_opt != null:
+                    var prep_old_pos: int = self.current_decl_pos
+                    self.current_decl_pos = pdi
+                    self.analyze_trait_decl(tr4, ts5_opt as Symbol)
+                    self.current_decl_pos = prep_old_pos
+            pdi = pdi + 1
+
+    # ------------------------------------------------------------------ t4: 类 uses 展开（§4.4 / §4.5）
+
+    # 递归保证基类先合并（同模块前/后向基类；跨模块基类在依赖模块已合并）。
+    func ensure_traits_merged(class_sym: Symbol) -> void:
+        if class_sym.traits_merged:
+            return
+        if class_sym.base_name != "":
+            var base_opt: Symbol? = self.lookup_class_symbol(class_sym.base_name)
+            if base_opt != null:
+                var base_sym: Symbol = base_opt as Symbol
+                if not base_sym.traits_merged and not base_sym.from_import:
+                    self.ensure_traits_merged(base_sym)
+        class_sym.traits_merged = true
+        var cls_opt: ClassDecl? = self.find_class_decl_by_name(class_sym.name)
+        if cls_opt != null:
+            self.merge_class_traits(class_sym, cls_opt as ClassDecl)
+
+    func merge_class_traits(class_sym: Symbol, cls: ClassDecl) -> void:
+        self.check_uses_list(cls.trait_uses)
+        # 候选：直接 uses 的 trait 有效成员（按展开顺序、来源身份去重）。
+        var cands: Array[Symbol] = []
+        var seen_origin: Array[String] = []
+        var seen_direct: Array[String] = []
+        for ident in cls.trait_uses:
+            var un: String = ident.name
+            if str_list_contains(seen_direct, un):
+                continue
+            seen_direct.append(un)
+            var ts_opt: Symbol? = self.lookup_trait_symbol(un)
+            if ts_opt == null:
+                continue
+            var ts: Symbol = ts_opt as Symbol
+            if not ts.trait_resolved:
+                self.resolve_trait_members(ts, 0)
+            for um in ts.members:
+                var key: String = um.origin_trait + "#" + sema_int_text(um.origin_pos)
+                if str_list_contains(seen_origin, key):
+                    continue
+                seen_origin.append(key)
+                cands.append(self.copy_trait_member_symbol(um, class_sym.name))
+        var base_sym_opt: Symbol? = null
+        if class_sym.base_name != "":
+            base_sym_opt = self.lookup_class_symbol(class_sym.base_name)
+        var accepted: Array[Symbol] = []
+        for cand in cands:
+            var own_opt: Symbol? = self.find_member(class_sym, cand.name)
+            if own_opt != null:
+                var own_cls_sym: Symbol = own_opt as Symbol
+                if self.const_compat_deferred(cand, own_cls_sym):
+                    # t16：类 const 的值在 analyze_decls 才求值；合并阶段先记录待复核，
+                    # 同值→兼容跳过 trait 成员；异值→analyze 末尾 TraitMemberConflict。
+                    self.defer_trait_const_check(class_sym.name, false, cand)
+                elif not self.trait_member_compatible(cand, own_cls_sym):
+                    self.add_generic_error("TraitMemberConflict", "trait member '" + cand.name + "' conflicts with the class's own declaration", cand.span)
+                continue
+            var dup: bool = false
+            for a in accepted:
+                if a.name == cand.name:
+                    dup = true
+            if dup:
+                self.add_generic_error("TraitMemberConflict", "trait member '" + cand.name + "' is provided by two different traits", cand.span)
+                continue
+            var base_m: Symbol? = null
+            if base_sym_opt != null:
+                base_m = self.find_member_inherited(base_sym_opt as Symbol, cand.name)
+            if base_m != null:
+                var bm: Symbol = base_m as Symbol
+                var c_is_field: bool = cand.kind == SymbolKind.Field and not cand.is_const_member
+                var b_is_field: bool = bm.kind == SymbolKind.Field and not bm.is_const_member
+                if c_is_field and b_is_field:
+                    if cand.is_static == bm.is_static and self.same_structural_type(cand.type, bm.type):
+                        # §4.4 规则 3：被继承同型字段遮蔽 → 跳过 trait 字段（Warning 可选；此处不发诊断）。
+                        continue
+                    self.add_generic_error("TraitMemberConflict", "trait field '" + cand.name + "' conflicts with an inherited field", cand.span)
+                    continue
+                if cand.kind == SymbolKind.Method and bm.kind == SymbolKind.Method:
+                    var base_eff: SemaType = self.member_type_for_receiver(class_sym.type, bm)
+                    if self.trait_signature_compatible(cand.type, base_eff):
+                        accepted.append(cand)
+                    else:
+                        self.add_generic_error("TraitMemberConflict", "trait method '" + cand.name + "' is incompatible with the inherited method", cand.span)
+                    continue
+                if b_is_field:
+                    self.add_generic_error("TraitMemberConflict", "trait member '" + cand.name + "' conflicts with an inherited field", cand.span)
+                else:
+                    self.add_generic_error("TraitMemberConflict", "trait member '" + cand.name + "' conflicts with an inherited non-field member", cand.span)
+                continue
+            accepted.append(cand)
+        for acc in accepted:
+            acc.owner_class = class_sym.name
+            class_sym.members.append(acc)
+            var node_opt: Member? = acc.trait_member_node
+            if node_opt != null:
+                cls.copied_members.append(node_opt as Member)
+
+    # ------------------------------------------------------------------ 模块顶层/导入绑定里的类符号（按可见名字）。
     func lookup_class_symbol(name: String) -> Symbol?:
         if name == "":
             return null
@@ -2130,13 +3577,127 @@ class Sema:
         if not (expr is NameExpr):
             return null
         var ne: NameExpr = expr as NameExpr
+        # t10（F-2）：活动类型参数遮蔽同名类时不得走“类名 receiver”分支——
+        # 必须落到 NameExpr 的 G7（InvalidTypeParamUse）。否则 T.new()/T.static()/T.K
+        # 会被误当类成员访问而绕过 G7。
+        if self.is_active_type_param(ne.name.name):
+            return null
         if self.lookup_non_module_symbol(ne.name.name) != null:
             return null
         if self.current_class != null:
             var ccs: Symbol = self.current_class as Symbol
             if self.find_member_inherited(ccs, ne.name.name) != null:
                 return null
-        return self.lookup_class_symbol(ne.name.name)
+        var rcs: Symbol? = self.lookup_class_symbol(ne.name.name)
+        if rcs != null:
+            return rcs
+        # t4：接口名也可作“类型名 receiver”（I.new()/I[T].new() → InstantiateInterface）。
+        var rcs_if_opt: Symbol? = self.top_scope.lookup_local(ne.name.name)
+        if rcs_if_opt != null:
+            var rcs_if: Symbol = rcs_if_opt as Symbol
+            if rcs_if.kind == SymbolKind.Interface:
+                return rcs_if
+        return null
+
+    # 重写签名兼容（§3.7 第 6 条）：类级实参已在调用方替换；自有类型参数按位置
+    # α-配对（上界：assignable(基上界, 派上界)；无界须同为无界）。
+    func override_signature_compatible(derived_ft: SemaType, base_ft: SemaType) -> bool:
+        if derived_ft.kind != TypeKind.Function or base_ft.kind != TypeKind.Function:
+            return self.same_nonnull(derived_ft, base_ft)
+        var dn: Array[String] = derived_ft.own_type_param_names
+        var bn: Array[String] = base_ft.own_type_param_names
+        if len(dn) != len(bn):
+            return false
+        var canon: Array[SemaType] = []
+        var ci: int = 0
+        while ci < len(dn):
+            var cp: SemaType = self.make_type(TypeKind.TypeParam, "$tp" + sema_int_text(ci))
+            canon.append(cp)
+            ci = ci + 1
+        var dft: SemaType = self.subst_type(derived_ft, dn, canon)
+        var bft: SemaType = self.subst_type(base_ft, bn, canon)
+        ci = 0
+        while ci < len(dn):
+            var has_db: bool = ci < len(derived_ft.own_type_param_bounds) and derived_ft.own_type_param_bounds[ci].kind != TypeKind.Unknown
+            var has_bb: bool = ci < len(base_ft.own_type_param_bounds) and base_ft.own_type_param_bounds[ci].kind != TypeKind.Unknown
+            if has_bb != has_db:
+                return false
+            if has_bb and has_db:
+                var bb: SemaType = self.subst_type(base_ft.own_type_param_bounds[ci], bn, canon)
+                var db: SemaType = self.subst_type(derived_ft.own_type_param_bounds[ci], dn, canon)
+                if not self.is_assignable(bb, db):
+                    return false
+            ci = ci + 1
+        if len(dft.params) != len(bft.params):
+            return false
+        var pi: int = 0
+        while pi < len(dft.params):
+            if not self.same_nonnull(dft.params[pi], bft.params[pi]):
+                return false
+            pi = pi + 1
+        if len(dft.param_names) != len(bft.param_names):
+            return false
+        var pni: int = 0
+        while pni < len(dft.param_names):
+            if dft.param_names[pni] != bft.param_names[pni]:
+                return false
+            pni = pni + 1
+        if dft.return_type == null or bft.return_type == null:
+            return dft.return_type == null and bft.return_type == null
+        var dret: SemaType = dft.return_type as SemaType
+        var bret: SemaType = bft.return_type as SemaType
+        return self.is_assignable(dret, bret)
+
+    # t12（t8 F-1）：trait 兼容用的签名比较。规则同 override_signature_compatible（§3.7），
+    # 但参数类型使用严格结构相等（含可空性）；trait 成员与自身声明/继承方法比较时按
+    # §4.4“兼容”定义要求参数类型结构相同。既有类覆写路径 override_signature_compatible
+    # 保持原样（same_nonnull），不在本轮修复范围。
+    func trait_signature_compatible(derived_ft: SemaType, base_ft: SemaType) -> bool:
+        if derived_ft.kind != TypeKind.Function or base_ft.kind != TypeKind.Function:
+            return self.same_structural_type(derived_ft, base_ft)
+        var dn: Array[String] = derived_ft.own_type_param_names
+        var bn: Array[String] = base_ft.own_type_param_names
+        if len(dn) != len(bn):
+            return false
+        var canon: Array[SemaType] = []
+        var ci: int = 0
+        while ci < len(dn):
+            var cp: SemaType = self.make_type(TypeKind.TypeParam, "$tp" + sema_int_text(ci))
+            canon.append(cp)
+            ci = ci + 1
+        var dft: SemaType = self.subst_type(derived_ft, dn, canon)
+        var bft: SemaType = self.subst_type(base_ft, bn, canon)
+        ci = 0
+        while ci < len(dn):
+            var has_db: bool = ci < len(derived_ft.own_type_param_bounds) and derived_ft.own_type_param_bounds[ci].kind != TypeKind.Unknown
+            var has_bb: bool = ci < len(base_ft.own_type_param_bounds) and base_ft.own_type_param_bounds[ci].kind != TypeKind.Unknown
+            if has_bb != has_db:
+                return false
+            if has_bb and has_db:
+                var bb: SemaType = self.subst_type(base_ft.own_type_param_bounds[ci], bn, canon)
+                var db: SemaType = self.subst_type(derived_ft.own_type_param_bounds[ci], dn, canon)
+                if not self.is_assignable(bb, db):
+                    return false
+            ci = ci + 1
+        if len(dft.params) != len(bft.params):
+            return false
+        var pi: int = 0
+        while pi < len(dft.params):
+            if not self.same_structural_type(dft.params[pi], bft.params[pi]):
+                return false
+            pi = pi + 1
+        if len(dft.param_names) != len(bft.param_names):
+            return false
+        var pni: int = 0
+        while pni < len(dft.param_names):
+            if dft.param_names[pni] != bft.param_names[pni]:
+                return false
+            pni = pni + 1
+        if dft.return_type == null or bft.return_type == null:
+            return dft.return_type == null and bft.return_type == null
+        var dret: SemaType = dft.return_type as SemaType
+        var bret: SemaType = bft.return_type as SemaType
+        return self.is_assignable(dret, bret)
 
     func check_class_overrides(class_sym: Symbol, cls: ClassDecl) -> void:
         if class_sym.base_name == "":
@@ -2166,7 +3727,12 @@ class Sema:
                 # §4.5.1：static/instance 种类改变（L1）。
                 self.add_error("OverrideStaticMismatch", "method '" + member.name + "' changes the static/instance kind of the overridden method", member.span)
                 continue
-            if not self.same_nonnull(member.type, old.type):
+            var old_eff_type: SemaType = old.type
+            if class_sym.base_type != null:
+                old_eff_type = self.member_type_for_receiver(class_sym.base_type as SemaType, old)
+            else:
+                old_eff_type = self.member_type_for_receiver(class_sym.type, old)
+            if not self.override_signature_compatible(member.type, old_eff_type):
                 # §4.5.2：静态方法覆写签名不兼容（L1）；实例方法沿同一文案。
                 self.add_error("OverrideSignatureMismatch", "method '" + member.name + "' is not signature-compatible with the overridden method", member.span)
                 continue
@@ -2174,30 +3740,408 @@ class Sema:
                 # §4.5.3 / D-09：签名兼容的静态方法覆写 → sema 拒绝（契约定义）。
                 self.add_error("UnsupportedStaticOverride", "static method '" + member.name + "' cannot override an inherited static method", member.span)
 
-    func check_interface_impls(class_sym: Symbol) -> void:
-        for iface_name in class_sym.interface_names:
-            var iface_opt: Symbol? = self.top_scope.lookup_local(iface_name)
-            if iface_opt == null:
+    # ------------------------------------------------------------------ t4: 接口闭包 / 显式实现 / 满足性（§4.7-§4.11）
+
+    # 接口实参补齐：泛型接口以自身类型参数为实参（裸/自指）。
+    func iface_args_filled(sym: Symbol, given: Array[SemaType]) -> Array[SemaType]:
+        if len(sym.type_param_names) > 0 and len(given) == 0:
+            return self.class_type_param_args(sym)
+        return given
+
+    # 接口（含父接口闭包）的成员符号查找（自身声明优先，再沿 extends 递归）。
+    func find_iface_member_symbol(isym: Symbol, name: String) -> Symbol?:
+        var direct: Symbol? = self.find_member(isym, name)
+        if direct != null:
+            return direct
+        for pit in isym.interface_types:
+            var ps_opt: Symbol? = self.type_symbol_by_name(pit.name)
+            if ps_opt != null:
+                var ps: Symbol = ps_opt as Symbol
+                if ps.kind == SymbolKind.Interface:
+                    var hit: Symbol? = self.find_iface_member_symbol(ps, name)
+                    if hit != null:
+                        return hit
+        return null
+
+    # 接口实例闭包：父接口先、自身后；同一原始接口只保留首次实例化（去重）。
+    func collect_iface_closure_insts(inst: SemaType, dest: Array[SemaType], depth: int) -> void:
+        if depth > 40:
+            return
+        var sym_opt: Symbol? = self.type_symbol_by_name(inst.name)
+        if sym_opt == null:
+            return
+        var sym: Symbol = sym_opt as Symbol
+        if sym.kind != SymbolKind.Interface:
+            return
+        var args: Array[SemaType] = self.iface_args_filled(sym, inst.type_args)
+        var pj: int = 0
+        while pj < len(sym.interface_types):
+            var p_raw: SemaType = sym.interface_types[pj]
+            var p_inst: SemaType = self.subst_type(p_raw, sym.type_param_names, args)
+            self.collect_iface_closure_insts(p_inst, dest, depth + 1)
+            pj = pj + 1
+        var oi: int = 0
+        while oi < len(dest):
+            if dest[oi].name == inst.name:
+                return
+            oi = oi + 1
+        var added: SemaType = self.clone_type(inst)
+        if len(added.type_args) == 0 and len(args) > 0:
+            added.type_args = args
+        dest.append(added)
+
+    # 类（沿基类链）的实现闭包实例化列表；include_own=false 仅基类闭包。
+    func collect_class_interface_insts(class_sym: Symbol, include_own: bool, dest: Array[SemaType]) -> void:
+        var cur_opt: Symbol? = class_sym
+        var cur_args: Array[SemaType] = class_sym.type.type_args
+        if len(class_sym.type_param_names) > 0 and len(cur_args) == 0:
+            cur_args = self.class_type_param_args(class_sym)
+        if not include_own:
+            if class_sym.base_type == null:
+                return
+            var b0: SemaType = self.subst_type(class_sym.base_type as SemaType, class_sym.type_param_names, cur_args)
+            cur_args = b0.type_args
+            cur_opt = self.type_symbol_by_name(b0.name)
+        var depth: int = 0
+        while cur_opt != null and depth < 64:
+            var cs: Symbol = cur_opt as Symbol
+            if cs.kind != SymbolKind.Class:
+                break
+            var k: int = 0
+            while k < len(cs.interface_types):
+                var it_raw: SemaType = cs.interface_types[k]
+                var inst: SemaType = self.subst_type(it_raw, cs.type_param_names, cur_args)
+                self.collect_iface_closure_insts(inst, dest, 0)
+                k = k + 1
+            if cs.base_type == null:
+                break
+            var binst: SemaType = self.subst_type(cs.base_type as SemaType, cs.type_param_names, cur_args)
+            cur_args = binst.type_args
+            cur_opt = self.type_symbol_by_name(binst.name)
+            depth = depth + 1
+
+    # 接口实例实参的规范文本键（仅用于同一原始接口不同实例化的检测）。
+    func iface_args_key(inst: SemaType) -> String:
+        var s: String = ""
+        var i: int = 0
+        while i < len(inst.type_args):
+            if i > 0:
+                s = s + ", "
+            s = s + self.semantic_type_text(inst.type_args[i])
+            i = i + 1
+        return s
+
+    # 递归检查一个接口实例闭包内“同一原始接口不同实例化”（DuplicateInterface）。
+    func iface_closure_dup_inst(inst: SemaType, names: Array[String], keys: Array[String], depth: int) -> bool:
+        if depth > 40:
+            return false
+        var sym_opt: Symbol? = self.type_symbol_by_name(inst.name)
+        if sym_opt == null:
+            return false
+        var sym: Symbol = sym_opt as Symbol
+        if sym.kind != SymbolKind.Interface:
+            return false
+        var args: Array[SemaType] = self.iface_args_filled(sym, inst.type_args)
+        var pj: int = 0
+        while pj < len(sym.interface_types):
+            var p_raw: SemaType = sym.interface_types[pj]
+            var p_inst: SemaType = self.subst_type(p_raw, sym.type_param_names, args)
+            if self.iface_closure_dup_inst(p_inst, names, keys, depth + 1):
+                return true
+            pj = pj + 1
+        var saw: bool = false
+        var ktxt: String = self.iface_args_key(inst)
+        if len(inst.type_args) == 0 and len(args) > 0:
+            ktxt = self.iface_args_key(SemaType.new())
+            var tmp: SemaType = self.clone_type(inst)
+            tmp.type_args = args
+            ktxt = self.iface_args_key(tmp)
+        var i: int = 0
+        while i < len(names):
+            if names[i] == inst.name:
+                saw = true
+                if keys[i] != ktxt:
+                    return true
+            i = i + 1
+        if not saw:
+            names.append(inst.name)
+            keys.append(ktxt)
+        return false
+
+    # 接口声明收尾：继承环（InheritanceCycle，L2）、闭包成员重名/重声明（InterfaceMemberConflict）、
+    # 同一原始接口多实例化（DuplicateInterface，L3）。
+    func finalize_interface_decl(iface_decl: InterfaceDecl, isym: Symbol) -> void:
+        var depth: int = 0
+        var cur_opt: Symbol? = isym
+        var cycle: bool = false
+        # 从直接父接口出发能否回到 isym。
+        var start: int = 0
+        while start < len(isym.interface_types):
+            var pinst: SemaType = isym.interface_types[start]
+            if pinst.name == isym.name:
+                cycle = true
+            else:
+                var stk: Array[String] = []
+                stk.append(pinst.name)
+                var si: int = 0
+                while si < len(stk) and not cycle:
+                    var nm: String = stk[si]
+                    var nsym_opt: Symbol? = self.type_symbol_by_name(nm)
+                    if nsym_opt != null:
+                        var nsym: Symbol = nsym_opt as Symbol
+                        if nsym.kind == SymbolKind.Interface:
+                            for pit in nsym.interface_types:
+                                if pit.name == isym.name:
+                                    cycle = true
+                                elif not str_list_contains(stk, pit.name):
+                                    stk.append(pit.name)
+                    si = si + 1
+            start = start + 1
+        if cycle:
+            self.add_generic_error("InheritanceCycle", "interface inheritance cycle involving '" + isym.name + "'", iface_decl.name.span)
+        # 同一原始接口多实例化：自身声明层面可达的闭包中检测。
+        var self_inst: SemaType = self.clone_type(isym.type)
+        var dnames: Array[String] = []
+        var dkeys: Array[String] = []
+        if self.iface_closure_dup_inst(self_inst, dnames, dkeys, 0):
+            self.add_generic_error("DuplicateInterface", "interface '" + isym.name + "' is instantiated more than once in this closure", iface_decl.name.span)
+        # 闭包成员冲突（包含自身重声明父成员）。
+        var insts: Array[SemaType] = []
+        self.collect_iface_closure_insts(self_inst, insts, 0)
+        var mnames: Array[String] = []
+        var mcounts: Array[int] = []
+        var ii: int = 0
+        while ii < len(insts):
+            var isym2_opt: Symbol? = self.type_symbol_by_name(insts[ii].name)
+            if isym2_opt != null:
+                var isym2: Symbol = isym2_opt as Symbol
+                for im in isym2.members:
+                    var midx: int = str_list_index(mnames, im.name)
+                    if midx < 0:
+                        mnames.append(im.name)
+                        mcounts.append(1)
+                    else:
+                        mcounts[midx] = mcounts[midx] + 1
+            ii = ii + 1
+        var mi: int = 0
+        while mi < len(mnames):
+            if mcounts[mi] > 1:
+                self.add_generic_error("InterfaceMemberConflict", "interface member '" + mnames[mi] + "' is declared by more than one interface in this closure", iface_decl.name.span)
+            mi = mi + 1
+
+    # 类 implements 收尾：基类闭包已有的同名接口 → 相同应用去重；不同实例化 DuplicateInterface。
+    func finalize_class_interface_duplicates(class_sym: Symbol, cls: ClassDecl) -> void:
+        if class_sym.base_name == "" or len(class_sym.interface_types) == 0:
+            return
+        var base_insts: Array[SemaType] = []
+        self.collect_class_interface_insts(class_sym, false, base_insts)
+        var kept: Array[SemaType] = []
+        var kept_names: Array[String] = []
+        var i: int = 0
+        while i < len(class_sym.interface_types):
+            var it: SemaType = class_sym.interface_types[i]
+            var hit: int = -1
+            var bi: int = 0
+            while bi < len(base_insts):
+                if base_insts[bi].name == it.name:
+                    hit = bi
+                    break
+                bi = bi + 1
+            if hit >= 0:
+                if not self.same_type_args(base_insts[hit].type_args, it.type_args):
+                    var sp: Span = cls.name.span
+                    if i < len(class_sym.interface_spans):
+                        sp = class_sym.interface_spans[i]
+                    self.add_generic_error("DuplicateInterface", "interface is implemented with a different instantiation", sp)
+                i = i + 1
                 continue
-            var iface_sym: Symbol = iface_opt as Symbol
-            if iface_sym.kind != SymbolKind.Interface:
+            kept.append(it)
+            kept_names.append(it.name)
+            i = i + 1
+        class_sym.interface_types = kept
+        class_sym.interface_names = kept_names
+
+    # 方法是否满足接口方法签名（接口实例化实参已替换；参数类型结构相同、返回协变、实现不得有自有类型参数）。
+    func iface_method_signature_compatible(iface_ft: SemaType, impl_ft: SemaType) -> bool:
+        if iface_ft.kind != TypeKind.Function or impl_ft.kind != TypeKind.Function:
+            return false
+        if len(impl_ft.own_type_param_names) > 0:
+            return false
+        if len(iface_ft.params) != len(impl_ft.params):
+            return false
+        if iface_ft.variadic != impl_ft.variadic:
+            return false
+        var pi: int = 0
+        while pi < len(iface_ft.params):
+            if not self.same_structural_type(impl_ft.params[pi], iface_ft.params[pi]):
+                return false
+            pi = pi + 1
+        if iface_ft.return_type == null or impl_ft.return_type == null:
+            return iface_ft.return_type == null and impl_ft.return_type == null
+        var iret: SemaType = iface_ft.return_type as SemaType
+        var mret: SemaType = impl_ft.return_type as SemaType
+        return self.is_assignable(mret, iret)
+
+    # 沿类继承链查找显式实现（子类声明覆写父类继承的显式实现；最派生优先）。
+    func find_explicit_method(class_sym: Symbol, iface_name: String, method_name: String) -> Symbol?:
+        var cur_opt: Symbol? = class_sym
+        var depth: int = 0
+        while cur_opt != null and depth < 64:
+            var cs: Symbol = cur_opt as Symbol
+            for ex in cs.explicit_methods:
+                if ex.explicit_iface == iface_name and ex.name == method_name:
+                    return ex
+            if cs.base_name == "":
+                return null
+            cur_opt = self.lookup_class_symbol(cs.base_name)
+            depth = depth + 1
+        return null
+
+    # 显式实现结构/签名校验（§4.9；抽象类同样检查）。
+    func check_explicit_impls(class_sym: Symbol, cls: ClassDecl) -> void:
+        if len(class_sym.explicit_methods) == 0:
+            return
+        var insts: Array[SemaType] = []
+        self.collect_class_interface_insts(class_sym, true, insts)
+        for ex in class_sym.explicit_methods:
+            var qname: String = ex.explicit_iface
+            var inst_opt: SemaType? = null
+            var ii: int = 0
+            while ii < len(insts):
+                if insts[ii].name == qname:
+                    inst_opt = insts[ii]
+                    break
+                ii = ii + 1
+            if inst_opt == null:
+                self.add_generic_error("InvalidExplicitInterfaceImplementation", "interface '" + qname + "' is not implemented by this class", ex.span)
                 continue
-            for imem in iface_sym.members:
-                var cmem_opt: Symbol? = self.find_member_inherited(class_sym, imem.name)
-                if cmem_opt == null:
-                    self.add_error("MissingInterfaceMember", "class '" + class_sym.name + "' does not implement member '" + imem.name + "' of interface '" + iface_name + "'", class_sym.span)
+            var isym_opt: Symbol? = self.type_symbol_by_name(qname)
+            if isym_opt == null:
+                continue
+            var isym: Symbol = isym_opt as Symbol
+            var imem_opt: Symbol? = self.find_member(isym, ex.name)
+            if imem_opt == null or (imem_opt as Symbol).kind != SymbolKind.Method:
+                self.add_generic_error("InvalidExplicitInterfaceImplementation", "interface '" + qname + "' does not declare a method named '" + ex.name + "'", ex.span)
+                continue
+            var imem: Symbol = imem_opt as Symbol
+            var iinst: SemaType = inst_opt as SemaType
+            var iargs: Array[SemaType] = self.iface_args_filled(isym, iinst.type_args)
+            var req_ft: SemaType = self.subst_type(imem.type, isym.type_param_names, iargs)
+            if not self.iface_method_signature_compatible(req_ft, ex.type):
+                self.add_generic_error("InterfaceImplementationMismatch", "explicit implementation of '" + qname + "." + ex.name + "' has an incompatible signature", ex.span)
+
+    # 满足性检查（§4.10）：具体类必须满足实现闭包内每个接口的全部方法与属性要求；
+    # 抽象类跳过未满足错误（显式实现已单独校验）。
+    func check_interface_satisfaction(class_sym: Symbol, cls: ClassDecl) -> void:
+        var insts: Array[SemaType] = []
+        self.collect_class_interface_insts(class_sym, true, insts)
+        if len(insts) == 0:
+            return
+        var is_abs: bool = cls.is_abstract
+        var ii: int = 0
+        while ii < len(insts):
+            var inst: SemaType = insts[ii]
+            var isym_opt: Symbol? = self.type_symbol_by_name(inst.name)
+            if isym_opt != null:
+                var isym: Symbol = isym_opt as Symbol
+                if isym.kind == SymbolKind.Interface:
+                    var iargs: Array[SemaType] = self.iface_args_filled(isym, inst.type_args)
+                    for imem in isym.members:
+                        var req_ty: SemaType = self.subst_type(imem.type, isym.type_param_names, iargs)
+                        if imem.kind == SymbolKind.Method:
+                            var ex_opt: Symbol? = self.find_explicit_method(class_sym, inst.name, imem.name)
+                            if ex_opt != null:
+                                var exs: Symbol = ex_opt as Symbol
+                                if not self.iface_method_signature_compatible(req_ty, exs.type):
+                                    if not is_abs:
+                                        self.add_generic_error("InterfaceImplementationMismatch", "explicit implementation of '" + inst.name + "." + imem.name + "' has an incompatible signature", exs.span)
+                                continue
+                            var cand_opt: Symbol? = self.find_member_inherited(class_sym, imem.name)
+                            if cand_opt == null:
+                                if not is_abs:
+                                    self.add_generic_error("InterfaceNotSatisfied", "class '" + class_sym.name + "' does not satisfy an interface method requirement", class_sym.span)
+                                continue
+                            var cand: Symbol = cand_opt as Symbol
+                            if cand.kind != SymbolKind.Method or cand.is_static:
+                                if not is_abs:
+                                    self.add_generic_error("InterfaceNotSatisfied", "class '" + class_sym.name + "' does not satisfy an interface method requirement", class_sym.span)
+                                continue
+                            if not self.iface_method_signature_compatible(req_ty, cand.type):
+                                if not is_abs:
+                                    self.add_generic_error("InterfaceImplementationMismatch", "implementation of '" + inst.name + "." + imem.name + "' has an incompatible signature", cand.span)
+                                continue
+                            if cand.is_abstract:
+                                if not is_abs:
+                                    self.add_generic_error("InterfaceNotSatisfied", "class '" + class_sym.name + "' does not satisfy an interface method requirement", class_sym.span)
+                            continue
+                        # 属性要求：公开实例字段、同型（结构完全相同）。
+                        var fld_opt: Symbol? = self.find_member_inherited(class_sym, imem.name)
+                        if fld_opt == null:
+                            if not is_abs:
+                                self.add_generic_error("InterfaceNotSatisfied", "class '" + class_sym.name + "' does not satisfy an interface property requirement", class_sym.span)
+                            continue
+                        var fld: Symbol = fld_opt as Symbol
+                        if fld.kind != SymbolKind.Field or fld.is_static or fld.is_const_member or fld.name.starts_with("_"):
+                            if not is_abs:
+                                self.add_generic_error("InterfaceNotSatisfied", "class '" + class_sym.name + "' does not satisfy an interface property requirement", class_sym.span)
+                            continue
+                        if not self.same_structural_type(fld.type, req_ty):
+                            if not is_abs:
+                                self.add_generic_error("InterfaceImplementationMismatch", "property '" + fld.name + "' has an incompatible type for interface '" + inst.name + "'", fld.span)
+            ii = ii + 1
+
+    # 抽象类中无体实例方法：可与继承的同名抽象方法重声明；不得重新抽象继承的具体/非方法成员。
+    func check_abstract_redeclare_rules() -> void:
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var cls: ClassDecl = decl as ClassDecl
+                if not cls.is_abstract or is_builtin_exception_name(cls.name.name):
                     continue
-                var cmem: Symbol = cmem_opt as Symbol
-                var imem_is_method: bool = imem.kind == SymbolKind.Method
-                var cmem_is_method: bool = cmem.kind == SymbolKind.Method
-                if imem_is_method != cmem_is_method:
-                    self.add_error("InterfaceMemberMismatch", "member '" + imem.name + "' has wrong kind for interface '" + iface_name + "'", cmem.span)
-                elif imem_is_method:
-                    if not self.same_nonnull(cmem.type, imem.type):
-                        self.add_error("InterfaceMemberMismatch", "method '" + imem.name + "' signature does not match interface '" + iface_name + "'", cmem.span)
-                else:
-                    if not self.is_assignable(cmem.type, imem.type) and not self.is_assignable(imem.type, cmem.type):
-                        self.add_error("InterfaceMemberMismatch", "property '" + imem.name + "' type does not match interface '" + iface_name + "'", cmem.span)
+                var found_opt: Symbol? = self.top_scope.lookup_local(cls.name.name)
+                if found_opt == null:
+                    continue
+                var class_sym: Symbol = found_opt as Symbol
+                if class_sym.base_name == "":
+                    continue
+                var base_opt: Symbol? = self.lookup_class_symbol(class_sym.base_name)
+                if base_opt == null:
+                    continue
+                var base_sym: Symbol = base_opt as Symbol
+                for member in cls.members:
+                    if member is FuncMember:
+                        var fm: FuncMember = member as FuncMember
+                        if fm.decl.qualifier != "" or fm.decl.body != null or fm.decl.is_static or fm.decl.name.name == "_init":
+                            continue
+                        var inherited_opt: Symbol? = self.find_member_inherited(base_sym, fm.decl.name.name)
+                        if inherited_opt != null:
+                            var inh: Symbol = inherited_opt as Symbol
+                            if not (inh.kind == SymbolKind.Method and inh.is_abstract):
+                                self.add_generic_error("InvalidAbstractMethod", "abstract method '" + fm.decl.name.name + "' cannot re-abstract an inherited concrete or non-method member", fm.decl.name.span)
+
+    # 具体类必须实现继承链上每个仍为抽象的抽象方法（§4.1 第 6 条）。
+    func check_unimplemented_abstract_methods(class_sym: Symbol, cls: ClassDecl) -> void:
+        if cls.is_abstract or class_sym.base_name == "":
+            return
+        var abs_names: Array[String] = []
+        var cur_opt: Symbol? = self.lookup_class_symbol(class_sym.base_name)
+        var depth: int = 0
+        while cur_opt != null and depth < 64:
+            var cs: Symbol = cur_opt as Symbol
+            for m in cs.members:
+                if m.kind == SymbolKind.Method and m.is_abstract and not m.is_static:
+                    if not str_list_contains(abs_names, m.name):
+                        abs_names.append(m.name)
+            if cs.base_name == "":
+                break
+            cur_opt = self.lookup_class_symbol(cs.base_name)
+            depth = depth + 1
+        for nm in abs_names:
+            var most_opt: Symbol? = self.find_member_inherited(class_sym, nm)
+            if most_opt != null:
+                var most: Symbol = most_opt as Symbol
+                if most.kind == SymbolKind.Method and most.is_abstract and not most.is_static:
+                    # 每个未实现抽象方法各一条（同 span 同文案；不得被 (code,span) 去重合并）。
+                    self.add_error("UnimplementedAbstractMethod", "concrete class '" + class_sym.name + "' does not implement an inherited abstract method", class_sym.span)
 
     func class_has_inheritance_cycle(class_sym: Symbol) -> bool:
         var current: Symbol? = class_sym
@@ -2346,23 +4290,72 @@ class Sema:
                     continue
                 var class_sym: Symbol = found as Symbol
                 var prev_active_class: Array[String] = self.active_type_params
-                self.active_type_params = class_sym.type_param_names
+                var prev_bounds_class: Array[SemaType] = self.active_type_param_bounds
+                var prev_static_flag: bool = self.in_static_member
+                var prev_static_params: Array[String] = self.static_class_params
+                self.set_active_type_params(class_sym.type_param_names, class_sym.type_param_bounds)
+                self.in_static_member = false
+                self.static_class_params = []
                 if cls.extends_type != null:
                     var base_ty_expr: TypeExpr = cls.extends_type as TypeExpr
-                    var base_ty: SemaType = self.resolve_type(base_ty_expr)
-                    if base_ty.kind == TypeKind.Class:
-                        class_sym.base_name = base_ty.name
-                    elif not self.is_errorish(base_ty):
-                        self.add_error("InvalidInheritance", "base type is not a class", base_ty_expr.span)
+                    var base_trait_name: String = self.type_expr_trait_name(base_ty_expr)
+                    if base_trait_name != "":
+                        self.add_generic_error("InvalidBaseClass", "'" + base_trait_name + "' is a trait and cannot be a base class", base_ty_expr.span)
+                    else:
+                        var base_ty: SemaType = self.resolve_type(base_ty_expr)
+                        if base_ty.kind == TypeKind.Class:
+                            class_sym.base_name = base_ty.name
+                            class_sym.base_type = self.clone_type(base_ty)
+                        elif base_ty.kind == TypeKind.Interface:
+                            self.add_generic_error("InvalidBaseClass", "a class cannot extend an interface", base_ty_expr.span)
+                        elif not self.is_errorish(base_ty):
+                            self.add_error("InvalidInheritance", "base type is not a class", base_ty_expr.span)
                 for impl_expr in cls.implements_types:
+                    var impl_trait_name: String = self.type_expr_trait_name(impl_expr)
+                    if impl_trait_name != "":
+                        self.add_generic_error("InvalidImplementedType", "implements target must be an interface type", impl_expr.span)
+                        continue
                     var impl_ty: SemaType = self.resolve_type(impl_expr)
                     if impl_ty.kind == TypeKind.Interface:
+                        var dup_idx: int = -1
+                        var idj: int = 0
+                        while idj < len(class_sym.interface_types):
+                            if class_sym.interface_types[idj].name == impl_ty.name:
+                                dup_idx = idj
+                            idj = idj + 1
+                        if dup_idx >= 0:
+                            if self.same_type_args(class_sym.interface_types[dup_idx].type_args, impl_ty.type_args):
+                                self.add_generic_error("DuplicateInterface", "interface is listed more than once in this implements row", impl_expr.span)
+                            else:
+                                self.add_generic_error("DuplicateInterface", "interface is implemented with a different instantiation", impl_expr.span)
+                            continue
                         class_sym.interface_names.append(impl_ty.name)
+                        class_sym.interface_types.append(self.clone_type(impl_ty))
+                        class_sym.interface_spans.append(impl_expr.span)
                     elif not self.is_errorish(impl_ty):
-                        self.add_error("InvalidInheritance", "implemented type is not an interface", impl_expr.span)
+                        self.add_generic_error("InvalidImplementedType", "implements target must be an interface type", impl_expr.span)
                 var member_i: int = 0
                 while member_i < len(cls.members):
                     var member: Member = cls.members[member_i]
+                    # 每个成员先设定类型参数作用域（§3.1/§3.8）：static 成员看不到类级
+                    # 类型参数（出现即 G5）；实例成员/字段以类级参数为外层。
+                    var member_is_static: bool = false
+                    if member is VarMember:
+                        var vm_st: VarMember = member as VarMember
+                        member_is_static = vm_st.decl.is_static
+                    elif member is ConstMember:
+                        member_is_static = true
+                    elif member is FuncMember:
+                        var fm_st: FuncMember = member as FuncMember
+                        member_is_static = fm_st.decl.is_static
+                    if member_is_static:
+                        self.set_active_type_params([], [])
+                        self.in_static_member = true
+                        self.static_class_params = class_sym.type_param_names
+                    else:
+                        self.set_active_type_params(class_sym.type_param_names, class_sym.type_param_bounds)
+                        self.in_static_member = false
+                        self.static_class_params = []
                     if member is VarMember:
                         var vm: VarMember = member as VarMember
                         if self.is_reserved_member_name(vm.decl.name.name):
@@ -2395,8 +4388,37 @@ class Sema:
                         var fm: FuncMember = member as FuncMember
                         if self.is_reserved_member_name(fm.decl.name.name):
                             self.add_error("ReservedName", "'" + fm.decl.name.name + "' is a reserved member name", fm.decl.name.span)
-                        self.active_type_params = self.combine_type_param_names(class_sym.type_param_names, self.type_param_names_of(fm.decl.type_params))
+                        var m_own_names: Array[String] = []
+                        var m_own_bounds: Array[SemaType] = []
+                        if fm.decl.name.name == "_init":
+                            if len(fm.decl.type_params) > 0:
+                                # G6：_init 不得声明自有类型参数；该列表不进入作用域。
+                                self.add_generic_error("TypeParamNotAllowed", "this declaration cannot declare its own type parameters", fm.decl.type_params[0].name.span)
+                            self.set_active_type_params(class_sym.type_param_names, class_sym.type_param_bounds)
+                            self.in_static_member = false
+                            self.static_class_params = []
+                        elif fm.decl.is_static:
+                            # 静态方法：类级参数不在作用域；自有参数可与类级同名（§3.2）。
+                            self.set_active_type_params([], [])
+                            self.in_static_member = true
+                            self.static_class_params = class_sym.type_param_names
+                            m_own_names = self.type_param_scope_names(fm.decl.type_params, [], false)
+                            self.set_active_type_params(m_own_names, [])
+                            m_own_bounds = self.resolve_type_param_bounds(fm.decl.type_params, m_own_names, [], [])
+                            self.set_active_type_params(m_own_names, m_own_bounds)
+                        else:
+                            # 实例方法：自有参数不得遮蔽类级参数（G1）。
+                            m_own_names = self.type_param_scope_names(fm.decl.type_params, class_sym.type_param_names, true)
+                            var tmp_names: Array[String] = self.combine_type_param_names(class_sym.type_param_names, m_own_names)
+                            var tmp_unknown: Array[SemaType] = []
+                            for tn in m_own_names:
+                                tmp_unknown.append(self.type_unknown)
+                            self.set_active_type_params(tmp_names, self.combine_type_param_bounds(class_sym.type_param_bounds, tmp_unknown))
+                            m_own_bounds = self.resolve_type_param_bounds(fm.decl.type_params, m_own_names, class_sym.type_param_names, class_sym.type_param_bounds)
+                            self.set_active_type_params(tmp_names, self.combine_type_param_bounds(class_sym.type_param_bounds, m_own_bounds))
                         var fmty: SemaType = self.make_function_type(fm.decl.params, fm.decl.ret_ty)
+                        fmty.own_type_param_names = m_own_names
+                        fmty.own_type_param_bounds = m_own_bounds
                         # `_init` 构造器声明约束（§3.3 / x01 / x02）。
                         if fm.decl.name.name == "_init":
                             if fm.decl.is_static:
@@ -2406,16 +4428,35 @@ class Sema:
                                 var ctor_ret: SemaType = self.resolve_type(ctor_ret_expr)
                                 if not (ctor_ret.kind == TypeKind.Void or self.is_errorish(ctor_ret)):
                                     self.add_error("InvalidConstructor", "constructor '_init' must return void", ctor_ret_expr.span)
-                        self.active_type_params = class_sym.type_param_names
                         var fmsym: Symbol = self.make_symbol(fm.decl.name.name, SymbolKind.Method, fmty, fm.decl.name.span)
+                        fmsym.own_type_param_names = m_own_names
+                        fmsym.own_type_param_bounds = m_own_bounds
                         fmsym.is_static = fm.decl.is_static
                         fmsym.member_pos = member_i
                         fmsym.owner_class = class_sym.name
-                        self.add_member(class_sym, fmsym)
+                        if fm.decl.qualifier != "":
+                            # t4 §4.9：显式接口实现（不进公开成员表）。
+                            if fm.decl.is_static:
+                                self.add_generic_error("InvalidExplicitInterfaceImplementation", "explicit interface implementations cannot be static", fm.decl.name.span)
+                            if fm.decl.body == null:
+                                self.add_generic_error("InvalidExplicitInterfaceImplementation", "explicit interface implementations must have a body", fm.decl.name.span)
+                            fmsym.explicit_iface = fm.decl.qualifier
+                            class_sym.explicit_methods.append(fmsym)
+                        else:
+                            if fm.decl.body == null:
+                                # t4 §4.1：无体方法 = 抽象方法。
+                                if not cls.is_abstract:
+                                    self.add_generic_error("AbstractMethodNotAllowed", "a body-less method is only allowed in an abstract class", fm.decl.name.span)
+                                elif fm.decl.is_static or fm.decl.name.name == "_init":
+                                    self.add_generic_error("InvalidAbstractMethod", "abstract methods must be instance methods and cannot be '_init'", fm.decl.name.span)
+                                fmsym.is_abstract = true
+                            self.add_member(class_sym, fmsym)
                     elif member is ErrorMember:
                         pass
                     member_i = member_i + 1
-                self.active_type_params = prev_active_class
+                self.set_active_type_params(prev_active_class, prev_bounds_class)
+                self.in_static_member = prev_static_flag
+                self.static_class_params = prev_static_params
             elif decl is InterfaceDecl:
                 var iface: InterfaceDecl = decl as InterfaceDecl
                 var ifound: Symbol? = self.top_scope.lookup_local(iface.name.name)
@@ -2423,30 +4464,56 @@ class Sema:
                     continue
                 var isym: Symbol = ifound as Symbol
                 var prev_active_if: Array[String] = self.active_type_params
-                self.active_type_params = isym.type_param_names
+                var prev_bounds_if: Array[SemaType] = self.active_type_param_bounds
+                var prev_static_flag_if: bool = self.in_static_member
+                var prev_static_params_if: Array[String] = self.static_class_params
+                self.set_active_type_params(isym.type_param_names, isym.type_param_bounds)
+                self.in_static_member = false
+                self.static_class_params = []
+                isym.interface_types = []
+                isym.interface_spans = []
+                isym.base_names = []
                 for ext_expr in iface.extends_types:
+                    var ext_trait_name: String = self.type_expr_trait_name(ext_expr)
+                    if ext_trait_name != "":
+                        self.add_generic_error("InvalidInterfaceParent", "interface extends target must be an interface type", ext_expr.span)
+                        continue
                     var ext_ty: SemaType = self.resolve_type(ext_expr)
                     if ext_ty.kind == TypeKind.Interface:
                         isym.base_names.append(ext_ty.name)
+                        isym.interface_types.append(self.clone_type(ext_ty))
+                        isym.interface_spans.append(ext_expr.span)
                     elif not self.is_errorish(ext_ty):
-                        self.add_error("InvalidInheritance", "interface can only extend interfaces", ext_expr.span)
+                        self.add_generic_error("InvalidInterfaceParent", "interface extends target must be an interface type", ext_expr.span)
+                var ipos: int = 0
                 for member in iface.members:
                     if member is InterfacePropertyMember:
                         var prop: InterfacePropertyMember = member as InterfacePropertyMember
+                        if prop.name.name.starts_with("_"):
+                            self.add_generic_error("InvalidInterfaceMember", "interface property requirement names cannot start with '_'", prop.name.span)
                         var pty: SemaType = self.type_unknown
                         if prop.ty != null:
                             var pty_expr: TypeExpr = prop.ty as TypeExpr
                             pty = self.resolve_type(pty_expr)
                         var psym: Symbol = self.make_symbol(prop.name.name, SymbolKind.Field, pty, prop.name.span)
+                        psym.owner_class = isym.name
+                        psym.member_pos = ipos
                         self.add_member(isym, psym)
                     elif member is InterfaceMethodMember:
                         var im: InterfaceMethodMember = member as InterfaceMethodMember
-                        self.active_type_params = self.combine_type_param_names(isym.type_param_names, self.type_param_names_of(im.decl.type_params))
+                        if len(im.decl.type_params) > 0:
+                            # v1：接口方法不得声明自有类型参数（列表不进入作用域）。
+                            self.add_generic_error("TypeParamNotAllowed", "interface methods cannot declare their own type parameters", im.decl.type_params[0].name.span)
+                        self.set_active_type_params(isym.type_param_names, isym.type_param_bounds)
                         var imty: SemaType = self.make_function_type(im.decl.params, im.decl.ret_ty)
-                        self.active_type_params = isym.type_param_names
                         var imsym: Symbol = self.make_symbol(im.decl.name.name, SymbolKind.Method, imty, im.decl.name.span)
+                        imsym.owner_class = isym.name
+                        imsym.member_pos = ipos
                         self.add_member(isym, imsym)
-                self.active_type_params = prev_active_if
+                    ipos = ipos + 1
+                self.set_active_type_params(prev_active_if, prev_bounds_if)
+                self.in_static_member = prev_static_flag_if
+                self.static_class_params = prev_static_params_if
             elif decl is EnumDecl:
                 var en: EnumDecl = decl as EnumDecl
                 var esym_found: Symbol? = self.top_scope.lookup_local(en.name.name)
@@ -2471,6 +4538,33 @@ class Sema:
                 if is_builtin_exception_name(ec_cls.name.name):
                     continue
                 self.check_exception_class_shape(ec_cls)
+        # t4：接口声明收尾（继承环 / 闭包成员冲突 / 同一原始接口多实例化）。
+        for decl in self.module.decls:
+            if decl is InterfaceDecl:
+                var fin_iface: InterfaceDecl = decl as InterfaceDecl
+                var fin_opt: Symbol? = self.top_scope.lookup_local(fin_iface.name.name)
+                if fin_opt != null:
+                    self.finalize_interface_decl(fin_iface, fin_opt as Symbol)
+        # t4：类 implements 与基类闭包去重 / 不同实例化 DuplicateInterface。
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var fdi: ClassDecl = decl as ClassDecl
+                if is_builtin_exception_name(fdi.name.name):
+                    continue
+                var fd_opt: Symbol? = self.top_scope.lookup_local(fdi.name.name)
+                if fd_opt != null:
+                    self.finalize_class_interface_duplicates(fd_opt as Symbol, fdi)
+        # t4：trait 合并（基类优先递归）。
+        for decl in self.module.decls:
+            if decl is ClassDecl:
+                var mcls: ClassDecl = decl as ClassDecl
+                if is_builtin_exception_name(mcls.name.name):
+                    continue
+                var m_opt: Symbol? = self.top_scope.lookup_local(mcls.name.name)
+                if m_opt != null:
+                    self.ensure_traits_merged(m_opt as Symbol)
+        # t4：抽象类重新声明继承的抽象方法规则。
+        self.check_abstract_redeclare_rules()
         # 所有类成员就绪后，再检查继承链上的覆写兼容性。
         for decl in self.module.decls:
             if decl is ClassDecl:
@@ -2481,11 +4575,164 @@ class Sema:
                 if found_cls != null:
                     var fcs: Symbol = found_cls as Symbol
                     self.check_class_overrides(fcs, cls2)
-                    self.check_interface_impls(fcs)
+                    self.check_explicit_impls(fcs, cls2)
+                    self.check_interface_satisfaction(fcs, cls2)
+                    self.check_unimplemented_abstract_methods(fcs, cls2)
                     if self.class_has_inheritance_cycle(fcs):
                         self.add_error("InheritanceCycle", "class '" + fcs.name + "' participates in an inheritance cycle", cls2.span)
 
     # ------------------------------------------------------------------ 表达式检查
+
+    # ------------------------------------------------------------------ 显式类型实参（§3.5）
+
+    # `[...]` 回退为下标时，Types 形态的单一简单实参转回表达式（§7.4）。
+    func type_arg_to_index_expr(arg: TypeArg) -> Expr?:
+        if arg.ty != null and arg.ty is NamedType:
+            var nt: NamedType = arg.ty as NamedType
+            if len(nt.name.segments) == 1:
+                var ne: NameExpr = NameExpr.new()
+                ne.name = nt.name.segments[0]
+                ne.span = nt.span
+                return ne
+        return null
+
+    func check_type_apply_as_index(ta: TypeApplyExpr, expected: SemaType?) -> SemaType:
+        return self.check_type_apply_as_index_ex(ta, expected, false, self.type_unknown, ta.span)
+
+    # t10（F-6）：base_checked=true 表示调用方（check_type_apply 的 MemberExpr 分支）
+    # 已经对 ta.base 求过类型（checked_ty/checked_span），这里不得再次 check_expr，
+    # 只把结果类型直接交给 IndexExpr 分支（避免重复诊断）。
+    func check_type_apply_as_index_ex(ta: TypeApplyExpr, expected: SemaType?, base_checked: bool, checked_ty: SemaType, checked_span: Span) -> SemaType:
+        ta.resolution = 2
+        if len(ta.type_args) != 1:
+            if not base_checked and ta.base != null:
+                self.check_expr(ta.base as Expr)
+            self.add_error("IndexTypeMismatch", "index must be int", ta.span)
+            return self.type_error
+        var ar: TypeArg = ta.type_args[0]
+        var idxe_opt: Expr? = self.type_arg_to_index_expr(ar)
+        if idxe_opt == null:
+            if not base_checked and ta.base != null:
+                self.check_expr(ta.base as Expr)
+            self.add_error("IndexTypeMismatch", "index must be int", ar.span)
+            return self.type_error
+        var ix: IndexExpr = IndexExpr.new()
+        ix.object = ta.base
+        ix.index = idxe_opt as Expr
+        ix.span = ta.span
+        if base_checked:
+            self.pending_index_base_ready = true
+            self.pending_index_base_type = checked_ty
+            self.pending_index_base_span = checked_span
+            var res_idx_t: SemaType = self.check_expr_expected(ix, expected)
+            self.pending_index_base_ready = false
+            return res_idx_t
+        return self.check_expr_expected(ix, expected)
+
+    # 已解析为目标（函数/方法类型）时应用显式类型实参（数量/`...`/上界/替换）。
+    func apply_explicit_type_args(ft: SemaType, targs: Array[TypeArg], bracket_span: Span) -> SemaType:
+        var expected_n: int = len(ft.own_type_param_names)
+        var has_ell: bool = false
+        for a in targs:
+            if a.is_ellipsis:
+                has_ell = true
+        if has_ell or len(targs) != expected_n:
+            if expected_n == 0:
+                self.add_generic_error("TypeArgumentCount", "this target does not accept explicit type arguments", bracket_span)
+            else:
+                self.add_generic_error("TypeArgumentCount", "expected " + sema_int_text(expected_n) + " type argument(s), found " + sema_int_text(len(targs)), bracket_span)
+            return self.type_error
+        var resolved: Array[SemaType] = []
+        var ti: int = 0
+        while ti < len(targs):
+            var aty: SemaType = self.resolve_type_arg(targs[ti])
+            resolved.append(aty)
+            if ti < len(ft.own_type_param_bounds):
+                var bnd: SemaType = ft.own_type_param_bounds[ti]
+                if bnd.kind != TypeKind.Unknown and not self.is_errorish(bnd) and not self.is_errorish(aty):
+                    if not self.satisfies_bound(aty, bnd):
+                        self.add_generic_error("TypeArgumentBoundMismatch", "type argument does not satisfy the declared upper bound", targs[ti].span)
+            ti = ti + 1
+        var spec: SemaType = self.subst_type(ft, ft.own_type_param_names, resolved)
+        spec.own_type_param_names = []
+        spec.own_type_param_bounds = []
+        return spec
+
+    # 表达式位置 `[...]` 歧义消解（§2.3/§3.5）：base 解析为泛型/函数目标 → 显式类型
+    # 实参应用；base 是值（变量/字段/非方法成员）→ 回退为下标（旧语义不变）。
+    func check_type_apply(ta: TypeApplyExpr, expected: SemaType?) -> SemaType:
+        ta.resolution = 1
+        if ta.base == null:
+            return self.type_error
+        var bexpr: Expr = ta.base as Expr
+        if bexpr is SuperExpr:
+            return self.type_error
+        if bexpr is NameExpr:
+            var ne: NameExpr = bexpr as NameExpr
+            var nm: String = ne.name.name
+            var local_opt: Symbol? = self.lookup_non_module_symbol(nm)
+            if local_opt == null:
+                if self.is_active_type_param(nm):
+                    self.add_generic_error("TypeArgumentCount", "this target does not accept explicit type arguments", ta.span)
+                    return self.type_error
+                if self.current_class != null:
+                    var cc0: Symbol = self.current_class as Symbol
+                    var cm0_opt: Symbol? = self.find_member_inherited(cc0, nm)
+                    if cm0_opt != null:
+                        var cm0: Symbol = cm0_opt as Symbol
+                        if cm0.kind == SymbolKind.Method:
+                            var mft0: SemaType = self.member_type_for_receiver(cc0.type, cm0)
+                            return self.apply_explicit_type_args(mft0, ta.type_args, ta.span)
+                        if cm0.kind == SymbolKind.Field:
+                            return self.check_type_apply_as_index(ta, expected)
+                var sym0_opt: Symbol? = self.top_scope.lookup_local(nm)
+                if sym0_opt != null:
+                    var sym0: Symbol = sym0_opt as Symbol
+                    if sym0.kind == SymbolKind.Function:
+                        return self.apply_explicit_type_args(sym0.type, ta.type_args, ta.span)
+                    if sym0.kind == SymbolKind.Class or sym0.kind == SymbolKind.Interface or sym0.kind == SymbolKind.Enum or sym0.kind == SymbolKind.Builtin:
+                        self.add_generic_error("TypeArgumentCount", "this target does not accept explicit type arguments", ta.span)
+                        return self.type_error
+            return self.check_type_apply_as_index(ta, expected)
+        if bexpr is MemberExpr:
+            var me: MemberExpr = bexpr as MemberExpr
+            if me.object is SuperExpr:
+                var st_opt: Symbol? = self.resolve_super_target_symbol(me)
+                if st_opt == null:
+                    var se: SuperExpr = me.object as SuperExpr
+                    if not (self.in_instance_method and self.current_class != null):
+                        self.add_error("InvalidSuperUse", "'super' is only valid as the receiver of a super method call", se.span)
+                    else:
+                        self.add_error("UnknownMember", "unknown super member '" + me.member.name + "'", me.member.span)
+                    return self.type_error
+                var st: Symbol = st_opt as Symbol
+                var cc_sup: Symbol = self.current_class as Symbol
+                var sft: SemaType = self.member_type_for_receiver(cc_sup.type, st)
+                return self.apply_explicit_type_args(sft, ta.type_args, ta.span)
+            var mt: SemaType = self.check_expr(me)
+            if mt.kind == TypeKind.Function:
+                return self.apply_explicit_type_args(mt, ta.type_args, ta.span)
+            return self.check_type_apply_as_index_ex(ta, expected, true, mt, me.span)
+        return self.check_type_apply_as_index(ta, expected)
+
+    # super.method 目标符号（仅实例方法；不做诊断）。
+    func resolve_super_target_symbol(me: MemberExpr) -> Symbol?:
+        if not self.in_instance_method or self.current_class == null:
+            return null
+        var cc: Symbol = self.current_class as Symbol
+        var cur_opt: Symbol? = self.lookup_class_symbol(cc.base_name)
+        var depth: int = 0
+        while cur_opt != null and depth < 64:
+            var cs: Symbol = cur_opt as Symbol
+            var m_opt: Symbol? = self.find_member(cs, me.member.name)
+            if m_opt != null:
+                var fm: Symbol = m_opt as Symbol
+                if fm.kind == SymbolKind.Method and not fm.is_static:
+                    return fm
+                return null
+            cur_opt = self.lookup_class_symbol(cs.base_name)
+            depth = depth + 1
+        return null
 
     func check_expr(expr: Expr) -> SemaType:
         return self.check_expr_expected(expr, null)
@@ -2493,7 +4740,23 @@ class Sema:
     # 带期望类型的表达式检查。期望类型只影响字面量的消歧/元素检查（oracle 的
     # analyze_expr_expected）：空 `{}` / Dictionary / Set / Tuple 字面量、数组元素、
     # 条件表达式两分支；其余表达式忽略 expected（与不传时完全相同）。
+    # 表达式检查包装：记录 Sema 解析出的（擦除后）静态类型文本供 HIR lowering 使用。
+    # 固定点探针轮（suppress_diag）不写回，避免中间状态覆盖最终类型。
     func check_expr_expected(expr: Expr, expected: SemaType?) -> SemaType:
+        var wrapped_t: SemaType = self.check_expr_expected_inner(expr, expected)
+        if not self.suppress_diag:
+            if wrapped_t.kind == TypeKind.Function:
+                expr.sema_type = ""
+            else:
+                expr.sema_type = self.semantic_type_text(wrapped_t)
+            expr.erased_type_param = self.sema_type_has_unbounded_type_param(wrapped_t)
+            if self.sema_type_involves_generics(wrapped_t):
+                self.module.uses_generics = true
+        return wrapped_t
+
+    func check_expr_expected_inner(expr: Expr, expected: SemaType?) -> SemaType:
+        if expr is TypeApplyExpr:
+            return self.check_type_apply(expr as TypeApplyExpr, expected)
         if expr is IntLiteralExpr:
             return self.type_int
         if expr is FloatLiteralExpr:
@@ -2547,10 +4810,15 @@ class Sema:
                     # §4.3：同一类成员初始化器里直接引用后声明的 static var → ForwardReference。
                     if scm.kind == SymbolKind.Field and scm.is_static and not scm.is_const_member and self.in_member_initializer and scm.owner_class == scls.name and scm.member_pos > self.current_member_pos:
                         self.add_error("ForwardReference", "static field '" + scm.name + "' is referenced before its declaration", ne.name.span)
-                    return scm.type
+                    return self.member_type_for_receiver(scls.type, scm)
             var symbol: Symbol? = self.lookup_value_symbol(ne.name.name)
             if symbol != null:
                 var sym: Symbol = symbol as Symbol
+                # 类型参数遮蔽模块级类型名时，值位置的裸名按 G7 报 InvalidTypeParamUse
+                #（值命名空间的函数/变量/内建仍独立可用，§3.1 第 5 条）。
+                if self.is_active_type_param(ne.name.name) and (sym.kind == SymbolKind.Class or sym.kind == SymbolKind.Interface or sym.kind == SymbolKind.Enum or sym.kind == SymbolKind.Builtin):
+                    self.add_generic_error("InvalidTypeParamUse", "type parameter '" + ne.name.name + "' cannot be used as a value", ne.name.span)
+                    return self.type_error
                 # t7 F-3：成员初始化器 / 模块初始化器直接引用更晚声明的模块级 var/const
                 # → ForwardReference（oracle 文案；同模块符号按 decl_pos 判定）。
                 if (sym.kind == SymbolKind.Variable or sym.kind == SymbolKind.Constant) and (self.in_member_initializer or self.in_module_initializer) and sym.decl_pos > self.current_decl_pos and sym.module_name == self.module_name:
@@ -2560,6 +4828,14 @@ class Sema:
                 if sym.kind == SymbolKind.Enum:
                     return sym.type
                 return sym.type
+            # 类型参数只存在于类型位置：值位置出现 → G7（不追加 NotCallable/UnknownMember）。
+            if self.is_active_type_param(ne.name.name):
+                self.add_generic_error("InvalidTypeParamUse", "type parameter '" + ne.name.name + "' cannot be used as a value", ne.name.span)
+                return self.type_error
+            # t4（§4.2 第 6 条）：trait 名不能作值或成员接收者。
+            if self.lookup_trait_symbol(ne.name.name) != null:
+                self.add_generic_error("InvalidTraitUse", "trait '" + ne.name.name + "' cannot be used as a value or member receiver", ne.name.span)
+                return self.type_error
             if self.allow_unknown:
                 return self.type_unknown
             self.add_error("UndefinedName", "undefined name '" + ne.name.name + "'", ne.name.span)
@@ -2582,6 +4858,7 @@ class Sema:
             if ue.operand != null:
                 var op_expr: Expr = ue.operand as Expr
                 ot = self.check_expr(op_expr)
+            ot = self.view_type(ot)
             if ue.op == UnaryOp.Not:
                 if not (ot.kind == TypeKind.Bool or ot.kind == TypeKind.Any or self.is_errorish(ot)):
                     self.add_error("InvalidOperator", "operand of 'not' must be bool", expr.span)
@@ -2672,12 +4949,31 @@ class Sema:
             return self.type_error
         if expr is IsExpr:
             var ise: IsExpr = expr as IsExpr
+            var is_src: SemaType = self.type_unknown
             if ise.expr != null:
                 var ie: Expr = ise.expr as Expr
-                self.check_expr(ie)
+                is_src = self.check_expr(ie)
             if ise.ty != null:
                 var ity: TypeExpr = ise.ty as TypeExpr
+                # t4（§4.6）：右侧单段名不是可解析类型、全局 trait 命名空间命中 → trait 测试。
+                var is_trait_tn: String = self.type_expr_trait_name(ity)
+                if is_trait_tn != "":
+                    ise.is_trait = true
+                    ise.trait_name = is_trait_tn
+                    return self.type_bool
                 var is_target: SemaType = self.resolve_type(ity)
+                if is_target.kind == TypeKind.TypeParam:
+                    self.add_error("InvalidTypeTest", "type-parameter targets are not valid 'is' target types", ity.span)
+                    return self.type_error
+                # t10（F-3）：无界类型参数没有运行期类型信息，不能作 'is' 的源；
+                # 有界 T（T: Bound）保持上界视图规则（gt_bounded_is_derived）。
+                if is_src.kind == TypeKind.TypeParam and is_src.bound == null:
+                    self.add_error("InvalidTypeTest", "'is' cannot be applied to an unbounded type parameter", expr.span)
+                    return self.type_error
+                if not self.is_errorish(is_target) and len(is_target.type_args) > 0 and is_src.kind != TypeKind.Any:
+                    # 泛型实参擦除：目标带类型实参时源必须是 any（§3.10 第 3 条）。
+                    self.add_error("InvalidTypeTest", "generic type targets are only valid for 'is' when the source has type any", ity.span)
+                    return self.type_error
                 if not self.is_errorish(is_target) and not self.is_supported_type_test_target(is_target):
                     self.add_error("InvalidTypeTest", "'" + self.type_name(is_target) + "' is not a supported 'is' target type by the bootstrap emitter (only class and enum types are supported)", ity.span)
                     return self.type_error
@@ -2691,11 +4987,21 @@ class Sema:
             if ase.ty != null:
                 var aty: TypeExpr = ase.ty as TypeExpr
                 var as_target: SemaType = self.resolve_type(aty)
+                if as_target.kind == TypeKind.TypeParam:
+                    self.add_error("InvalidTypeTest", "type-parameter targets are not valid 'as' target types", aty.span)
+                    return self.type_error
+                # t10（F-5）：与 'is' 相同，目标带类型实参（泛型实例）时源必须是 any。
+                if not self.is_errorish(as_target) and len(as_target.type_args) > 0 and as_src.kind != TypeKind.Any:
+                    self.add_error("InvalidTypeTest", "type-argument targets of 'as' require an 'any' source", aty.span)
+                    return self.type_error
                 if not self.is_errorish(as_target) and not self.is_supported_type_test_target(as_target):
                     self.add_error("InvalidTypeTest", "'" + self.type_name(as_target) + "' is not a supported 'as' target type by the bootstrap emitter (only class and enum types are supported)", aty.span)
                     return self.type_error
                 # oracle：源与目标必须同型/一方可赋给另一方（或源是 any），否则 InvalidTypeTest。
-                var as_related: bool = self.is_errorish(as_src) or as_src.kind == TypeKind.Any or self.is_assignable(as_src, as_target) or self.is_assignable(as_target, as_src)
+                # t10（F-4）：有界类型参数源先取上界视图（T: Animal 的 `t as Dog` 合法）；
+                # any 源仍无条件放行，结果类型保持 as_target。
+                var as_src_view: SemaType = self.view_type(as_src)
+                var as_related: bool = self.is_errorish(as_src) or as_src.kind == TypeKind.Any or self.is_assignable(as_src_view, as_target) or self.is_assignable(as_target, as_src_view)
                 if not as_related:
                     self.add_error("InvalidTypeTest", "the source and target types of 'as' are unrelated", expr.span)
                     return self.type_error
@@ -2710,7 +5016,12 @@ class Sema:
             self.last_index_kind = 0
             var obj_t: SemaType = self.type_unknown
             var obj_span: Span = expr.span
-            if ix.object != null:
+            if self.pending_index_base_ready:
+                # t10（F-6）：base 已在 check_type_apply 的 MemberExpr 分支检查过。
+                obj_t = self.pending_index_base_type
+                obj_span = self.pending_index_base_span
+                self.pending_index_base_ready = false
+            elif ix.object != null:
                 var oe: Expr = ix.object as Expr
                 obj_span = oe.span
                 obj_t = self.check_expr(oe)
@@ -2721,6 +5032,8 @@ class Sema:
                     self.check_expr(nullable_index_expr)
                 self.add_error("NullableAccess", "nullable value must be narrowed before indexing", obj_span)
                 return self.type_error
+            # 可空性按原类型判断；下标能力按上界视图（§3.6）。
+            obj_t = self.view_type(obj_t)
             if ix.index != null:
                 var idxe: Expr = ix.index as Expr
                 var idx_t: SemaType = self.check_expr(idxe)
@@ -2730,7 +5043,7 @@ class Sema:
                         if not self.is_assignable(idx_t, key_t) and not self.is_errorish(idx_t):
                             self.add_error("DictionaryIndexTypeMismatch", "dictionary index has type " + self.type_name(idx_t) + " but the key type is " + self.type_name(key_t), idxe.span)
                             return self.type_error
-                elif not (idx_t.kind == TypeKind.Int or idx_t.kind == TypeKind.Any or self.is_errorish(idx_t)):
+                elif not (self.view_type(idx_t).kind == TypeKind.Int or idx_t.kind == TypeKind.Any or self.is_errorish(idx_t)):
                     self.add_error("IndexTypeMismatch", "index must be int, found " + self.type_name(idx_t), idxe.span)
                     return self.type_error
             if obj_t.kind == TypeKind.Dictionary:
@@ -2817,13 +5130,19 @@ class Sema:
             self.expect_bool(lt, span)
             self.expect_bool(rt, span)
             return self.type_bool
+        # 上界视图（§3.6）：能力运算按 view(t) 套用既有规则，结果类型按 view 类型得出。
+        lt = self.view_type(lt)
+        rt = self.view_type(rt)
         if op == BinaryOp.Equal or op == BinaryOp.NotEqual:
             var eq_ok: bool = (lt.kind == TypeKind.Any or rt.kind == TypeKind.Any or self.is_errorish(lt) or self.is_errorish(rt))
             if not eq_ok and self.is_numeric(lt) and self.is_numeric(rt):
                 eq_ok = true
             # oracle：枚举相等只在同一枚举类型内成立（不同 enum 即使底层值相同也不相等/不可比较）。
             if not eq_ok and lt.kind == rt.kind:
-                if lt.kind == TypeKind.Enum and lt.name != rt.name:
+                if lt.kind == TypeKind.TypeParam:
+                    # 无界 T 仅与同型 T 可 ==/!=（§3.4 第 5 条/§3.6 第 2 条）。
+                    eq_ok = lt.name == rt.name
+                elif lt.kind == TypeKind.Enum and lt.name != rt.name:
                     eq_ok = false
                 elif lt.kind == TypeKind.Array or lt.kind == TypeKind.Tuple or lt.kind == TypeKind.Dictionary or lt.kind == TypeKind.Set:
                     # oracle container_eq_result：同容器种类且元素/键值类型互相可赋值（eq_compatible）。
@@ -2884,6 +5203,16 @@ class Sema:
         var super_expr: SuperExpr = me.object as SuperExpr
         var target_opt: Symbol? = null
         var found_opt: Symbol? = null
+        if self.current_class != null:
+            var cc_sup_chk: Symbol = self.current_class as Symbol
+            if cc_sup_chk.kind == SymbolKind.Trait:
+                # t4（§4.5 第 3 条）：trait 内禁止 super（trait 不在继承链）。
+                self.add_generic_error("InvalidSuperUse", "'super' is not available inside a trait", super_expr.span)
+                for arg in call.args:
+                    if arg.value != null:
+                        var ae_tr: Expr = arg.value as Expr
+                        self.check_expr(ae_tr)
+                return self.type_error
         if self.in_instance_method and self.current_class != null:
             # 沿直接基类起的唯一基类链查找：只认实例方法（含 _init）。
             var cc: Symbol = self.current_class as Symbol
@@ -2939,10 +5268,20 @@ class Sema:
                     self.check_expr(ae_bad2)
             return self.type_error
         var target: Symbol = target_opt as Symbol
-        var super_args_ok: bool = self.check_call_args(target.type, call.args, call.span)
+        var super_eff_ft: SemaType = target.type
+        if self.current_class != null:
+            var cc_super: Symbol = self.current_class as Symbol
+            super_eff_ft = self.member_type_for_receiver(cc_super.type, target)
+        if len(super_eff_ft.own_type_param_names) > 0:
+            self.add_generic_error("TypeArgumentCount", "explicit type arguments are required for this generic method", me.span)
+            for arg in call.args:
+                if arg.value != null:
+                    self.check_expr(arg.value as Expr)
+            return self.type_error
+        var super_args_ok: bool = self.check_call_args(super_eff_ft, call.args, call.span)
         if not super_args_ok:
             return self.type_error
-        var target_ft: SemaType = target.type
+        var target_ft: SemaType = super_eff_ft
         if target_ft.return_type != null:
             return target_ft.return_type as SemaType
         return self.type_void
@@ -2956,6 +5295,17 @@ class Sema:
         if call.callee != null:
             var ce: Expr = call.callee as Expr
             callee_t = self.check_expr(ce)
+        # 泛型目标未写显式类型实参（v1 不做推断）：G 数量码 TypeArgumentCount（L2）。
+        if callee_t.kind == TypeKind.Function and len(callee_t.own_type_param_names) > 0 and not self.suppress_missing_type_args:
+            var ce_missing: Expr = call.callee as Expr
+            var missing_msg: String = "explicit type arguments are required for this generic call"
+            if ce_missing is MemberExpr:
+                missing_msg = "explicit type arguments are required for this generic method"
+            self.add_generic_error("TypeArgumentCount", missing_msg, ce_missing.span)
+            for arg in call.args:
+                if arg.value != null:
+                    self.check_expr(arg.value as Expr)
+            return self.type_error
         if callee_t.kind == TypeKind.Function and callee_t.is_exception_ctor:
             # 内置异常类 / 继承链无 _init 的异常类 `.new(...)`：仅位置实参、0/1 个 String。
             var exc_args_ok: bool = self.check_exception_ctor_args(call)
@@ -3068,6 +5418,10 @@ class Sema:
         if not (call.callee is NameExpr):
             return ""
         var ne: NameExpr = call.callee as NameExpr
+        # t10（F-2）：活动类型参数遮蔽内建名（如 int）时，值位置按 G7 处理，
+        # 不再把它解析成内建调用（否则 G7 之外还会出现内建参数/返回值级联诊断）。
+        if self.is_active_type_param(ne.name.name):
+            return ""
         var sym_opt: Symbol? = self.lookup_value_symbol(ne.name.name)
         if sym_opt == null:
             return ""
@@ -3097,6 +5451,7 @@ class Sema:
         if t.is_nullable:
             self.add_error("CallArgumentType", "len expects an Array, Tuple, Dictionary, Set, String or Range operand, found nullable", larg.span)
             return false
+        t = self.view_type(t)
         if t.kind == TypeKind.Array or t.kind == TypeKind.Dictionary or t.kind == TypeKind.Tuple or t.kind == TypeKind.Set or t.kind == TypeKind.String:
             return true
         self.add_error("CallArgumentType", "len expects an Array, Tuple, Dictionary, Set, String or Range operand, found " + self.type_name(t), larg.span)
@@ -3355,6 +5710,15 @@ class Sema:
     # 实例字段/实例方法 → InstanceMemberViaClass（L1）；`new` 构造。
     func check_class_member_access(csym: Symbol, member: MemberExpr) -> SemaType:
         var mname: String = member.member.name
+        # 泛型类必须写足类实参才能访问成员（`Box.CONST` / `Box.new` → TypeArgumentCount
+        # @ 类名表达式 span；oracle 消息 "generic class requires explicit type arguments"）。
+        if len(csym.type_param_names) > 0:
+            var recv_span_cls: Span = member.span
+            if member.object != null:
+                var ro_cls: Expr = member.object as Expr
+                recv_span_cls = ro_cls.span
+            self.add_generic_error("TypeArgumentCount", "generic class requires explicit type arguments", recv_span_cls)
+            return self.type_error
         var msym_opt: Symbol? = self.find_member_inherited(csym, mname)
         if msym_opt != null:
             var ms: Symbol = msym_opt as Symbol
@@ -3366,18 +5730,30 @@ class Sema:
                 return self.type_error
             if ms.kind == SymbolKind.Field and ms.is_static and not ms.is_const_member and self.in_member_initializer and ms.owner_class == csym.name and ms.member_pos > self.current_member_pos:
                 self.add_error("ForwardReference", "static field '" + mname + "' is referenced before its declaration", member.member.span)
-            return ms.type
+            return self.member_type_for_receiver(csym.type, ms)
         if mname == "new":
+            if csym.kind == SymbolKind.Interface:
+                var iface_span: Span = member.span
+                if member.object != null:
+                    var iface_obj: Expr = member.object as Expr
+                    iface_span = iface_obj.span
+                self.add_error("InstantiateInterface", "an interface cannot be instantiated", iface_span)
+                return self.type_error
             if csym.is_abstract:
-                self.add_error("InstantiateAbstractClass", "cannot instantiate abstract class '" + csym.name + "'", member.span)
+                var abs_span_cls: Span = member.span
+                if member.object != null:
+                    var abs_obj: Expr = member.object as Expr
+                    abs_span_cls = abs_obj.span
+                self.add_error("InstantiateAbstractClass", "an abstract class cannot be instantiated", abs_span_cls)
             var ctor: SemaType = SemaType.new()
             ctor.kind = TypeKind.Function
             ctor.return_type = self.clone_type(csym.type)
             var init_opt: Symbol? = self.find_member_inherited(csym, "_init")
             if init_opt != null:
                 var init_sym: Symbol = init_opt as Symbol
-                if init_sym.type.kind == TypeKind.Function and not init_sym.is_static:
-                    var init_ft: SemaType = init_sym.type
+                var init_eff_ft: SemaType = self.member_type_for_receiver(csym.type, init_sym)
+                if init_eff_ft.kind == TypeKind.Function and not init_sym.is_static:
+                    var init_ft: SemaType = init_eff_ft
                     ctor.params = init_ft.params
                     ctor.param_names = init_ft.param_names
                     ctor.required_params = init_ft.required_params
@@ -3391,6 +5767,52 @@ class Sema:
         self.add_error("UnknownMember", "class '" + csym.name + "' has no member '" + mname + "'", member.member.span)
         return self.type_unknown
 
+    # `C[int].member`（类指定实例化后的静态成员/构造器）。
+    func check_class_spec_member(cls_t: SemaType, csym: Symbol, member: MemberExpr) -> SemaType:
+        var mname: String = member.member.name
+        var spec_span: Span = member.span
+        if member.object != null:
+            var so: Expr = member.object as Expr
+            spec_span = so.span
+        if csym.kind == SymbolKind.Interface:
+            if mname == "new":
+                self.add_error("InstantiateInterface", "an interface cannot be instantiated", spec_span)
+                return self.type_error
+            if self.allow_unknown:
+                return self.type_unknown
+            self.add_error("UnknownMember", "interface '" + csym.name + "' has no member '" + mname + "'", member.member.span)
+            return self.type_unknown
+        var msym_opt: Symbol? = self.find_member_inherited(csym, mname)
+        if msym_opt != null:
+            var ms: Symbol = msym_opt as Symbol
+            if ms.kind == SymbolKind.Field and not ms.is_static and not ms.is_const_member:
+                self.add_error("InstanceMemberViaClass", "instance field '" + mname + "' cannot be accessed through the class name", member.member.span)
+                return self.type_error
+            if ms.kind == SymbolKind.Method and not ms.is_static:
+                self.add_error("InstanceMemberViaClass", "instance method '" + mname + "' cannot be called through the class name", member.member.span)
+                return self.type_error
+            return self.member_type_for_receiver(cls_t, ms)
+        if mname == "new":
+            if csym.is_abstract:
+                self.add_error("InstantiateAbstractClass", "an abstract class cannot be instantiated", spec_span)
+            var ctor2: SemaType = SemaType.new()
+            ctor2.kind = TypeKind.Function
+            ctor2.return_type = self.clone_type(cls_t)
+            var init_opt2: Symbol? = self.find_member_inherited(csym, "_init")
+            if init_opt2 != null:
+                var init_sym2: Symbol = init_opt2 as Symbol
+                var init_eff2: SemaType = self.member_type_for_receiver(cls_t, init_sym2)
+                if init_eff2.kind == TypeKind.Function and not init_sym2.is_static:
+                    ctor2.params = init_eff2.params
+                    ctor2.param_names = init_eff2.param_names
+                    ctor2.required_params = init_eff2.required_params
+                    ctor2.variadic = init_eff2.variadic
+            elif self.is_exception_class_symbol(csym):
+                ctor2.is_exception_ctor = true
+            return ctor2
+        self.add_error("UnknownMember", "class '" + csym.name + "' has no member '" + mname + "'", member.member.span)
+        return self.type_unknown
+
     func check_member(member: MemberExpr) -> SemaType:
         self.last_exception_message_expr = null
         # `super.x` 作值/取属性/赋值目标等（非调用形态）一律 InvalidSuperUse（span = super）。
@@ -3398,6 +5820,19 @@ class Sema:
             var su_obj: Expr = member.object as Expr
             self.check_expr(su_obj)
             return self.type_error
+        # 类指定实例化 receiver：`Box[int].K` / `Box[int].make[U](...)` / `Box[int].new(...)`。
+        if member.object is TypeApplyExpr:
+            var cta_m: TypeApplyExpr = member.object as TypeApplyExpr
+            if cta_m.base is NameExpr:
+                var spec_cs_opt: Symbol? = self.receiver_class_symbol(cta_m.base)
+                if spec_cs_opt != null:
+                    var spec_cs: Symbol = spec_cs_opt as Symbol
+                    if spec_cs.kind == SymbolKind.Class or spec_cs.kind == SymbolKind.Interface:
+                        cta_m.resolution = 1
+                        var spec_inst: SemaType = self.resolve_user_application(spec_cs, cta_m.type_args, cta_m.span)
+                        if self.is_errorish(spec_inst):
+                            return self.type_error
+                        return self.check_class_spec_member(spec_inst, spec_cs, member)
         # 类名 receiver：`C.sf`/`C.sm`/`C.K`/`C.new`（及经类名访问实例成员的 L1 诊断）。
         var cls_recv_opt: Symbol? = self.receiver_class_symbol(member.object)
         if cls_recv_opt != null:
@@ -3412,19 +5847,27 @@ class Sema:
             # oracle: nullable 成员访问（含容器内建方法）必须先收窄，返回 Error。
             self.add_error("NullableAccess", "nullable value must be narrowed before member access", obj_span)
             return self.type_error
+        # 上界视图（§3.6）：成员访问按 view(接收者) 解析。
+        obj_t = self.view_type(obj_t)
         if obj_t.kind == TypeKind.Class or obj_t.kind == TypeKind.Interface:
             var csym_opt: Symbol? = null
+            var obj_is_trait: bool = false
             if obj_t.kind == TypeKind.Class:
                 csym_opt = self.lookup_class_symbol(obj_t.name)
+                if csym_opt == null:
+                    csym_opt = self.lookup_trait_symbol(obj_t.name)
+                    obj_is_trait = csym_opt != null
             else:
                 csym_opt = self.top_scope.lookup_local(obj_t.name)
             if csym_opt != null:
                 var csym: Symbol = csym_opt as Symbol
                 var msym: Symbol? = null
-                if obj_t.kind == TypeKind.Class:
+                if obj_is_trait:
+                    msym = self.find_member(csym, member.member.name)
+                elif obj_t.kind == TypeKind.Class:
                     msym = self.find_member_inherited(csym, member.member.name)
                 else:
-                    msym = self.find_member(csym, member.member.name)
+                    msym = self.find_iface_member_symbol(csym, member.member.name)
                 if msym != null:
                     var ms: Symbol = msym as Symbol
                     # 经实例访问 static var / static func / 类 const → StaticViaInstance（L1）。
@@ -3436,8 +5879,11 @@ class Sema:
                         return self.type_error
                     if obj_t.kind == TypeKind.Class and member.member.name == "message" and self.sema_type_is_exception_type(obj_t):
                         self.last_exception_message_expr = member
-                    return ms.type
+                    return self.member_type_for_receiver(obj_t, ms)
                 if self.allow_unknown:
+                    return self.type_unknown
+                if obj_is_trait:
+                    self.add_generic_error("UnknownMember", "trait view has no member '" + member.member.name + "'", member.member.span)
                     return self.type_unknown
                 self.add_error("UnknownMember", "class '" + obj_t.name + "' has no member '" + member.member.name + "'", member.member.span)
                 return self.type_unknown
@@ -3520,7 +5966,7 @@ class Sema:
                 self.add_error("NullLiteralNotAllowed", "null literal requires a nullable expected type", value_expr.span)
             elif self.is_type_name_value_expr(value_expr):
                 self.add_error("TypeNameValue", "type name is not a value", value_expr.span)
-            elif not self.is_errorish(value_t) and not self.sema_type_is_raisable(value_t):
+            elif not self.is_errorish(value_t) and not self.sema_type_is_raisable(self.view_type(value_t)):
                 self.add_error("InvalidRaiseOperand", "raise operand must be an Exception instance", value_expr.span)
         if rs.cause != null:
             var cause_expr: Expr = rs.cause as Expr
@@ -4113,6 +6559,9 @@ class Sema:
             if fs.iterable != null:
                 var ie: Expr = fs.iterable as Expr
                 iter_t = self.check_expr(ie)
+            if not iter_t.is_nullable:
+                # 上界视图（§3.6）：for-in 迭代能力按 view(t) 判定。
+                iter_t = self.view_type(iter_t)
             if iter_t.is_nullable or not (iter_t.kind == TypeKind.Array or iter_t.kind == TypeKind.Set or iter_t.kind == TypeKind.String or iter_t.kind == TypeKind.Tuple or iter_t.kind == TypeKind.Dictionary or iter_t.kind == TypeKind.Any or self.is_errorish(iter_t)):
                 self.add_error("InvalidForIterable", "for loop iterable must be an Array, Dictionary, Set, Range or String", stmt.span)
             var iter_elem: SemaType = self.type_unknown
@@ -4329,6 +6778,9 @@ class Sema:
         var old_instance: bool = self.in_instance_method
         var old_loop: int = self.loop_depth
         var old_active: Array[String] = self.active_type_params
+        var old_active_bounds: Array[SemaType] = self.active_type_param_bounds
+        var old_static_flag_fn: bool = self.in_static_member
+        var old_static_params_fn: Array[String] = self.static_class_params
         var old_flow: FlowState = self.flow
         var old_breaks: Array[FlowState] = self.loop_breaks
         var old_continues: Array[FlowState] = self.loop_continues
@@ -4348,11 +6800,44 @@ class Sema:
         self.in_member_initializer = false
         self.current_member_pos = -1
         self.current_ctor_super_count = 0
+        # 类型参数作用域（§3.1/§3.8）：main/_init 无自有列表；static 方法只可见自有
+        # 参数（类级参数出现即 G5）；实例方法自有参数以内层加入（与类级同名已报 G1）。
         var owner_params: Array[String] = []
+        var owner_bounds: Array[SemaType] = []
+        var fn_own_names: Array[String] = []
+        var fn_own_bounds: Array[SemaType] = []
         if owner != null:
             var owner_sym: Symbol = owner as Symbol
             owner_params = owner_sym.type_param_names
-        self.active_type_params = self.combine_type_param_names(owner_params, self.type_param_names_of(fn.type_params))
+            owner_bounds = owner_sym.type_param_bounds
+        if fn.name.name == "main" and owner == null:
+            if len(fn.type_params) > 0 and fn.name.name == "main":
+                self.add_generic_error("TypeParamNotAllowed", "this declaration cannot declare its own type parameters", fn.type_params[0].name.span)
+        elif fn.name.name == "_init" and owner != null:
+            if len(fn.type_params) > 0:
+                self.add_generic_error("TypeParamNotAllowed", "this declaration cannot declare its own type parameters", fn.type_params[0].name.span)
+        elif owner != null and fn.is_static:
+            self.set_active_type_params([], [])
+            self.in_static_member = true
+            self.static_class_params = owner_params
+            fn_own_names = self.type_param_scope_names(fn.type_params, [], false)
+            self.set_active_type_params(fn_own_names, [])
+            fn_own_bounds = self.resolve_type_param_bounds(fn.type_params, fn_own_names, [], [])
+        else:
+            fn_own_names = self.type_param_scope_names(fn.type_params, owner_params, owner != null)
+            var tmp_unknown_fn: Array[SemaType] = []
+            for tn_fn in fn_own_names:
+                tmp_unknown_fn.append(self.type_unknown)
+            self.set_active_type_params(self.combine_type_param_names(owner_params, fn_own_names), self.combine_type_param_bounds(owner_bounds, tmp_unknown_fn))
+            fn_own_bounds = self.resolve_type_param_bounds(fn.type_params, fn_own_names, owner_params, owner_bounds)
+        if owner != null and fn.is_static and fn.name.name != "_init":
+            self.set_active_type_params(fn_own_names, fn_own_bounds)
+            self.in_static_member = true
+            self.static_class_params = owner_params
+        else:
+            self.set_active_type_params(self.combine_type_param_names(owner_params, fn_own_names), self.combine_type_param_bounds(owner_bounds, fn_own_bounds))
+            self.in_static_member = false
+            self.static_class_params = []
         var ft: SemaType = self.make_function_type(fn.params, fn.ret_ty)
         if ft.return_type != null:
             self.current_return_type = ft.return_type as SemaType
@@ -4422,6 +6907,9 @@ class Sema:
         self.in_instance_method = old_instance
         self.loop_depth = old_loop
         self.active_type_params = old_active
+        self.active_type_param_bounds = old_active_bounds
+        self.in_static_member = old_static_flag_fn
+        self.static_class_params = old_static_params_fn
         self.flow = old_flow
         self.loop_breaks = old_breaks
         self.loop_continues = old_continues
@@ -4940,12 +7428,17 @@ class Sema:
         var old_class: Symbol? = self.current_class
         var old_scope: Scope = self.current_scope
         var old_active_cls: Array[String] = self.active_type_params
+        var old_bounds_cls: Array[SemaType] = self.active_type_param_bounds
+        var old_static_flag_cls: bool = self.in_static_member
+        var old_static_params_cls: Array[String] = self.static_class_params
         var old_flow_cls: FlowState = self.flow
         var old_instance_cls: bool = self.in_instance_method
         var old_member_init_cls: bool = self.in_member_initializer
         var old_member_pos_cls: int = self.current_member_pos
         self.current_class = class_sym
-        self.active_type_params = class_sym.type_param_names
+        self.set_active_type_params(class_sym.type_param_names, class_sym.type_param_bounds)
+        self.in_static_member = false
+        self.static_class_params = []
         self.in_instance_method = false
         self.in_member_initializer = false
         self.current_member_pos = -1
@@ -4954,6 +7447,16 @@ class Sema:
             var member: Member = cls.members[mi]
             if member is VarMember:
                 var vm: VarMember = member as VarMember
+                # static var 的类型/初始化器属于 static 成员上下文（§3.8 G5）；
+                # 实例字段使用类级类型参数作用域。
+                if vm.decl.is_static:
+                    self.set_active_type_params([], [])
+                    self.in_static_member = true
+                    self.static_class_params = class_sym.type_param_names
+                else:
+                    self.set_active_type_params(class_sym.type_param_names, class_sym.type_param_bounds)
+                    self.in_static_member = false
+                    self.static_class_params = []
                 if vm.decl.init == null:
                     if vm.decl.is_static:
                         self.add_error("MissingInitializer", "static field '" + vm.decl.name.name + "' requires an initializer", vm.decl.name.span)
@@ -4989,6 +7492,9 @@ class Sema:
                 self.pop_scope()
             elif member is ConstMember:
                 var cm: ConstMember = member as ConstMember
+                self.set_active_type_params([], [])
+                self.in_static_member = true
+                self.static_class_params = class_sym.type_param_names
                 self.current_scope = self.top_scope
                 self.push_scope()
                 self.in_member_initializer = true
@@ -5036,6 +7542,9 @@ class Sema:
         self.current_class = old_class
         self.current_scope = old_scope
         self.active_type_params = old_active_cls
+        self.active_type_param_bounds = old_bounds_cls
+        self.in_static_member = old_static_flag_cls
+        self.static_class_params = old_static_params_cls
         self.flow = old_flow_cls
         self.in_instance_method = old_instance_cls
         self.in_member_initializer = old_member_init_cls
@@ -5131,9 +7640,17 @@ class Sema:
         self.declare_imports(self.module.imports)
         self.predeclare_type_names()
         self.predeclare_values()
+        self.prepare_traits()
         self.prepare_classes()
         self.analyze_decls()
+        # t16：类 const 求值完成后再复核 trait 同名 const 的“值相同”兼容（见 TraitConstCheck）。
+        self.finalize_pending_trait_const_checks()
         return self.diagnostics
+
+    # t4：项目模式共享 trait 注册表（ProjectSema 在任一 Sema 运行前用全部模块的
+    # TraitDecl 预建骨架 Symbol 并交给每个模块的 Sema）。
+    func set_project_trait_symbols(syms: Array[Symbol]) -> void:
+        self.trait_symbols = syms
 
     func aug_to_binary(op: AugOp) -> BinaryOp:
         if op == AugOp.Sub:

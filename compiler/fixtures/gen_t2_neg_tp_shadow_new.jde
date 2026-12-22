@@ -1,0 +1,8 @@
+# t10 F-2：活动类型参数 T 遮蔽模块类 T 时，T.new() 仍是值位置的类型参数 → G7。
+# 期望：InvalidTypeParamUse（type parameter 'T' cannot be used as a value）@ T.new() 的 T。
+class T:
+    var x: int = 1
+func f[T]() -> void:
+    var y: T = T.new()
+func main() -> void:
+    pass

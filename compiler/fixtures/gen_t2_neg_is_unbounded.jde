@@ -1,0 +1,8 @@
+# t10 F-3：无界类型参数不能作 'is' 的源。
+# 期望：InvalidTypeTest（'is' cannot be applied to an unbounded type parameter）@ `t is A`。
+class A:
+    var x: int = 1
+func f[T](t: T) -> bool:
+    return t is A
+func main() -> void:
+    pass

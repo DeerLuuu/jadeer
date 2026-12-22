@@ -1,0 +1,6 @@
+# t10 F-2：类型参数遮蔽内建名 int 后，值位置/调用位置使用 int 仍是 G7。
+# 期望：InvalidTypeParamUse（type parameter 'int' cannot be used as a value）@ int(3) 的 int。
+func f[int](x: int) -> void:
+    var y: int = int(3)
+func main() -> void:
+    pass

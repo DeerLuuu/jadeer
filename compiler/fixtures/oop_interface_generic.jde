@@ -1,0 +1,36 @@
+interface Boxed[T]:
+    var value: T
+    func get() -> T
+
+interface Pair[A, B]:
+    extends Boxed[A]
+    func second() -> B
+
+class IntBox:
+    implements Boxed[int]
+    var value: int = 0
+    func get() -> int:
+        return self.value
+
+class IntStrPair:
+    implements Pair[int, String]
+    var value: int = 3
+    func get() -> int:
+        return self.value
+    func second() -> String:
+        return "s"
+
+func main() -> void:
+    var p: Pair[int, String] = IntStrPair.new()
+    print(p.get())
+    print(p.second())
+    p.value = 6
+    print(p.value)
+    var b: Boxed[int] = p
+    print(b.get())
+    var a: any = b
+    print(a is Boxed[int])
+    print(a is Boxed[String])
+    var pn: Boxed[int]? = p
+    if pn != null:
+        print(pn.get())

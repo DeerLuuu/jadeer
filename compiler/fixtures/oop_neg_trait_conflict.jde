@@ -1,0 +1,11 @@
+trait A:
+    func f() -> int:
+        return 1
+trait B:
+    func f() -> int:
+        return 2
+class C:
+    uses A
+    uses B
+func main() -> void:
+    pass

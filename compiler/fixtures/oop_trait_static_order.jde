@@ -1,0 +1,30 @@
+var order: Array[String] = []
+
+func mark(s: String) -> int:
+    order.append(s)
+    return len(order)
+
+trait T:
+    var tf: int = mark("trait-field")
+    static var ts: int = mark("trait-static")
+    const K: int = 7
+
+trait Own:
+    var tf2: int = mark("own-trait-field")
+
+class Base:
+    var bf: int = mark("base-field")
+
+class C:
+    extends Base
+    uses T
+    uses Own
+    var cf: int = mark("class-field")
+    static var cs: int = mark("class-static")
+
+func main() -> void:
+    var c: C = C.new()
+    print(c.tf + c.tf2)
+    print(C.K)
+    for s in order:
+        print(s)

@@ -154,6 +154,10 @@ class Parser:
                 applied.args.append(arg)
                 if not self.accept(TokenKind.Comma):
                     break
+                if self.check(TokenKind.RBracket):
+                    # v1：类型实参列表不允许尾随逗号。
+                    self.add_error("ExpectedToken", "expected a type argument", self.current())
+                    break
             var close_tok: Token = self.expect(TokenKind.RBracket)
             applied.span = start_tok.span.merge(close_tok.span)
             result = applied
@@ -170,6 +174,11 @@ class Parser:
         var result: Array[TypeParam] = []
         if not self.accept(TokenKind.LBracket):
             return result
+        if self.check(TokenKind.RBracket):
+            # v1：类型参数列表不允许为空。
+            self.add_error("ExpectedToken", "expected a type parameter", self.current())
+            self.advance()
+            return result
         while not self.check(TokenKind.RBracket) and not self.check(TokenKind.Eof):
             var tp: TypeParam = TypeParam.new()
             var tp_start: Token = self.current()
@@ -179,6 +188,10 @@ class Parser:
             tp.span = tp_start.span.merge(self.previous().span)
             result.append(tp)
             if not self.accept(TokenKind.Comma):
+                break
+            if self.check(TokenKind.RBracket):
+                # v1：类型参数列表不允许尾随逗号。
+                self.add_error("ExpectedToken", "expected a type parameter", self.current())
                 break
         self.expect(TokenKind.RBracket)
         return result
@@ -256,8 +269,13 @@ class Parser:
                 self.advance()
                 is_abstract = true
 
+        # v1：abstract 前缀只允许紧邻 class（`abstract class Name...`）。
+        if is_abstract and not self.check(TokenKind.Class):
+            var bad_abs: Token = self.current()
+            self.add_error("UnexpectedToken", "'abstract' is only allowed on a class declaration", bad_abs)
+
         if self.accept(TokenKind.Func):
-            return self.parse_func_after_keyword(start_tok, is_static, is_async)
+            return self.parse_func_after_keyword(start_tok, is_static, is_async, false)
         if self.accept(TokenKind.Var):
             return self.parse_var_decl_after_keyword(start_tok, is_static)
         if self.accept(TokenKind.Const):
@@ -268,6 +286,8 @@ class Parser:
             return self.parse_enum_after_keyword(start_tok)
         if self.accept(TokenKind.Interface):
             return self.parse_interface_after_keyword(start_tok)
+        if self.accept(TokenKind.Trait):
+            return self.parse_trait_after_keyword(start_tok)
 
         var bad: Token = self.current()
         self.add_error("ExpectedDeclaration", "expected declaration", bad)
@@ -290,31 +310,55 @@ class Parser:
             cls.span = start_tok.span.merge(self.previous().span)
             return cls
 
-        # 类头子句（当前支持 extends / uses / implements）位于类体缩进块开头。
-        var in_header: bool = true
-        while in_header and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
-            if self.accept(TokenKind.Newline):
-                continue
-            if self.accept(TokenKind.Extends):
-                cls.extends_type = self.parse_type()
-            elif self.accept(TokenKind.Uses):
-                while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
-                    var path: NamePath = self.parse_name_path()
-                    if len(path.segments) > 0:
-                        cls.trait_uses.append(path.segments[len(path.segments) - 1])
-                    if not self.accept(TokenKind.Comma):
-                        break
-            elif self.accept(TokenKind.Implements):
-                while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
-                    cls.implements_types.append(self.parse_type())
-                    if not self.accept(TokenKind.Comma):
-                        break
-            else:
-                in_header = false
-
+        # 类头子句顺序（v1 冻结）：extends → uses* → implements → 成员。
+        var saw_extends: bool = false
+        var saw_uses: bool = false
+        var saw_implements: bool = false
+        var saw_members: bool = false
         while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
             if self.accept(TokenKind.Newline):
                 continue
+            if self.accept(TokenKind.Extends):
+                # t12（t8 F-3）：extends 必须先于 uses/implements/成员（uses 先于 extends 拒绝）。
+                if saw_extends or saw_uses or saw_implements or saw_members:
+                    self.add_error("MisplacedHeaderClause", "the 'extends' clause must appear first in the class header", self.previous())
+                cls.extends_type = self.parse_type()
+                saw_extends = true
+                if not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    self.add_error("UnexpectedToken", "unexpected token after the 'extends' clause", self.current())
+                    while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                        self.advance()
+                continue
+            if self.accept(TokenKind.Uses):
+                if saw_implements or saw_members:
+                    self.add_error("MisplacedHeaderClause", "the 'uses' clause must appear before 'implements' and members", self.previous())
+                saw_uses = true
+                var path: NamePath = self.parse_name_path()
+                if len(path.segments) > 0:
+                    cls.trait_uses.append(path.segments[len(path.segments) - 1])
+                if self.accept(TokenKind.Comma):
+                    self.add_error("UnexpectedToken", "unexpected token after the 'uses' clause", self.current())
+                if not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    if not self.check(TokenKind.Dedent):
+                        self.add_error("UnexpectedToken", "unexpected token after the 'uses' clause", self.current())
+                    while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                        self.advance()
+                continue
+            if self.accept(TokenKind.Implements):
+                if saw_implements or saw_members:
+                    self.add_error("MisplacedHeaderClause", "the 'implements' clause must appear before members", self.previous())
+                saw_implements = true
+                var impl_more: bool = true
+                while impl_more and not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    cls.implements_types.append(self.parse_type())
+                    if self.accept(TokenKind.Comma):
+                        if self.check(TokenKind.Newline) or self.check(TokenKind.Dedent) or self.check(TokenKind.Eof):
+                            self.add_error("ExpectedToken", "expected an interface type after ','", self.current())
+                            impl_more = false
+                    else:
+                        impl_more = false
+                continue
+            saw_members = true
             var before_pos: int = self.pos
             cls.members.append(self.parse_member())
             if self.pos == before_pos:
@@ -327,6 +371,7 @@ class Parser:
         var start_tok: Token = self.current()
         var is_static: bool = false
         var is_async: bool = false
+        var saw_abstract: bool = false
         while self.check(TokenKind.Async) or self.check(TokenKind.Static) or self.check(TokenKind.Abstract):
             if self.check(TokenKind.Async):
                 self.advance()
@@ -336,6 +381,10 @@ class Parser:
                 is_static = true
             else:
                 self.advance()
+                saw_abstract = true
+        # v1：abstract 只允许作为顶层 class 的前缀；成员上的无体方法不写 abstract。
+        if saw_abstract:
+            self.add_error("UnexpectedToken", "'abstract' is only allowed on a class declaration", self.previous())
 
         # Batch 1 §4.1：`static` 之后只能是 var/func；`static const` 是解析错误。
         if is_static and self.check(TokenKind.Const):
@@ -358,7 +407,7 @@ class Parser:
             cm.span = start_tok.span.merge(self.previous().span)
             return cm
         if self.accept(TokenKind.Func):
-            var fd: FuncDecl = self.parse_func_after_keyword(start_tok, is_static, is_async)
+            var fd: FuncDecl = self.parse_func_after_keyword(start_tok, is_static, is_async, true)
             var fm: FuncMember = FuncMember.new()
             fm.decl = fd
             fm.span = start_tok.span.merge(self.previous().span)
@@ -419,6 +468,7 @@ class Parser:
         while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
             if self.accept(TokenKind.Newline):
                 continue
+            var if_before_pos: int = self.pos
             var mstart: Token = self.current()
             if self.accept(TokenKind.Func):
                 var fd: FuncDecl = FuncDecl.new()
@@ -434,6 +484,11 @@ class Parser:
                 self.expect(TokenKind.RParen)
                 if self.accept(TokenKind.Arrow):
                     fd.ret_ty = self.parse_type()
+                if self.check(TokenKind.Colon):
+                    # v1：接口方法不得有函数体（默认实现）。
+                    self.add_error("UnexpectedToken", "interface methods cannot have a default body", self.current())
+                    while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                        self.advance()
                 fd.span = mstart.span.merge(self.previous().span)
                 var mm: InterfaceMethodMember = InterfaceMethodMember.new()
                 mm.decl = fd
@@ -444,16 +499,74 @@ class Parser:
                 prop.name = self.parse_ident()
                 if self.accept(TokenKind.Colon):
                     prop.ty = self.parse_type()
+                else:
+                    self.add_error("ExpectedToken", "expected ': ' after the property name", self.current())
+                if self.accept(TokenKind.Assign):
+                    self.add_error("UnexpectedToken", "interface property requirements cannot have an initializer", self.current())
+                    while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                        self.advance()
                 prop.span = mstart.span.merge(self.previous().span)
                 iface.members.append(prop)
+            elif self.check(TokenKind.Const) or self.check(TokenKind.Static) or self.check(TokenKind.Uses) or self.check(TokenKind.Implements) or self.check(TokenKind.Enum) or self.check(TokenKind.Signal):
+                self.add_error("UnexpectedToken", "this member is not allowed in an interface", self.current())
+                while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    self.advance()
             else:
                 var bad: Token = self.current()
                 self.add_error("ExpectedMember", "expected interface member", bad)
                 if not self.current().is_layout():
                     self.advance()
+            if self.pos == if_before_pos:
+                self.advance()
         self.expect(TokenKind.Dedent)
         iface.span = start_tok.span.merge(self.previous().span)
         return iface
+
+    # 块式 trait（v1）：`trait Name:` + 缩进的 uses 行（成员之前）与成员。
+    # 泛型 trait / 文件级 trait（无冒号）/ trait 内 enum 均在 Parser 拒绝（L3）。
+    func parse_trait_after_keyword(start_tok: Token) -> TraitDecl:
+        var tr: TraitDecl = TraitDecl.new()
+        tr.name = self.parse_ident()
+        if self.check(TokenKind.LBracket):
+            self.parse_type_params()
+            self.add_error_span("UnexpectedToken", "traits do not take type parameters", tr.name.span)
+        if not self.accept(TokenKind.Colon):
+            self.add_error("ExpectedToken", "expected ':' after the trait name", self.current())
+            while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                self.advance()
+            tr.span = start_tok.span.merge(self.previous().span)
+            return tr
+        self.expect(TokenKind.Newline)
+        if not self.accept(TokenKind.Indent):
+            self.add_error("ExpectedIndent", "expected indented trait body", self.current())
+            tr.span = start_tok.span.merge(self.previous().span)
+            return tr
+        while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            var tr_before: int = self.pos
+            if self.accept(TokenKind.Uses):
+                var upath: NamePath = self.parse_name_path()
+                if len(upath.segments) > 0:
+                    tr.trait_uses.append(upath.segments[len(upath.segments) - 1])
+                if self.accept(TokenKind.Comma):
+                    self.add_error("UnexpectedToken", "unexpected token after the 'uses' clause", self.current())
+                if not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    self.add_error("UnexpectedToken", "unexpected token after the 'uses' clause", self.current())
+                while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    self.advance()
+                continue
+            if self.check(TokenKind.Extends) or self.check(TokenKind.Implements) or self.check(TokenKind.Enum):
+                self.add_error("UnexpectedToken", "this declaration is not allowed in a trait", self.current())
+                while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                    self.advance()
+                continue
+            tr.members.append(self.parse_member())
+            if self.pos == tr_before:
+                self.advance()
+        self.expect(TokenKind.Dedent)
+        tr.span = start_tok.span.merge(self.previous().span)
+        return tr
 
     func parse_var_decl_after_keyword(start_tok: Token, is_static: bool) -> VarDecl:
         var decl: VarDecl = VarDecl.new()
@@ -476,11 +589,17 @@ class Parser:
         decl.span = start_tok.span.merge(self.previous().span)
         return decl
 
-    func parse_func_after_keyword(start_tok: Token, is_static: bool, is_async: bool) -> FuncDecl:
+    # allow_bodyless=true（类/接口/ trait 成员位置）：签名后没有 ':' 而直接到行尾时
+    # body=null（抽象方法/接口签名）；普通类由 Sema 报 AbstractMethodNotAllowed。
+    # 支持显式接口实现名 `IFoo.method`（qualifier 记录 IFoo）。
+    func parse_func_after_keyword(start_tok: Token, is_static: bool, is_async: bool, allow_bodyless: bool) -> FuncDecl:
         var fn: FuncDecl = FuncDecl.new()
         fn.is_static = is_static
         fn.is_async = is_async
         fn.name = self.parse_ident()
+        if self.accept(TokenKind.Dot):
+            fn.qualifier = fn.name.name
+            fn.name = self.parse_ident()
         fn.type_params = self.parse_type_params()
         self.expect(TokenKind.LParen)
         if not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
@@ -492,8 +611,13 @@ class Parser:
         self.expect(TokenKind.RParen)
         if self.accept(TokenKind.Arrow):
             fn.ret_ty = self.parse_type()
-        self.expect(TokenKind.Colon)
-        fn.body = self.parse_suite()
+        if self.accept(TokenKind.Colon):
+            fn.body = self.parse_suite()
+        elif allow_bodyless:
+            fn.body = null
+        else:
+            self.expect(TokenKind.Colon)
+            fn.body = self.parse_suite()
         fn.span = start_tok.span.merge(self.previous().span)
         return fn
 
@@ -911,6 +1035,28 @@ class Parser:
             return ue
         return self.parse_postfix()
 
+    # t10（F-1）：表达式位置的 `[...]` 类型实参试探里，多段 NamedType（如 obj.field）
+    # 不是合法类型实参形态，置 type_ok=false 回退旧下标语义（xs[obj.field].m()）。
+    func type_arg_has_multi_segment_name(ty: TypeExpr) -> bool:
+        if ty is NamedType:
+            var nt: NamedType = ty as NamedType
+            return len(nt.name.segments) > 1
+        if ty is AppliedType:
+            var ap: AppliedType = ty as AppliedType
+            # t14（t11 复审残留）：多段 base 的 AppliedType（如 s.picks[i]）同样是
+            # 成员路径，不是类型实参应用——必须回退旧下标语义。
+            if len(ap.base.segments) > 1:
+                return true
+            for a in ap.args:
+                if a.ty != null and self.type_arg_has_multi_segment_name(a.ty as TypeExpr):
+                    return true
+            return false
+        if ty is NullableType:
+            var nl: NullableType = ty as NullableType
+            if nl.inner != null:
+                return self.type_arg_has_multi_segment_name(nl.inner as TypeExpr)
+        return false
+
     func parse_postfix() -> Expr:
         var start_tok: Token = self.current()
         var expr: Expr = self.parse_primary()
@@ -930,7 +1076,43 @@ class Parser:
                 me.member = member
                 me.span = start_tok.span.merge(self.previous().span)
                 expr = me
-            elif self.accept(TokenKind.LBracket):
+            elif self.check(TokenKind.LBracket):
+                # 类型实参优先试探（v1）：括号内可按类型实参文法解析到 ']'，且紧跟
+                # '(' 或 '.' 时按表达式位置的显式类型实参处理（TypeApplyExpr）；
+                # 其它情形回退为既有下标表达式（IndexExpr）。
+                var bracket_save: int = self.pos
+                var err_save: int = len(self.errors)
+                var lb_tok: Token = self.advance()
+                var targs: Array[TypeArg] = []
+                var type_ok: bool = true
+                while not self.check(TokenKind.RBracket) and not self.check(TokenKind.Eof):
+                    var argx: TypeArg = TypeArg.new()
+                    var a_start: Token = self.current()
+                    if self.accept(TokenKind.Ellipsis):
+                        argx.is_ellipsis = true
+                    else:
+                        argx.ty = self.parse_type()
+                        if self.type_arg_has_multi_segment_name(argx.ty as TypeExpr):
+                            type_ok = false
+                    argx.span = a_start.span.merge(self.previous().span)
+                    targs.append(argx)
+                    if not self.accept(TokenKind.Comma):
+                        break
+                if not self.check(TokenKind.RBracket):
+                    type_ok = false
+                if type_ok and (self.peek(1).kind == TokenKind.LParen or self.peek(1).kind == TokenKind.Dot):
+                    var close_ta: Token = self.advance()
+                    var ta: TypeApplyExpr = TypeApplyExpr.new()
+                    ta.base = expr
+                    ta.type_args = targs
+                    ta.span = start_tok.span.merge(close_ta.span)
+                    expr = ta
+                    continue
+                # 回退：丢弃试探诊断并恢复游标到 '['（随后重新消费并按下标解析）。
+                self.pos = bracket_save
+                while len(self.errors) > err_save:
+                    self.errors.pop()
+                self.advance()
                 var index: Expr = self.parse_expr()
                 var close_index: Token = self.expect(TokenKind.RBracket)
                 var ix: IndexExpr = IndexExpr.new()

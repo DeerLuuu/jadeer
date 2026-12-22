@@ -1,0 +1,4 @@
+interface I:
+    var _x: int
+func main() -> void:
+    pass

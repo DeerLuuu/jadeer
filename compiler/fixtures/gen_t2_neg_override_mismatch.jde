@@ -1,0 +1,11 @@
+# 期望：OverrideSignatureMismatch（泛型基类 T 替换后返回类型不兼容）。
+class Base[T]:
+    var items: Array[T] = []
+    func get(i: int) -> T:
+        return self.items[i]
+class IntBase:
+    extends Base[int]
+    func get(i: int) -> String:
+        return "x"
+func main() -> void:
+    pass

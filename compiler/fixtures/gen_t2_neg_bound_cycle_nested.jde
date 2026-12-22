@@ -1,0 +1,5 @@
+# 期望：TypeParamBoundCycle（type-parameter bound cannot reference 'T'）@ Array[T] 中的 T。
+func f[T: Array[T]](t: T) -> void:
+    pass
+func main() -> void:
+    pass

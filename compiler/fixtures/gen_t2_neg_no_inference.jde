@@ -1,0 +1,5 @@
+# 期望：TypeArgumentCount（explicit type arguments are required for this generic call）@ id。
+func id[T](x: T) -> T:
+    return x
+func main() -> void:
+    print(id(8))

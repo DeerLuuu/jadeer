@@ -1,0 +1,5 @@
+# 期望：解析错误（v1 类型参数列表不允许为空）。
+class Box[]:
+    var x: int = 1
+func main() -> void:
+    pass

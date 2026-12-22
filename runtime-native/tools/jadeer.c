@@ -3118,6 +3118,8 @@ typedef struct RunCtx {
     char* tmp_image;
     bool tmp_image_is_build_publish;
     char* tmp_diag_publish;
+    /* t4: comma separated project modules passed to a new stage1 (NULL if none). */
+    char* project_modules;
 } RunCtx;
 
 static void push_candidate(StrList* l, const char* cwd, char* raw) {
@@ -3409,6 +3411,8 @@ static void cleanup_ctx(RunCtx* c) {
     free(c->vm);
     free(c->source_root);
     free(c->tmp_root);
+    free(c->project_modules);
+    c->project_modules = NULL;
 }
 
 /* Publish diagnostics bytes to the user path via a same-directory temporary
@@ -3438,6 +3442,211 @@ static bool publish_document(RunCtx* c, const char* dest_abs, const char* dest_d
  * The build/check/run pipeline
  * ========================================================================== */
 
+/* ==========================================================================
+ * t4: project module scanning for the trait global namespace.
+ *
+ * The stage1 compiler's project loader follows imports.  Traits live in a
+ * project-global namespace that needs no import, so a module that only
+ * declares a trait must still be reachable from the entry module (e.g.
+ * `class Dog: uses Loud` with Loud declared in an unimported sibling file).
+ * The new compiler accepts an extra `--project-modules <csv>` option.  Old
+ * seeds/candidates do not understand it, so the CLI only appends it when the
+ * stage1 image actually contains that option string (new compiler sources
+ * carry the literal in main.jde; old images do not).  Old argv is untouched.
+ * ========================================================================== */
+
+static bool stage1_supports_project_modules(const char* stage1_path) {
+    unsigned char* data = NULL;
+    size_t len = 0;
+    const char* needle = "--project-modules";
+    size_t nl = strlen(needle);
+    bool found = false;
+    size_t i;
+    if (stage1_path == NULL) {
+        return false;
+    }
+    if (!plat_read_file(stage1_path, &data, &len)) {
+        return false;
+    }
+    if (data != NULL && len >= nl) {
+        for (i = 0; i + nl <= len; ++i) {
+            if (memcmp(data + i, needle, nl) == 0) {
+                found = true;
+                break;
+            }
+        }
+    }
+    free(data);
+    return found;
+}
+
+#if defined(_WIN32)
+static char* utf8_from_wide(const wchar_t* w) {
+    int n;
+    char* s;
+    if (w == NULL) {
+        return NULL;
+    }
+    n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
+    if (n <= 0) {
+        return NULL;
+    }
+    s = (char*)malloc((size_t)n);
+    if (s == NULL) {
+        return NULL;
+    }
+    if (WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL) == 0) {
+        free(s);
+        return NULL;
+    }
+    return s;
+}
+#endif
+
+static void collect_project_modules_rec(const char* abs_dir, const char* dotted_prefix, StrList* out) {
+#if defined(_WIN32)
+    Buf pat;
+    wchar_t* w;
+    WIN32_FIND_DATAW fd;
+    HANDLE h;
+    buf_init(&pat);
+    buf_puts(&pat, abs_dir);
+    buf_putc(&pat, '\\');
+    buf_puts(&pat, "*");
+    if (pat.oom) {
+        buf_free(&pat);
+        return;
+    }
+    w = win_from_utf8(pat.data);
+    buf_free(&pat);
+    if (w == NULL) {
+        return;
+    }
+    h = FindFirstFileW(w, &fd);
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        char* nm = utf8_from_wide(fd.cFileName);
+        char* child;
+        if (nm == NULL) {
+            continue;
+        }
+        if (strcmp(nm, ".") == 0 || strcmp(nm, "..") == 0) {
+            free(nm);
+            continue;
+        }
+        child = path_join(abs_dir, nm);
+        if (child != NULL) {
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+                Buf pref;
+                buf_init(&pref);
+                buf_puts(&pref, dotted_prefix);
+                buf_puts(&pref, nm);
+                buf_putc(&pref, '.');
+                if (!pref.oom) {
+                    collect_project_modules_rec(child, pref.data, out);
+                }
+                buf_free(&pref);
+            } else {
+                size_t n = strlen(nm);
+                if (n > 4u && strcmp(nm + n - 4u, ".jde") == 0) {
+                    Buf m;
+                    buf_init(&m);
+                    buf_puts(&m, dotted_prefix);
+                    buf_append(&m, nm, n - 4u);
+                    if (!m.oom) {
+                        sl_push(out, buf_take(&m));
+                    } else {
+                        buf_free(&m);
+                    }
+                }
+            }
+            free(child);
+        }
+        free(nm);
+    } while (FindNextFileW(h, &fd));
+    (void)FindClose(h);
+#else
+    DIR* d = opendir(abs_dir);
+    struct dirent* ent;
+    if (d == NULL) {
+        return;
+    }
+    while ((ent = readdir(d)) != NULL) {
+        const char* nm = ent->d_name;
+        char* child;
+        struct stat st;
+        if (strcmp(nm, ".") == 0 || strcmp(nm, "..") == 0) {
+            continue;
+        }
+        child = path_join(abs_dir, nm);
+        if (child == NULL) {
+            continue;
+        }
+        if (stat(child, &st) == 0) {
+            if (S_ISDIR(st.st_mode)) {
+                Buf pref;
+                buf_init(&pref);
+                buf_puts(&pref, dotted_prefix);
+                buf_puts(&pref, nm);
+                buf_putc(&pref, '.');
+                if (!pref.oom) {
+                    collect_project_modules_rec(child, pref.data, out);
+                }
+                buf_free(&pref);
+            } else if (S_ISREG(st.st_mode)) {
+                size_t n = strlen(nm);
+                if (n > 4u && strcmp(nm + n - 4u, ".jde") == 0) {
+                    Buf m;
+                    buf_init(&m);
+                    buf_puts(&m, dotted_prefix);
+                    buf_append(&m, nm, n - 4u);
+                    if (!m.oom) {
+                        sl_push(out, buf_take(&m));
+                    } else {
+                        buf_free(&m);
+                    }
+                }
+            }
+        }
+        free(child);
+    }
+    closedir(d);
+#endif
+}
+
+static char* project_modules_csv(const char* root) {
+    StrList mods;
+    Buf b;
+    size_t i;
+    char* csv;
+    sl_init(&mods);
+    collect_project_modules_rec(root, "", &mods);
+    if (mods.oom) {
+        sl_free(&mods);
+        return NULL;
+    }
+    buf_init(&b);
+    for (i = 0; i < mods.count; ++i) {
+        if (i > 0) {
+            buf_putc(&b, ',');
+        }
+        buf_puts(&b, mods.items[i]);
+    }
+    sl_free(&mods);
+    if (b.oom) {
+        buf_free(&b);
+        return NULL;
+    }
+    csv = buf_take(&b);
+    if (csv == NULL) {
+        return NULL;
+    }
+    return csv;
+}
+
 static char** build_compiler_argv(RunCtx* c) {
     char** a = (char**)calloc(24u, sizeof(char*));
     size_t n = 0;
@@ -3463,6 +3672,14 @@ static char** build_compiler_argv(RunCtx* c) {
     if (c->sema_abs != NULL) {
         a[n++] = (char*)"--sema-root";
         a[n++] = c->sema_abs;
+        if (stage1_supports_project_modules(c->stage1)) {
+            char* csv = project_modules_csv(c->sema_abs);
+            if (csv != NULL) {
+                c->project_modules = csv;
+                a[n++] = (char*)"--project-modules";
+                a[n++] = csv;
+            }
+        }
     }
     a[n] = NULL;
     return a;

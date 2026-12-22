@@ -1,0 +1,5 @@
+# 期望：ClassTypeParamInStaticMember @ static var 类型中的 T。
+class Box[T]:
+    static var last: T? = null
+func main() -> void:
+    pass

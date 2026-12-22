@@ -1,0 +1,7 @@
+trait T:
+    var v: int? = null
+class C:
+    uses T
+    var v: int = 1
+func main() -> void:
+    pass

@@ -1,12 +1,13 @@
-﻿# Jadeer bootstrap fixed point — rebuilt 2026-12-22 by t7 on the final exception-batch worktree
-# toolchain: unified native jadeer 1.0.0 (CMake/Ninja Release, fresh build) + jadeer-vm 0.2.0
-stage1.jbc bytes: 834366
-stage1.jbc sha256: 27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a
-stage2.jbc bytes: 834366
-stage2.jbc sha256: 27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a
-stage3.jbc bytes: 834366
-stage3.jbc sha256: 27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a
+# Jadeer bootstrap fixed point — rebuilt 2026-12-22 by t9 (architect) on the final generics/abstractions worktree
+# toolchain: unified native jadeer 1.0.0 + jadeer-vm 0.2.0 (fresh CMake/Ninja Release, VS 2022 x64; built in %TEMP%\jadeer-t9-release-build)
+# source tree: t14 parser AppliedType multi-segment index fallback + t16 trait const compatibility order fix
+stage1.jbc bytes: 991862
+stage1.jbc sha256: fe6c7e6b6b86d6c5d6430de3665b5413d149b6386ce517970a6f06ad0c6de686
+stage2.jbc bytes: 991862
+stage2.jbc sha256: fe6c7e6b6b86d6c5d6430de3665b5413d149b6386ce517970a6f06ad0c6de686
+stage3.jbc bytes: 991862
+stage3.jbc sha256: fe6c7e6b6b86d6c5d6430de3665b5413d149b6386ce517970a6f06ad0c6de686
 fixed_point: True
 validate: stage1=valid stage2=valid stage3=valid (exit 0)
-build_seconds: stage1(seed->stage1)=26.14 stage1->stage2=28.48 stage2->stage3=28.04
-previous_seed: 761509 bytes sha256 742a8c21f5e465deccb795e5f7ec90744f10d1e9e40f8fb52d706afb73d0985f
+build_seconds: stage1(old-seed->stage1)=35.71 stage1->stage2=45.80 stage2->stage3=45.76
+previous_seed: 834366 bytes sha256 27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a

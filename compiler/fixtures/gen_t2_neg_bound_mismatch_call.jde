@@ -1,0 +1,7 @@
+# 期望：TypeArgumentBoundMismatch（type argument does not satisfy the declared upper bound）@ int。
+class Animal:
+    var name: String = "a"
+func show[T: Animal](a: T) -> String:
+    return a.name
+func main() -> void:
+    print(show[int](3))

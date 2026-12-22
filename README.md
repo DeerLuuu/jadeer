@@ -47,7 +47,7 @@ func main() -> void:
 
 输出 `Hello, Jadeer!`。`jadeer` 的退出码：`0` 成功、`1` 运行期未捕获异常、`2` 用法错误、`3` 环境/工具链/输入错误、`4` 编译失败、`5` 运行期失败；编译失败时不会发布或改动 `.jbc`。
 
-结构化诊断（`schemaVersion 1`，完整 schema、排序/转义规则与验收矩阵见[文档站的工具与诊断页](https://deerluuu.github.io/jadeer-docs/docs/cli-diagnostics/)）：
+结构化诊断（`schemaVersion 1`，契约见 [工具与诊断文档](https://deerluuu.github.io/jadeer-docs/docs/cli-diagnostics/)）：
 
 ```powershell
 .\build\Release\jadeer.exe check .\hello.jde --json                                # JSON 文档到 stdout
@@ -96,19 +96,24 @@ jadeer --help | -h            jadeer --version        # jadeer 1.0.0
 | 控制流 | `if/elif/else`、`while`、`for x in Array/Dictionary/Set`、`break`、`continue`、`pass`；**MissingReturn**（非 void 函数所有可达路径必须返回）与**局部/参数确定赋值**检查 |
 | 异常处理（v1） | `try` / `except` / `else` / `finally`（单个/多个 except、`except Type:` 与 `except Type as e:`、嵌套；**裸 `except:` 不支持**，catch-all 写 `except BaseException:`）；`raise expr`、`raise expr from expr`、handler 内裸 `raise` 重抛；19 个内置异常类（`BaseException`/`Exception` 等，按继承匹配）；用户异常类 v1 规范形状（`extends Exception`/内置异常类/用户异常类；可选 `_init(message: String) -> void` 恰为 `super._init(message)`，无 `_init` 则 `.new()`/`.new(msg)`）；异常未捕获输出 `Uncaught Class[: message]` + `  at fn:line` + `Caused by:` 链（退出码 1）；异常跨函数/方法/构造器/模块与跨模块传播；与 nullable 收窄/DA/MissingReturn 交互 |
 | 函数 | 顶层函数、递归、显式参数/返回类型；顶层 `var`/`const`；`print(...)` 支持 0..n 个实参 |
-| 类与继承 | 普通非泛型类、带初始值字段、实例方法、`self`、`_init`、`Type.new(args)`、`extends` 单继承、字段/方法继承、覆写动态分派；**`super.method(...)` / `super._init(...)`**（仅作为调用接收者；子类 `_init` 若祖先有 `_init` 必须至少调用一次 `super._init(...)`） |
+| 类与继承 | 类（含泛型类 `class Box[T]:`）；带初始值字段、实例方法、`self`、`_init`、`Type.new(args)`、`extends` 单继承、字段/方法继承、覆写动态分派；**`super.method(...)` / `super._init(...)`**（仅作为调用接收者；子类 `_init` 若祖先有 `_init` 必须至少调用一次 `super._init(...)`） |
 | 静态成员与类常量 | 类内 `static var`（必须带初始化器）、`static func`、`const NAME: Type = <常量表达式>`；类名/类内裸名访问（`self.`/实例访问静态成员被拒）；静态存储按声明类唯一（继承共享）；初始化按模块声明顺序与全局交错、在 `main` 之前；类 `const` 为编译期常量、无运行期存储、不可写；静态方法不参与虚分派 |
+| 用户泛型（v1） | 泛型类/函数/方法（多类型参数、每参数至多一个上界、实例方法与 `_init` 可用类级参数、`static func` 只能用自有参数）；类型应用 `Box[int]`/`Array[T]`/嵌套/可空；**显式类型实参、不做推断**（`id[int](x)`、`obj.m[int](...)`、`Box[int].new(...)`）；上界视图；泛型继承/重写/super/构造器替换/类 static 与 const；**类型擦除**（`Box[int]` 与 `Box[String]` 同一运行期类，`is`/`as` 只查原始类）；泛型抽象类、泛型接口、泛型类 `uses` trait |
+| abstract / trait / interface | `abstract class` 与无体抽象方法（不可 `.new`，具体子类必须实现）；块式 `trait` + `uses` 成员复制（自身优先/冲突规则/与基类交互/静态每类独立/const 复制/trait 视图/钩子分派）；`interface`（泛型接口、`extends`、属性与方法要求、`implements`、满足性检查、显式实现 `func I.m`、动态分派、`is`/`as`）；`is TraitName` |
 | 枚举与类型测试 | 顶层 enum（显式值、负值、别名）、`Color.Red` 访问；类与枚举目标上的 `is`/`is not`/`as` |
 | 模块 | `from a.b import name as alias`、相对导入、用户模块 `from mod import *`、项目模式整图链接（`--sema-root`；循环导入报 `ImportCycle`） |
 | 内建与字符串 | `print(...)` 支持 int/float/bool/String/null（含 nullable）与 `Array/Tuple/Dictionary/Set`（可嵌套；float 按最短往返格式、嵌套字符串单引号+固定转义、空 Set `set()`、插入序）；`int(x)`/`float(x)`/`bool(x)`/`String(x)`；`abs(x)`/`min(a,b,...)`/`max(a,b,...)`；`assert(cond, msg?)`；`len`、`range`、UTF-8 字面量与下标、`starts_with`/`ends_with`、`in`/`not in`、`Array.append/pop` 等 |
 | 标准库 | `std.fs` 文本与原始字节读写、`std.env.args`、`std.text.utf8_bytes`、`std.num.float_bits`、`std.bytes.concat` / `fnv1a64` |
 
+泛型 / 抽象类型批次（2026-12-22）**不新增 Host builtin 或 Host 类、不新增 opcode、不改 `.jbc` 格式**：最大 opcode 仍为 `JO_CLEAR_PENDING=0x47`；复用既有 class record 的 `flags`(abstract/interface)/`traits`/`interfaces` 字段与方法表（接口方法槽 + 属性访问器由 emitter 合成），runtime-native 源码零改动。
+
 Host Builtins 核心表共 **38 项 builtin + 9 个 Host 异常类（47 slots）**（含 `conv.int/float/bool/string`、`num.abs/min/max`、`print.render`、`assert.fail` 与 `AssertionError`；异常批次追加 `exception.new`（id 36）、`exception.message`（37）、`exception.with_cause`（38）），`jadeer-vm` 默认注入；`.jbc` 支持 v1/v2，v2 带 FNV-1a 64 校验和；**不改 `.jbc` 记录布局/格式与 `JThrowable` 布局**。异常批次在既有 `JO_THROW`/`JO_END_FINALLY`/`JVX_EXCEPT`/`JVX_FINALLY`/`ex_table` 上实现，只追加一个 opcode **`JO_CLEAR_PENDING = 0x47`**（清当前帧挂起的 finally 激活）；`JO_END_FINALLY` 操作数携带 finally 的 `fin_entry`（0=手写 legacy 形态），VM 追加 finally activation stack（§13 E-05）。
 
 ## 当前限制（摘要）
 
-- **未进入自举编译器的特性**：泛型、`interface`/`implements`/`trait`/`abstract`、`match`、`with`、`await`/async、`Callable`/闭包/函数引用、默认参数、varargs、`out`、关键字实参/展开实参。写出这些语法会产生诊断，程序不会编译。（Rust oracle 对这些特性另有 Stage 8A–8C-min 支持；native 自举编译器以这里列出的子集为准。）
-- **异常处理 v1 边界**（2026-12-22 异常批次）：裸 `except:` 不支持；用户异常类仅支持 message-only 规范形状（可选 `_init(message: String) -> void` 且体恰为 `super._init(message)`；额外字段/方法/static/泛型/任意 `_init` 体报 `UnsupportedExceptionClass`，oracle 支持而 v1 不做，契约 D-03）；运行期故障（除零、越界、缺键、`range` step 0、空 pop、Host builtin 失败等）仍按契约 D-01 **不可捕获**（exit 5，不执行 finally），`assert(false)` 经 `AssertionError` throwable **可**被 `except AssertionError`/`Exception`/`BaseException` 捕获；`print(exception)`、异常值 `==`/`is`/`as` 不承诺（D-08）；`std.async.CancelledError`/`std.ai.ModelError` 不可表达（D-09）；`raise from` 的 cause 附着在异常值上（D-05），裸重抛的未捕获 `at` 行指 bare raise 语句（D-06），finally 体内发生过被捕获内层派发后的未捕获 `at` 行偏差（E-06，非阻塞）。完整规则、L1 诊断、HIR/字节码契约与偏差见[文档站的异常处理页](https://deerluuu.github.io/jadeer-docs/docs/exceptions/)。
+- **未进入自举编译器的特性（非目标）**：`match`、`with`、`await`/async、`Callable`/闭包/函数引用、默认参数、varargs、`out`、关键字实参/展开实参。写出这些语法会产生诊断，程序不会编译。（Rust oracle 对这些特性另有 Stage 8A–8C-min 支持；native 自举编译器以这里列出的子集为准。）
+- **泛型 / 抽象类型 v1 边界（2026-12-22 批次）**：显式类型实参必需、**不推断**；无默认类型实参、多上界、变型、高阶泛型、`Object` 根类型；泛型枚举/泛型 trait 被拒；`is`/`as` 目标不得含类型参数；类型参数不得作值（`T.new`/`T.member`）；`main`/`_init`/接口方法不得有自有类型参数；`uses` 每条只能一个 trait。**异常类仍为 message-only 规范形状**：泛型/抽象/trait/interface 异常类组合一律 `UnsupportedExceptionClass`（oracle 接受，契约 D-01）。仅支持块式 `trait Name:`；文件级 trait、类级/trait 级 `enum` 成员不在 v1（D-02/D-03）；trait 不可 `_init`/泛型/`extends`/抽象方法；同名 const 异值按契约 `TraitMemberConflict`（oracle 接受，D-15；t17 F-1：trait 所在模块未被 import、仅经项目全局命名空间可达时该异值检查退化为 oracle 宽松行为，属已知残余限制）。interface 无默认方法体、无 static/const/enum/signal/async/注解；接口属性要求名不能以 `_` 开头；接口值相等不设门禁（D-05）。运行期擦除、接口方法/属性分派走既有 method table + `LOAD_METHOD`，无新 opcode/格式；oracle 盲区/怪癖（D-05..D-14）见契约 §1.3。详见 [泛型与抽象类型文档](https://deerluuu.github.io/jadeer-docs/docs/generics-abstractions/)
+- **异常处理 v1 边界**（2026-12-22 异常批次）：裸 `except:` 不支持；用户异常类仅支持 message-only 规范形状（可选 `_init(message: String) -> void` 且体恰为 `super._init(message)`；额外字段/方法/static/泛型/任意 `_init` 体报 `UnsupportedExceptionClass`，oracle 支持而 v1 不做，契约 D-03）；运行期故障（除零、越界、缺键、`range` step 0、空 pop、Host builtin 失败等）仍按契约 D-01 **不可捕获**（exit 5，不执行 finally），`assert(false)` 经 `AssertionError` throwable **可**被 `except AssertionError`/`Exception`/`BaseException` 捕获；`print(exception)`、异常值 `==`/`is`/`as` 不承诺（D-08）；`std.async.CancelledError`/`std.ai.ModelError` 不可表达（D-09）；`raise from` 的 cause 附着在异常值上（D-05），裸重抛的未捕获 `at` 行指 bare raise 语句（D-06），finally 体内发生过被捕获内层派发后的未捕获 `at` 行偏差（E-06，非阻塞）。完整规则、L1 诊断、HIR/字节码契约与偏差见 [异常处理文档](https://deerluuu.github.io/jadeer-docs/docs/exceptions/)。
 - **容器**：`Tuple` 元素不可变、下标必须是常量、不能遍历、不能作 `Dictionary` 键或 `Set` 元素；`Set` 没有下标；`const` 不能是容器。`for` 只遍历 `Array`/`Dictionary`/`Set`。
 - **可空性**：收窄只对**局部 `var` 与参数**（`if/elif/else`、早退、`!= null`/`== null`（`null` 可左置）、`and`/`or`/`not (...)`、`while` 条件）生效；**字段、下标、`const` 局部、模块级变量不收窄**；`is null` 不是合法语法；不做 `is T` 类型收窄；赋值/复合赋值复位事实；`while true` 不特殊化（仍算可能落空）；nullable 绑定的 `+=` 即使在收窄分支也按声明类型拒绝；裸 `null` 字面量需要 nullable 期望类型。
 - **类**：单继承；字段必须有初始值；子类字段不能遮蔽父类字段；子类可定义 `_init`，若祖先有 `_init` 必须调用 `super._init(...)`（按语法出现计数，不按路径）；不支持多继承、`super` 属性访问、静态成员的 `super`。`static` 方法不参与虚分派：签名兼容的同名静态方法覆写、类 const 前向引用/环在 sema 被拒；类 const 经实例访问仍报 `StaticViaInstance`（沿用 oracle 文案）。类内 const 初始化器只可引用此前声明的 const/字面量/枚举/不可变 Tuple。
@@ -119,17 +124,17 @@ Host Builtins 核心表共 **38 项 builtin + 9 个 Host 异常类（47 slots）
 ## 自举固定点
 
 ```text
-stage1.jbc（834,366 B，仓库附带的可执行自举编译器种子）
+stage1.jbc（991,862 B，仓库附带的可执行自举编译器种子）
     │  编译 compiler/src/main.jde --sema-root compiler/src --emit-jbc ...
     ▼
-stage2.jbc（834,366 B）
+stage2.jbc（991,862 B）
     │  再编译 compiler/src
     ▼
-stage3.jbc（834,366 B）
+stage3.jbc（991,862 B）
 stage1 == stage2 == stage3；fixed_point: TRUE
 ```
 
-- 三级镜像 SHA-256 均为 `27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a`；`jadeer-jbc validate` 均返回 0。旧固定点：异常批次前（批次 1 集成）为 761,509 B / `742a8c21…985f`，再之前为 678,869 B / `0113a618…eade`（均已被取代）。
+- 三级镜像 SHA-256 均为 `fe6c7e6b6b86d6c5d6430de3665b5413d149b6386ce517970a6f06ad0c6de686`；`jadeer-jbc validate` 均返回 0。旧固定点：异常处理批次为 834,366 B / `27e8dd81…779a`，批次 1 为 761,509 B / `742a8c21…985f`，再之前为 678,869 B / `0113a618…eade`（均已被取代）。
 - 用统一 CLI 重建（在仓库根执行；**请使用 Release 构建**的 `jadeer`、`jadeer-vm`；优化后每步约 20–28 秒，Debug 构建会慢一个数量级；务必在 header 布局变化后**清理并重新 configure/build**，见下文“使用注意”）：
 
   ```powershell
@@ -140,27 +145,25 @@ stage1 == stage2 == stage3；fixed_point: TRUE
   Get-FileHash .\build\selfhost\stage1.jbc, .\stage2-check.jbc, .\stage3-check.jbc -Algorithm SHA256
   ```
 
-  三步应得到同一个 SHA-256；也可用 `jadeer-vm` + `stage1.jbc` 的底层命令完成同样的事。每一步约需 20–30 秒（优化前约 7 分钟；见下节“性能”）。
-- `build/selfhost/fixpoint.txt` 记录最近一次重建的 stage1/stage2/stage3 体积、SHA-256、`fixed_point: True`、validate 与耗时。当前种子（834,366 B / `27e8dd81…779a`）由 2026-12-22 t7 在异常批次最终稳定树上用 cleanup 后重建的 Release 工具链（CMake/Ninja）重建：旧种子 761,509 B → stage1 26.14 s → stage2 28.48 s → stage3 28.04 s，三者字节相同、validate 0；详见[文档站的自举编译器页](https://deerluuu.github.io/jadeer-docs/docs/selfhost-compiler/)。
+  三步应得到同一个 SHA-256；也可用 `jadeer-vm` + `stage1.jbc` 的底层命令完成同样的事。每一步约需 35–48 秒（fresh Release；优化前约 7 分钟；见下节“性能”）。
+- `build/selfhost/fixpoint.txt` 记录最近一次重建的 stage1/stage2/stage3 体积、SHA-256、`fixed_point: True`、validate 与耗时。当前种子（991,862 B / `fe6c7e6b…e686`）由 2026-12-22 t9 在泛型/抽象类型最终稳定树上用 fresh Release 工具链（CMake/Ninja，VS 2022 x64）重建：旧种子 834,366 B → stage1 35.71 s → stage2 45.80 s → stage3 45.76 s，三者字节相同、validate 0；详见 文档站文档。
 - 编译器源码为 `compiler/src/`，包含跨模块 HIR（`hir/project.jde`）、项目级链接（`hir/link.jde`）与项目模式 `--emit-jbc <out> --sema-root <root>`；结构化诊断位于 `compiler/src/diagnostics/json.jde`。
 - 自举成功不等于语言功能完整：当前只覆盖固定子集，详见下文与在线语言概览。
 
 ## 性能（2026-12-22）
 
-- 自举编译（Release VM，旧种子编译当时 `compiler/src` 单 stage）从 **419.0 s 中位**（t10 基线 403.683 / 420.218 / 419.006；Debug 基线 939.4 s）降到 **19.0 s 中位**（19.285 / 19.031 / 18.951）——**−95.46%，22.02×**；t11 独立复测 419.5 s → 19.45 s（−95.36%，21.57×），t12 独立审核 429.1 s → 19.61 s（−95.43%，21.88×）。最终 t9 固定点重建（含 t13/t15/t17 的功能修复后的更大镜像）：stage2 20.56 s、stage3 22.12 s。
+- 自举编译（Release VM，旧种子编译当时 `compiler/src` 单 stage）从 **419.0 s 中位**（t10 基线 403.683 / 420.218 / 419.006；Debug 基线 939.4 s）降到 **19.0 s 中位**（19.285 / 19.031 / 18.951）——**−95.46%，22.02×**；t11 独立复测 419.5 s → 19.45 s（−95.36%，21.57×），t12 独立审核 429.1 s → 19.61 s（−95.43%，21.88×）。泛型/抽象类型批次 t9 最终固定点重建（fresh Release，991,862 B 镜像）：旧种子→stage1 35.71 s、stage1→stage2 45.80 s、stage2→stage3 45.76 s。
 - 根因与修复：`s[i]`（`str.at`）旧实现每次调用都全串数标量并从 0 走到 i，自举 lexer 逐字符访问大源码是 O(L²)（采样热点 `j_string_codepoint_count` 66.26% + `host_dispatch` 14.87% + `host_utf8_seq_len` 13.57% ≈ 94.7%）；修复为 JString 惰性 `cp_count` 缓存 + UTF-8 标量偏移表（首次 O(n)、之后 O(1)），并快路径化 `vm_push` / 栈根缓冲同步（仅 `runtime-native/src` 5 文件，+147/−51；不新增依赖）。
-- 代价：峰值工作集中位 3345.71→3449.51 MB（+103.80 MB，+3.10%，t11）；CPU user 中位 375.44→16.41 s（t11）；优化前后输出镜像与基线逐字节相同（747,279 B / `b7137690…2142`）。之后 t13/t15/t17 的功能修复使固定点变为 761,509 B / `742a8c21…985f`；异常批次（t7 最终固定点）再增长为 834,366 B / `27e8dd81…779a`——本机 Release 实测旧种子→stage1 26.14 s、stage1→stage2 28.48 s、stage2→stage3 28.04 s。
-- **使用注意**：自举/固定点验证请用 **Release** 构建的 `jadeer-vm`/`jadeer`（Debug 基线约慢 2.24×）；`runtime-native/out/build/x64-*` 在 header 布局变动后必须**清理后重新 configure/build**（旧的增量构建可能混用旧对象，见 t5 F-4）；t10/t11/t12 的完整性能报告在私有开发仓库维护，文档站同步了性能结论与使用注意。
+- 代价：峰值工作集中位 3345.71→3449.51 MB（+103.80 MB，+3.10%，t11）；CPU user 中位 375.44→16.41 s（t11）；优化前后输出镜像与基线逐字节相同（747,279 B / `b7137690…2142`）。之后 t13/t15/t17 的功能修复使固定点变为 761,509 B / `742a8c21…985f`；异常批次（t7 最终固定点）再增长为 834,366 B / `27e8dd81…779a`（旧种子→stage1 26.14 s、stage1→stage2 28.48 s、stage2→stage3 28.04 s）；泛型/抽象类型批次（t9 最终固定点）为 991,862 B / `fe6c7e6b…e686`（35.71/45.80/45.76 s，fresh Release）。
+- **使用注意**：自举/固定点验证请用 **Release** 构建的 `jadeer-vm`/`jadeer`（Debug 基线约慢 2.24×）；`runtime-native/out/build/x64-*` 在 header 布局变动后必须**清理后重新 configure/build**（旧的增量构建可能混用旧对象，见 t5 F-4）；t10/t11/t12 的完整报告见 文档站文档、文档站文档、文档站文档。
 
-## 验证基线（2026-12-22，异常处理批次集成）
+## 验证基线（2026-12-22，泛型 / 抽象类型批次集成）
 
-- 自举固定点（t7 重建落盘）：stage1/2/3 均 **834,366 B**，SHA-256 `27e8dd81df921c921f82bc01b5998ec602106168a867c9b090bec6d6c105779a`，`fixed_point: True`，`jadeer-jbc validate` 均 exit 0；旧种子（761,509 B / `742a8c21…985f`）→ stage1（26.14 s）→ stage2（28.48 s）→ stage3（28.04 s），三者字节相同。
-- 异常处理批次验收（详见文档站的异常处理页）：oracle 探针 **218 条重放 218/218**（`gen_cases.py --check` 0 differ）；native 单 stage 候选（旧种子→候选 = 最终 stage1）对拍 **199/199 match**；`reject_ok` 5/5 被 v1 语义拒绝（预期）；L1 诊断 37 条逐字（code/message/span）；独立验证 t4 PASS；GLM 5.4 审核：t5/t6 首轮 needs_revision（F-1 阻断：可空子类 cause、finally 体内嵌套 try 的挂起状态）→ t8/t10 修复 → **t9/t11 复审 PASS**；G-1/E-06 等非阻塞残余观察已列入契约 errata §13。
-- 异常批次回归：`ctest`（Release，新建构建）**20/20**；`scripts\test-jadeer-cli.ps1 -SkipSlow` **844 assertions** 全过（候选 stage1）；`tests/diagnostics_json/run_tests.py` oracle **25/25** + VM（候选）**25/25**；t2 fixtures 26/26 + probes 204/204（L1 37）；t3 runtime fixtures 45/45；旧 fixtures 回归 59 个正例 `.jbc` 逐字节相同、38 个负例结论一致、0 失败；`git status -- runtime` 为空（Rust oracle 未改）；`build/selfhost` 旧种子在 t7 前未动、t7 才替换。
-- 批次 1 验收（历史，仍成立）：oracle 探针 285 条重放 285/285；native 对拍 283 PASS / 2 SKIP / 0 FAIL；新增 48 项 batch1 fixtures smoke 48/48；独立验证 t5 PASS，t14/t16/t18 GLM 5.4 审核 PASS。
-- 自举 fixtures：旧 fixtures + `containers_project` 保持；新增异常批次 fixtures（`compiler/fixtures/exc_t2_*`、`exc_t3_*`、`exc_t10_*` 及各自 README/runner）；异常批次 oracle 探针 218 条在私有开发仓库维护（不随公开仓库发布）。
-- 文档站与文档：README、契约与 errata、能力/语言总结、Host Builtins/VM 契约追加注记、docs-site 的异常章节/路线图/标准库/固定点统计已同步（t7 复跑 `check` / `build` / `verify` / `verify:toolchain` 通过）。
-- 性能：见上节与三份报告（t10 实现；t11 独立验证 PASS；t12 GLM 5.4 审核 PASS）。异常批次后 Release 单 stage 编译约 26–28 s（旧种子→stage1 26.14 s；stage1→stage2 28.48 s；stage2→stage3 28.04 s）。
+- 自举固定点（t9 在最终稳定树重建落盘）：stage1/2/3 均 **991,862 B**，SHA-256 `fe6c7e6b6b86d6c5d6430de3665b5413d149b6386ce517970a6f06ad0c6de686`，`fixed_point: True`，`jadeer-jbc validate` 均 exit 0；旧种子（834,366 B / `27e8dd81…779a`）→ stage1（35.71 s）→ stage2（45.80 s）→ stage3（45.76 s），三者字节相同。源码基线 = t14 parser AppliedType 多段 base 回退修复 + t16 trait const 兼容求值顺序修复（最终候选 = t16 `FE6C7E6B…E686`）。
+- 泛型 / 抽象类型批次验收（详见 文档站文档）：oracle 探针语料 **277 条重放 277/277**（`gen_cases.py --check` 0 differ；`match` 255 / `reject_ok` 8 / `info` 14）；native 单 stage 候选（旧种子→候选 = 最终 stage1）`compare_native.py` **match 255/255 + reject_ok 8/8**；fixtures `oop` **192/192**、`gen_t2` **46/46**、`gen_t3` **42/42**；旧行为回归 **124/124**（116 顶层 + 8 项目目录；72 正例 `.jbc` 与旧种子逐字节相同、52 负例一致）；`ctest`（fresh Release）**20/20**；`scripts\test-jadeer-cli.ps1 -SkipSlow` **844 assertions**；`tests/diagnostics_json/run_tests.py` oracle **25/25** + VM（候选）**25/25**；oracle `check compiler/src` exit 0；`compiler/src` 仍由旧种子编译（bootstrap-safe）。独立验证 t5 PASS；GLM 5.4 审核 t6/t7/t8/t13/t15/t17 均 PASS；返修轮 t10/t12/t14/t16 已合入，无阻塞 finding。残余：D-01..D-15 为契约接受的 v1 收窄/偏差；t17 F-1（low，D-15 异值检查在 trait 所在模块未被 import 时退化为 oracle 宽松行为）登记为 errata/残余限制。
+- 历史（仍成立）：异常处理批次固定点 834,366 B / `27e8dd81…779a`（t7 重建，旧种子 761,509 B）；oracle 218/218、match 199/199、ctest 20/20、CLI 844、diagnostics 25/25×2，详见 文档站文档。批次 1：oracle 285/285、native 283 PASS/2 SKIP、新增 48 fixtures 48/48，详见 文档站文档。
+- 新增 fixtures/测试：`compiler/fixtures/gen_t2_*`、`gen_t3_*`、`oop_*` 及各自 README/runner；oracle 探针语料（277 条实测）在私有开发仓库 `docs/probes/generics_abstract/` 维护，不随公开仓库发布。
+- 文档站与文档：README、契约/errata/验证记录、能力/语言总结/语言指南、Host Builtins/VM/JBC 契约追加注记、docs-site 的泛型与抽象类型章节/类/类型/路线图/自举编译器/快速开始/CLI 诊断/总览已同步（t9 复跑 `docs-site` 的 `check` / `build` / `verify` / `verify:toolchain` 通过）。
 
 > 上述验证全部来自 C11 原生测试与纯 native 自举链路；公开仓库与文档站都以这套 native 行为为唯一基线。
 
@@ -173,6 +176,7 @@ stage1 == stage2 == stage3；fixed_point: TRUE
 完整文档位于独立仓库 **<https://github.com/DeerLuuu/jadeer-docs>**，在线阅读 <https://deerluuu.github.io/jadeer-docs/>。本仓库不包含文档站源码、文档目录或 `.github/workflows`；文档站由独立的文档仓库构建并部署。
 
 - 异常处理（v1）：<https://deerluuu.github.io/jadeer-docs/docs/exceptions/>
+- 泛型与抽象类型（v1）：<https://deerluuu.github.io/jadeer-docs/docs/generics-abstractions/>
 - 语言概览、类型与集合、类、标准库、自举编译器、工具与诊断：<https://github.com/DeerLuuu/jadeer-docs>
 - 在线文档：<https://deerluuu.github.io/jadeer-docs/>
 - 诊断回归测试说明：[tests/diagnostics_json/README.md](tests/diagnostics_json/README.md)

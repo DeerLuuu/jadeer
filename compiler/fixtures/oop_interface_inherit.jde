@@ -1,0 +1,39 @@
+interface A:
+    func a() -> int
+
+interface B:
+    extends A
+    func b() -> int
+
+interface C:
+    extends B
+    var tag: String
+
+class Impl:
+    implements C
+    var tag: String = "t"
+    func a() -> int:
+        return 1
+    func b() -> int:
+        return 2
+
+func use_a(x: A) -> int:
+    return x.a()
+
+func main() -> void:
+    var c: C = Impl.new()
+    print(c.a() + c.b())
+    print(use_a(c))
+    var b: B = c
+    var a: A = b
+    print(a.a())
+    print(c.tag)
+    c.tag = "u"
+    print(c.tag)
+    print(c is A)
+    print(c is B)
+    print(c is C)
+    var anyv: any = c
+    print(anyv is C)
+    var back: A = anyv as A
+    print(back.a())

@@ -1,0 +1,8 @@
+interface I:
+    func f() -> int
+class C:
+    implements I
+    func f() -> String:
+        return "x"
+func main() -> void:
+    pass

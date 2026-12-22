@@ -1,0 +1,7 @@
+interface P:
+    var v: int
+class C:
+    implements P
+    var v: int? = null
+func main() -> void:
+    pass

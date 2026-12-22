@@ -1,0 +1,4 @@
+class A:
+    func f() -> int
+func main() -> void:
+    pass

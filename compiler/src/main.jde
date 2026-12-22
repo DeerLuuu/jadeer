@@ -12,7 +12,7 @@ from sema.sema import Sema, SemaDiagnostic
 from sema.project import ProjectSema, module_name_from_path, module_file_path
 from hir.hir import HirProgram, HirProject, HirModuleUnit
 from hir.lower import lower_module
-from hir.project import lower_project
+from hir.project import lower_project, lower_project_with_modules
 from hir.link import link_project, HirLinkResult
 from hir.dump import dump_hir
 from bytecode.emitter import BytecodeEmitter
@@ -48,6 +48,10 @@ func main() -> void:
     var view_out: String = ""
     var diagnostics_json: String = ""
     var diag_given: bool = false
+    # t4：native CLI 在项目模式下附加的“源根下全部 .jde 模块名（逗号分隔）”，用于
+    # trait 全局命名空间（未 import 的模块也可提供 trait）。旧编译器不认识该选项；
+    # CLI 只在 stage1 镜像含有该选项名时追加，故旧种子/旧候选的 argv 不变。
+    var project_modules: String = ""
     var i: int = 0
     while i < len(argv):
         var a: String = argv[i]
@@ -91,6 +95,12 @@ func main() -> void:
                 return
             diagnostics_json = argv[i]
             diag_given = true
+        elif a == "--project-modules":
+            i = i + 1
+            if i >= len(argv):
+                print("missing module list after --project-modules")
+                return
+            project_modules = argv[i]
         elif a.starts_with("--"):
             print("unknown option:", a)
             print_usage()
@@ -155,6 +165,8 @@ func main() -> void:
                 entry_name = module_name_from_path(path, sema_root)
             if entry_name != "":
                 var project: ProjectSema = ProjectSema.new(sema_root, entry_name)
+                if project_modules != "":
+                    project.set_extra_modules_csv(project_modules)
                 var project_diags: Array[SemaDiagnostic] = project.analyze()
                 print("SEMA: diagnostics", len(project_diags))
                 for e in project_diags:
@@ -170,7 +182,7 @@ func main() -> void:
             if sema_root != "":
                 hir_entry = module_name_from_path(path, sema_root)
             if hir_entry != "":
-                var hir_project: HirProject = lower_project(sema_root, hir_entry)
+                var hir_project: HirProject = lower_project_with_modules(sema_root, hir_entry, project_modules)
                 print("HIR PROJECT: modules", len(hir_project.modules), "entry", hir_entry, "diagnostics", len(hir_project.diagnostics))
                 for pd in hir_project.diagnostics:
                     print("  SEMA ERROR:", pd.module, pd.code, pd.message, pd.span.start_line, pd.span.start_col)
@@ -199,7 +211,7 @@ func main() -> void:
             elif jbc_entry != "":
                 # 项目模式（阶段 3B）：按 import 图 lower 全部模块 → link_project 合并/重定位
                 # → 发射单一 .jbc。入口模块由 <file> 相对 --sema-root 的路径推出。
-                var emit_project: HirProject = lower_project(sema_root, jbc_entry)
+                var emit_project: HirProject = lower_project_with_modules(sema_root, jbc_entry, project_modules)
                 print("SEMA: diagnostics", len(emit_project.diagnostics))
                 for pe in emit_project.diagnostics:
                     print("  SEMA ERROR:", pe.module, pe.code, pe.message, pe.span.start_line, pe.span.start_col)

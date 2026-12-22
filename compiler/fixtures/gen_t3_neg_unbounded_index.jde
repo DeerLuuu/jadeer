@@ -1,0 +1,5 @@
+# t3 边界：无上界 T 不可下标（NotIndexable）。
+func f[T](x: T) -> int:
+    return x[0]
+func main() -> void:
+    print(f[Array[int]]([3]))

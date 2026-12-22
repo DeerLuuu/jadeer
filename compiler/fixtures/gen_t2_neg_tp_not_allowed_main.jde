@@ -1,0 +1,3 @@
+# 期望：TypeParamNotAllowed（this declaration cannot declare its own type parameters）@ main 的 T。
+func main[T]() -> void:
+    pass

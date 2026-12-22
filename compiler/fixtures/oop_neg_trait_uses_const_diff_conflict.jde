@@ -1,0 +1,9 @@
+trait A:
+    const K: int = 3
+trait B:
+    uses A
+    const K: int = 4
+class C:
+    uses B
+func main() -> void:
+    print(C.K)

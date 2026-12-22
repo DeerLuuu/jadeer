@@ -1,0 +1,15 @@
+# t2 跨模块泛型项目 fixture：导入泛型类/泛型函数/泛型基类（D-06 native-only）。
+class Box[T]:
+    var items: Array[T] = []
+    func _init(first: T) -> void:
+        self.items.append(first)
+    func get(i: int) -> T:
+        return self.items[i]
+
+class Base[T]:
+    var items: Array[T] = []
+    func get(i: int) -> T:
+        return self.items[i]
+
+func id[T](x: T) -> T:
+    return x

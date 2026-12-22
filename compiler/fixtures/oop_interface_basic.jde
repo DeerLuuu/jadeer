@@ -1,0 +1,49 @@
+interface Named:
+    var name: String
+    func label() -> String
+
+interface Aged:
+    var age: int
+    func older(n: int) -> int
+
+class Person:
+    implements Named
+    var name: String = "p"
+    func label() -> String:
+        return "P:" + self.name
+
+class Robot:
+    implements Named, Aged
+    var serial: int = 0
+    var age: int = 3
+    var name: String = "r"
+    func label() -> String:
+        return "R:" + self.name
+    func older(n: int) -> int:
+        return self.age + n
+
+func show(n: Named) -> String:
+    return n.label() + "/" + n.name
+
+func main() -> void:
+    var a: Named = Person.new()
+    var b: Named = Robot.new()
+    print(a.label())
+    a.name = "q"
+    print(a.name)
+    print(show(a))
+    print(show(b))
+    var xs: Array[Named] = [Person.new(), Robot.new()]
+    xs[0].name = "z"
+    print(xs[0].name)
+    for x in xs:
+        print(x.label())
+    var g: Aged = Robot.new()
+    g.age = 9
+    print(g.age)
+    print(g.older(1))
+    print(b is Robot)
+    print(a is Robot)
+    print(a is Named)
+    var rb: Robot = b as Robot
+    print(rb.name)

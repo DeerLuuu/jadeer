@@ -1,0 +1,31 @@
+# t2 类型擦除静态语义（§3.10，B3）：泛型类只有一个运行期类对象；any 上的
+# is Box[int] / is Box[String] 都只检查原始类；泛型类静态存储共享。
+# 运行期望输出见 gen_t2_README.md。
+
+class Box[T]:
+    var items: Array[T] = []
+    func _init(first: T) -> void:
+        self.items.append(first)
+    func get(i: int) -> T:
+        return self.items[i]
+
+class Counter[T]:
+    static var n: int = 0
+    static func bump() -> int:
+        n = n + 1
+        return n
+
+func main() -> void:
+    var a: any = Box[int].new(5)
+    var b: any = Box[String].new("s")
+    print(a is Box[int])
+    print(a is Box[String])
+    print(b is Box[int])
+    print(b is Box[String])
+    print(Counter[int].bump())
+    print(Counter[String].bump())
+    print(Counter[int].n)
+    var x: Box[int] = Box[int].new(1)
+    var y: Box[String] = Box[String].new("z")
+    print(x.get(0))
+    print(y.get(0))

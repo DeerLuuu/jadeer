@@ -1,0 +1,14 @@
+from lib import Box, Base, id
+
+class IntBase:
+    extends Base[int]
+    func get(i: int) -> int:
+        return self.items[i] + 1
+
+func main() -> void:
+    var b: Box[int] = Box[int].new(5)
+    print(b.get(0))
+    print(id[String]("hi"))
+    var ib: IntBase = IntBase.new()
+    ib.items.append(5)
+    print(ib.get(0))

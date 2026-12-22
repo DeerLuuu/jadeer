@@ -1,0 +1,9 @@
+# t10 F-2：T 遮蔽同名类时 T.make() 不得走类 static 成员访问 → G7。
+# 期望：InvalidTypeParamUse @ T.make() 的 T。
+class T:
+    static func make() -> int:
+        return 1
+func f[T]() -> void:
+    var y: int = T.make()
+func main() -> void:
+    pass

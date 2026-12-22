@@ -1,0 +1,4 @@
+# 期望：解析错误（v1 不支持泛型枚举）。
+enum Color[T] { Red, Blue }
+func main() -> void:
+    pass

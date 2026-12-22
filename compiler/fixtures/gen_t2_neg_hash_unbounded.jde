@@ -1,0 +1,5 @@
+# 期望：UnhashableDictionaryKey（无界类型参数不可作字典键）。
+func f[T](xs: Array[T]) -> void:
+    var d: Dictionary[T, int] = {}
+func main() -> void:
+    pass

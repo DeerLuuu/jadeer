@@ -1,0 +1,8 @@
+trait Greet:
+    func greet() -> String:
+        return "hi"
+
+trait Loud:
+    uses Greet
+    func loud() -> String:
+        return self.greet() + "!"

@@ -1,0 +1,10 @@
+trait T:
+    func t() -> int:
+        return 1
+class B:
+    var b: int = 1
+class C:
+    uses T
+    extends B
+func main() -> void:
+    pass

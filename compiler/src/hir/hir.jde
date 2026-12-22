@@ -116,6 +116,25 @@ class HirMethod:
     var owner_class: String = ""
     var module_name: String = ""
     var symbol_id: String = ""
+    # t4：显式接口实现（name 是内部名 `$impl$<iface>$<method>`，不进公开方法表；
+    # explicit_iface 是实现闭包中接口的规范名）。
+    var is_explicit: bool = false
+    var explicit_iface: String = ""
+    # t4：方法声明返回类型（抽象方法 function_index=-1 时调用点仍可取得结果类型）。
+    var return_type: String = ""
+
+# t4：接口记录自身声明的属性要求/方法签名（供 Lowerer 槽名/返回类型和属性类型使用；
+# 接口不发射函数体，这些不是 HirMethod）。
+class HirIfaceMember:
+    var name: String = ""
+    var type_name: String = ""
+    var param_types: Array[String] = []
+
+# t4：类记录方法表末尾追加的接口方法槽/属性访问器槽（name → function_index）。
+class HirSlotEntry:
+    var name: String = ""
+    var function_index: int = -1
+    var module_name: String = ""
 
 class HirClass:
     var name: String = ""
@@ -140,6 +159,18 @@ class HirClass:
     var symbol_id: String = ""
     # 用户异常类（Exceptions v1 规范形状：无字段/方法/构造器；类记录只带名字与基类）。
     var is_exception_class: bool = false
+    # t4（§6.2）：类记录 flags/traits/interfaces 与接口槽。
+    var is_abstract: bool = false
+    var is_interface: bool = false
+    # 本类直接 uses 的 trait 名（有序；不含由基类/传递得到的）。
+    var trait_names: Array[String] = []
+    # 本类 implements 行直接列出的接口规范名（接口记录则是 extends 的直接父接口）。
+    var direct_interfaces: Array[String] = []
+    # 接口槽条目（追加到类记录方法表末尾；不进入 methods）。链接时重定位 function_index。
+    var slot_entries: Array[HirSlotEntry] = []
+    # 接口记录自身声明的方法签名/属性要求（泛型实参已擦除；仅 Lowerer 用）。
+    var iface_methods: Array[HirIfaceMember] = []
+    var iface_props: Array[HirIfaceMember] = []
 
 class HirEnumMember:
     var name: String = ""
@@ -295,6 +326,10 @@ class HirExpr:
     # 目前是简单类型名字符串（"int"/"String"/"Array[int]"...）；
     # 后续若需要更完备的类型语义可替换为 SemaType/TypeId。
     var type_name: String = ""
+    # t3（§3.10/§5.6）：type_name 是“无上界类型参数”的擦除文本（含容器元素）时为 true。
+    # 运行期表示仍是普通值（any）；emitter 据此为 print / == / != 选择动态运行期路径。
+    # 旧程序（无泛型）恒为 false，不影响既有字节码。
+    var erased_type_param: bool = false
 
 class HirIntLiteral:
     extends HirExpr
@@ -380,6 +415,8 @@ class HirIsExpr:
     var expr: HirExpr? = null
     var target_type: String = ""
     var negated: bool = false
+    # t4：`expr is TraitName` → JO_HAS_TRAIT（target_type 为 trait 名）。
+    var is_trait: bool = false
 
 class HirAsExpr:
     extends HirExpr
@@ -594,6 +631,15 @@ class HirIndexTarget:
 
 class HirErrorTarget:
     extends HirLValue
+
+# t4（§6.4）：接口类型上的属性赋值目标：运行期按实际类字段槽的合成 setter 槽。
+class HirIfacePropTarget:
+    extends HirLValue
+    var object: HirExpr? = null
+    var property_name: String = ""
+    var get_slot: String = ""
+    var set_slot: String = ""
+    var type_name: String = ""
 
 # ---------------------------------------------------------------------------
 # Statements / blocks

@@ -1,0 +1,6 @@
+# 期望：InvalidTypeParamUse @ 右值 T。
+func f[T](x: T) -> void:
+    var y: T = T
+    print(y)
+func main() -> void:
+    pass

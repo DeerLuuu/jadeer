@@ -1,0 +1,5 @@
+# 期望：TypeParamNameConflict（duplicate type parameter 'T'）@ 第二个 T。
+class Box[T, T]:
+    var items: Array[T] = []
+func main() -> void:
+    pass

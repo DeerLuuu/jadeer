@@ -1,0 +1,6 @@
+abstract class A:
+    func f() -> int
+class C:
+    extends A
+func main() -> void:
+    pass

@@ -1,0 +1,6 @@
+# 期望：TypeArgumentCount（this target does not accept explicit type arguments）@ Box[int].new[int]。
+class Box[T]:
+    var items: Array[T] = []
+func main() -> void:
+    var b: Box[int] = Box[int].new[int]()
+    print(len(b.items))

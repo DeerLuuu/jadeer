@@ -1,0 +1,5 @@
+# 期望：ReservedName（'_' is a reserved type-parameter name）@ `_`。
+class Box[_]:
+    var items: Array[_] = []
+func main() -> void:
+    pass

@@ -1,0 +1,9 @@
+# 期望：解析错误（多上界 `&` 不支持）。
+class A:
+    var x: int = 1
+class B:
+    var y: int = 2
+func f[T: A & B](x: T) -> void:
+    pass
+func main() -> void:
+    pass

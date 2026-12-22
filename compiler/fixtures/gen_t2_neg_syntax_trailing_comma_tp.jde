@@ -1,0 +1,5 @@
+# 期望：解析错误（v1 类型参数列表不允许尾随逗号）。
+func f[T,](x: T) -> void:
+    pass
+func main() -> void:
+    pass

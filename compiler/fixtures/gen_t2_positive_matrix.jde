@@ -1,0 +1,135 @@
+# t2 泛型前端正例矩阵（B1）：泛型函数/类/方法（实例+static）/多类型参数/上界视图/
+# 显式类型实参/嵌套应用/容器/可空/继承/重写/super 等价调用/构造器/类 const/static。
+# 运行期望输出见 gen_t2_README.md（由 gen_t2_run_tests.py 逐行比对）。
+
+class Animal:
+    var name: String = "a"
+    func sound() -> String:
+        return "..."
+
+class Dog:
+    extends Animal
+    func sound() -> String:
+        return "woof"
+
+class Box[T]:
+    var items: Array[T] = []
+    const K: int = 7
+    static var made: int = 0
+    func _init(first: T) -> void:
+        self.items.append(first)
+        Box[T].made = Box[T].made + 1
+    func put(x: T) -> void:
+        self.items.append(x)
+    func get(i: int) -> T:
+        return self.items[i]
+    func size() -> int:
+        return len(self.items)
+    func add_all(xs: Array[T]) -> void:
+        for x in xs:
+            self.items.append(x)
+    func pick[U](x: U) -> U:
+        return x
+    static func make[U](x: U) -> U:
+        return x
+
+class Pair[K, V]:
+    var keys: Array[K] = []
+    var vals: Array[V] = []
+    func put(k: K, v: V) -> void:
+        self.keys.append(k)
+        self.vals.append(v)
+
+class Base[T]:
+    var items: Array[T] = []
+    func get(i: int) -> T:
+        return self.items[i]
+    func make() -> Animal:
+        return Animal.new()
+
+class Sub[U]:
+    extends Base[U]
+    func first() -> U:
+        return self.get(0)
+    func pick(x: U, y: U) -> U:
+        return self.first()
+
+class IntBase:
+    extends Base[int]
+    func get(i: int) -> int:
+        return self.items[i] + 1
+
+class DogBase:
+    extends Base[Dog]
+    func make() -> Dog:
+        return Dog.new()
+
+class Counter[T]:
+    static var n: int = 0
+    static func bump() -> int:
+        n = n + 1
+        return n
+
+func id[T](x: T) -> T:
+    return x
+
+func add_twice[T: int](a: T, b: T) -> int:
+    return a + b
+
+func first_of[T: Array[int]](xs: T) -> int:
+    return xs[0] + len(xs)
+
+func greet[T: String](s: T) -> String:
+    return "hi " + s
+
+func bound_box[T: Box[int]](b: T) -> int:
+    return b.get(0)
+
+func main() -> void:
+    var b: Box[int] = Box[int].new(4)
+    b.put(5)
+    print(b.get(0))
+    print(b.get(1))
+    print(b.size())
+    b.add_all([1, 2, 3])
+    print(b.size())
+    print(b.pick[String]("u"))
+    print(Box[int].make[int](9))
+    print(Box[int].K)
+    print(Box[int].made)
+    var p: Pair[String, int] = Pair[String, int].new()
+    p.put("k", 3)
+    print(p.keys[0])
+    print(p.vals[0])
+    var nb: Box[Box[int]] = Box[Box[int]].new(Box[int].new(8))
+    print(nb.get(0).get(0))
+    var ab: Box[Array[int]] = Box[Array[int]].new([2, 3])
+    print(len(ab.get(0)))
+    var xs: Array[Box[int]] = [b]
+    print(xs[0].get(0))
+    var d: Dictionary[String, Box[int]] = {}
+    d["x"] = b
+    print(d["x"].get(0))
+    var s: Sub[String] = Sub[String].new()
+    s.items.append("hi")
+    print(s.first())
+    print(s.pick("a", "b"))
+    var ib: IntBase = IntBase.new()
+    ib.items.append(4)
+    print(ib.get(0))
+    var db: DogBase = DogBase.new()
+    print(db.make().sound())
+    print(Counter[int].bump())
+    print(Counter[String].bump())
+    print(Counter[int].n)
+    print(add_twice[int](2, 3))
+    print(first_of[Array[int]]([7, 8]))
+    print(greet[String]("jade"))
+    print(bound_box[Box[int]](b))
+    var a: any = b
+    print(a is Box[int])
+    print(a is Box[String])
+    var na: Box[int]? = Box[int].new(1)
+    if na != null:
+        print(na.get(0))
+    print(id[int](3))

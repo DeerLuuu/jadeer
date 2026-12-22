@@ -1,0 +1,10 @@
+# 期望：TypeMismatch（Box[Dog] 不可赋给 Box[Animal]，类型实参不变量）。
+class Animal:
+    var name: String = "a"
+class Dog:
+    extends Animal
+class Box[T]:
+    var items: Array[T] = []
+func main() -> void:
+    var a: Box[Animal] = Box[Dog].new()
+    print(len(a.items))

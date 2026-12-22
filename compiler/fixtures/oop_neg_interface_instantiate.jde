@@ -1,0 +1,4 @@
+interface I:
+    func f() -> int
+func main() -> void:
+    var i: I = I.new()
