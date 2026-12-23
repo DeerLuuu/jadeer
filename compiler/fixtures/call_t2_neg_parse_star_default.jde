@@ -1,0 +1,12 @@
+# call_t2_neg_parse_star_default.jde - L3: *args/**kwargs default; out/* mixing.
+func f(*xs: int = 1) -> void:
+    pass
+
+func g(**kw: int = 1) -> void:
+    pass
+
+func h(out *xs: int) -> void:
+    pass
+
+func main() -> void:
+    pass

@@ -640,6 +640,99 @@ class AstView:
         children = children + self.block_node(handler.body)
         return self.node("ExceptHandler", "stmt", "", handler.span, rows, children)
 
+    # 模式匹配（批次 4）：模式/臂的可视化节点。
+    func pattern_node(pat: Pattern) -> String:
+        if pat is WildcardPattern:
+            return self.node("WildcardPattern", "pattern", "_", pat.span, "", "")
+        if pat is CapturePattern:
+            var cp: CapturePattern = pat as CapturePattern
+            return self.node("CapturePattern", "pattern", "name=" + cp.name.name, pat.span, field_row("name", cp.name.name), self.ident_node(cp.name))
+        if pat is LiteralPattern:
+            var lp: LiteralPattern = pat as LiteralPattern
+            return self.node("LiteralPattern", "pattern", lp.kind + " " + lp.raw, pat.span, field_row("kind", lp.kind) + field_row("raw", lp.raw), "")
+        if pat is EnumPattern:
+            var ep: EnumPattern = pat as EnumPattern
+            return self.node("EnumPattern", "pattern", "path=" + type_path_text(ep.path), pat.span, field_row("path", type_path_text(ep.path)), self.name_path_node(ep.path))
+        if pat is OrPattern:
+            var op: OrPattern = pat as OrPattern
+            var children_or: String = ""
+            for ob in op.branches:
+                if children_or != "":
+                    children_or = children_or + "\n"
+                children_or = children_or + self.pattern_node(ob)
+            return self.node("OrPattern", "pattern", "branches=" + int_text(len(op.branches)), pat.span, field_row("branches", int_text(len(op.branches))), children_or)
+        if pat is AsPattern:
+            var ap: AsPattern = pat as AsPattern
+            var children_as: String = self.ident_node(ap.name)
+            if ap.inner != null:
+                var ap_in: Pattern = ap.inner as Pattern
+                children_as = self.pattern_node(ap_in) + "\n" + children_as
+            return self.node("AsPattern", "pattern", "as " + ap.name.name, pat.span, field_row("name", ap.name.name), children_as)
+        if pat is ArrayPattern:
+            var arrp: ArrayPattern = pat as ArrayPattern
+            var children_arr: String = ""
+            for arrp_e in arrp.elems:
+                if children_arr != "":
+                    children_arr = children_arr + "\n"
+                children_arr = children_arr + self.pattern_node(arrp_e)
+            if arrp.has_rest:
+                if children_arr != "":
+                    children_arr = children_arr + "\n"
+                children_arr = children_arr + self.ident_node(arrp.rest)
+            return self.node("ArrayPattern", "pattern", "elems=" + int_text(len(arrp.elems)), pat.span, field_row("elems", int_text(len(arrp.elems))) + field_row("rest", bool_text(arrp.has_rest)), children_arr)
+        if pat is MapPattern:
+            var mapp: MapPattern = pat as MapPattern
+            var children_map: String = ""
+            for mapp_e in mapp.entries:
+                if mapp_e.value != null:
+                    var mapp_v: Pattern = mapp_e.value as Pattern
+                    if children_map != "":
+                        children_map = children_map + "\n"
+                    children_map = children_map + self.pattern_node(mapp_v)
+            if mapp.has_rest:
+                if children_map != "":
+                    children_map = children_map + "\n"
+                children_map = children_map + self.ident_node(mapp.rest)
+            return self.node("MapPattern", "pattern", "entries=" + int_text(len(mapp.entries)), pat.span, field_row("entries", int_text(len(mapp.entries))) + field_row("rest", bool_text(mapp.has_rest)), children_map)
+        if pat is ClassPattern:
+            var clp: ClassPattern = pat as ClassPattern
+            var children_cl: String = self.name_path_node(clp.path)
+            var fields_cl: String = ""
+            for clp_f in clp.fields:
+                fields_cl = fields_cl + self.ident_node(clp_f.name)
+                if clp_f.pattern != null:
+                    var clp_fp: Pattern = clp_f.pattern as Pattern
+                    fields_cl = fields_cl + self.pattern_node(clp_fp)
+            if fields_cl != "":
+                children_cl = children_cl + "\n" + fields_cl
+            return self.node("ClassPattern", "pattern", "head=" + type_path_text(clp.path), pat.span, field_row("head", type_path_text(clp.path)) + field_row("fields", int_text(len(clp.fields))), children_cl)
+        if pat is ErrorPattern:
+            return self.node("ErrorPattern", "pattern", "", pat.span, "", "")
+        return self.node("Pattern", "pattern", "", pat.span, "", "")
+
+    func match_arm_node(arm: MatchArm) -> String:
+        var children_arm: String = self.pattern_node(arm.pattern)
+        if arm.guard != null:
+            var guard_e: Expr = arm.guard as Expr
+            children_arm = children_arm + "\n" + self.expr_node(guard_e)
+        children_arm = children_arm + "\n" + self.block_node(arm.body)
+        return self.node("MatchArm", "stmt", "", arm.span, "", children_arm)
+
+    # with 条目（批次 5）：manager 表达式 + 可选别名的可视化节点。
+    func with_item_node(item: WithItem) -> String:
+        var rows_w: String = ""
+        var children_w: String = ""
+        if item.context != null:
+            var ctx_w: Expr = item.context as Expr
+            children_w = self.expr_node(ctx_w)
+        if item.binding != null:
+            var bind_w: Ident = item.binding as Ident
+            rows_w = field_row("binding", bind_w.name)
+            if children_w != "":
+                children_w = children_w + "\n"
+            children_w = children_w + self.ident_node(bind_w)
+        return self.node("WithItem", "stmt", "", item.span, rows_w, children_w)
+
     func stmt_node(stmt: Stmt) -> String:
         if stmt is VarStmt:
             var vs: VarStmt = stmt as VarStmt
@@ -717,6 +810,28 @@ class AstView:
                 var body_f: Block = fs.body as Block
                 children_f = children_f + "\n" + self.block_node(body_f)
             return self.node("ForStmt", "stmt", "target=" + fs.target.name, stmt.span, rows_f, children_f)
+        if stmt is MatchStmt:
+            var match_stmt: MatchStmt = stmt as MatchStmt
+            var children_match: String = ""
+            if match_stmt.subject != null:
+                var subj_match: Expr = match_stmt.subject as Expr
+                children_match = self.expr_node(subj_match)
+            for arm_match in match_stmt.arms:
+                if children_match != "":
+                    children_match = children_match + "\n"
+                children_match = children_match + self.match_arm_node(arm_match)
+            return self.node("MatchStmt", "stmt", "arms=" + int_text(len(match_stmt.arms)), stmt.span, field_row("arms", int_text(len(match_stmt.arms))), children_match)
+        if stmt is WithStmt:
+            var with_stmt: WithStmt = stmt as WithStmt
+            var children_with: String = ""
+            for item_with in with_stmt.items:
+                if children_with != "":
+                    children_with = children_with + "\n"
+                children_with = children_with + self.with_item_node(item_with)
+            if children_with != "":
+                children_with = children_with + "\n"
+            children_with = children_with + self.block_node(with_stmt.body)
+            return self.node("WithStmt", "stmt", "items=" + int_text(len(with_stmt.items)), stmt.span, field_row("items", int_text(len(with_stmt.items))), children_with)
         if stmt is TryStmt:
             var try_stmt: TryStmt = stmt as TryStmt
             var children_try: String = self.block_node(try_stmt.body)

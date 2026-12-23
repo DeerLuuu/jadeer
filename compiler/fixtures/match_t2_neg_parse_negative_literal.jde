@@ -1,0 +1,7 @@
+# negative literals are not primary patterns.
+func main() -> void:
+    match -1:
+        case -1:
+            print("neg")
+        case _:
+            print("other")

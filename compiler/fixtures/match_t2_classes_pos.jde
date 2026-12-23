@@ -1,0 +1,81 @@
+# match_t2 class / interface / abstract patterns.
+abstract class Shape:
+    var sides: int = 0
+
+class Square:
+    extends Shape
+    func _init() -> void:
+        self.sides = 4
+
+interface Named:
+    func name() -> String
+
+class C:
+    implements Named
+    func name() -> String:
+        return "c"
+
+class D:
+    var z: int = 0
+
+class Base:
+    var a: int = 0
+    func _init(a: int) -> void:
+        self.a = a
+
+class Sub:
+    extends Base
+    var b: int = 0
+    func _init(a: int, b: int) -> void:
+        super._init(a)
+        self.b = b
+
+func f(s: Shape) -> String:
+    match s:
+        case Square(sides = 4):
+            return "square"
+        case Shape(sides = 0):
+            return "round"
+        case _:
+            return "other"
+
+func main() -> void:
+    var a: Shape = Square.new()
+    print(f(a))
+    var c: any = C.new()
+    match c:
+        case Named():
+            print("named")
+        case _:
+            print("not-named")
+    match c:
+        case C() as cc:
+            print(cc.name())
+        case _:
+            pass
+    var v: Base = Sub.new(2, 3)
+    match v:
+        case Sub(a = 1, b = bval):
+            print(bval)
+        case Base(a = 2):
+            print("base")
+        case _:
+            print("none")
+    var np: Base? = null
+    match np:
+        case Base(a = 0):
+            print("base-hit")
+        case _:
+            print("null-miss")
+    var u: any = D.new()
+    match u:
+        case C():
+            print("c")
+        case _:
+            print("not-c")
+    var anyp: any = Base.new(8)
+    match anyp:
+        case Base(a = 8) as bp:
+            print(bp.a)
+        case _:
+            pass

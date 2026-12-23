@@ -1,0 +1,5 @@
+# there is no else default arm.
+func main() -> void:
+    match 1:
+        case else:
+            pass

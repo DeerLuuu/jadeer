@@ -1,0 +1,123 @@
+# with t3 runtime: exception propagation, suppression, replacement and exit-hook exceptions.
+
+class C:
+    var tag: String = ""
+    var suppress: bool = false
+    var fail_exit: bool = false
+
+    func _init(tag: String, suppress: bool, fail_exit: bool) -> void:
+        self.tag = tag
+        self.suppress = suppress
+        self.fail_exit = fail_exit
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        return self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.tag, "null")
+        else:
+            print("exit", self.tag, "err", error.message)
+        if self.fail_exit:
+            raise RuntimeError.new("exit-" + self.tag)
+        return self.suppress
+
+class TypeErrorOnly:
+    func _enter() -> int:
+        return 1
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("te-exit null")
+            return false
+        print("te-exit", error is ValueError, error is BaseException, error.message)
+        if error is TypeError:
+            print("te-suppress")
+            return true
+        return false
+
+func unsuppressed() -> void:
+    try:
+        with C.new("u", false, false) as c:
+            print("u-body")
+            raise ValueError.new("boom-u")
+    except ValueError as e:
+        print("u-caught", e.message)
+
+func suppressed() -> void:
+    with C.new("s", true, false) as c:
+        print("s-body")
+        raise ValueError.new("boom-s")
+    print("s-after")
+
+func all_exits_see_error() -> void:
+    try:
+        with C.new("outer", false, false) as a, C.new("inner", true, false) as b:
+            raise ValueError.new("multi")
+        print("multi-after")
+    except ValueError as e:
+        print("multi-caught", e.message)
+
+func outer_true() -> void:
+    with C.new("o", true, false) as a, C.new("i", false, false) as b:
+        raise ValueError.new("outer-true")
+    print("outer-true-after")
+
+func nested_exit_raises() -> void:
+    try:
+        with C.new("outer", false, false) as a:
+            with C.new("inner", false, true) as b:
+                print("nested-body")
+    except RuntimeError as e:
+        print("nested-caught", e.message)
+
+func normal_path_exit_raises() -> void:
+    try:
+        with C.new("n", false, true) as c:
+            print("np-body")
+    except RuntimeError as e:
+        print("np-caught", e.message)
+
+func outer_suppresses_new_error() -> void:
+    with C.new("outer", true, false) as a, C.new("inner", false, true) as b:
+        print("os-body")
+    print("os-after")
+
+func inner_suppresses_then_outer_raises() -> void:
+    try:
+        with C.new("outer", false, true) as a, C.new("inner", true, false) as b:
+            raise ValueError.new("src")
+    except RuntimeError as e:
+        print("isr-caught", e.message)
+
+func type_checks() -> void:
+    try:
+        with TypeErrorOnly.new() as t:
+            raise ValueError.new("v")
+    except ValueError as e:
+        print("value-not-suppressed", e.message)
+    with TypeErrorOnly.new() as t:
+        raise TypeError.new("t")
+    print("after-typeerror")
+
+func main() -> void:
+    print("== unsuppressed")
+    unsuppressed()
+    print("== suppressed")
+    suppressed()
+    print("== all exits")
+    all_exits_see_error()
+    print("== outer true")
+    outer_true()
+    print("== nested exit raises")
+    nested_exit_raises()
+    print("== normal path exit raises")
+    normal_path_exit_raises()
+    print("== outer suppresses new error")
+    outer_suppresses_new_error()
+    print("== inner suppresses then outer raises")
+    inner_suppresses_then_outer_raises()
+    print("== type checks")
+    type_checks()
+    print("done")

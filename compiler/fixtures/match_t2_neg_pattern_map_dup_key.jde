@@ -1,0 +1,8 @@
+# duplicate map pattern key.
+func main() -> void:
+    var d: Dictionary[String, int] = {"a": 1}
+    match d:
+        case {"a": 1, "a": 2}:
+            print("hit")
+        case _:
+            print("miss")

@@ -1,0 +1,14 @@
+# U2: enum member coverage duplicates / OR overlap.
+enum Color { Red, Green, Blue }
+
+func main() -> void:
+    var c: Color = Color.Red
+    match c:
+        case Color.Red:
+            print("red")
+        case Color.Red:
+            print("red2")
+        case Color.Green | Color.Red:
+            print("gr")
+        case Color.Blue:
+            print("blue")

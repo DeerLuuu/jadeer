@@ -1,0 +1,10 @@
+# enum member pattern of another enum.
+enum Color { Red, Green, Blue }
+enum Other { A, B }
+
+func main() -> void:
+    match Color.Red:
+        case Other.A:
+            print("hit")
+        case _:
+            print("miss")

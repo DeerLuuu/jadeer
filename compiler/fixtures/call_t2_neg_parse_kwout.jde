@@ -1,0 +1,7 @@
+# call_t2_neg_parse_kwout.jde - L3: no keyword-out syntax (`out name = expr`).
+func put(out x: int, v: int) -> void:
+    x = v
+
+func main() -> void:
+    var n: int = 0
+    put(out n = 5, v = 1)

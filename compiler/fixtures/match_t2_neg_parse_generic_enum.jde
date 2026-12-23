@@ -1,0 +1,5 @@
+# generic enums are not part of the grammar.
+enum Maybe[T] { Nothing, Just }
+
+func main() -> void:
+    pass

@@ -1,0 +1,65 @@
+# with t3 runtime: GC stress — manager, alias and exception argument stay reachable;
+# body and _exit allocate containers/strings on every iteration.
+
+class Alloc:
+    var tag: int = 0
+    var buf: Array[String] = []
+
+    func _init(t: int) -> void:
+        self.tag = t
+
+    func _enter() -> int:
+        self.buf.append("enter-" + "x")
+        return self.tag + len(self.buf)
+
+    func _exit(error: BaseException?) -> bool:
+        self.buf.append("exit-" + "y")
+        if error != null:
+            self.buf.append(error.message)
+        return false
+
+var grab_seen: int = 0
+
+class Grab:
+    func _enter() -> String:
+        return "grab-value"
+
+    func _exit(error: BaseException?) -> bool:
+        if error != null:
+            var s: String = error.message
+            var parts: Array[String] = []
+            parts.append(s)
+            parts.append("tail")
+            grab_seen = grab_seen + len(parts) + len(parts[0]) + len(parts[1])
+            return true
+        return false
+
+func main() -> void:
+    var total: int = 0
+    var i: int = 0
+    while i < 3000:
+        i = i + 1
+        with Alloc.new(i) as v:
+            var local: Array[String] = []
+            local.append("a-" + "b")
+            for k in local:
+                total = total + len(k)
+            total = total + v
+        if i == 1500:
+            print("mid", total)
+            var keep: Array[String] = []
+            var j: int = 0
+            while j < 100:
+                keep.append("s-" + "t")
+                j = j + 1
+            print("alloc", len(keep))
+    print("total", total)
+    var r: int = 0
+    while r < 200:
+        r = r + 1
+        with Grab.new() as g:
+            raise ValueError.new("gc-" + g)
+        total = total + r
+    print("after-grab", total)
+    print("grab-seen", grab_seen)
+    print("done")

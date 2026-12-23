@@ -1,0 +1,84 @@
+# call_t2_interaction_pos.jde - t2 frontend positive fixture: call syntax x language interactions.
+# Generic/abstract/interface/trait/static/super combinations; D-01 fixed tuple spread then
+# positional; D-02 interface spread without *args.
+class Base:
+    var v: int = 0
+    func _init(x: int = 1) -> void:
+        self.v = x
+    func m(a: int, b: int = 2, *rest: int) -> int:
+        return a * 100 + b * 10 + len(rest)
+
+class Sub:
+    extends Base
+    func m(a: int, b: int = 3, *rest: int) -> int:
+        return a * 100 + b * 10 + len(rest) + 1000
+    func parent_m() -> int:
+        return super.m(1, 4, 5)
+
+abstract class Abs:
+    func calc(x: int = 5, *rest: int, **kw: int) -> int
+
+class AbsImpl:
+    extends Abs
+    func calc(x: int, *rest: int, **kw: int) -> int:
+        return x + len(rest) * 10 + len(kw) * 100
+
+interface IGen[T]:
+    func get(x: T, n: int = 2) -> T
+
+class GenImpl:
+    implements IGen[int]
+    func get(x: int, n: int = 4) -> int:
+        return x + n
+
+class GSup[T]:
+    func m(x: T, n: int = 1) -> int:
+        return n
+
+class GSub:
+    extends GSup[int]
+    func m(x: int, n: int = 5) -> int:
+        return n + 10
+
+interface IPlain:
+    func m(a: int, b: int = 5) -> int
+
+class PlainImpl:
+    implements IPlain
+    func m(a: int, b: int) -> int:
+        return a + b
+
+trait Tr:
+    func tm(x: int = 1, *rest: int) -> int:
+        return x + len(rest)
+
+class UseTr:
+    uses Tr
+
+func d01(a: int, b: int, c: bool) -> int:
+    if c:
+        return a * 100 + b * 10 + 1
+    return a * 100 + b * 10
+
+func main() -> void:
+    var t: Tuple[int, int] = (1, 2)
+    print(d01(*t, true))
+    var pair: Array[int] = [7, 8]
+    var ip: IPlain = PlainImpl.new()
+    print(ip.m(*pair))
+    print(Sub.new().m(1))
+    print(Sub.new().m(1, 2, 3, 4))
+    print(Sub.new().parent_m())
+    var ab: Abs = AbsImpl.new()
+    print(ab.calc())
+    print(ab.calc(1, 2, 3, k = 1))
+    var ig: IGen[int] = GenImpl.new()
+    print(ig.get(5))
+    print(ig.get(5, n = 6))
+    var gs: GSup[int] = GSub.new()
+    print(gs.m(0))
+    print(gs.m(0, n = 2))
+    var ut: UseTr = UseTr.new()
+    print(ut.tm())
+    print(ut.tm(2, 3, 4))
+    print(ut.tm(x = 7))

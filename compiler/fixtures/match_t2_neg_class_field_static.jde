@@ -1,0 +1,10 @@
+# a static field is not an instance field.
+class Cfg:
+    static var limit: int = 3
+
+func main() -> void:
+    match Cfg.new():
+        case Cfg(limit = 3):
+            print("hit")
+        case _:
+            print("miss")

@@ -1,0 +1,110 @@
+# match_t2 interactions: generics, user exception pattern, try/finally, static methods,
+# calls as subject, enum fields, guards with trait `is`.
+class Base:
+    var a: int = 0
+    func _init(a: int) -> void:
+        self.a = a
+
+class Sub:
+    extends Base
+    func _init(a: int) -> void:
+        super._init(a)
+
+class Box[T]:
+    var value: T? = null
+    func set(v: T) -> void:
+        self.value = v
+    func describe() -> String:
+        match self.value:
+            case null:
+                return "empty"
+            case v:
+                return "some"
+    func text(self_value: T) -> T:
+        match self_value:
+            case x:
+                return x
+
+class MyError:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+class Cfg:
+    static func kind(x: int) -> String:
+        match x:
+            case 0:
+                return "zero"
+            case _:
+                return "other"
+
+trait T:
+    var x: int = 0
+
+class CT:
+    uses T
+
+func fb[T](x: T) -> void:
+    match x:
+        case y:
+            print("captured")
+
+func bounded[T: Base](x: T) -> int:
+    match x:
+        case Base(a = v):
+            return v
+        case _:
+            return -1
+
+func add(a: int, b: int = 10) -> int:
+    return a + b
+
+func total(*xs: int) -> int:
+    return len(xs)
+
+func make(a: int, b: int = 2) -> int:
+    return a * 10 + b
+
+func main() -> void:
+    fb[int](3)
+    print(bounded[Sub](Sub.new(5)))
+    var b: Box[int] = Box[int].new()
+    print(b.describe())
+    b.set(4)
+    print(b.describe())
+    print(b.text(9))
+    try:
+        raise MyError.new("boom")
+    except Exception as e:
+        match e:
+            case MyError():
+                print("my-error")
+            case _:
+                print("base")
+    try:
+        match 1:
+            case 1:
+                print("in-try")
+            case _:
+                pass
+    except Exception as e:
+        print("caught")
+    finally:
+        print("finally")
+    print(Cfg.kind(0))
+    match make(b = 7, a = 1):
+        case 17:
+            print("seventeen")
+        case _:
+            pass
+    match total(1, 2, 3):
+        case 3:
+            print("three")
+        case _:
+            pass
+    var ct: CT = CT.new()
+    match ct:
+        case v if v is T:
+            print("is-trait")
+        case _:
+            print("no-trait")

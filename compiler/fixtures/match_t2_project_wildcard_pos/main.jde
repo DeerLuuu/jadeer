@@ -1,0 +1,17 @@
+from lib import *
+
+func f(k: Kind) -> String:
+    match k:
+        case Kind.A:
+            return "a"
+        case Kind.B:
+            return "b"
+
+func main() -> void:
+    print(f(Kind.B))
+    var p: Point = Point.new(4)
+    match p:
+        case Point(x = 4):
+            print("point")
+        case _:
+            print("no")

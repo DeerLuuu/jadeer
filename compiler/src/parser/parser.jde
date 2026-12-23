@@ -33,6 +33,9 @@ class Parser:
     var tokens: Array[Token] = []
     var pos: int = 0
     var errors: Array[ParseDiagnostic] = []
+    # 批次 5：with 条目的顶层 manager 表达式禁用 `as` 类型转换；括号/中括号/花括号
+    # 内部经 parse_expr() 恢复完整文法（与 oracle 的 parse_expr_no_as 对齐）。
+    var allow_as: bool = true
 
     func _init(tokens: Array[Token]) -> void:
         self.tokens = tokens
@@ -306,7 +309,9 @@ class Parser:
         self.expect(TokenKind.Colon)
         self.expect(TokenKind.Newline)
         if not self.accept(TokenKind.Indent):
-            self.add_error("ExpectedIndent", "expected indented class body", self.current())
+            # 批次 5：空类体是合法声明（oracle：`class C:` 后直接是同级声明，无成员）。
+            # 旧实现把它当语法错误，使 with L1 探针 pro34（空类 C 的管理器缺两个 hook）
+            # 无法进入 Sema 对齐；空类体没有任何成员可分析，直接返回空 members。
             cls.span = start_tok.span.merge(self.previous().span)
             return cls
 
@@ -625,19 +630,29 @@ class Parser:
         var start_tok: Token = self.current()
         var p: Param = Param.new()
         p.kind = ParamKind.Normal
-        if self.accept(TokenKind.Out):
+        var saw_out_prefix: bool = self.accept(TokenKind.Out)
+        if saw_out_prefix:
             p.is_out = true
+            if self.check(TokenKind.Star) or self.check(TokenKind.StarStar):
+                # `out *args` / `out **kwargs`：out 与可变参数前缀不得混写（调用语法增强 L3）。
+                self.add_error("UnexpectedToken", "an 'out' parameter cannot be variadic", self.current())
         if self.accept(TokenKind.Star):
             p.kind = ParamKind.VarArgs
         elif self.accept(TokenKind.StarStar):
             p.kind = ParamKind.KwArgs
-        if self.accept(TokenKind.Out):
+        if not saw_out_prefix and self.accept(TokenKind.Out):
             p.is_out = true
+            # `*out name` / `**out name`：out 必须位于参数名之前且不得与可变参数前缀混写。
+            self.add_error("UnexpectedToken", "'out' cannot follow a variadic parameter prefix", self.previous())
         p.name = self.parse_ident()
         if self.accept(TokenKind.Colon):
             if not self.check(TokenKind.Comma) and not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
                 p.ty = self.parse_type()
         if self.accept(TokenKind.Assign):
+            if p.kind != ParamKind.Normal:
+                # `*args: T = expr` / `**kwargs: T = expr`：可变参数不得有默认值（L3）。
+                # `out name: T = expr` 语法合法，交由 Sema 报 InvalidParameterList（L1）。
+                self.add_error("UnexpectedToken", "variadic parameters cannot have a default value", self.previous())
             p.default = self.parse_expr()
         p.span = start_tok.span.merge(self.previous().span)
         return p
@@ -700,6 +715,12 @@ class Parser:
         if kind == TokenKind.For:
             self.advance()
             return self.parse_for_after_keyword(start_tok)
+        if kind == TokenKind.Match:
+            self.advance()
+            return self.parse_match_stmt(start_tok)
+        if kind == TokenKind.With:
+            self.advance()
+            return self.parse_with_stmt(start_tok)
         if kind == TokenKind.Return:
             self.advance()
             var rs: ReturnStmt = ReturnStmt.new()
@@ -771,6 +792,395 @@ class Parser:
         st.body = self.parse_suite()
         st.span = start_tok.span.merge(self.previous().span)
         return st
+
+    # ------------------------------------------------------------------ with（批次 5）
+
+    # 与 oracle Parser::can_start_expr 对齐的“表达式起始 token”判定（with 条目用）。
+    func can_start_expr() -> bool:
+        var kind: TokenKind = self.current().kind
+        if kind == TokenKind.Identifier:
+            return true
+        if kind == TokenKind.Integer or kind == TokenKind.Float or kind == TokenKind.String:
+            return true
+        if kind == TokenKind.True or kind == TokenKind.False or kind == TokenKind.Null:
+            return true
+        if kind == TokenKind.SelfKw or kind == TokenKind.Super or kind == TokenKind.Await:
+            return true
+        if kind == TokenKind.Not or kind == TokenKind.Plus or kind == TokenKind.Minus or kind == TokenKind.Tilde:
+            return true
+        if kind == TokenKind.LParen or kind == TokenKind.LBracket or kind == TokenKind.LBrace:
+            return true
+        return false
+
+    # with_stmt ::= "with" with_item ("," with_item)* ":" suite
+    # with_item ::= no_as_expr ["as" IDENT]
+    func parse_with_stmt(start_tok: Token) -> WithStmt:
+        var ws: WithStmt = WithStmt.new()
+        while true:
+            var item: WithItem = WithItem.new()
+            var item_start: Token = self.current()
+            if self.can_start_expr():
+                item.context = self.parse_expr_no_as()
+            else:
+                self.add_error("ExpectedExpression", "expected a context manager expression", self.current())
+                var zerr: ErrorExpr = ErrorExpr.new()
+                zerr.message = "expected expression"
+                zerr.span = item_start.span
+                item.context = zerr
+            if self.accept(TokenKind.As):
+                if self.check(TokenKind.Identifier):
+                    item.binding = self.parse_ident()
+                else:
+                    self.add_error("ExpectedIdentifier", "expected a binding name after 'as'", self.current())
+                    var empty_bind: Ident = Ident.new()
+                    empty_bind.span = self.current().span
+                    item.binding = empty_bind
+            item.span = item_start.span.merge(self.previous().span)
+            ws.items.append(item)
+            if self.accept(TokenKind.Comma):
+                continue
+            if self.check(TokenKind.Colon):
+                break
+            self.add_error("ExpectedToken", "expected ',' or ':' after a with item", self.current())
+            break
+        if not self.accept(TokenKind.Colon):
+            self.add_error("ExpectedToken", "expected ':' after with items", self.current())
+        ws.body = self.parse_with_suite()
+        ws.span = start_tok.span.merge(self.previous().span)
+        return ws
+
+    # with 的 suite 必须是 NEWLINE INDENT statement+ DEDENT：不支持单行 suite / 空块。
+    func parse_with_suite() -> Block:
+        var start_tok: Token = self.current()
+        var block: Block = Block.new()
+        if not self.check(TokenKind.Newline):
+            self.add_error("ExpectedBlock", "expected an indented block on the following line", self.current())
+            self.skip_exception_line_remainder()
+            block.span = start_tok.span.merge(self.previous().span)
+            return block
+        self.advance()
+        if not self.accept(TokenKind.Indent):
+            self.add_error("ExpectedBlock", "expected an indented block on the following line", self.current())
+            block.span = start_tok.span.merge(self.previous().span)
+            return block
+        while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            var before_pos: int = self.pos
+            var stmt: Stmt = self.parse_stmt()
+            block.stmts.append(stmt)
+            if self.pos == before_pos:
+                if self.check(TokenKind.Dedent) or self.check(TokenKind.Eof):
+                    break
+                self.advance()
+        if self.check(TokenKind.Dedent):
+            self.advance()
+        if len(block.stmts) == 0:
+            self.add_error("ExpectedBlock", "expected an indented block on the following line", start_tok)
+        block.span = start_tok.span.merge(self.previous().span)
+        return block
+
+    # ------------------------------------------------------------------ 模式匹配 match / case（批次 4）
+
+    # match <subject>: NEWLINE INDENT case_clause+ DEDENT
+    # 只作语句；subject 是普通表达式（parse_expr 直到 ':'）。
+    func parse_match_stmt(start_tok: Token) -> MatchStmt:
+        var ms: MatchStmt = MatchStmt.new()
+        ms.subject = self.parse_expr()
+        if not self.accept(TokenKind.Colon):
+            self.add_error("ExpectedToken", "expected ':'", self.current())
+        if not self.check(TokenKind.Newline):
+            self.add_error("ExpectedBlock", "expected a newline and indented match arms", self.current())
+            self.skip_exception_line_remainder()
+            ms.span = start_tok.span.merge(self.previous().span)
+            return ms
+        self.advance()
+        if not self.accept(TokenKind.Indent):
+            self.add_error("ExpectedBlock", "expected an indented match body", self.current())
+            ms.span = start_tok.span.merge(self.previous().span)
+            return ms
+        while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            if self.check(TokenKind.Case):
+                var case_tok: Token = self.advance()
+                ms.arms.append(self.parse_match_arm(case_tok))
+                continue
+            # 臂位置出现非 case：报错并跳过该行（错误恢复，绝不死循环）。
+            self.add_error("ExpectedToken", "expected 'case' in match body", self.current())
+            while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                self.advance()
+        if self.check(TokenKind.Dedent):
+            self.advance()
+        ms.span = start_tok.span.merge(self.previous().span)
+        return ms
+
+    # case pattern [if guard]: suite（suite 必须是换行 + 缩进块；无单行臂体）。
+    func parse_match_arm(case_tok: Token) -> MatchArm:
+        var arm: MatchArm = MatchArm.new()
+        arm.pattern = self.parse_pattern()
+        if self.accept(TokenKind.If):
+            arm.guard = self.parse_expr()
+        if not self.accept(TokenKind.Colon):
+            self.add_error("ExpectedToken", "expected ':'", self.current())
+        arm.body = self.parse_match_arm_suite()
+        var end_span: Span = self.block_end_span(arm.body, self.previous().span)
+        arm.span = case_tok.span.merge(end_span)
+        return arm
+
+    # 臂体 suite：必须 NEWLINE INDENT statement+ DEDENT；否则 ExpectedBlock 并跳到行尾。
+    func parse_match_arm_suite() -> Block:
+        var start_tok: Token = self.current()
+        var block: Block = Block.new()
+        if not self.check(TokenKind.Newline):
+            self.add_error("ExpectedBlock", "expected an indented block on the following line", self.current())
+            self.skip_exception_line_remainder()
+            block.span = start_tok.span.merge(self.previous().span)
+            return block
+        self.advance()
+        if not self.accept(TokenKind.Indent):
+            self.add_error("ExpectedBlock", "expected an indented block on the following line", self.current())
+            block.span = start_tok.span.merge(self.previous().span)
+            return block
+        while not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+            if self.accept(TokenKind.Newline):
+                continue
+            var before_pos: int = self.pos
+            var stmt: Stmt = self.parse_stmt()
+            block.stmts.append(stmt)
+            if self.pos == before_pos:
+                if self.check(TokenKind.Dedent) or self.check(TokenKind.Eof):
+                    break
+                self.advance()
+        if self.check(TokenKind.Dedent):
+            self.advance()
+        block.span = start_tok.span.merge(self.previous().span)
+        return block
+
+    # pattern := primary ("|" primary)* ("as" IDENT)*
+    # `|` 只连接 primary；`as` 在 OR 之后自左向右包裹。
+    func parse_pattern() -> Pattern:
+        var start_tok: Token = self.current()
+        var first: Pattern = self.parse_primary_pattern()
+        var result: Pattern = first
+        if self.check(TokenKind.Pipe):
+            var branches: Array[Pattern] = []
+            branches.append(first)
+            while self.accept(TokenKind.Pipe):
+                branches.append(self.parse_primary_pattern())
+            var op: OrPattern = OrPattern.new()
+            op.branches = branches
+            op.span = start_tok.span.merge(self.previous().span)
+            result = op
+        while self.accept(TokenKind.As):
+            var id: Ident = self.parse_ident()
+            var ap: AsPattern = AsPattern.new()
+            ap.inner = result
+            ap.name = id
+            ap.span = start_tok.span.merge(self.previous().span)
+            result = ap
+        return result
+
+    func parse_primary_pattern() -> Pattern:
+        var tok: Token = self.current()
+        var kind: TokenKind = tok.kind
+        if kind == TokenKind.Identifier:
+            if tok.lexeme == "_":
+                self.advance()
+                var wp: WildcardPattern = WildcardPattern.new()
+                wp.span = tok.span
+                return wp
+            # 名字路径：IDENT ('.' IDENT)*（单段→capture；多段→枚举成员 / 类头）。
+            var path: NamePath = NamePath.new()
+            self.advance()
+            var first_ident: Ident = Ident.new()
+            first_ident.name = tok.lexeme
+            first_ident.span = tok.span
+            path.segments.append(first_ident)
+            while self.accept(TokenKind.Dot):
+                path.segments.append(self.parse_ident())
+            path.span = tok.span.merge(self.previous().span)
+            if self.check(TokenKind.LParen):
+                return self.parse_class_pattern(tok, path)
+            if len(path.segments) == 1:
+                var cp: CapturePattern = CapturePattern.new()
+                cp.name = first_ident
+                cp.span = tok.span
+                return cp
+            var ep: EnumPattern = EnumPattern.new()
+            ep.path = path
+            ep.span = path.span
+            return ep
+        if kind == TokenKind.Integer:
+            self.advance()
+            var lp: LiteralPattern = LiteralPattern.new()
+            lp.kind = "int"
+            lp.raw = tok.lexeme
+            var tv: TokenValue = tok.value
+            if tv.is_int() and tv.int_value != null:
+                var lex: LexIntLiteral = tv.int_value as LexIntLiteral
+                lp.radix = lex.radix
+                lp.digits = lex.digits
+            lp.span = tok.span
+            return lp
+        if kind == TokenKind.Float:
+            self.advance()
+            var fp: LiteralPattern = LiteralPattern.new()
+            fp.kind = "float"
+            fp.raw = tok.lexeme
+            fp.float_value = tok.value.float_value
+            fp.span = tok.span
+            return fp
+        if kind == TokenKind.String:
+            self.advance()
+            var sp: LiteralPattern = LiteralPattern.new()
+            sp.kind = "String"
+            sp.raw = tok.lexeme
+            sp.string_value = tok.value.string_value
+            sp.span = tok.span
+            return sp
+        if kind == TokenKind.True or kind == TokenKind.False:
+            self.advance()
+            var bp: LiteralPattern = LiteralPattern.new()
+            bp.kind = "bool"
+            bp.bool_value = kind == TokenKind.True
+            bp.raw = tok.lexeme
+            bp.span = tok.span
+            return bp
+        if kind == TokenKind.Null:
+            self.advance()
+            var np: LiteralPattern = LiteralPattern.new()
+            np.kind = "null"
+            np.raw = tok.lexeme
+            np.span = tok.span
+            return np
+        if kind == TokenKind.LBracket:
+            return self.parse_array_pattern()
+        if kind == TokenKind.LBrace:
+            return self.parse_map_pattern()
+        # 其它 token（含 `-`、`(`、`else`、`*` 等）不是 primary 模式：报错且不消费。
+        self.add_error("ExpectedPattern", "expected a pattern", tok)
+        var err: ErrorPattern = ErrorPattern.new()
+        err.span = tok.span
+        return err
+
+    # Class(field = pattern, ...)；头路径已解析完，当前 token 是 '('。
+    func parse_class_pattern(head_tok: Token, path: NamePath) -> Pattern:
+        var cp: ClassPattern = ClassPattern.new()
+        cp.path = path
+        cp.head_span = path.span
+        self.advance()
+        while not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+            if not self.check(TokenKind.Identifier):
+                self.add_error("ExpectedIdentifier", "expected a field name in the class pattern", self.current())
+                while not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+                    self.advance()
+                break
+            var fname: Ident = self.parse_ident()
+            if not self.accept(TokenKind.Assign):
+                self.add_error("ExpectedToken", "expected '=' after the field name", self.current())
+                while not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+                    self.advance()
+                break
+            var fpat: Pattern = self.parse_pattern()
+            var field: ClassPatternField = ClassPatternField.new()
+            field.name = fname
+            field.pattern = fpat
+            field.span = fname.span.merge(self.previous().span)
+            cp.fields.append(field)
+            if not self.accept(TokenKind.Comma):
+                break
+            if self.check(TokenKind.RParen):
+                break
+        var rp: Token = self.expect(TokenKind.RParen)
+        cp.span = head_tok.span.merge(rp.span)
+        return cp
+
+    # [pattern, ..., *rest]；`*rest` 只允许在最后一位。
+    func parse_array_pattern() -> Pattern:
+        var lb: Token = self.advance()
+        var ap: ArrayPattern = ArrayPattern.new()
+        while not self.check(TokenKind.RBracket) and not self.check(TokenKind.Eof):
+            if self.check(TokenKind.Star):
+                self.advance()
+                if self.check(TokenKind.Identifier):
+                    ap.rest = self.parse_ident()
+                    ap.has_rest = true
+                else:
+                    self.add_error("ExpectedIdentifier", "expected a binding name after '*'", self.current())
+                    if not self.check(TokenKind.RBracket) and not self.current().is_layout() and not self.check(TokenKind.Comma):
+                        self.advance()
+                # 尾逗号：rest 名后允许一个逗号，但仅当它紧接右括号（`[1, *rest,]`）。
+                # `[*rest, 3]` / `[*a, *b]` 仍走原诊断（位置/文案不变）。
+                if self.check(TokenKind.Comma) and self.peek(1).kind == TokenKind.RBracket:
+                    self.advance()
+                if not self.check(TokenKind.RBracket):
+                    self.add_error("ExpectedToken", "expected ']' after the rest pattern", self.current())
+                    while not self.check(TokenKind.RBracket) and not self.check(TokenKind.Eof) and not self.current().is_layout():
+                        self.advance()
+                break
+            if self.check(TokenKind.StarStar):
+                self.add_error("ExpectedPattern", "'**name' is not allowed in an array pattern", self.current())
+                self.advance()
+                if self.check(TokenKind.Identifier):
+                    self.advance()
+                if self.accept(TokenKind.Comma):
+                    continue
+                if self.check(TokenKind.RBracket):
+                    continue
+                break
+            ap.elems.append(self.parse_pattern())
+            if not self.accept(TokenKind.Comma):
+                break
+            if self.check(TokenKind.RBracket):
+                break
+        var rb: Token = self.expect(TokenKind.RBracket)
+        ap.span = lb.span.merge(rb.span)
+        return ap
+
+    # {"key": pattern, ..., **rest}；键只能是字符串字面量。
+    func parse_map_pattern() -> Pattern:
+        var lb: Token = self.advance()
+        var mp: MapPattern = MapPattern.new()
+        while not self.check(TokenKind.RBrace) and not self.check(TokenKind.Eof):
+            if self.check(TokenKind.StarStar):
+                self.advance()
+                if self.check(TokenKind.Identifier):
+                    mp.rest = self.parse_ident()
+                    mp.has_rest = true
+                else:
+                    self.add_error("ExpectedIdentifier", "expected a binding name after '**'", self.current())
+                # 尾逗号：rest 名后允许一个逗号，但仅当它紧接右花括号
+                # （`{"a": x, **rest,}` / `{**rest,}`）；否则仍报 expected '}'。
+                if self.check(TokenKind.Comma) and self.peek(1).kind == TokenKind.RBrace:
+                    self.advance()
+                if not self.check(TokenKind.RBrace):
+                    self.add_error("ExpectedToken", "expected '}' after the rest pattern", self.current())
+                    while not self.check(TokenKind.RBrace) and not self.check(TokenKind.Eof):
+                        self.advance()
+                break
+            if not self.check(TokenKind.String):
+                self.add_error("ExpectedPattern", "expected a string literal as a map pattern key", self.current())
+                while not self.check(TokenKind.RBrace) and not self.check(TokenKind.Eof):
+                    self.advance()
+                break
+            var kt: Token = self.advance()
+            if not self.accept(TokenKind.Colon):
+                self.add_error("ExpectedToken", "expected ':'", self.current())
+            var vpat: Pattern = self.parse_pattern()
+            var ent: MapPatternEntry = MapPatternEntry.new()
+            ent.key = kt.value.string_value
+            ent.key_span = kt.span
+            ent.value = vpat
+            ent.span = kt.span.merge(self.previous().span)
+            mp.entries.append(ent)
+            if not self.accept(TokenKind.Comma):
+                break
+            if self.check(TokenKind.RBrace):
+                break
+        var rb: Token = self.expect(TokenKind.RBrace)
+        mp.span = lb.span.merge(rb.span)
+        return mp
 
     # ------------------------------------------------------------------ 异常语句（Exceptions v1）
 
@@ -941,12 +1351,28 @@ class Parser:
 
     # ------------------------------------------------------------------ 表达式
 
+    # 批次 5：with 条目的普通表达式文法；顶层运算符处的 `as` 不作类型转换。
+    # delimiters 内部的 parse_expr() 会重置 allow_as=true（保存/恢复旧值）。
+    func parse_expr_no_as() -> Expr:
+        var saved_no_as: bool = self.allow_as
+        self.allow_as = false
+        var result_no_as: Expr = self.parse_expr_inner()
+        self.allow_as = saved_no_as
+        return result_no_as
+
     func parse_expr() -> Expr:
+        var saved_as: bool = self.allow_as
+        self.allow_as = true
+        var result_expr: Expr = self.parse_expr_inner()
+        self.allow_as = saved_as
+        return result_expr
+
+    func parse_expr_inner() -> Expr:
         var left: Expr = self.parse_binary(1)
         if self.accept(TokenKind.If):
-            var cond: Expr = self.parse_expr()
+            var cond: Expr = self.parse_expr_inner()
             self.expect(TokenKind.Else)
-            var els: Expr = self.parse_expr()
+            var els: Expr = self.parse_expr_inner()
             var ce: ConditionalExpr = ConditionalExpr.new()
             ce.then_branch = left
             ce.condition = cond
@@ -976,7 +1402,7 @@ class Parser:
                 continue
 
             # as T：检查式转换
-            if kind == TokenKind.As and min_prec <= 3:
+            if kind == TokenKind.As and min_prec <= 3 and self.allow_as:
                 self.advance()
                 var ty2: TypeExpr = self.parse_type()
                 var ase: AsExpr = AsExpr.new()
@@ -1126,29 +1552,54 @@ class Parser:
 
     func parse_call_args() -> Array[CallArg]:
         var args: Array[CallArg] = []
+        var seen_keyword: bool = false
         while not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
             var arg_start: Token = self.current()
             var arg: CallArg = CallArg.new()
+            # F-6：同一实参的 PositionalArgumentAfterKeyword 只报一次（out 分支报过后，
+            # 通用 else 分支不重复报）。
+            var order_reported: bool = false
             if self.accept(TokenKind.Star):
+                # 位置类实参（`*expr`）不得出现在关键字类实参之后。
+                if seen_keyword:
+                    self.add_error("PositionalArgumentAfterKeyword", "positional argument follows a keyword argument", arg_start)
+                    order_reported = true
                 arg.is_spread = true
                 arg.value = self.parse_expr()
             elif self.accept(TokenKind.StarStar):
                 arg.is_keyword_spread = true
+                seen_keyword = true
                 arg.value = self.parse_expr()
             else:
                 if self.accept(TokenKind.Out):
                     arg.is_out = true
+                    if seen_keyword:
+                        self.add_error("PositionalArgumentAfterKeyword", "positional argument follows a keyword argument", arg_start)
+                        order_reported = true
+                    if self.check(TokenKind.Identifier) and self.peek(1).kind == TokenKind.Assign:
+                        # `out name = expr`：不存在关键字-out 语法；由 parse_expr 停在 `=` 后
+                        # 继续报语法错（L3）。
+                        self.add_error("UnexpectedToken", "'out' cannot be combined with a keyword argument", self.current())
                 if self.check(TokenKind.Identifier) and self.peek(1).kind == TokenKind.Assign:
                     var name_tok: Token = self.advance()
                     var nm: Ident = Ident.new()
                     nm.name = name_tok.lexeme
                     nm.span = name_tok.span
                     arg.name = nm
+                    seen_keyword = true
                     self.expect(TokenKind.Assign)
                     arg.value = self.parse_expr()
                 else:
+                    if seen_keyword and not order_reported:
+                        self.add_error("PositionalArgumentAfterKeyword", "positional argument follows a keyword argument", arg_start)
                     arg.value = self.parse_expr()
-            arg.span = arg_start.span.merge(self.previous().span)
+            # 实参 span：普通位置实参 = value 的 span；关键字/`*`/`**`/`out` 实参 =
+            # 各自起始 token 到 value（表达式）span 末尾（不含表达式外层分组括号）。
+            if arg.value != null:
+                var av: Expr = arg.value as Expr
+                arg.span = arg_start.span.merge(av.span)
+            else:
+                arg.span = arg_start.span
             args.append(arg)
             if not self.accept(TokenKind.Comma):
                 break

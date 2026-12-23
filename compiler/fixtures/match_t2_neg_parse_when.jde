@@ -1,0 +1,7 @@
+# `when` is not the guard keyword.
+func main() -> void:
+    match 1:
+        case n when n > 0:
+            print("pos")
+        case _:
+            pass

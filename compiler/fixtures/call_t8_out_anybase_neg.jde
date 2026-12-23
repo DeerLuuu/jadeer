@@ -1,0 +1,6 @@
+# call_t8_out_anybase_neg.jde - F-4: dynamic any member base is not writable but still InvalidOutArgument.
+func put(out x: int) -> void:
+    x = 1
+func main() -> void:
+    var a: any = 1
+    put(a.v)

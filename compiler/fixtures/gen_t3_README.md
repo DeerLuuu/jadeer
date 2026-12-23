@@ -67,8 +67,7 @@ CALL 1
 
 边界（保持批次 1 D-14 既有行为，不因本批扩展）：
 
-* 显式静态类型 `any` 的 `print(a)` **仍被 emitter 拒绝**（`EmitError: print argument type 'any'
-  is not supported by dynamic print ...`，exit 4、不写镜像）；`gen_t3_neg_print_any.jde` 锁定此边界。
+* 显式静态类型 `any` 的 `print(a)` 在批次 3 曾被 emitter 拒绝（EmitError）；**批次 4（模式匹配，D-08）已按 oracle 对齐放宽**：`print(any)` 走动态 `print.render`，`gen_t3_neg_print_any.jde`（历史文件名保留）现在期望 `run` 输出 `5`。该旧负例的翻转是预期行为，不是回归。
 * `erased_type_param` 的值若运行期实际是**类实例 / 接口值 / 枚举 / 异常对象**：`print.render`
   不支持这些 Value 形态（`host_render_value` 返回 bad-tag），VM 以运行时错误（exit 5）失败；
   oracle 会打印 `<C>` / `E.B` / `Exception: m`。契约 §5.6.2 明确“类实例/接口值/枚举/any 的 print
@@ -117,7 +116,7 @@ native 与 oracle 一致。旧程序的 `generic_erased` 仍为 false，`.jbc` �
 | `gen_t3_erasure_identity.jde` | B3：`Box[int]`/`Box[String]` 同一类记录（`any` 上 `is Box[int]`/`is Box[String]` 都真、`x is Box[int]` 对 5 为假）、`as Box[int]` 成功、`Counter[int]`/`Counter[String]` 共享 static（1,2,2）、`Box[T]` static、类 const `Box[int].K`/`Box[String].K`、泛型类实例方法擦除体、`IntBase extends Base[int]` 继承/协变分派 | 23 行 |
 | `gen_t3_generic_methods_print.jde` | 泛型类实例方法内 print `T`/`T?`、带自有 `[U]` 的方法（`obj.m[U]` / `self` 隐式调用擦除）、`static func emit[U]`、`Sub[U] extends Base[U]` 的继承方法体内 print `U` | 15 行 |
 | `gen_t3_project/{main,lib}.jde` | 跨模块（`--sema-root`）：main 只含 `Box[int]` 标注（无显式类型实参表达式）→ 必须使用 Sema 替换后的静态类型（`b.items[0]` 是 int） | `5\n1\n5\n` |
-| `gen_t3_neg_print_any.jde` | 显式 `any` print 仍 emit 拒绝（批次 1 边界） | 期望 `EmitError` |
+| `gen_t3_neg_print_any.jde` | 显式 `any` print（历史负例名保留；批次 4 D-08 起按 oracle 接受） | 期望 `run` 输出 `5`（原 `EmitError` 边界已放宽） |
 | `gen_t3_neg_unbounded_len.jde` | 无上界 T 的 `len(x)` → Sema `CallArgumentType` | |
 | `gen_t3_neg_unbounded_index.jde` | 无上界 T 的 `x[0]` → Sema `NotIndexable` | |
 | `gen_t3_neg_unbounded_is.jde` | 无上界 T 的 `x is int` → Sema `InvalidTypeTest` | |

@@ -1658,7 +1658,14 @@ static bool bc_check_code(const BcImage* im, const BcFnInfo* f) {
             bad = false;
             break;
         case 0x47: /* CLEAR_PENDING: operand must be 0 (Exceptions v1) */
+        case 0x48: /* TUPLE_FROM_ARRAY: operand must be 0 (call-syntax batch 3) */
             bad = (arg != 0);
+            break;
+        case 0x4A: /* GET_PENDING: operand must be 0 (with batch 5) */
+            bad = (arg != 0);
+            break;
+        case 0x49: /* IS_TAG: selector 0..2 (match/case batch 4) */
+            bad = (arg > 2);
             break;
         default:
             bad = true;

@@ -1,0 +1,7 @@
+from lib import AliasCtx as Alias
+from lib import run_lib as go
+
+func main() -> void:
+    with Alias.new() as x:
+        print("alias", x)
+    go()

@@ -1,0 +1,6 @@
+# pattern bindings are only visible inside their arm.
+func main() -> void:
+    match 1:
+        case n:
+            print(n)
+    print(n)

@@ -1,0 +1,51 @@
+# call_t3_project/main.jde - cross-module positive fixture entry (B7): imported functions
+# (defaults/keywords/varargs/kwargs/out/spread), imported class ctor/method/static, imported
+# interface defaults referencing the declaration module's const, trait defaults, imported
+# generic varargs/kwargs, imported enum default, and `import as` alias.
+from lib import add, put, Box, I, K, Mode, take, painted
+from lib import add as plus
+
+class LocalI:
+    implements I
+    func m(x: int) -> int:
+        return x * 2
+
+class UseTr:
+    uses Tr
+
+func main() -> void:
+    print(add(1))
+    print(add(1, b = 2))
+    print(add(1, 2, 3, 4))
+    var xs: Array[int] = [1, 2, 3]
+    print(add(*xs))
+    print(add(5, **{"b": 1}))
+    var n: int = 0
+    put(n)
+    print(n)
+    put(out n, 8)
+    print(n)
+    var b: Box = Box.new()
+    print(b.v)
+    print(b.m(3))
+    print(b.m(x = 2))
+    var b2: Box = Box.new(5)
+    print(b2.v)
+    print(Box.sm(2))
+    print(Box.sm(2, y = 9))
+    print(Box.sm(*[2]))
+    var i: I = LocalI.new()
+    print(i.m())
+    print(i.m(x = 3))
+    var u: UseTr = UseTr.new()
+    print(u.tm())
+    print(u.tm(x = 2))
+    print(plus(1))
+    print(plus(1, b = 3))
+    print(take[int](1, 2, 3, a = 4))
+    print(take[String]("x"))
+    print(K)
+    var m0: Mode = Mode.Blue
+    print(m0 == Mode.Blue)
+    print(painted())
+    print(painted(Mode.Red))

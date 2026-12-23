@@ -1,0 +1,10 @@
+# missing enum member.
+enum Color { Red, Green, Blue }
+
+func main() -> void:
+    var c: Color = Color.Green
+    match c:
+        case Color.Red:
+            print("r")
+        case Color.Green:
+            print("g")

@@ -1,0 +1,9 @@
+class C:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func main() -> void:
+    with C.new() as x:
+        print(x.nope)

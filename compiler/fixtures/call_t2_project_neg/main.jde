@@ -1,0 +1,8 @@
+# call_t2_project_neg/main.jde - cross-module negative fixture entry.
+from lib import f, put
+
+func main() -> void:
+    var n: int = 0
+    print(f(z = 1))
+    var s: String = "x"
+    put(s, v = 3)

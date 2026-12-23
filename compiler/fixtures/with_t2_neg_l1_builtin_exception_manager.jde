@@ -1,0 +1,3 @@
+func main() -> void:
+    with ValueError.new("x") as e:
+        print(e)

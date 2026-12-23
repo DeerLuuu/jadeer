@@ -267,6 +267,16 @@ class ProjectLinker:
             self.relink_expr(cal)
         for arg in call.args:
             self.relink_expr(arg)
+        # 调用语法增强（batch 3）：扩展实参的目标/表达式重定位。
+        # 默认表达式由声明处（HirFunction/HirMethod/HirIfaceMember.default_exprs）统一
+        # 重定位一次；这里跳过 kind=="default" 的 expr 与 ext_sig.default_exprs（共享同一节点）。
+        for ext_arg in call.ext_args:
+            if ext_arg.kind != "default" and ext_arg.expr != null:
+                var ext_expr: HirExpr = ext_arg.expr as HirExpr
+                self.relink_expr(ext_expr)
+            if ext_arg.target != null:
+                var ext_target: HirLValue = ext_arg.target as HirLValue
+                self.relink_lvalue(ext_target)
 
     func relink_expr(expr: HirExpr) -> void:
         if expr is HirGlobalExpr:
@@ -434,6 +444,66 @@ class ProjectLinker:
             return
         # HirLocalTarget / HirErrorTarget：无项目下标。
 
+    # 批次 4：match 模式子树的跨模块实体下标重定位（enum/class/interface）。
+    func relink_pattern(pat: HirPattern) -> void:
+        if pat is HirOrPattern:
+            var hop: HirOrPattern = pat as HirOrPattern
+            for hop_b in hop.branches:
+                self.relink_pattern(hop_b)
+            return
+        if pat is HirAsPattern:
+            var hap: HirAsPattern = pat as HirAsPattern
+            if hap.inner != null:
+                self.relink_pattern(hap.inner as HirPattern)
+            return
+        if pat is HirArrayPattern:
+            var harr: HirArrayPattern = pat as HirArrayPattern
+            for harr_e in harr.elems:
+                self.relink_pattern(harr_e)
+            return
+        if pat is HirMapPattern:
+            var hmap: HirMapPattern = pat as HirMapPattern
+            for hmap_e in hmap.entries:
+                if hmap_e.pattern != null:
+                    self.relink_pattern(hmap_e.pattern as HirPattern)
+            return
+        if pat is HirClassPattern:
+            var hcp: HirClassPattern = pat as HirClassPattern
+            if hcp.class_index >= 0:
+                var cm: String = hcp.class_module
+                if cm == "":
+                    cm = self.current_module
+                hcp.class_index = self.map_class_index(cm, hcp.class_index, "class pattern '" + hcp.class_name + "'")
+            for hcp_f in hcp.fields:
+                if hcp_f.pattern != null:
+                    self.relink_pattern(hcp_f.pattern as HirPattern)
+            return
+        if pat is HirEnumPattern:
+            var hep: HirEnumPattern = pat as HirEnumPattern
+            if hep.enum_index >= 0:
+                hep.enum_index = self.map_enum_index(hep.enum_module, hep.enum_index, "enum pattern '" + hep.enum_symbol_id + "'")
+            return
+
+    func relink_match_stmt(hms: HirMatchStmt) -> void:
+        if hms.subject != null:
+            var hms_subject: HirExpr = hms.subject as HirExpr
+            self.relink_expr(hms_subject)
+        for hms_arm in hms.arms:
+            self.relink_pattern(hms_arm.pattern)
+            if hms_arm.guard != null:
+                var hms_guard: HirExpr = hms_arm.guard as HirExpr
+                self.relink_expr(hms_guard)
+            self.relink_block(hms_arm.body)
+
+    # 批次 5：with 条目 manager 表达式与 body 的跨模块下标重定位。
+    # binding_index 是函数局部下标，不参与 link。
+    func relink_with_stmt(hws: HirWithStmt) -> void:
+        for hws_entry in hws.entries:
+            if hws_entry.manager != null:
+                var hws_m: HirExpr = hws_entry.manager as HirExpr
+                self.relink_expr(hws_m)
+        self.relink_block(hws.body)
+
     func relink_block(block: HirBlock) -> void:
         for stmt in block.stmts:
             self.relink_stmt(stmt)
@@ -494,6 +564,12 @@ class ProjectLinker:
                 self.relink_expr(fi)
             self.relink_block(fs.body)
             return
+        if stmt is HirMatchStmt:
+            self.relink_match_stmt(stmt as HirMatchStmt)
+            return
+        if stmt is HirWithStmt:
+            self.relink_with_stmt(stmt as HirWithStmt)
+            return
         if stmt is HirRaiseStmt:
             var hrs: HirRaiseStmt = stmt as HirRaiseStmt
             if hrs.value != null:
@@ -543,6 +619,18 @@ class ProjectLinker:
         for m in cls.methods:
             if m.function_index >= 0:
                 m.function_index = self.map_function_index(m.module_name, m.function_index, "method '" + m.symbol_id + "'")
+            else:
+                # 抽象方法（无函数体）：声明上下文的默认表达式单独重定位。
+                for md in m.default_exprs:
+                    if md != null:
+                        var md_e: HirExpr = md as HirExpr
+                        self.relink_expr(md_e)
+        # 接口方法声明的默认表达式（接口调用 caller-side 注入的来源）。
+        for im in cls.iface_methods:
+            for imd in im.default_exprs:
+                if imd != null:
+                    var imd_e: HirExpr = imd as HirExpr
+                    self.relink_expr(imd_e)
         # t4（§6.3/§6.4）：接口槽条目（方法槽/属性访问器槽）指向的函数下标重定位。
         for se in cls.slot_entries:
             if se.function_index >= 0:
@@ -555,6 +643,10 @@ class ProjectLinker:
         # 函数体（包含顶层函数与全部实例方法）。
         for fn in prog.functions:
             self.relink_block(fn.body)
+            for fn_def in fn.default_exprs:
+                if fn_def != null:
+                    var fn_def_e: HirExpr = fn_def as HirExpr
+                    self.relink_expr(fn_def_e)
             # super_target：含 super 调用的方法函数的直接基类 class ref（合并后的类下标）。
             if fn.has_super_target:
                 var stm: String = fn.super_target_module

@@ -29,7 +29,9 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-NEW_PREFIXES = ("gen_t2_", "gen_t3_", "oop_", "ga_")
+# 批次 3 调用语法新增 fixtures（t2/t3）使用独立前缀；旧行为回归不把新语法
+# fixtures 当作“旧 fixture”与开工种子比较（旧种子不支持新语法）。
+NEW_PREFIXES = ("gen_t2_", "gen_t3_", "oop_", "ga_", "call_t2_", "call_t3_", "call_t8_", "call_t9_", "match_t2_", "match_t3_", "is_narrow_", "with_t2_", "with_t3_")
 
 
 def norm(text):

@@ -1,0 +1,13 @@
+# call_t2_neg_d05_dynamic.jde - D-05: any dynamic calls reject keyword/spread/explicit out.
+class C:
+    func m(x: int = 3) -> int:
+        return x
+    func o(out x: int) -> void:
+        x = 1
+
+func main() -> void:
+    var a: any = C.new()
+    var n: int = 0
+    print(a.m(x = 5))
+    print(a.m(*[5]))
+    a.o(out n)

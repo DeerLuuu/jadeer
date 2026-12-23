@@ -402,10 +402,10 @@ static void validate_probe(JState* s, uint32_t unit_value, bool expect_ok) {
 static void test_n05_validation(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
-    /* 0x19..0x47 are defined opcodes now (Exceptions v1 adds
-     * JO_CLEAR_PENDING=0x47); the reserved negative sample is 0x48. */
-    validate_probe(s, rnf_u((JOp)0x48, 0), false);
-    validate_probe(s, rnf_u((JOp)0x48, 0), false);
+    /* 0x19..0x49 are defined opcodes now (match/case batch 4 adds
+     * JO_IS_TAG=0x49); the reserved negative sample is 0x4B. */
+    validate_probe(s, rnf_u((JOp)0x4B, 0), false);
+    validate_probe(s, rnf_u((JOp)0x4B, 0), false);
     validate_probe(s, rnf_u((JOp)0xFF, 0), false);
     /* The two new opcodes are valid with operand 0 ... */
     validate_probe(s, rnf_u(JO_AWAIT, 0), true);
@@ -464,7 +464,7 @@ static void test_n06_host_await_deadlock(void) {
     CHECK_C(s->tasks.len == 1);
 
     /* Give last_error a known non-OK value so "not written" is observable. */
-    uint32_t badc[1] = {rnf_u((JOp)0x48, 0)};
+    uint32_t badc[1] = {rnf_u((JOp)0x4B, 0)};
     JValue bad = rnf_fn(s, "err-sentinel-e", 0, 0, NULL, 0, badc, 1);
     CHECK_C(j_vm_validate(s, bad) == JR_ERR_BAD_ENCODING);
     JVmErrorInfo before, after;

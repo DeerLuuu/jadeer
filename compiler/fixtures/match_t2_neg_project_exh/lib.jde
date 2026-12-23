@@ -1,0 +1,7 @@
+func classify(x: bool) -> String:
+    match x:
+        case true:
+            return "yes"
+        case false:
+            return "no"
+    return "fallthrough"

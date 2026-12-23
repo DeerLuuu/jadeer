@@ -1,0 +1,30 @@
+# call_t2_project/main.jde - cross-module positive fixture entry.
+from lib import f, put, C, BASE, Mode, I
+
+class LocalImpl:
+    implements I
+    func m(x: int) -> int:
+        return x + 100
+
+class UseT:
+    uses T
+
+class Derived:
+    extends C
+
+func main() -> void:
+    print(f(1))
+    print(f(1, 2, 3, k = 5))
+    var n: int = 0
+    put(out n, v = 7)
+    print(n)
+    var c: C = C.new()
+    print(c.m(3))
+    print(C.sm(2))
+    var i: I = LocalImpl.new()
+    print(i.m())
+    print(UseT.new().tm())
+    print(Derived.new().m(1, y = 8))
+    var m0: Mode = Mode.B
+    print(m0 == Mode.B)
+    print(BASE)

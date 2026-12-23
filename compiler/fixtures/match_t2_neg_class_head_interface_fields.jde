@@ -1,0 +1,15 @@
+# interface pattern head cannot have property sub-patterns.
+interface I:
+    func name() -> String
+
+class C:
+    implements I
+    func name() -> String:
+        return "c"
+
+func main() -> void:
+    match C.new():
+        case I(name = "c"):
+            print("hit")
+        case _:
+            print("miss")

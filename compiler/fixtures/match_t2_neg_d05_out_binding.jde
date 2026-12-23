@@ -1,0 +1,9 @@
+# D-05: a match binding cannot be passed as an out argument.
+func put(out x: int, v: int) -> void:
+    x = v
+
+func main() -> void:
+    match 5:
+        case n:
+            put(out n, 9)
+            print(n)

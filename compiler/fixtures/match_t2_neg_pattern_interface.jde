@@ -1,0 +1,14 @@
+# interface pattern on a class that cannot satisfy the interface.
+interface I:
+    func name() -> String
+
+class D:
+    var z: int = 0
+
+func main() -> void:
+    var d: D = D.new()
+    match d:
+        case I():
+            print("impl")
+        case _:
+            print("other")

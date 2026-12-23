@@ -1,0 +1,12 @@
+# with t3 negative: the alias type is the _enter return type (int here).
+class C:
+    func _enter() -> int:
+        return 1
+
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func main() -> void:
+    with C.new() as x:
+        var s: String = x
+        print(s)

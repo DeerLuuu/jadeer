@@ -1,0 +1,6 @@
+class MyErr:
+    extends BaseException
+
+func main() -> void:
+    with MyErr.new("x") as e:
+        print(e)

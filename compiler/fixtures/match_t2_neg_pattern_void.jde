@@ -1,0 +1,8 @@
+# a void subject has no value to match.
+func noop() -> void:
+    pass
+
+func main() -> void:
+    match noop():
+        case _:
+            print("never")

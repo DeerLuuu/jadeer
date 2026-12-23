@@ -1,0 +1,25 @@
+# call_t2_project/lib.jde - cross-module positive fixture library.
+const BASE: int = 10
+enum Mode { A, B }
+
+func f(a: int, b: int = BASE, *rest: int, **kw: int) -> int:
+    return a + b + len(rest) * 100 + len(kw) * 1000
+
+func put(out x: int, v: int = 3) -> void:
+    x = v + BASE
+
+class C:
+    var v: int = 0
+    func _init(a: int = 1) -> void:
+        self.v = a
+    func m(x: int, y: int = 2) -> int:
+        return x * 10 + y + self.v
+    static func sm(x: int, y: int = 4) -> int:
+        return x + y
+
+interface I:
+    func m(x: int = 5) -> int
+
+trait T:
+    func tm(x: int = 6) -> int:
+        return x + 1

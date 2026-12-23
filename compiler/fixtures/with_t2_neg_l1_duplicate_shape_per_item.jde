@@ -1,0 +1,9 @@
+class C:
+    func _enter() -> void:
+        pass
+    func _exit() -> void:
+        pass
+
+func main() -> void:
+    with C.new() as a, C.new() as b:
+        pass

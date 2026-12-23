@@ -415,6 +415,133 @@ class RaiseStmt:
     var cause: Expr? = null
 
 # ---------------------------------------------------------------------------
+# 模式匹配 match / case（批次 4）
+# ---------------------------------------------------------------------------
+# 模式节点（均为 Pattern 子类；语义检查后 Sema 把解析结果写回下列标注字段，
+# 供 HIR lowering 使用；标注字段不进入 AST dump 的旧节点文本）。
+#   sema_type : 该模式所匹配值的静态类型文本（语义/擦除后；"any" 等）。
+#   bind_type : capture / as / rest 绑定的类型文本。
+
+class Pattern:
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var sema_type: String = ""
+    var bind_type: String = ""
+
+# `_`
+class WildcardPattern:
+    extends Pattern
+
+# 单标识符：永远是绑定（即使名字是类型/枚举/常量名）
+class CapturePattern:
+    extends Pattern
+    var name: Ident = Ident.new()
+
+# 字面量：kind ∈ "int" / "float" / "String" / "bool" / "null"
+class LiteralPattern:
+    extends Pattern
+    var kind: String = ""
+    var radix: Radix = Radix.Decimal
+    var digits: String = ""
+    var raw: String = ""
+    var float_value: float = 0.0
+    var string_value: String = ""
+    var bool_value: bool = false
+
+# 枚举成员模式 Enum.Member / module.Enum.Member
+class EnumPattern:
+    extends Pattern
+    var path: NamePath = NamePath.new()
+    # Sema 解析出的枚举规范名（项目模式 `module::Enum`）。
+    var enum_type: String = ""
+    # Sema 解析出的成员下标（穷尽性/不可达用；-1 = 未解析）。
+    var resolved_member_index: int = -1
+
+# p1 | p2 | ...（只连接 primary）
+class OrPattern:
+    extends Pattern
+    var branches: Array[Pattern] = []
+
+# pattern as name
+class AsPattern:
+    extends Pattern
+    var inner: Pattern? = null
+    var name: Ident = Ident.new()
+
+# [e1, ..., *rest]
+class ArrayPattern:
+    extends Pattern
+    var elems: Array[Pattern] = []
+    var has_rest: bool = false
+    var rest: Ident = Ident.new()
+    # Sema：rest 绑定类型文本。
+    var rest_type: String = ""
+
+class MapPatternEntry:
+    var key: String = ""
+    var key_span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var value: Pattern? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# {"k": pattern, ..., **rest}
+class MapPattern:
+    extends Pattern
+    var entries: Array[MapPatternEntry] = []
+    var has_rest: bool = false
+    var rest: Ident = Ident.new()
+    var rest_type: String = ""
+
+class ClassPatternField:
+    var name: Ident = Ident.new()
+    var pattern: Pattern? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# Class(field = pattern, ...) / Interface()
+class ClassPattern:
+    extends Pattern
+    var path: NamePath = NamePath.new()
+    var fields: Array[ClassPatternField] = []
+    # 头类型名（路径）自身的 span（诊断用；不含字段括号）。
+    var head_span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # Sema：解析出的类/接口规范名 + 是否接口头。
+    var head_type: String = ""
+    var is_interface: bool = false
+
+# 错误恢复占位模式。
+class ErrorPattern:
+    extends Pattern
+
+class MatchArm:
+    var pattern: Pattern = Pattern.new()
+    var guard: Expr? = null
+    var body: Block = Block.new()
+    # 整条臂：`case` 关键字起，到臂体最后一个 token 末尾（可跨行）。
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# match <subject>: + 缩进 case 臂（只作语句，无值）。
+class MatchStmt:
+    extends Stmt
+    var subject: Expr? = null
+    var arms: Array[MatchArm] = []
+
+# ---------------------------------------------------------------------------
+# with 语句与资源清理（批次 5）
+# ---------------------------------------------------------------------------
+# 条目：manager 表达式 + 可选别名。item.span 覆盖 `expr [as name]`（供诊断与 AST
+# dump 用）；binding_type 是 Sema 写回的别名静态类型文本（擦除后规范名；供 HIR
+# lowering 使用；空串 = Error/未写回）。
+class WithItem:
+    var context: Expr? = null
+    var binding: Ident? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var binding_type: String = ""
+
+# with <item> ("," <item>)* ":" indented-suite（只作语句，无值）。
+class WithStmt:
+    extends Stmt
+    var items: Array[WithItem] = []
+    var body: Block = Block.new()
+
+# ---------------------------------------------------------------------------
 # 表达式
 # ---------------------------------------------------------------------------
 

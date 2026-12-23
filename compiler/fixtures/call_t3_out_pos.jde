@@ -1,0 +1,196 @@
+# call_t3_out_pos.jde - t3 emitter positive fixture: out parameter runtime matrix (B5).
+# explicit/implicit/keyword out; local/global/field/static/array/dict targets;
+# capture once; declaration-order writeback aliasing; exception no writeback + finally;
+# constructor/method/static/trait/interface/abstract/generic/super/forwarding.
+var G: int = 0
+var IDX: int = 0
+var CALLS: int = 0
+
+func put(out x: int, v: int) -> int:
+    x = v
+    return v * 2
+
+func two(out a: int, out b: int, v: int) -> int:
+    a = v + 1
+    b = v + 2
+    return v * 10
+
+func order(out x: int, out y: int) -> void:
+    x = 11
+    y = 22
+
+func vout(out x: int) -> void:
+    x = 42
+
+func fail_after(out x: int) -> void:
+    x = 77
+    raise ValueError.new("bad")
+
+func set_idx(out x: int) -> void:
+    IDX = 1
+    x = 9
+
+func inner(out x: int, v: int) -> void:
+    x = v + 1
+
+func outer(out y: int, v: int) -> void:
+    inner(out y, v)
+
+func chain(out y: int, v: int) -> void:
+    var tmp: int = 0
+    inner(tmp, v)
+    y = tmp + 1
+
+class Box:
+    var v: int = 0
+    static var sv: int = 0
+    func _init(out total: int, a: int, b: int = 2) -> void:
+        total = a + b
+        self.v = a
+    func setf(out f: int, v: int) -> void:
+        f = v
+    func bump(out x: int, by: int = 1) -> int:
+        x = self.v + by
+        return self.v
+    static func sput(out x: int, v: int) -> void:
+        x = v * 3
+
+class Cell:
+    var v: int = 0
+
+func make_cell() -> Cell:
+    CALLS = CALLS + 1
+    return Cell.new()
+
+trait TO:
+    func tout(out x: int, v: int) -> int:
+        x = v + 5
+        return x
+
+class UsesTO:
+    uses TO
+
+interface IO:
+    func im(out x: int, v: int) -> void
+
+class ImplIO:
+    implements IO
+    func im(out x: int, v: int) -> void:
+        x = v * 2
+
+abstract class AO:
+    func am(out x: int, v: int = 3) -> void
+
+class ImplAO:
+    extends AO
+    func am(out x: int, v: int = 4) -> void:
+        x = v + 10
+
+class SuperA:
+    func sput(out x: int, v: int = 2) -> void:
+        x = v
+
+class SuperB:
+    extends SuperA
+    func sput(out x: int, v: int = 3) -> void:
+        super.sput(out x, v = v + 1)
+
+func genout[T](out x: T, v: T) -> T:
+    x = v
+    return v
+
+func main() -> void:
+    var n: int = 0
+    print(put(n, 5))
+    print(n)
+    print(put(out n, 6))
+    print(n)
+    print(put(v = 7, x = n))
+    print(n)
+    var a: int = 0
+    var b: int = 0
+    print(two(a, b, 3))
+    print(a)
+    print(b)
+    put(G, 4)
+    print(G)
+    var t0: int = 0
+    var c: Box = Box.new(t0, 1)
+    print(t0)
+    c.v = 10
+    print(c.bump(out n))
+    print(n)
+    c.setf(out c.v, 33)
+    print(c.v)
+    Box.sput(n, 7)
+    print(n)
+    Box.sv = 0
+    Box.sput(Box.sv, 8)
+    print(Box.sv)
+    var arr: Array[int] = [0, 0]
+    put(out arr[1], 3)
+    print(arr[1])
+    var arr2: Array[int] = [0, 0]
+    IDX = 0
+    set_idx(out arr2[IDX])
+    print(arr2[0])
+    print(arr2[1])
+    print(IDX)
+    var d: Dictionary[String, int] = {"k": 0}
+    put(d["k"], 2)
+    print(d["k"])
+    var bx: Cell = Cell.new()
+    put(bx.v, 12)
+    print(bx.v)
+    var o1: Box = Box.new(t0, 1)
+    var o2: Box = Box.new(t0, 1)
+    order(y = o2.v, x = o1.v)
+    print(o1.v)
+    print(o2.v)
+    var same: Box = o1
+    order(y = same.v, x = o1.v)
+    print(o1.v)
+    put(make_cell().v, 3)
+    print(CALLS)
+    var keep: int = 5
+    try:
+        fail_after(keep)
+    except ValueError:
+        print("caught")
+    print(keep)
+    try:
+        try:
+            fail_after(keep)
+        finally:
+            print("finally")
+    except ValueError:
+        print("caught2")
+    print(keep)
+    vout(out n)
+    print(n)
+    var io: IO = ImplIO.new()
+    io.im(out n, 3)
+    print(n)
+    var ao: AO = ImplAO.new()
+    ao.am(out n)
+    print(n)
+    ao.am(out n, 5)
+    print(n)
+    var tv: UsesTO = UsesTO.new()
+    print(tv.tout(out n, 2))
+    print(n)
+    var sb: SuperB = SuperB.new()
+    sb.sput(out n)
+    print(n)
+    var s: String = ""
+    print(genout[String](out s, "hi"))
+    print(s)
+    outer(out n, 4)
+    print(n)
+    chain(out n, 4)
+    print(n)
+    var da: int = 0
+    var flag: bool = true
+    if flag:
+        put(da, 9)
+    print(da)

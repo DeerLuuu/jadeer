@@ -1,0 +1,12 @@
+# nullable enum also needs a top-level null arm.
+enum Color { Red, Green, Blue }
+
+func main() -> void:
+    var c: Color? = null
+    match c:
+        case Color.Red:
+            print("r")
+        case Color.Green:
+            print("g")
+        case Color.Blue:
+            print("b")

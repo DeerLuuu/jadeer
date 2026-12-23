@@ -214,8 +214,8 @@ static void test_clear_pending(void) {
         CHECK(out.tag == JV_NULL);
     }
     {
-        /* 0x48 is the first reserved opcode again. */
-        uint32_t rcode[2] = {U((JOp)0x48, 0), U(JO_RET, 0)};
+        /* 0x4B is the first reserved opcode again. */
+        uint32_t rcode[2] = {U((JOp)0x4B, 0), U(JO_RET, 0)};
         JValue fn = mkfn(s, "reserved-48", 0, 0, NULL, 0, rcode, 2);
         CHECK(j_vm_validate(s, fn) == JR_ERR_BAD_ENCODING);
     }

@@ -1,0 +1,11 @@
+# t8 F-2 regression: an unresolved parameter type poisons the _enter signature.
+# oracle: UnknownType only (FuncSig.poison absorbs the shape check).
+class C:
+    func _enter(x: Unknown) -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func main() -> void:
+    with C.new() as c:
+        print(c)

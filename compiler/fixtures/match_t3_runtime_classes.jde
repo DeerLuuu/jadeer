@@ -1,0 +1,114 @@
+# match_t3_runtime_classes.jde - class / interface / abstract patterns at runtime:
+# field sub-patterns, inherited slots, subclass and base-class tests, any/nullable subjects,
+# interface test (JO_IS_KIND -> runtime implements), `as` captures, exhaustion via wildcard.
+
+abstract class Shape:
+    var sides: int = 0
+
+class Square:
+    extends Shape
+    func _init() -> void:
+        self.sides = 4
+
+class Circle:
+    extends Shape
+    func _init() -> void:
+        self.sides = 0
+
+interface Named:
+    func name() -> String
+
+class NamedPoint:
+    implements Named
+    var x: int = 0
+    var y: int = 0
+    func _init(x: int, y: int) -> void:
+        self.x = x
+        self.y = y
+    func name() -> String:
+        return "np"
+
+class Plain:
+    var v: int = 0
+    func _init(v: int) -> void:
+        self.v = v
+
+class Base:
+    var a: int = 0
+    func _init(a: int) -> void:
+        self.a = a
+
+class Sub:
+    extends Base
+    var b: int = 0
+    func _init(a: int, b: int) -> void:
+        super._init(a)
+        self.b = b
+
+func describe(s: Shape) -> String:
+    match s:
+        case Square(sides = 4):
+            return "square"
+        case Circle(sides = 0):
+            return "circle"
+        case Shape(sides = n):
+            return "shape"
+        case _:
+            return "never"
+
+func main() -> void:
+    var sq: Shape = Square.new()
+    print(describe(sq))
+    print(describe(Circle.new()))
+    var anon: any = Plain.new(7)
+    match anon:
+        case Plain(v = 7) as p:
+            print(p.v)
+        case _:
+            print("miss1")
+    var base: Base = Sub.new(2, 3)
+    match base:
+        case Sub(a = 2, b = bv):
+            print(bv)
+        case Base(a = 2):
+            print("base2")
+        case _:
+            print("none")
+    match base:
+        case Sub(a = 1, b = bv2):
+            print("bad")
+        case Base(a = av):
+            print(av)
+        case _:
+            print("none2")
+    var np: NamedPoint = NamedPoint.new(3, 4)
+    var named: Named = np
+    match named:
+        case NamedPoint(x = 3, y = yv):
+            print(yv)
+        case _:
+            print("no-interface-downcast")
+    var anyn: any = NamedPoint.new(5, 6)
+    match anyn:
+        case Named():
+            print("implements-named")
+        case _:
+            print("not-named")
+    var nullable: Base? = null
+    match nullable:
+        case Base(a = 0):
+            print("bad")
+        case _:
+            print("null-miss")
+    var nb: Base? = Sub.new(8, 9)
+    match nb:
+        case Base(a = 8) as bb:
+            print(bb.a)
+        case _:
+            print("nb-miss")
+    var u: any = 42
+    match u:
+        case NamedPoint():
+            print("bad")
+        case _:
+            print("not-class")

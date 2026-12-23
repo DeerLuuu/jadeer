@@ -1,0 +1,170 @@
+# with t2 positive: try/match/exceptions/nullable/call syntax/static/const/super interactions.
+
+class C:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        return "v-" + self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.tag, "null")
+        else:
+            print("exit", self.tag, "err", error.message)
+        return false
+
+class MyErr:
+    extends Exception
+
+class Suppress:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        if error != null:
+            if error is MyErr:
+                print("suppress")
+                return true
+        return false
+
+const K: int = 3
+var counter: int = 0
+
+func fmt(a: int, b: int = 2, c: int = 3) -> int:
+    return a + b + c
+
+func make(tag: String = "def") -> C:
+    counter = counter + 1
+    return C.new(tag)
+
+func make_many(*tags: String) -> C:
+    return C.new(tags[0])
+
+func make_out(out n: int) -> C:
+    n = 4
+    return C.new("out")
+
+func with_in_try() -> void:
+    try:
+        with C.new("try") as c:
+            raise ValueError.new("boom")
+    except ValueError as e:
+        print("caught", e.message)
+
+func triage() -> void:
+    try:
+        print("try")
+    except ValueError:
+        print("no")
+    else:
+        with C.new("else") as e:
+            print("else", e)
+    finally:
+        with C.new("finally") as f:
+            print("finally", f)
+
+func body_try() -> void:
+    with C.new("body-try") as c:
+        try:
+            raise ValueError.new("inner")
+        except ValueError as e:
+            print("caught", e.message)
+        finally:
+            print("inner finally")
+
+func decide(v: int) -> void:
+    with C.new("match") as c:
+        match v:
+            case 1:
+                print("one")
+            case 2:
+                print("two", c)
+            case _:
+                print("other")
+
+func in_arm(v: int) -> void:
+    match v:
+        case 2:
+            with C.new("arm") as c:
+                print("arm", c)
+        case _:
+            pass
+
+func guard() -> void:
+    with C.new("guard") as x:
+        match x:
+            case "v-guard" if x == "v-guard":
+                print("guard hit")
+            case _:
+                print("guard miss")
+
+func call_syntax() -> void:
+    with make() as a:
+        print("default", a)
+    with make(tag = "kw") as b:
+        print("kw", b)
+    with make_many("a", "b") as c:
+        print("varargs", c)
+    var xs: Array[String] = ["s"]
+    with make_many(*xs) as d:
+        print("spread", d)
+    var y: int = 0
+    with make_out(out y) as e:
+        print("out", e, y)
+
+class StaticUser:
+    static var calls: int = 0
+
+    static func go() -> void:
+        with C.new("static") as x:
+            print("static", x)
+        StaticUser.calls = StaticUser.calls + 1
+
+class BaseHook:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class SubHook:
+    extends BaseHook
+    func _enter() -> int:
+        return super._enter() + 10
+    func _exit(error: BaseException?) -> bool:
+        return super._exit(error)
+
+func match_binding_manager() -> void:
+    match C.new("bound"):
+        case m:
+            with m as x:
+                print("match-bind", x)
+
+func main() -> void:
+    with_in_try()
+    triage()
+    body_try()
+    decide(2)
+    in_arm(2)
+    guard()
+    var any_m: any = C.new("n")
+    if any_m is C:
+        with any_m as x:
+            print("narrowed", x)
+    call_syntax()
+    StaticUser.go()
+    print("calls", StaticUser.calls)
+    try:
+        with Suppress.new() as s:
+            raise MyErr.new("mine")
+    except MyErr as e:
+        print("not suppressed")
+    print("after suppress")
+    with SubHook.new() as h:
+        print("super", h)
+    match_binding_manager()
+    print("counter", counter)
+    print("const", K)
+    print("sum", fmt(1, c = 10))

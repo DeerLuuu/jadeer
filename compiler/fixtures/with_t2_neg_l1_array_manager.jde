@@ -1,0 +1,4 @@
+func main() -> void:
+    var a: Array[int] = [1]
+    with a as x:
+        print(x)

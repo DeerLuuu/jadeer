@@ -1,0 +1,106 @@
+# with t3 runtime: normal exit / return / break / continue and exit-true on non-exception paths.
+
+class C:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        return "v-" + self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.tag, "null")
+        else:
+            print("exit", self.tag, "err", error.message)
+        return false
+
+class AlwaysTrue:
+    func _enter() -> int:
+        return 1
+
+    func _exit(error: BaseException?) -> bool:
+        print("true-exit", error == null)
+        return true
+
+func r1() -> int:
+    with C.new("r1") as c:
+        print("body-r1", c)
+        return 7
+    return 0
+
+func r2() -> int:
+    with C.new("r2") as c:
+        print("body-r2")
+        return 1 + 2
+
+func r3() -> int:
+    with C.new("r3a") as a, C.new("r3b") as b:
+        print("body-r3", a, b)
+        return 9
+
+func break_loop() -> void:
+    var i: int = 0
+    while true:
+        i = i + 1
+        with C.new("lb") as c:
+            print("lb-body", i, c)
+            if i == 2:
+                break
+        print("lb-after", i)
+
+func continue_loop() -> void:
+    var i: int = 0
+    while i < 3:
+        i = i + 1
+        with C.new("lc") as c:
+            if i == 2:
+                continue
+            print("lc-body", i, c)
+        print("lc-after", i)
+
+func inner_loop() -> int:
+    var total: int = 0
+    with C.new("inner-loop") as c:
+        var i: int = 0
+        while i < 3:
+            i = i + 1
+            if i == 2:
+                continue
+            total = total + i
+            print("il-body", i, c)
+        print("il-done", total)
+    return total
+
+func return_in_loop() -> int:
+    var i: int = 0
+    while true:
+        i = i + 1
+        with C.new("ril") as c:
+            print("ril-body", i)
+            if i == 2:
+                return i * 10
+        print("ril-after", i)
+    return 0
+
+func true_paths() -> void:
+    with AlwaysTrue.new() as t:
+        print("normal-body", t)
+    print("normal-after")
+    with AlwaysTrue.new() as t2:
+        print("return-body", t2)
+        return
+    print("unreachable")
+
+func main() -> void:
+    print("r1", r1())
+    print("r2", r2())
+    print("r3", r3())
+    break_loop()
+    continue_loop()
+    print("inner", inner_loop())
+    print("return-in-loop", return_in_loop())
+    true_paths()
+    print("done")

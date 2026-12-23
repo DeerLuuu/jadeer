@@ -177,6 +177,25 @@ func dump_hir_expr(expr: HirExpr, level: int) -> String:
             result_call = result_call + "\n" + indent_text(level + 1) + "callee:\n" + dump_hir_expr(cee, level + 2)
         for arg in call.args:
             result_call = result_call + "\n" + indent_text(level + 1) + "arg:\n" + dump_hir_expr(arg, level + 2)
+        if len(call.ext_args) > 0 or call.has_spread:
+            result_call = result_call + "\n" + indent_text(level + 1) + "ext(has_spread=" + bool_text(call.has_spread) + ", param_count=" + int_text(call.ext_param_count) + ", returns_void=" + bool_text(call.ext_returns_void) + ", slots=" + int_text(len(call.ext_slots)) + ")"
+            var exi: int = 0
+            while exi < len(call.ext_args):
+                var ea: HirExtArg = call.ext_args[exi]
+                var slot_text: String = ""
+                if exi < len(call.ext_slots):
+                    slot_text = int_text(call.ext_slots[exi])
+                result_call = result_call + "\n" + indent_text(level + 2) + "ExtArg(kind=" + quote_text(ea.kind) + ", name=" + quote_text(ea.name) + ", slot=" + slot_text + ")"
+                if ea.expr != null:
+                    var eae: HirExpr = ea.expr as HirExpr
+                    result_call = result_call + "\n" + dump_hir_expr(eae, level + 3)
+                if ea.target != null:
+                    var eat: HirLValue = ea.target as HirLValue
+                    result_call = result_call + "\n" + indent_text(level + 3) + "target:\n" + dump_lvalue(eat, level + 4)
+                exi = exi + 1
+            if call.ext_sig != null:
+                var esg: HirExtSig = call.ext_sig as HirExtSig
+                result_call = result_call + "\n" + indent_text(level + 1) + "ExtSig(mode=" + quote_text(esg.default_mode) + ", params=" + int_text(len(esg.param_names)) + ", defaults=" + int_text(len(esg.default_exprs)) + ")"
         return result_call
     if expr is HirStdFsBytesCallExpr:
         var fs_call: HirStdFsBytesCallExpr = expr as HirStdFsBytesCallExpr
@@ -363,6 +382,26 @@ func dump_hir_stmt(stmt: HirStmt, level: int) -> String:
             var hrs_c: HirExpr = hrs.cause as HirExpr
             result_hrs = result_hrs + "\n" + indent_text(level + 1) + "cause:\n" + dump_hir_expr(hrs_c, level + 2)
         return result_hrs
+    if stmt is HirMatchStmt:
+        var hms: HirMatchStmt = stmt as HirMatchStmt
+        var result_hms: String = indent_text(level) + "Match(arms=" + int_text(len(hms.arms)) + ")"
+        if hms.subject != null:
+            var hms_subj: HirExpr = hms.subject as HirExpr
+            result_hms = result_hms + "\n" + indent_text(level + 1) + "subject:\n" + dump_hir_expr(hms_subj, level + 2)
+        for hms_arm in hms.arms:
+            result_hms = result_hms + "\n" + dump_hir_match_arm(hms_arm, level + 1)
+        return result_hms
+    if stmt is HirWithStmt:
+        var hws: HirWithStmt = stmt as HirWithStmt
+        var result_hws0: String = indent_text(level) + "With(entries=" + int_text(len(hws.entries)) + ")"
+        for hws_entry in hws.entries:
+            var hws_head: String = indent_text(level + 1) + "Entry(binding_index=" + int_text(hws_entry.binding_index) + ")"
+            if hws_entry.manager != null:
+                var hws_mgr: HirExpr = hws_entry.manager as HirExpr
+                hws_head = hws_head + "\n" + indent_text(level + 2) + "manager:\n" + dump_hir_expr(hws_mgr, level + 3)
+            result_hws0 = result_hws0 + "\n" + hws_head
+        result_hws0 = result_hws0 + "\n" + indent_text(level + 1) + "body:\n" + dump_hir_block(hws.body, level + 2)
+        return result_hws0
     if stmt is HirTryStmt:
         var hts: HirTryStmt = stmt as HirTryStmt
         var result_hts: String = indent_text(level) + "Try(handlers=" + int_text(len(hts.handlers)) + ")"
@@ -394,6 +433,69 @@ func dump_hir_stmt(stmt: HirStmt, level: int) -> String:
     if stmt is HirPassStmt:
         return indent_text(level) + "Pass"
     return indent_text(level) + "Stmt"
+
+# 模式匹配（批次 4）：HIR 模式子树与臂的文本展示。
+func dump_hir_pattern(pat: HirPattern, level: int) -> String:
+    if pat is HirWildcardPattern:
+        return indent_text(level) + "WildcardPattern(type=" + quote_text(pat.type_name) + ")"
+    if pat is HirBindingPattern:
+        var hbp: HirBindingPattern = pat as HirBindingPattern
+        return indent_text(level) + "BindingPattern(local=" + int_text(hbp.local_index) + ", name=" + quote_text(hbp.name) + ", type=" + quote_text(pat.type_name) + ")"
+    if pat is HirLiteralPattern:
+        var hlp: HirLiteralPattern = pat as HirLiteralPattern
+        return indent_text(level) + "LiteralPattern(kind=" + quote_text(hlp.lit_kind) + ", raw=" + quote_text(hlp.int_raw + hlp.float_raw + hlp.string_raw) + ", type=" + quote_text(pat.type_name) + ")"
+    if pat is HirNullPattern:
+        return indent_text(level) + "NullPattern(type=" + quote_text(pat.type_name) + ")"
+    if pat is HirEnumPattern:
+        var hep: HirEnumPattern = pat as HirEnumPattern
+        return indent_text(level) + "EnumPattern(enum_index=" + int_text(hep.enum_index) + ", member_index=" + int_text(hep.member_index) + ", name=" + quote_text(hep.enum_name + "." + hep.member_name) + ", type=" + quote_text(pat.type_name) + ")"
+    if pat is HirOrPattern:
+        var hop: HirOrPattern = pat as HirOrPattern
+        var result_or: String = indent_text(level) + "OrPattern(branches=" + int_text(len(hop.branches)) + ", type=" + quote_text(pat.type_name) + ")"
+        for hop_b in hop.branches:
+            result_or = result_or + "\n" + dump_hir_pattern(hop_b, level + 1)
+        return result_or
+    if pat is HirAsPattern:
+        var hap: HirAsPattern = pat as HirAsPattern
+        var result_as: String = indent_text(level) + "AsPattern(local=" + int_text(hap.local_index) + ", name=" + quote_text(hap.name) + ", type=" + quote_text(pat.type_name) + ")"
+        if hap.inner != null:
+            var hap_in: HirPattern = hap.inner as HirPattern
+            result_as = result_as + "\n" + dump_hir_pattern(hap_in, level + 1)
+        return result_as
+    if pat is HirArrayPattern:
+        var hap2: HirArrayPattern = pat as HirArrayPattern
+        var result_arr: String = indent_text(level) + "ArrayPattern(elems=" + int_text(len(hap2.elems)) + ", rest_local=" + int_text(hap2.rest_local) + ", rest=" + quote_text(hap2.rest_name) + ", type=" + quote_text(pat.type_name) + ")"
+        for hap2_e in hap2.elems:
+            result_arr = result_arr + "\n" + dump_hir_pattern(hap2_e, level + 1)
+        return result_arr
+    if pat is HirMapPattern:
+        var hmp: HirMapPattern = pat as HirMapPattern
+        var result_map: String = indent_text(level) + "MapPattern(entries=" + int_text(len(hmp.entries)) + ", rest_local=" + int_text(hmp.rest_local) + ", rest=" + quote_text(hmp.rest_name) + ", type=" + quote_text(pat.type_name) + ")"
+        for hmp_e in hmp.entries:
+            result_map = result_map + "\n" + indent_text(level + 1) + "key=" + quote_text(hmp_e.key) + ":\n"
+            if hmp_e.pattern != null:
+                var hmp_v: HirPattern = hmp_e.pattern as HirPattern
+                result_map = result_map + dump_hir_pattern(hmp_v, level + 2)
+        return result_map
+    if pat is HirClassPattern:
+        var hcp: HirClassPattern = pat as HirClassPattern
+        var result_cls: String = indent_text(level) + "ClassPattern(class_index=" + int_text(hcp.class_index) + ", name=" + quote_text(hcp.class_name) + ", interface=" + bool_text(hcp.is_interface) + ", fields=" + int_text(len(hcp.fields)) + ", type=" + quote_text(pat.type_name) + ")"
+        for hcp_f in hcp.fields:
+            result_cls = result_cls + "\n" + indent_text(level + 1) + "field(slot=" + int_text(hcp_f.slot) + ", name=" + quote_text(hcp_f.name) + ", type=" + quote_text(hcp_f.type_name) + "):\n"
+            if hcp_f.pattern != null:
+                var hcp_fp: HirPattern = hcp_f.pattern as HirPattern
+                result_cls = result_cls + dump_hir_pattern(hcp_fp, level + 2)
+        return result_cls
+    return indent_text(level) + "Pattern"
+
+func dump_hir_match_arm(arm: HirMatchArm, level: int) -> String:
+    var result_arm: String = indent_text(level) + "MatchArm"
+    result_arm = result_arm + "\n" + indent_text(level + 1) + "pattern:\n" + dump_hir_pattern(arm.pattern, level + 2)
+    if arm.guard != null:
+        var guard_e: HirExpr = arm.guard as HirExpr
+        result_arm = result_arm + "\n" + indent_text(level + 1) + "guard:\n" + dump_hir_expr(guard_e, level + 2)
+    result_arm = result_arm + "\n" + indent_text(level + 1) + "body:\n" + dump_hir_block(arm.body, level + 2)
+    return result_arm
 
 func dump_hir(program: HirProgram) -> String:
     var result: String = "HirProgram(functions=" + int_text(len(program.functions)) + ", globals=" + int_text(len(program.globals)) + ", classes=" + int_text(len(program.classes)) + ", enums=" + int_text(len(program.enums)) + ", main_index=" + int_text(program.main_index) + ", uses_exceptions=" + bool_text(program.uses_exceptions) + ")"
@@ -433,7 +535,21 @@ func dump_hir(program: HirProgram) -> String:
         var fn: HirFunction = program.functions[fi]
         result = result + "\nFunction[" + int_text(fi) + "](name=" + quote_text(fn.name) + ", is_method=" + bool_text(fn.is_method) + ", owner=" + quote_text(fn.owner_class) + ", method=" + quote_text(fn.method_name) + ", self_type=" + quote_text(fn.self_type) + ", self_index=" + int_text(fn.self_index) + ", params=" + int_text(fn.param_count) + ", locals=" + int_text(len(fn.locals)) + ", return=" + quote_text(fn.return_type) + ", unsupported_params=" + bool_text(fn.has_unsupported_params) + ")"
         for loc in fn.locals:
-            result = result + "\n" + indent_text(1) + "Local(index=" + int_text(loc.index) + ", name=" + quote_text(loc.name) + ", type=" + quote_text(loc.type_name) + ", param=" + bool_text(loc.is_param) + ", const=" + bool_text(loc.is_const) + ")"
+            var loc_line: String = indent_text(1) + "Local(index=" + int_text(loc.index) + ", name=" + quote_text(loc.name) + ", type=" + quote_text(loc.type_name) + ", param=" + bool_text(loc.is_param) + ", const=" + bool_text(loc.is_const)
+            if loc.is_out_param:
+                loc_line = loc_line + ", out_param=true"
+            if loc.kind != "":
+                loc_line = loc_line + ", kind=" + quote_text(loc.kind)
+            loc_line = loc_line + ")"
+            result = result + "\n" + loc_line
+        if len(fn.default_exprs) > 0:
+            result = result + "\n" + indent_text(1) + "Defaults(count=" + int_text(len(fn.default_exprs)) + ", abstract_positions=" + int_text(len(fn.abstract_default_positions)) + ")"
+            var fdi: int = 0
+            while fdi < len(fn.default_exprs):
+                if fn.default_exprs[fdi] != null:
+                    var fde: HirExpr = fn.default_exprs[fdi] as HirExpr
+                    result = result + "\n" + indent_text(2) + "default[" + int_text(fdi) + "]:\n" + dump_hir_expr(fde, 3)
+                fdi = fdi + 1
         result = result + "\n" + dump_hir_block(fn.body, 1)
         fi = fi + 1
     return result

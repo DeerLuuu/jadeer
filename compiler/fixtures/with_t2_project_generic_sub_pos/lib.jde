@@ -1,0 +1,10 @@
+class GenBase[T]:
+    func _enter() -> T?:
+        return null
+
+    func _exit(error: BaseException?) -> bool:
+        print("exit")
+        return false
+
+class GenSub:
+    extends GenBase[String]

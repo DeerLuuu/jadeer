@@ -1,0 +1,8 @@
+# call_t2_neg_d03_class_const_default.jde - D-03: class const qualified default rejected in Sema.
+class C:
+    const K: int = 42
+    func m(x: int = C.K) -> int:
+        return x
+
+func main() -> void:
+    print(C.new().m())

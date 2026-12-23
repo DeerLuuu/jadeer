@@ -1,0 +1,57 @@
+# match_t3_runtime_enums.jde - enum member patterns at runtime: every member, OR coverage,
+# nullable enum with top-level null, any-typed enum subject (identity test), `as` on OR.
+
+enum Kind { A, B, C }
+
+func describe(k: Kind) -> String:
+    match k:
+        case Kind.A:
+            return "a"
+        case Kind.B:
+            return "b"
+        case Kind.C:
+            return "c"
+
+func main() -> void:
+    var k: Kind = Kind.A
+    print(describe(k))
+    print(describe(Kind.C))
+    match Kind.B:
+        case Kind.A | Kind.B:
+            print("ab")
+        case _:
+            print("other")
+    var nk: Kind? = null
+    match nk:
+        case null:
+            print("null")
+        case Kind.C:
+            print("c")
+        case _:
+            print("othernull")
+    var nk2: Kind? = Kind.C
+    match nk2:
+        case null:
+            print("null")
+        case Kind.C:
+            print("c")
+        case _:
+            print("othernull")
+    var a: any = Kind.B
+    match a:
+        case Kind.A:
+            print("bad")
+        case Kind.B:
+            print("any-b")
+        case _:
+            print("any-other")
+    match a:
+        case Kind.A:
+            print("bad")
+        case _:
+            print("any-other2")
+    match Kind.A:
+        case Kind.A | Kind.C as kk:
+            print("ac")
+        case _:
+            print("no")

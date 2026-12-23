@@ -1,0 +1,7 @@
+func main() -> void:
+    with 3 as a, D.new() as b:
+        pass
+
+class D:
+    func _enter() -> int:
+        return 1

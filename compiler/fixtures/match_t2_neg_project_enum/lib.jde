@@ -1,0 +1,2 @@
+enum Left { A, B }
+enum Right { A, B }

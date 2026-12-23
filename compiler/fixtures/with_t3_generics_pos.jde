@@ -1,0 +1,97 @@
+# with t3 runtime: trait uses / interface / abstract type variable / generics /
+# bounded type parameter / narrowed nullable and any managers.
+
+trait Res:
+    func _enter() -> int:
+        return 4
+
+    func _exit(error: BaseException?) -> bool:
+        print("trait-exit")
+        return false
+
+class TraitCtx:
+    uses Res
+
+interface IRes:
+    func _enter() -> int
+    func _exit(error: BaseException?) -> bool
+
+class IfaceCtx:
+    implements IRes
+
+    func _enter() -> int:
+        print("iface-enter")
+        return 3
+
+    func _exit(error: BaseException?) -> bool:
+        print("iface-exit")
+        return false
+
+abstract class AbsBase:
+    func _enter() -> int:
+        print("abs-enter")
+        return 1
+
+    func _exit(error: BaseException?) -> bool:
+        print("abs-exit")
+        return false
+
+class AbsSub:
+    extends AbsBase
+
+    func _enter() -> int:
+        print("sub-enter")
+        return super._enter() + 1
+
+class Box[T]:
+    var v: int = 2
+
+    func _enter() -> int:
+        print("box-enter")
+        return self.v + 10
+
+    func _exit(error: BaseException?) -> bool:
+        print("box-exit")
+        return false
+
+class NC:
+    var n: int = 5
+
+    func _enter() -> int:
+        print("nc-enter")
+        return self.n
+
+    func _exit(error: BaseException?) -> bool:
+        print("nc-exit")
+        return false
+
+func bounded[T: AbsBase](m: T) -> int:
+    with m as x:
+        return x + 1
+
+func narrowed(m: NC?) -> int:
+    if m != null:
+        with m as x:
+            return x
+    return 0
+
+func main() -> void:
+    with TraitCtx.new() as t:
+        print("trait", t)
+    with IfaceCtx.new() as f:
+        print("iface", f)
+    var abs_var: AbsBase = AbsSub.new()
+    with abs_var as ab:
+        print("abstract", ab)
+    with Box[int].new() as bx:
+        print("box", bx)
+    print("bounded", bounded[AbsBase](AbsSub.new()))
+    print("narrowed", narrowed(NC.new()))
+    print("narrowed-null", narrowed(null))
+    var any_m: any = NC.new()
+    if any_m is NC:
+        with any_m as x:
+            print("any-narrowed", x)
+    with Box[String].new() as bs:
+        print("box-str", bs)
+    print("done")

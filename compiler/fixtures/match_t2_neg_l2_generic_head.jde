@@ -1,0 +1,11 @@
+# a generic class used as a class pattern head without type arguments.
+class Box[T]:
+    var value: T? = null
+
+func main() -> void:
+    var b: Box[int] = Box[int].new()
+    match b:
+        case Box(value = v):
+            print("box")
+        case _:
+            print("other")

@@ -1,0 +1,52 @@
+# match_t3_runtime_generics.jde - match inside generic classes/functions:
+# unbounded type parameter (erased to any): capture binds and dynamic print renders the
+# runtime value; bounded type parameter uses its bound for class patterns; generic class
+# method with nullable T? subject; generic function capturing a runtime value.
+
+class Box[T]:
+    var value: T? = null
+    func set(v: T) -> void:
+        self.value = v
+    func describe() -> String:
+        match self.value:
+            case null:
+                return "empty"
+            case v:
+                return "some"
+    func echo(x: T) -> T:
+        match x:
+            case y:
+                return y
+
+class Base:
+    var a: int = 0
+    func _init(a: int) -> void:
+        self.a = a
+
+class Sub:
+    extends Base
+    func _init(a: int) -> void:
+        super._init(a)
+
+func unbounded[T](x: T) -> void:
+    match x:
+        case y:
+            print("captured")
+            print(y)
+
+func bounded[T: Base](x: T) -> int:
+    match x:
+        case Base(a = v):
+            return v
+        case _:
+            return -1
+
+func main() -> void:
+    var b: Box[int] = Box[int].new()
+    print(b.describe())
+    b.set(4)
+    print(b.describe())
+    print(b.echo(9))
+    unbounded[int](3)
+    unbounded[String]("hi")
+    print(bounded[Sub](Sub.new(5)))

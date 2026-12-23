@@ -31,6 +31,33 @@ static bool vm_handle_ok(JValue v) {
     return ((JGcObject*)v.as.ptr)->kind == OBJ_BYTECODE_FN;
 }
 
+/* Match/case batch 4: true when cls is one of the 19 builtin exception class
+ * records or derives from one (a user exception class). Only the JO_IS_KIND
+ * throwable branch consults this, so exception class patterns can test a
+ * throwable handle while plain class heads and the JV_NULL wildcard keep the
+ * frozen "object instances only" JO_IS_KIND semantics. */
+static bool vm_class_is_exception_class(const JClass* cls) {
+    static const char* const names[19] = {
+        "BaseException", "Exception", "ValueError", "TypeError", "KeyError",
+        "IndexError", "RuntimeError", "StopIteration", "ZeroDivisionError",
+        "OSError", "AssertionError", "AttributeError", "NameError", "EOFError",
+        "FileNotFoundError", "TimeoutError", "ConnectionError",
+        "PermissionError", "NotImplementedError"};
+    const JClass* k;
+    for (k = cls; k != NULL; k = k->base) {
+        size_t i;
+        if (k->name == NULL) continue;
+        for (i = 0; i < 19; ++i) {
+            size_t n = strlen(names[i]);
+            if (k->name->byte_len == n &&
+                memcmp(k->name->data, names[i], n) == 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /* Strict handle check for APIs whose contract says invalid handles abort. */
 static JBytecodeFunction* vm_function_checked(JState* s, JValue fn) {
     if (s == NULL) abort();
@@ -254,6 +281,8 @@ JResult j_vm_validate(JState* s, JValue fn) {
         case JO_CLEAR_PENDING:
         case JO_AWAIT:
         case JO_YIELD:
+        case JO_TUPLE_FROM_ARRAY:
+        case JO_GET_PENDING:
             /* V2: operand-less opcodes must encode operand == 0. */
             bad = (arg != 0);
             break;
@@ -332,9 +361,15 @@ JResult j_vm_validate(JState* s, JValue fn) {
              * run time; no static range analysis is done. */
             bad = false;
             break;
+        case JO_IS_TAG:
+            /* Match/case batch 4: selector 0 = Array, 1 = Tuple,
+             * 2 = Dictionary; anything else is an invalid encoding. */
+            bad = (arg > 2);
+            break;
         default:
-            /* V1 (RN-I-A, Exceptions v1): opcode outside 0x00..0x47
-             * (0x48..0xFF reserved). */
+            /* V1 (RN-I-A, Exceptions v1, call-syntax batch 3, match/case
+             * batch 4, with batch 5): opcode outside 0x00..0x4A
+             * (0x4B..0xFF reserved). */
             bad = true;
             break;
         }
@@ -2376,6 +2411,17 @@ static JResult vm_exec(JState* s, JValue* out) {
                         result = j_class_implements(s, ocls, c);
                     }
                 }
+            } else if (v.tag == JV_OBJECT && v.as.ptr != NULL &&
+                       ((JGcObject*)v.as.ptr)->kind == OBJ_THROWABLE) {
+                /* Match/case batch 4: a throwable handle tests as an instance
+                 * of an exception class (base chain included). Only exception
+                 * class heads qualify: the JV_NULL wildcard and plain class
+                 * heads stay false for throwables, preserving the frozen
+                 * object-instance-only JO_IS_KIND contract anchors. */
+                if (c.tag != JV_NULL &&
+                    vm_class_is_exception_class((JClass*)c.as.ptr)) {
+                    result = j_throwable_matches(s, v, c);
+                }
             }
             vm->stack[vm->stack_len - 1] = j_value_bool(result);
             break;
@@ -2748,6 +2794,65 @@ static JResult vm_exec(JState* s, JValue* out) {
             self->state = JT_READY;
             self->resume_kind = JTRK_NONE;
             return VM_RESULT_SUSPENDED;
+        }
+
+        case JO_TUPLE_FROM_ARRAY: {
+            if (!vm_operands_at_least(vm, op_base, 1)) {
+                return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
+            }
+            JValue av = vm->stack[vm->stack_len - 1];
+            if (av.tag != JV_ARRAY || av.as.ptr == NULL) {
+                return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+            }
+            JArray* arr = (JArray*)av.as.ptr;
+            JValue tup = j_tuple_new(s, arr->len == 0 ? NULL : &arr->items[0],
+                                     arr->len);
+            vm->stack[vm->stack_len - 1] = tup;
+            vm_sync_stack_root(s, vm);
+            break;
+        }
+
+        case JO_IS_TAG: {
+            /* Match/case batch 4: pure run-time tag predicate. Never fails
+             * on any value tag; allocates nothing and cannot throw. */
+            if (!vm_operands_at_least(vm, op_base, 1)) {
+                return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
+            }
+            JValue v = vm->stack[vm->stack_len - 1];
+            JTag target;
+            if (arg == 0) {
+                target = JV_ARRAY;
+            } else if (arg == 1) {
+                target = JV_TUPLE;
+            } else if (arg == 2) {
+                target = JV_DICT;
+            } else {
+                return vm_error(s, cur_val, ip, JR_ERR_BAD_ENCODING);
+            }
+            vm->stack[vm->stack_len - 1] = j_value_bool(v.tag == target);
+            break;
+        }
+
+        case JO_GET_PENDING: {
+            /* With/resource-cleanup batch 5: [] -> [pending_ex or null].
+             * Read-only: does not touch pending_ex / pending_ret /
+             * ret_pending / scan cursors or the activation stack; allocates
+             * nothing, cannot throw a language exception, and is charged
+             * exactly one step by the normal fetch loop.  The pushed value
+             * lives on the operand stack and therefore participates in GC
+             * rooting through the normal stack buffer root. */
+            JValue pending = j_value_null();
+            size_t aidx = 0;
+            if (vm->frame_len > 0 &&
+                vm_act_top_for_frame(vm, fi, &aidx)) {
+                if (vm->acts[aidx].kind == VM_ACT_KIND_EXCEPTION) {
+                    pending = vm->act_values[aidx];
+                }
+            }
+            if (!vm_push(s, vm, pending)) {
+                return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
+            }
+            break;
         }
 
         default:

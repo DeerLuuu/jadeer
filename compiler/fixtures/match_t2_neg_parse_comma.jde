@@ -1,0 +1,7 @@
+# multiple patterns use |, not comma.
+func main() -> void:
+    match 1:
+        case 1, 2:
+            print("small")
+        case _:
+            pass

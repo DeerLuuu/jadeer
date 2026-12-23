@@ -1,0 +1,7 @@
+class Bad:
+    func _enter() -> int:
+        return 1
+
+func run() -> void:
+    with Bad.new() as x:
+        print(x)

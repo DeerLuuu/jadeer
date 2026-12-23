@@ -1,0 +1,75 @@
+# with t3 runtime: enter-phase failures (manager eval / _enter) clean up entered prefix.
+
+class C:
+    var tag: String = ""
+    var suppress: bool = false
+    var fail_enter: bool = false
+
+    func _init(tag: String, suppress: bool, fail_enter: bool) -> void:
+        self.tag = tag
+        self.suppress = suppress
+        self.fail_enter = fail_enter
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        if self.fail_enter:
+            raise ValueError.new("enter-" + self.tag)
+        return self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.tag, "null")
+        else:
+            print("exit", self.tag, "err", error.message)
+        return self.suppress
+
+func make_boom() -> C:
+    print("make-boom")
+    raise ValueError.new("make-boom")
+
+func first_fails() -> void:
+    try:
+        with C.new("a", false, true) as a:
+            print("never-body-a")
+    except ValueError as e:
+        print("first-caught", e.message)
+
+func second_enter_fails() -> void:
+    try:
+        with C.new("a", false, false) as a, C.new("b", false, true) as b:
+            print("never-body")
+    except ValueError as e:
+        print("second-caught", e.message)
+
+func second_eval_fails() -> void:
+    try:
+        with C.new("a", false, false) as a, make_boom() as b:
+            print("never-body")
+    except ValueError as e:
+        print("second-eval-caught", e.message)
+
+func third_fails() -> void:
+    try:
+        with C.new("a", false, false) as a, C.new("b", false, false) as b, C.new("c", false, true) as c:
+            print("never-body")
+    except ValueError as e:
+        print("third-caught", e.message)
+
+func suppressed_by_prefix() -> void:
+    with C.new("a", true, false) as a, C.new("b", false, true) as b:
+        print("never-body")
+    print("prefix-after")
+
+func suppressed_by_second_prefix() -> void:
+    with C.new("a", false, false) as a, C.new("b", true, false) as b, C.new("c", false, true) as c:
+        print("never-body")
+    print("prefix2-after")
+
+func main() -> void:
+    first_fails()
+    second_enter_fails()
+    second_eval_fails()
+    third_fails()
+    suppressed_by_prefix()
+    suppressed_by_second_prefix()
+    print("done")

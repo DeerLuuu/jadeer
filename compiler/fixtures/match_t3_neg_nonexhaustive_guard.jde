@@ -1,0 +1,9 @@
+# match_t3_neg_nonexhaustive_guard.jde - a guarded arm does not count toward exhaustiveness,
+# so this int match has no irrefutable arm left and must be rejected before emitting.
+# expected sema code: MatchNotExhaustive; build must write no image.
+func main() -> void:
+    match 1:
+        case n if n > 0:
+            print(n)
+        case 2:
+            print("two")

@@ -1,0 +1,7 @@
+class C:
+    var _enter: int = 0
+    var _exit: int = 0
+
+func main() -> void:
+    with C.new() as x:
+        print(x)

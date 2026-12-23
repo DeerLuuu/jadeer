@@ -1,0 +1,27 @@
+from lib import Base, Sub, Box
+from lib import Sub as S
+
+# t10 regression: `x is T` / `!= null` flow narrowing must carry the canonical
+# project-mode class name (lib::Sub / lib::Base), not the bare source spelling.
+func f(b: Base) -> int:
+    if b is Sub:
+        return b.y
+    return b.x
+
+func g(b: Base) -> int:
+    if b is S:
+        return b.y
+    return b.x
+
+func h(box: Box) -> int:
+    var b: Base? = box.item
+    if b != null:
+        return b.x
+    return -1
+
+func main() -> void:
+    print(f(Sub.new()))
+    print(f(Base.new()))
+    print(g(Sub.new()))
+    print(g(Base.new()))
+    print(h(Box.new(Sub.new())))

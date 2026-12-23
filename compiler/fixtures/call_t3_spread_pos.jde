@@ -1,0 +1,161 @@
+# call_t3_spread_pos.jde - t3 emitter positive fixture: * / ** runtime binding matrix (B6).
+# *Array / *fixed Tuple / *variadic Tuple / *empty; spreads into *args; defaults;
+# method/constructor/static/generic/super/trait/interface/abstract targets;
+# **Dictionary literal/empty/multiple/with **kwargs/explicit keyword; evaluation order;
+# runtime binding TypeErrors caught as builtin TypeError.
+var LOG: String = ""
+
+func f(a: int, b: int = 2, c: int = 3) -> int:
+    return a * 100 + b * 10 + c
+
+func g(a: int, *rest: int, **kw: int) -> int:
+    return a * 1000 + len(rest) * 100 + len(kw)
+
+func t(s: String, v: int) -> int:
+    LOG = LOG + s
+    return v
+
+func mkdict() -> Dictionary[String, int]:
+    LOG = LOG + "D"
+    return {"c": 6}
+
+class C:
+    var v: int = 0
+    func _init(a: int = 1, b: int = 2) -> void:
+        self.v = a * 10 + b
+    func m(a: int, b: int = 3) -> int:
+        return a * 10 + b + self.v
+    static func sm(a: int, b: int = 4) -> int:
+        return a + b
+
+class Base:
+    var v: int = 1
+    func m(a: int, b: int = 2) -> int:
+        return self.v + a + b
+
+class Sub:
+    extends Base
+    func m(a: int, b: int = 5) -> int:
+        return super.m(*[a, b])
+
+class GenBox[T]:
+    var held: T? = null
+    func m(x: T, n: int = 6) -> int:
+        return n
+
+func genf[T](x: T, n: int = 7) -> int:
+    return n
+
+trait TS:
+    func tm(x: int, *rest: int) -> int:
+        return x - len(rest)
+
+class UsesTS:
+    uses TS
+
+interface IV:
+    func im(*xs: int, **kw: int) -> int
+
+class ImplIV:
+    implements IV
+    func im(*xs: int, **kw: int) -> int:
+        return len(xs) * 10 + len(kw)
+
+abstract class AV:
+    func am(a: int, b: int = 5) -> int
+
+class ImplAV:
+    extends AV
+    func am(a: int, b: int = 8) -> int:
+        return a * 10 + b
+
+abstract class ADrop:
+    func dm(a: int = 1) -> int
+
+class ImplDrop:
+    extends ADrop
+    func dm(a: int) -> int:
+        return a + 20
+
+func main() -> void:
+    var xs1: Array[int] = [4]
+    var xs2: Array[int] = [4, 5]
+    var xs3: Array[int] = [4, 5, 6]
+    print(f(*xs1))
+    print(f(*xs2))
+    print(f(*xs3))
+    var ft: Tuple[int, int] = (7, 8)
+    print(f(*ft))
+    var vt: Tuple[int, ...] = (1, 2, 3)
+    print(f(*vt))
+    var empty: Array[int] = []
+    print(f(9, *empty))
+    print(g(1, *[2, 3], *[4]))
+    print(g(*[1, 2, 3], x = 4))
+    print(g(1, *[2], **{"x": 3, "y": 4}))
+    print(g(1, *(2, 3)))
+    var d: Dictionary[String, int] = {"b": 5}
+    print(f(6, **d))
+    print(f(**{"a": 7, "b": 8}))
+    var de: Dictionary[String, int] = {}
+    print(f(1, **de))
+    var d1: Dictionary[String, int] = {"a": 1}
+    var d2: Dictionary[String, int] = {"b": 2, "c": 3}
+    print(f(**d1, **d2))
+    print(f(b = 4, **{"a": 2}))
+    print(f(*[1], **{"b": 4}))
+    LOG = ""
+    print(f(t("A", 1), t("B", 2), **mkdict()))
+    print(LOG)
+    LOG = ""
+    print(f(t("a", 1), **mkdict()))
+    print(LOG)
+    LOG = ""
+    print(f(**mkdict(), a = t("Q", 9)))
+    print(LOG)
+    var c: C = C.new(*[5, 6])
+    print(c.v)
+    print(c.m(*[1]))
+    print(c.m(*[1, 2]))
+    print(c.m(1, **{"b": 9}))
+    print(C.sm(*[10]))
+    print(C.sm(*[10, 20]))
+    print(Sub.new().m(*[10]))
+    var gb: GenBox[int] = GenBox[int].new()
+    print(gb.m(1, *[9]))
+    print(genf[String]("a", *[8]))
+    var us: UsesTS = UsesTS.new()
+    print(us.tm(100, 1, 2))
+    print(us.tm(*[100, 1]))
+    var iv: IV = ImplIV.new()
+    print(iv.im(*[1, 2], k = 3))
+    print(iv.im(**{"a": 1, "b": 2}))
+    var av: AV = ImplAV.new()
+    print(av.am(*[1]))
+    print(av.am(1, b = 2))
+    var ad: ADrop = ImplDrop.new()
+    print(ad.dm())
+    try:
+        print(ad.dm(*empty))
+    except TypeError:
+        print("dropped-default")
+    try:
+        print(f(*[1, 2, 3, 4]))
+    except TypeError:
+        print("too-many")
+    try:
+        print(f(*[1], **{"z": 1}))
+    except TypeError:
+        print("unexpected")
+    try:
+        print(f(1, 2, **{"b": 3}))
+    except TypeError:
+        print("multiple")
+    try:
+        print(g(1, **{"x": 2}, **{"x": 3}))
+    except TypeError:
+        print("dup")
+    try:
+        print(f(*empty))
+    except TypeError:
+        print("missing")

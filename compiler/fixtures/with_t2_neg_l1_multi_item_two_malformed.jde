@@ -1,0 +1,13 @@
+class A:
+    func _enter(x: int) -> int:
+        return x
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class B:
+    func _enter() -> int:
+        return 1
+
+func main() -> void:
+    with A.new() as a, B.new() as b:
+        print(a, b)

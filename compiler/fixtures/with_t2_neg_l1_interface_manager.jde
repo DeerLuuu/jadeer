@@ -1,0 +1,9 @@
+interface Res:
+    func _enter() -> int
+
+func use(r: Res) -> void:
+    with r as x:
+        print(x)
+
+func main() -> void:
+    print("ok")

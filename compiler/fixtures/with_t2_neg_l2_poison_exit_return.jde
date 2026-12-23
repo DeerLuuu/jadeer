@@ -1,0 +1,11 @@
+# t8 F-2 regression: an unresolved return type poisons the _exit signature.
+# oracle: UnknownType only (FuncSig.poison absorbs the shape check).
+class C:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> Unknown:
+        return 1
+
+func main() -> void:
+    with C.new() as c:
+        print(c)

@@ -1,0 +1,9 @@
+# t8 F-1 regression: generic base is not imported. `_enter() -> T?` must be
+# substituted with the type argument String from `GenBase[String]` (alias String?).
+from lib import GenSub
+
+func main() -> void:
+    with GenSub.new() as x:
+        if x != null:
+            print(x + "!")
+        print("body")

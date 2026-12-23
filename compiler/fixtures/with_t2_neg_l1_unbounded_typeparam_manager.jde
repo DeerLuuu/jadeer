@@ -1,0 +1,6 @@
+func f[T](m: T) -> void:
+    with m as x:
+        print(x)
+
+func main() -> void:
+    print("ok")

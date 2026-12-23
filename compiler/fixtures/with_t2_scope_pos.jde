@@ -1,0 +1,52 @@
+# with t2 positive: alias scope, shadowing, read-only access, definite assignment.
+
+class C:
+    func _enter() -> int:
+        return 5
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func shadow_param(x: int) -> int:
+    with C.new() as x:
+        print("inner", x + 1)
+    return x
+
+func shadow_local() -> int:
+    var y: int = 10
+    with C.new() as y:
+        print("inner", y)
+    return y
+
+func inner_shadow() -> void:
+    with C.new() as x:
+        var x: String = "local"
+        print("body local", x)
+
+func da_flows_out() -> int:
+    var y: int
+    with C.new() as x:
+        y = 5
+    return y
+
+func read_alias() -> int:
+    with C.new() as x:
+        print(x)
+        print(x + 1)
+    return 0
+
+func class_name_shadowed() -> void:
+    with C.new() as C:
+        print("alias", C)
+
+func reserved_prefix() -> void:
+    with C.new() as _ctx:
+        print("ctx", _ctx)
+
+func main() -> void:
+    print("p", shadow_param(3))
+    print("l", shadow_local())
+    inner_shadow()
+    print("da", da_flows_out())
+    print("r", read_alias())
+    class_name_shadowed()
+    reserved_prefix()

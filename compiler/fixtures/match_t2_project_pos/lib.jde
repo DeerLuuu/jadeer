@@ -1,0 +1,32 @@
+enum Kind { A, B }
+
+abstract class Shape:
+    var sides: int = 0
+
+class Square:
+    extends Shape
+    func _init() -> void:
+        self.sides = 4
+
+interface Named:
+    func name() -> String
+
+class C:
+    implements Named
+    func name() -> String:
+        return "c"
+
+class MyError:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+func classify(x: int) -> String:
+    match x:
+        case 0:
+            return "zero"
+        case _:
+            return "nonzero"
+
+func positive(n: int) -> bool:
+    return n > 0

@@ -1,0 +1,63 @@
+# match_t3_project_runtime: project-mode emitter runtime checks.
+# Imported enum/class/interface/user-exception patterns are relinked to the merged program's
+# indices; the native VM tests class/interface/enum identity on the merged records.
+
+from lib import Kind, Base, Sub, Named, NamedThing, LibError, twice, positive
+import lib
+
+func classify(s: Base) -> String:
+    match s:
+        case Sub(a = 1, b = bv):
+            return "sub-one"
+        case Sub(a = a2, b = bv2):
+            return "sub"
+        case Base(a = a3):
+            return "base"
+        case _:
+            return "other"
+
+func main() -> void:
+    var b: Base = Sub.new(1, 2)
+    print(classify(b))
+    var b2: Base = Base.new(3)
+    print(classify(b2))
+    var b3: Base = Sub.new(4, 5)
+    print(classify(b3))
+    var n: Named = NamedThing.new(7)
+    match n:
+        case NamedThing(v = 7):
+            print("named-thing")
+        case _:
+            print("no")
+    var an: any = NamedThing.new(8)
+    match an:
+        case Named():
+            print("named-iface")
+        case _:
+            print("no-iface")
+    var a: any = Kind.B
+    match a:
+        case lib.Kind.B:
+            print("lib-b")
+        case _:
+            print("no-b")
+    try:
+        raise LibError.new("lib-boom")
+    except LibError as e:
+        print(e)
+        match e:
+            case LibError():
+                print("lib-error")
+            case _:
+                print("not-lib-error")
+    match twice(5):
+        case 10 if positive(10):
+            print("ten")
+        case _:
+            print("not-ten")
+    var nk: Kind? = null
+    match nk:
+        case null:
+            print("null-kind")
+        case Kind.A | Kind.B | Kind.C:
+            print("some-kind")

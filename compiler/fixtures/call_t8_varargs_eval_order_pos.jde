@@ -1,0 +1,8 @@
+# call_t8_varargs_eval_order_pos.jde - F-2: *args extras, kwargs items and fixed keywords in source order.
+func log(v: int) -> int:
+    print(v)
+    return v
+func g(a: int, *rest: int, **kw: int) -> int:
+    return a * 1000 + len(rest) * 100 + len(kw) * 10
+func main() -> void:
+    print(g(log(1), log(2), x = log(3), y = log(4)))

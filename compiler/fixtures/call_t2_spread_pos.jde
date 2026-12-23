@@ -1,0 +1,73 @@
+# call_t2_spread_pos.jde - t2 frontend positive fixture: * / ** argument spread.
+func f(a: int, b: int = 9) -> int:
+    return a * 10 + b
+
+func gd(a: int = 1, b: int = 9) -> int:
+    return a * 10 + b
+
+func varf(a: int, *rest: int, **kw: int) -> int:
+    return a + len(rest) * 10 + len(kw) * 100
+
+class C:
+    var v: int = 0
+    func _init(a: int = 1, b: int = 2) -> void:
+        self.v = a * 10 + b
+    func m(a: int, b: int = 3) -> int:
+        return a * 10 + b + self.v
+    static func sm(a: int, b: int = 4) -> int:
+        return a + b
+
+interface I:
+    func m(a: int, b: int = 5) -> int
+
+class Impl:
+    implements I
+    func m(a: int, b: int = 6) -> int:
+        return a * 10 + b
+
+abstract class A:
+    func am(x: int = 1) -> int
+
+class B:
+    extends A
+    func am(x: int = 7) -> int:
+        return x + 20
+
+func main() -> void:
+    var xs: Array[int] = [1, 2]
+    print(f(*xs))
+    var t: Tuple[int, int] = (3, 4)
+    print(f(*t))
+    var one: Array[int] = [5]
+    print(f(*one))
+    print(f(*[6]))
+    var empty: Array[int] = []
+    print(gd(*empty))
+    var empty_t: Tuple[] = ()
+    print(gd(*empty_t))
+    var vt: Tuple[int, ...] = (8, 9)
+    print(f(*vt))
+    print(varf(1, *xs))
+    print(varf(1, *xs, *t))
+    var d: Dictionary[String, int] = {"b": 3}
+    print(f(2, **d))
+    print(f(**{"a": 4, "b": 5}))
+    var de: Dictionary[String, int] = {}
+    print(f(1, **de))
+    var d1: Dictionary[String, int] = {"k1": 4}
+    var d2: Dictionary[String, int] = {"k2": 5}
+    print(varf(1, **d1, **d2))
+    var dk: Dictionary[String, int] = {"b": 8, "z": 9}
+    print(varf(1, **dk))
+    print(C.new(*xs).v)
+    print(C.new(*one, b = 7).v)
+    print(C.new().m(*xs))
+    print(C.sm(*one))
+    var i: I = Impl.new()
+    print(i.m(*xs))
+    var a: A = B.new()
+    print(a.am(*empty))
+    print(a.am(*one))
+    var mixed: Array[int] = [1, 2, 3]
+    print(varf(*mixed, 4, k = 1))
+    print(varf(0, *mixed, **d1))

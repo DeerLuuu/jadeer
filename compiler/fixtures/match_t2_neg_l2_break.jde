@@ -1,0 +1,7 @@
+# break inside an arm with no enclosing loop.
+func main() -> void:
+    match 1:
+        case 1:
+            break
+        case _:
+            pass

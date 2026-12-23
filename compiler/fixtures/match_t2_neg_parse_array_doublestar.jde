@@ -1,0 +1,7 @@
+# **name is not allowed in an array pattern.
+func main() -> void:
+    match [[1, 2]]:
+        case [**rest]:
+            print(rest)
+        case _:
+            pass

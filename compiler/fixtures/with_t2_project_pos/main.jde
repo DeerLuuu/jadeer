@@ -1,0 +1,20 @@
+from lib import C, make, Box, Base, make_base, LibError, with_in_lib
+
+func main() -> void:
+    with C.new("lib") as x:
+        print("body", x)
+    with make() as y:
+        print("factory", y)
+    with make(tag = "kw") as z:
+        print("kw", z)
+    with Box[int].new() as b:
+        print("box", b + 1)
+    var m: Base = make_base()
+    with m as ab:
+        print("abs", ab)
+    try:
+        with C.new("err") as c:
+            raise LibError.new("from-lib")
+    except LibError as e:
+        print("caught", e.message)
+    with_in_lib()

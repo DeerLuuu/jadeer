@@ -1,0 +1,23 @@
+# OR branches must bind the same names with the same types.
+class P:
+    var x: int = 0
+    func _init(x: int) -> void:
+        self.x = x
+
+func f(pair: Array[int]) -> int:
+    match pair:
+        case [x, 0] | [y, 0]:
+            return x
+        case _:
+            return 0
+
+func g(a: any) -> int:
+    match a:
+        case [x, 1] | P(x = 1):
+            return x
+        case _:
+            return 0
+
+func main() -> void:
+    print(f([1, 0]))
+    print(g(P.new(1)))

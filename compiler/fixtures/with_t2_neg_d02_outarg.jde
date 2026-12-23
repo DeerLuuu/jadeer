@@ -1,0 +1,14 @@
+class C:
+    func _enter() -> int:
+        print("enter")
+        return 5
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func fill(out v: int) -> void:
+    v = 9
+
+func main() -> void:
+    with C.new() as x:
+        fill(out x)
+        print(x)

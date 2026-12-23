@@ -386,7 +386,7 @@ static void test_validation_extensions(void) {
 
     /* RN-D-N-03: V1/V2. */
     {
-        uint32_t bad[1] = {U((JOp)0x48, 0)};
+        uint32_t bad[1] = {U((JOp)0x4B, 0)};
         JValue fn = mkfn(s, "reserved", 0, 0, NULL, 0, bad, 1);
         uint32_t lines[1] = {7};
         j_vm_function_set_line_table(s, fn, lines);

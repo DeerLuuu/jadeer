@@ -1,0 +1,8 @@
+# match_t3_neg_assign_binding.jde - D-05: a match binding is read-only; assigning to it
+# is rejected by native Sema (AssignToConst) and no image is written.
+# expected sema code: AssignToConst; build must write no image.
+func main() -> void:
+    match 1:
+        case n:
+            n = 2
+            print(n)

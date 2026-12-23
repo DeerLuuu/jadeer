@@ -1,0 +1,8 @@
+class C:
+    func _enter() -> int:
+        return 1
+    var _exit: int = 0
+
+func main() -> void:
+    with C.new() as c:
+        print(c)

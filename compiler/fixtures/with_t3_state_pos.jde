@@ -1,0 +1,78 @@
+# with t3 runtime: module globals / static fields / super hooks / default+keyword calls
+# inside hooks / out-argument writeback before _enter.
+
+var g_enter: int = 0
+var g_body: int = 0
+var g_exit: int = 0
+
+class GCounter:
+    static var enters: int = 0
+    static var exits: int = 0
+    var tag: String = "g"
+
+    func _enter() -> String:
+        g_enter = g_enter + 1
+        GCounter.enters = GCounter.enters + 1
+        return self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        g_exit = g_exit + 1
+        GCounter.exits = GCounter.exits + 1
+        return false
+
+func fmt(a: int, b: int = 2, c: int = 3) -> int:
+    return a * 100 + b * 10 + c
+
+class FmtExit:
+    func _enter() -> int:
+        return 0
+
+    func _exit(error: BaseException?) -> bool:
+        print("fmt-exit", fmt(1), fmt(1, c = 9), fmt(1, b = 5, c = 6))
+        return false
+
+func make_out(out n: int) -> GCounter:
+    n = 4
+    return GCounter.new()
+
+class BaseHook:
+    func _enter() -> int:
+        print("base-enter")
+        return 1
+
+    func _exit(error: BaseException?) -> bool:
+        print("base-exit")
+        return false
+
+class SubHook:
+    extends BaseHook
+
+    func _enter() -> int:
+        print("sub-enter")
+        return super._enter() + 10
+
+    func _exit(error: BaseException?) -> bool:
+        print("sub-exit", error == null)
+        return super._exit(error)
+
+func main() -> void:
+    with GCounter.new() as c:
+        g_body = g_body + 1
+        print("body", c)
+    print("globals", g_enter, g_body, g_exit)
+    print("statics", GCounter.enters, GCounter.exits)
+    var i: int = 0
+    while i < 2:
+        i = i + 1
+        with GCounter.new():
+            g_body = g_body + 1
+    print("after-loop", g_enter, g_body, g_exit, GCounter.enters, GCounter.exits)
+    with FmtExit.new() as f:
+        print("fmt-body", f)
+    var y: int = 0
+    with make_out(out y) as m:
+        print("out", y, m)
+    print("out-after", y)
+    with SubHook.new() as s:
+        print("super-body", s)
+    print("done")

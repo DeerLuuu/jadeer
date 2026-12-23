@@ -1,0 +1,9 @@
+# call_t8_out_da_index_neg.jde - F-1: out lvalue exemption must not hide DA on index operand.
+class C:
+    var v: int = 0
+func put(out x: int) -> void:
+    x = 1
+func main() -> void:
+    var arr: Array[int] = [0, 0]
+    var i: int
+    put(arr[i])

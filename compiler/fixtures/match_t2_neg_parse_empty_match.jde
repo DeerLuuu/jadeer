@@ -1,0 +1,6 @@
+# match body needs at least one case arm.
+func after() -> void:
+    pass
+
+func main() -> void:
+    match 1:

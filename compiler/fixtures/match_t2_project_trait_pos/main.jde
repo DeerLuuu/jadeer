@@ -1,0 +1,15 @@
+class CT:
+    uses T
+
+func main() -> void:
+    var c: CT = CT.new()
+    match c:
+        case v if v is T:
+            print("is-trait")
+        case _:
+            print("no-trait")
+    match 1:
+        case 1:
+            print("one")
+        case _:
+            pass

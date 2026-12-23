@@ -1,0 +1,7 @@
+# unknown class-pattern head type.
+func main() -> void:
+    match 1:
+        case NoSuchType(x = 1):
+            print("hit")
+        case _:
+            print("miss")

@@ -1,0 +1,8 @@
+# call_t2_neg_d04_enum_into_int.jde - D-04: enum member default into int parameter rejected in Sema.
+enum E { A, B }
+
+func f(x: int = E.B) -> int:
+    return x
+
+func main() -> void:
+    print(f())

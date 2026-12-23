@@ -1,0 +1,7 @@
+# map pattern keys must be string literals.
+func main() -> void:
+    match {"a": 1}:
+        case {k: 1}:
+            print(k)
+        case _:
+            pass

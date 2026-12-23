@@ -1,0 +1,7 @@
+class C:
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func main() -> void:
+    with C.new() as c:
+        print(c)

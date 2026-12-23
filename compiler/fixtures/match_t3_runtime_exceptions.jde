@@ -1,0 +1,91 @@
+# match_t3_runtime_exceptions.jde - match + exceptions interleaving and dynamic print of
+# exception values (print(e) renders "Class: message" / "Class" like the oracle):
+# user exception class patterns, base-class catch + subclass pattern, guarded message,
+# match in try/except/finally, raise from arm body, guard raise through finally,
+# nested try inside except and printing both the inner and outer exception.
+
+class MyError:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+func boom() -> bool:
+    raise ValueError.new("guard-boom")
+
+func main() -> void:
+    try:
+        raise Exception.new("boom")
+    except Exception as e:
+        print(e)
+        match e:
+            case MyError():
+                print("bad")
+            case _:
+                print("not-my-error")
+    try:
+        raise MyError.new("mine")
+    except MyError as e:
+        print(e)
+        match e:
+            case MyError():
+                print("my-error")
+            case _:
+                print("other")
+    try:
+        raise MyError.new("caught-as-base")
+    except Exception as e:
+        print(e)
+        match e:
+            case MyError():
+                print("subclass-pattern")
+            case _:
+                print("miss")
+    try:
+        raise ValueError.new("")
+    except ValueError as e:
+        print(e)
+    var tag: int = 0
+    try:
+        raise ValueError.new("x")
+    except ValueError as e:
+        match e:
+            case v if v.message == "x":
+                tag = 1
+            case _:
+                tag = 2
+    finally:
+        match tag:
+            case 1:
+                print("finally-one")
+            case _:
+                print("finally-other")
+    print(tag)
+    try:
+        try:
+            match 2:
+                case 2:
+                    raise ValueError.new("from-arm")
+                case _:
+                    print("no")
+        finally:
+            print("fin")
+    except ValueError as e:
+        print("caught-arm")
+        print(e)
+    try:
+        match 1:
+            case n if boom():
+                print("never")
+            case _:
+                print("no")
+    except ValueError as e:
+        print(e)
+    try:
+        raise MyError.new("outer")
+    except MyError as e:
+        print(e)
+        try:
+            raise MyError.new("inner")
+        except MyError as e2:
+            print(e2)
+        print(e)

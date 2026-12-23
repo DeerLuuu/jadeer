@@ -26,6 +26,12 @@ class JsonDiagnostic:
     var file: String = ""
     var has_span: bool = false
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # 批次 4（§4.6）：排序位置覆盖（默认用 span.start）。match 的 deferred 诊断
+    # （MatchNotExhaustive / UnreachableMatchArm）在报告中保留自身 span，但排序位置
+    # 取所属 match 语句末尾（语句 span.end，字节偏移）——与 oracle 的
+    # diagnostic_order_position 一致。
+    var has_order: bool = false
+    var order_pos: int = 0
 
 func jd_new(phase: String, code: String, message: String, module_name: String) -> JsonDiagnostic:
     var d: JsonDiagnostic = JsonDiagnostic.new()
@@ -207,6 +213,15 @@ func jd_less(a: JsonDiagnostic, b: JsonDiagnostic) -> bool:
     if a.has_span != b.has_span:
         return a.has_span
     if a.has_span:
+        # 批次 4：排序位置（默认 span.start；deferred match 诊断为 match 语句末尾）。
+        var a_order: int = a.span.start
+        var b_order: int = b.span.start
+        if a.has_order:
+            a_order = a.order_pos
+        if b.has_order:
+            b_order = b.order_pos
+        if a_order != b_order:
+            return a_order < b_order
         if a.span.start_line != b.span.start_line:
             return a.span.start_line < b.span.start_line
         if a.span.start_col != b.span.start_col:
@@ -340,6 +355,9 @@ func jd_from_sema(e: SemaDiagnostic, fallback_module: String, file: String) -> J
         mod_name = fallback_module
     var d: JsonDiagnostic = jd_new(phase, code, e.message, mod_name)
     jd_set_position(d, file, e.span)
+    if e.sort_pos >= 0:
+        d.has_order = true
+        d.order_pos = e.sort_pos
     return d
 
 # 字符串型错误（link / emit）：只有 message 原文，不携带 module/file/span。

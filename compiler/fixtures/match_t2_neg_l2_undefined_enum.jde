@@ -1,0 +1,7 @@
+# unresolved first path segment of an enum-member pattern.
+func main() -> void:
+    match 1:
+        case UnknownEnum.A:
+            print("hit")
+        case _:
+            print("miss")

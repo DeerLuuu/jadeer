@@ -1,0 +1,7 @@
+# *rest must be the last array element.
+func main() -> void:
+    match [1, 2, 3]:
+        case [*rest, 3]:
+            print(rest)
+        case _:
+            pass

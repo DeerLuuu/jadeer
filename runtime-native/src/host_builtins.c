@@ -868,6 +868,37 @@ static int host_render_value(JState* s, JValue v, int nested, int depth,
         host_buf_putc(b, '}');
         return 1;
     }
+    case JV_OBJECT: {
+        const JGcObject* hdr;
+        if (v.as.ptr == NULL) return 0;
+        hdr = (const JGcObject*)v.as.ptr;
+        if (hdr->kind == OBJ_THROWABLE) {
+            /* Match/case batch 4: print.render also renders exception values
+             * exactly like the oracle's `print(e)`: "Class: message" when the
+             * throwable carries a message, "Class" otherwise. Previously the
+             * throwable tag was unsupported (JR_ERR_BAD_TAG); this is a pure
+             * append-only extension - every previously supported value renders
+             * byte-identically. */
+            const JThrowable* th = (const JThrowable*)v.as.ptr;
+            if (th->cls == NULL || th->cls->name == NULL) return 0;
+            host_buf_append(b, th->cls->name->data, th->cls->name->byte_len);
+            if (th->message != NULL) {
+                host_buf_puts(b, ": ");
+                host_buf_append(b, th->message->data, th->message->byte_len);
+            }
+            return 1;
+        }
+        if (hdr->kind == OBJ_OBJECT) {
+            /* Plain class instance: the oracle renders "<ClassName>". */
+            const JObject* o = (const JObject*)v.as.ptr;
+            if (o->class == NULL || o->class->name == NULL) return 0;
+            host_buf_putc(b, '<');
+            host_buf_append(b, o->class->name->data, o->class->name->byte_len);
+            host_buf_putc(b, '>');
+            return 1;
+        }
+        return 0;
+    }
     default:
         return 0;
     }

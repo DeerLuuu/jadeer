@@ -1,0 +1,12 @@
+# call_t2_neg_out_spread.jde - t2 frontend negative fixture: out + spread combinations.
+func put(out x: int, v: int) -> void:
+    x = v
+
+func f(a: int, *rest: int) -> int:
+    return a
+
+func main() -> void:
+    var n: int = 0
+    var xs: Array[int] = [5]
+    put(n, *xs)
+    print(f(out n, *xs))

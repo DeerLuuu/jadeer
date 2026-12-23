@@ -1824,7 +1824,7 @@ static void emit_fn_attributes(const FnInfo* f) {
 /* Opcodes (contract 7.4)                                                    */
 /* ======================================================================== */
 
-static const char* const k_opcode_names[0x48] = {
+static const char* const k_opcode_names[0x4B] = {
     "JO_NOP",          "JO_LOAD_NULL",     "JO_LOAD_TRUE",
     "JO_LOAD_FALSE",   "JO_LOAD_CONST",    "JO_POP",
     "JO_DUP",          "JO_LOAD_LOCAL",    "JO_STORE_LOCAL",
@@ -1848,10 +1848,11 @@ static const char* const k_opcode_names[0x48] = {
     "JO_GET_FIELD",    "JO_SET_FIELD",     "JO_IS_KIND",
     "JO_HAS_TRAIT",    "JO_GET_STATIC",    "JO_SET_STATIC",
     "JO_LOAD_METHOD",  "JO_LOAD_SUPER",    "JO_GET_GLOBAL",
-    "JO_SET_GLOBAL",   "JO_CALL_TUPLE",    "JO_CLEAR_PENDING"};
+    "JO_SET_GLOBAL",   "JO_CALL_TUPLE",    "JO_CLEAR_PENDING",
+    "JO_TUPLE_FROM_ARRAY", "JO_IS_TAG",    "JO_GET_PENDING"};
 
 static void emit_mnemonic(unsigned op) {
-    if (op <= 0x47u) {
+    if (op <= 0x4Au) {
         out_cstr(k_opcode_names[op]);
     } else {
         char buf[12];
@@ -1940,6 +1941,19 @@ static void emit_instruction_annotation(const ImageView* im, const FnInfo* f,
         OUT_LIT(" ; global[");
         out_u64((uint64_t)operand);
         OUT_LIT("]");
+        break;
+    case 0x49u: /* JO_IS_TAG */
+        OUT_LIT(" ; tag=");
+        if (operand == 0u) {
+            OUT_LIT("Array");
+        } else if (operand == 1u) {
+            OUT_LIT("Tuple");
+        } else if (operand == 2u) {
+            OUT_LIT("Dictionary");
+        } else {
+            OUT_LIT("?");
+            out_u64((uint64_t)operand);
+        }
         break;
     default:
         break;

@@ -1,0 +1,11 @@
+from lib import Left, Right
+
+func f(v: Left) -> String:
+    match v:
+        case Right.A:
+            return "right-a"
+        case _:
+            return "other"
+
+func main() -> void:
+    print(f(Left.A))

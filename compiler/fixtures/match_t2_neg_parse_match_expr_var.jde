@@ -1,0 +1,7 @@
+# match is not an expression.
+func main() -> void:
+    var x: int = 1
+    var y: int = match x:
+        case _:
+            1
+    print(y)

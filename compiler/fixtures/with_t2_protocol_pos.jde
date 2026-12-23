@@ -1,0 +1,157 @@
+# with t2 positive: protocol shapes, inheritance, trait/interface/abstract/generics/narrowing.
+
+class IntCtx:
+    func _enter() -> int:
+        return 7
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class StrCtx:
+    func _enter() -> String:
+        return "s"
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class Inner:
+    var n: int = 3
+    func twice() -> int:
+        return self.n * 2
+
+class InnerCtx:
+    func _enter() -> Inner:
+        return Inner.new()
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class NullableCtx:
+    func _enter() -> int?:
+        return null
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class AnyCtx:
+    func _enter() -> any:
+        return 5
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class VoidCtx:
+    func _enter() -> void:
+        pass
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class NC:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class BaseCtx:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class MidCtx:
+    extends BaseCtx
+
+class SubCtx:
+    extends MidCtx
+
+trait Res:
+    func _enter() -> int:
+        return 4
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class TraitCtx:
+    uses Res
+
+interface IRes:
+    func _enter() -> int
+    func _exit(error: BaseException?) -> bool
+
+class IfaceCtx:
+    implements IRes
+    func _enter() -> int:
+        return 3
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+abstract class AbsBase:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class AbsSub:
+    extends AbsBase
+    func _enter() -> int:
+        return 2
+
+class Box[T]:
+    var v: int = 2
+    func _enter() -> int:
+        return self.v
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class SuperBase:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class SuperSub:
+    extends SuperBase
+    func _enter() -> int:
+        return super._enter() + 10
+    func _exit(error: BaseException?) -> bool:
+        return super._exit(error)
+
+func bounded[T: BaseCtx](m: T) -> int:
+    with m as x:
+        return x + 1
+
+func narrowed(m: NC?) -> int:
+    if m != null:
+        with m as x:
+            return x + 1
+    return 0
+
+func main() -> void:
+    with IntCtx.new() as i:
+        print("int", i)
+    with StrCtx.new() as s:
+        print("str", s)
+    with InnerCtx.new() as obj:
+        print("inner", obj.twice())
+    with NullableCtx.new() as n:
+        if n != null:
+            print("nullable", n)
+    with AnyCtx.new() as a:
+        print("any", a)
+    with VoidCtx.new():
+        print("void")
+    with MidCtx.new() as m:
+        print("mid", m)
+    with SubCtx.new() as b:
+        print("sub", b)
+    with TraitCtx.new() as t:
+        print("trait", t)
+    with IfaceCtx.new() as f:
+        print("iface", f)
+    var abs_var: AbsBase = AbsSub.new()
+    with abs_var as ab:
+        print("abstract", ab)
+    with Box[int].new() as bx:
+        print("box", bx)
+    print("bounded", bounded[BaseCtx](BaseCtx.new()))
+    print("narrowed", narrowed(NC.new()))
+    var any_m: any = NC.new()
+    if any_m is NC:
+        with any_m as x:
+            print("any narrowed", x + 1)
+    with SuperSub.new() as sup:
+        print("super", sup)

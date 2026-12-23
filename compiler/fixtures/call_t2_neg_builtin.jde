@@ -1,0 +1,17 @@
+# call_t2_neg_builtin.jde - t2 frontend negative fixture: builtin / exception ctor extended args.
+func main() -> void:
+    var xs: Array[int] = [1, 2]
+    print(x = 1)
+    print(len(*xs))
+    var n: int = 0
+    print(out n)
+    print(len(out n))
+    assert(cond = true)
+    var r: Array[int] = range(stop = 3)
+    var e: Exception = Exception.new(msg = "x")
+    var e2: Exception = Exception.new(*xs)
+    var e3: Exception = Exception.new(out n)
+    print(len(r))
+    print(e == null)
+    print(e2 == null)
+    print(e3 == null)

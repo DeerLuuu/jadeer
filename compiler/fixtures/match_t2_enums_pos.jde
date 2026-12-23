@@ -1,0 +1,28 @@
+# match_t2 enum member patterns: exhaustive members, OR, nullable + null, any subject.
+enum Color { Red, Green, Blue }
+
+func main() -> void:
+    var c: Color = Color.Green
+    match c:
+        case Color.Red:
+            print("r")
+        case Color.Green | Color.Blue:
+            print("gb")
+    var c2: Color? = null
+    match c2:
+        case null:
+            print("none")
+        case Color.Red:
+            print("red")
+        case Color.Green | Color.Blue:
+            print("other")
+    var a: any = Color.Red
+    match a:
+        case Color.Red:
+            print("a-red")
+        case Color.Green:
+            print("a-green")
+        case Color.Blue:
+            print("a-blue")
+        case _:
+            print("a-other")

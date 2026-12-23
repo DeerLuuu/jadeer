@@ -1,0 +1,10 @@
+# a variadic tuple cannot be matched by a sequence pattern.
+func f(*xs: int) -> void:
+    match xs:
+        case [a]:
+            print(a)
+        case _:
+            print("other")
+
+func main() -> void:
+    f(1, 2)

@@ -1,0 +1,33 @@
+# call_t2_neg_out.jde - t2 frontend negative fixture: out lvalue/type/DA/duplicate errors.
+func put(out x: int, v: int) -> void:
+    x = v
+
+func bad1(out x: int) -> void:
+    pass
+
+func bad2(out x: int, b: bool) -> void:
+    if b:
+        x = 1
+
+func put2(out x: int, out y: int) -> void:
+    x = 1
+    y = 2
+
+func read_out(out x: int) -> int:
+    return x
+
+func main() -> void:
+    var n: int = 0
+    var s: String = "a"
+    put(1 + 2, 5)
+    put(3, 5)
+    put(s, 5)
+    put(n, 5)
+    put(n = 1 + 2, v = 5)
+    put(out n, 5)
+    put2(n, n)
+    var arr: Array[int] = [0, 0]
+    put2(arr[0], arr[0])
+    var tuple_v: Tuple[int, int] = (1, 2)
+    read_out(n)
+    print(tuple_v[0])

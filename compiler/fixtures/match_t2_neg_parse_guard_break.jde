@@ -1,0 +1,7 @@
+# a guard is an expression: `break` is not an expression.
+func main() -> void:
+    match 1:
+        case n if break:
+            print(n)
+        case _:
+            pass

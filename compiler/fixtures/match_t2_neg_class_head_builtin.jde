@@ -1,0 +1,8 @@
+# a builtin type cannot be a class pattern head.
+func main() -> void:
+    var e: any = 1
+    match e:
+        case int():
+            print("int")
+        case _:
+            print("other")

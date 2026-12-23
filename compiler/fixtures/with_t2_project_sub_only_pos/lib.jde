@@ -1,0 +1,20 @@
+class Base:
+    func _enter() -> String:
+        print("base enter")
+        return "base-value"
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("base exit null")
+        else:
+            print("base exit err", error.message)
+        return false
+
+class Sub:
+    extends Base
+    func _enter() -> String:
+        print("sub enter")
+        return "sub-value"
+
+class Leaf:
+    extends Sub

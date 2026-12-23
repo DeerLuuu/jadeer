@@ -1,0 +1,8 @@
+# call_t8_out_nullable_base_neg.jde - F-4: nullable base still reports InvalidOutArgument.
+class C:
+    var v: int = 0
+func put(out x: int) -> void:
+    x = 1
+func main() -> void:
+    var c: C? = null
+    put(c.v)

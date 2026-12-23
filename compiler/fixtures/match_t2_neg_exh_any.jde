@@ -1,0 +1,6 @@
+# any subject: literal arms alone are not exhaustive.
+func main() -> void:
+    var a: any = 1
+    match a:
+        case 1:
+            print("one")

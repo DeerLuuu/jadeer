@@ -1,0 +1,18 @@
+# unrelated class head cannot match the subject type.
+class Base:
+    var a: int = 0
+    func _init(a: int) -> void:
+        self.a = a
+
+class Unrelated:
+    var a: int = 0
+    func _init(a: int) -> void:
+        self.a = a
+
+func main() -> void:
+    var v: Base = Base.new(1)
+    match v:
+        case Unrelated(a = 1):
+            print("unrelated")
+        case _:
+            print("no")

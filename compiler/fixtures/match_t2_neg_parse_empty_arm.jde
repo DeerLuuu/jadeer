@@ -1,0 +1,5 @@
+# an arm needs an indented suite.
+func main() -> void:
+    match 1:
+        case _:
+    print("after")

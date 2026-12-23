@@ -1,0 +1,47 @@
+# call_t2_varargs_pos.jde - t2 frontend positive fixture: *args / **kwargs.
+func sum(base: int, *xs: int, **kw: int) -> int:
+    var t: int = base + len(xs) + len(kw)
+    if len(xs) > 0:
+        t = t + xs[0]
+    if "k" in kw:
+        t = t + kw["k"]
+    return t
+
+func only_kwargs(**kw: int) -> int:
+    return len(kw)
+
+func only_args(*xs: String) -> int:
+    return len(xs)
+
+func default_then_var(x: int = 1, *xs: int) -> int:
+    return x + len(xs)
+
+func forward(xs: Array[int]) -> int:
+    return sum(0, *xs)
+
+class C:
+    func m(a: int, *rest: int) -> int:
+        return a + len(rest)
+    static func sm(*xs: int, **kw: int) -> int:
+        return len(xs) * 10 + len(kw)
+
+func gen[T](x: T, *more: T) -> int:
+    return len(more)
+
+func main() -> void:
+    print(sum(1))
+    print(sum(1, 2, 3))
+    print(sum(1, 2, k = 5))
+    print(sum(base = 1, k = 2))
+    print(only_kwargs())
+    print(only_kwargs(a = 1, b = 2))
+    print(only_args("a", "b"))
+    print(default_then_var())
+    print(default_then_var(5, 1, 2))
+    var xs: Array[int] = [4, 5]
+    print(forward(xs))
+    print(C.new().m(1, 2, 3))
+    print(C.sm(1, 2, k = 9))
+    print(gen[int](0, 1, 2))
+    var t: Tuple[int, ...] = (7, 8)
+    print(sum(0, *t))

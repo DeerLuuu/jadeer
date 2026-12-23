@@ -1,0 +1,8 @@
+# call_t8_out_da_field_neg.jde - F-1: field base object is a normal read (DA checked).
+class C:
+    var v: int = 0
+func put(out x: int) -> void:
+    x = 1
+func main() -> void:
+    var c: C
+    put(c.v)

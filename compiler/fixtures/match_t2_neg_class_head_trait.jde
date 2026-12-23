@@ -1,0 +1,13 @@
+# a trait cannot be a class pattern head.
+trait T:
+    var x: int = 0
+
+class C:
+    uses T
+
+func main() -> void:
+    match C.new():
+        case T(x = 1):
+            print("hit")
+        case _:
+            print("miss")

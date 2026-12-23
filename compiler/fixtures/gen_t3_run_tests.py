@@ -50,13 +50,15 @@ POS = [
     ("gen_t3_generic_methods_print.jde",
      "5\nv= 5\nhi\ns= hi\np\np\n7\n7\n8 q\n8\ntrue\n2.5\na\nb\n4",
      ["Box", "Base", "Sub"]),
+    # t7 E-10 / D-08: explicit `any` print was rejected by the batch-3 emitter gate; batch 4 aligned it
+    # with the oracle (print(any) -> dynamic print.render). Kept under its historical file name.
+    ("gen_t3_neg_print_any.jde", "5", []),
 ]
 
 PROJECT_POS = [("gen_t3_project", "5\n1\n5", ["Box"])]
 
 # (fixture, expected diagnostic code; "EmitError" 表示 emit 阶段拒绝)
 NEG = [
-    ("gen_t3_neg_print_any.jde", "EmitError"),
     ("gen_t3_neg_unbounded_len.jde", "CallArgumentType"),
     ("gen_t3_neg_unbounded_index.jde", "NotIndexable"),
     ("gen_t3_neg_unbounded_is.jde", "InvalidTypeTest"),

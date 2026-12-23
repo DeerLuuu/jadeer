@@ -1,0 +1,5 @@
+# call_t3_project_native_only/lib.jde - native-only cross-module inheritance + abstract
+# defaults/out (oracle rejects extending an imported class; native v1 supports it).
+abstract class A:
+    func m(x: int = 4) -> int
+    func put(out o: int, v: int = 5) -> void

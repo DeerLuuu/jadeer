@@ -221,6 +221,15 @@ class FinallyFrame:
     var continuations: Array[FinallyContinuation] = []
     var body_entry_jumps: Array[int] = []
 
+# with（批次 5）：同一条 with 语句的所有层共享的退出状态槽。
+# exc_loc：当前挂起异常（null = 正常 / 仅挂起 return）；
+# sup_loc：当前异常是否已被某个 _exit 返回 true 抑制（新异常会复位为 false）；
+# ret_loc：本层 _exit 调用的 bool 返回值临时槽（各层依次复用）。
+class WithEmitState:
+    var exc_loc: int = -1
+    var sup_loc: int = -1
+    var ret_loc: int = -1
+
 # ---------------------------------------------------------------------------
 # BytecodeEmitter
 # ---------------------------------------------------------------------------
@@ -262,6 +271,12 @@ class BytecodeEmitter:
     var next_action_id: int = 1
     # 当前词法上位于多少层 finally 体之内（return 覆盖挂起状态用）。
     var finally_body_depth: int = 0
+    # 调用语法增强（batch 3）：程序级共享“缺省参数哨兵”的池下标（-1 = 尚未建立）。
+    # 只有命中默认/可变参数的新语法函数/调用点才会创建（旧程序不产生任何新记录）。
+    var sentinel_ref: int = -1
+    # with（批次 5）：通配 EXCEPT 表项所需的 JV_NULL 常量池记录下标（-1 = 尚未建立）。
+    # 仅含 with 的程序才会创建（旧程序池/常量/字节不变）。
+    var null_const_ref: int = -1
 
     var current_fn: HirFunction = HirFunction.new()
     var constants: Array[int] = []
@@ -517,6 +532,11 @@ class BytecodeEmitter:
         var t: String = type_name
         if t == "int" or t == "float" or t == "bool" or t == "String" or t == "null":
             return true
+        # 模式匹配批次 4：从 `any` 主体捕获/`as` 绑定的值静态类型是 any；
+        # 运行期按实际值动态渲染（HOST_BUILTIN print.render）。显式 any 的
+        # print 之前被发射门禁拒绝（旧镜像不受影响，字节不变）。
+        if t == "any":
+            return true
         if t.ends_with("?"):
             var inner_q: String = ""
             var qi: int = 0
@@ -524,6 +544,21 @@ class BytecodeEmitter:
                 inner_q = inner_q + t[qi]
                 qi = qi + 1
             return self.print_type_supported(inner_q)
+        # 模式匹配批次 4（D-08 放宽）：异常值（内置 19 类与用户异常类）的动态
+        # print 走 HOST_BUILTIN print.render；native 侧 append-only 扩展了
+        # Throwable 渲染（"Class: message" / "Class"，与 oracle 一致）。
+        # 旧程序（无异常类类型）不受影响，字节不变。
+        if self.builtin_exception_index(t) >= 0:
+            return true
+        var exc_cls_i: int = 0
+        while exc_cls_i < len(self.program.classes):
+            var exc_cls: HirClass = self.program.classes[exc_cls_i]
+            # 仅异常类值放行（print.render 渲染 "Class: message" / "Class"）。
+            # 普通类/接口值仍保持既有的 print 发射门禁拒绝（旧负例
+            # neg_container_print.jde 的 print(C.new()) 依赖这一诊断；不得放宽）。
+            if exc_cls.is_exception_class and exc_cls.name == t:
+                return true
+            exc_cls_i = exc_cls_i + 1
         if t.starts_with("Array[") and t.ends_with("]"):
             var ap: Array[String] = self.pt_split_type_args(self.pt_inner_text(t, "Array["))
             if len(ap) == 1:
@@ -870,6 +905,7 @@ class BytecodeEmitter:
 
     func emit_program(program: HirProgram) -> Array[int]:
         self.program = program
+        self.sentinel_ref = -1
         self.function_refs = []
         for fn in program.functions:
             self.function_refs.append(self.pool.reserve(0x0A))
@@ -1256,6 +1292,10 @@ class BytecodeEmitter:
                         self.emit_op(0x45, gi)
                     gi = gi + 1
 
+        # 调用语法增强（batch 3）：带默认形参（或需对抽象默认缺省抛错）的函数在入口
+        # 发射哨兵 prologue；旧函数 default_exprs/abstract_default_positions 为空，
+        # 这里不产生任何指令/常量，旧镜像字节不变。
+        self.emit_param_prologue(fn)
         for stmt in fn.body.stmts:
             self.emit_stmt(stmt)
         # 末尾保留 RET；循环/if 的 end 跳转目标必须严格小于 code_len。
@@ -1366,7 +1406,7 @@ class BytecodeEmitter:
                 self.emit_expr(ve)
             else:
                 self.emit_op(0x01, 0)
-            self.emit_op(0x08, vi.local_index)
+            self.emit_store_local_slot(vi.local_index)
             return
         if stmt is HirAssignStmt:
             var asg: HirAssignStmt = stmt as HirAssignStmt
@@ -1468,8 +1508,14 @@ class BytecodeEmitter:
         if stmt is HirForStmt:
             self.emit_for(stmt as HirForStmt)
             return
+        if stmt is HirMatchStmt:
+            self.emit_match(stmt as HirMatchStmt)
+            return
         if stmt is HirTryStmt:
             self.emit_try(stmt as HirTryStmt)
+            return
+        if stmt is HirWithStmt:
+            self.emit_with(stmt as HirWithStmt)
             return
         if stmt is HirRaiseStmt:
             self.emit_raise(stmt as HirRaiseStmt)
@@ -1499,6 +1545,469 @@ class BytecodeEmitter:
             return
         if stmt is HirPassStmt:
             return
+
+    # ------------------------------------------------------------------ match / case（批次 4）
+    #
+    # 发射模型（契约 §6.2/§6.5/§6.6）：
+    #   subject 求值一次 → 临时槽；每臂两阶段：纯测试（test）→ 整树成功后才提交
+    #   绑定/rest（bind）→ guard → 臂体 → JUMP end；测试失败/守卫为假落 next=下一臂；
+    #   所有正常臂结束汇于同一 end（其处操作数栈为空；无匹配自然落 end，不抛异常）。
+    #   测试阶段只读值/常量、比较/类型测试/容器读取，写任何值只进临时槽；
+    #   绑定槽与 rest 容器只在整棵模式测试成功后写。所有临时槽 = alloc_temp_local()
+    #   （帧局部槽，GC 根）；rest 容器先 NEW_* 再 STORE_LOCAL，循环期间一直扎根。
+
+    # 整数模式字面量 → int（与 parse_int_literal 同口径：radix/digits）。
+    func pattern_int_value(lit: HirLiteralPattern) -> int:
+        var base: int = 10
+        if lit.int_radix == Radix.Binary:
+            base = 2
+        elif lit.int_radix == Radix.Octal:
+            base = 8
+        elif lit.int_radix == Radix.Hex:
+            base = 16
+        var digits: String = lit.int_digits
+        var result: int = 0
+        var negative: bool = false
+        var i: int = 0
+        if len(digits) > 0 and digits[0] == "-":
+            negative = true
+            i = 1
+        while i < len(digits):
+            result = result * base + bb_digit_value(digits[i])
+            i = i + 1
+        if negative:
+            return 0 - result
+        return result
+
+    # 序列模式在“运行期形态已知”时的纯测试。is_tuple=true：JO_TUPLE_GET，无 rest；
+    # false：JO_ARRAY_GET；有 rest 时只要求 len >= n（用 JO_CMP_LT 反向判 len < n）。
+    func emit_seq_test(ap: HirArrayPattern, v_slot: int, is_tuple: bool, fail_jumps: Array[int]) -> void:
+        self.emit_op(0x07, v_slot)
+        self.emit_op(0x2D, 0)
+        self.emit_int_value(len(ap.elems))
+        if ap.has_rest and not is_tuple:
+            self.emit_op(0x10, 0)
+            fail_jumps.append(self.emit_jump(0x0B))
+        else:
+            self.emit_op(0x0F, 0)
+            fail_jumps.append(self.emit_jump(0x0A))
+        var i: int = 0
+        while i < len(ap.elems):
+            self.emit_op(0x07, v_slot)
+            self.emit_int_value(i)
+            if is_tuple:
+                self.emit_op(0x1F, 0)
+            else:
+                self.emit_op(0x1C, 0)
+            var tmp: int = self.alloc_temp_local()
+            self.emit_op(0x08, tmp)
+            self.emit_pattern_test(ap.elems[i], tmp, fail_jumps)
+            i = i + 1
+
+    # 模式测试（纯）：失败时跳到 fail_jumps 中的某个跳转（由 arm 的 next 标签 patch）。
+    # 正常（匹配）路径操作数栈净空。
+    func emit_pattern_test(p: HirPattern, v_slot: int, fail_jumps: Array[int]) -> void:
+        if p is HirWildcardPattern:
+            return
+        if p is HirBindingPattern:
+            return
+        if p is HirLiteralPattern:
+            var lit: HirLiteralPattern = p as HirLiteralPattern
+            self.emit_op(0x07, v_slot)
+            if lit.lit_kind == "int":
+                self.emit_int_value(self.pattern_int_value(lit))
+            elif lit.lit_kind == "float":
+                var fref: int = self.add_float_value(lit.float_value)
+                self.load_const_ref(fref)
+            elif lit.lit_kind == "String":
+                self.load_const_ref(self.intern_string(lit.string_value))
+            elif lit.lit_kind == "bool":
+                if lit.bool_value:
+                    self.emit_op(0x02, 0)
+                else:
+                    self.emit_op(0x03, 0)
+            else:
+                self.errors.append("unknown literal pattern kind in HIR: " + lit.lit_kind)
+                self.emit_op(0x01, 0)
+            self.emit_op(0x0F, 0)
+            fail_jumps.append(self.emit_jump(0x0A))
+            return
+        if p is HirNullPattern:
+            self.emit_op(0x07, v_slot)
+            self.emit_op(0x01, 0)
+            self.emit_op(0x0F, 0)
+            fail_jumps.append(self.emit_jump(0x0A))
+            return
+        if p is HirEnumPattern:
+            var ep: HirEnumPattern = p as HirEnumPattern
+            if ep.enum_index < 0 or ep.enum_index >= len(self.enum_member_offsets) or ep.member_index < 0:
+                self.errors.append("enum pattern has an invalid enum/member index in HIR")
+                fail_jumps.append(self.emit_jump(0x09))
+                return
+            var eidx: int = ep.enum_index
+            var eoffset: int = self.enum_member_offsets[eidx]
+            var flat: int = eoffset + ep.member_index
+            if flat < 0 or flat >= len(self.enum_member_refs):
+                self.errors.append("enum pattern member index out of range in HIR")
+                fail_jumps.append(self.emit_jump(0x09))
+                return
+            self.emit_op(0x07, v_slot)
+            self.load_const_ref(self.enum_member_refs[flat])
+            self.emit_op(0x0F, 0)
+            fail_jumps.append(self.emit_jump(0x0A))
+            return
+        if p is HirAsPattern:
+            var asp: HirAsPattern = p as HirAsPattern
+            if asp.inner != null:
+                var ainner: HirPattern = asp.inner as HirPattern
+                self.emit_pattern_test(ainner, v_slot, fail_jumps)
+            return
+        if p is HirOrPattern:
+            var orp: HirOrPattern = p as HirOrPattern
+            if len(orp.branches) == 0:
+                self.errors.append("OR pattern without branches in HIR")
+                fail_jumps.append(self.emit_jump(0x09))
+                return
+            var ok_jumps: Array[int] = []
+            var bi: int = 0
+            while bi < len(orp.branches):
+                if bi == len(orp.branches) - 1:
+                    # 最后分支失败直接归入本 arm 的 fail 集合。
+                    self.emit_pattern_test(orp.branches[bi], v_slot, fail_jumps)
+                else:
+                    # 非末分支失败 → 下一分支起点；成功 → 跳出整个 OR。
+                    var branch_fails: Array[int] = []
+                    self.emit_pattern_test(orp.branches[bi], v_slot, branch_fails)
+                    ok_jumps.append(self.emit_jump(0x09))
+                    var next_branch_pos: int = len(self.code)
+                    for fj in branch_fails:
+                        self.patch_jump(fj, next_branch_pos)
+                bi = bi + 1
+            var ok_pos: int = len(self.code)
+            for oj in ok_jumps:
+                self.patch_jump(oj, ok_pos)
+            return
+        if p is HirArrayPattern:
+            var ap: HirArrayPattern = p as HirArrayPattern
+            var static_tuple: bool = ap.type_name.starts_with("Tuple[") or ap.type_name == "Tuple"
+            var static_array: bool = ap.type_name.starts_with("Array[")
+            if static_tuple:
+                self.emit_seq_test(ap, v_slot, true, fail_jumps)
+            elif static_array:
+                self.emit_seq_test(ap, v_slot, false, fail_jumps)
+            else:
+                # 静态类型 any（擦除后）：运行期先试 Array，再（无 rest 时）试 Tuple。
+                if ap.has_rest:
+                    self.emit_op(0x07, v_slot)
+                    self.emit_op(0x49, 0)
+                    fail_jumps.append(self.emit_jump(0x0A))
+                    self.emit_seq_test(ap, v_slot, false, fail_jumps)
+                else:
+                    var array_fails: Array[int] = []
+                    self.emit_op(0x07, v_slot)
+                    self.emit_op(0x49, 0)
+                    array_fails.append(self.emit_jump(0x0A))
+                    self.emit_seq_test(ap, v_slot, false, array_fails)
+                    var j_array_ok: int = self.emit_jump(0x09)
+                    var tuple_pos: int = len(self.code)
+                    for af in array_fails:
+                        self.patch_jump(af, tuple_pos)
+                    self.emit_op(0x07, v_slot)
+                    self.emit_op(0x49, 1)
+                    fail_jumps.append(self.emit_jump(0x0A))
+                    self.emit_seq_test(ap, v_slot, true, fail_jumps)
+                    self.patch_jump(j_array_ok, len(self.code))
+            return
+        if p is HirMapPattern:
+            var mp: HirMapPattern = p as HirMapPattern
+            if not mp.type_name.starts_with("Dictionary["):
+                # 静态 any（或未知）：运行期种类测试 Dictionary。
+                self.emit_op(0x07, v_slot)
+                self.emit_op(0x49, 2)
+                fail_jumps.append(self.emit_jump(0x0A))
+            var mi: int = 0
+            while mi < len(mp.entries):
+                var ent: HirMapPatternEntry = mp.entries[mi]
+                self.emit_op(0x07, v_slot)
+                self.load_const_ref(self.intern_string(ent.key))
+                self.emit_op(0x25, 0)
+                fail_jumps.append(self.emit_jump(0x0A))
+                if ent.pattern != null:
+                    self.emit_op(0x07, v_slot)
+                    self.load_const_ref(self.intern_string(ent.key))
+                    self.emit_op(0x22, 0)
+                    var vtmp: int = self.alloc_temp_local()
+                    self.emit_op(0x08, vtmp)
+                    var vpat: HirPattern = ent.pattern as HirPattern
+                    self.emit_pattern_test(vpat, vtmp, fail_jumps)
+                mi = mi + 1
+            return
+        if p is HirClassPattern:
+            var cp: HirClassPattern = p as HirClassPattern
+            if cp.class_index < 0 or cp.class_index >= len(self.class_refs):
+                self.errors.append("class/interface pattern has an invalid class index in HIR")
+                fail_jumps.append(self.emit_jump(0x09))
+                return
+            # JO_IS_KIND 的操作数是“常量表下标”，该常量槽的值是类记录；被测试值在栈顶
+            # （不是把类记录压栈）。与 emit_is 同一发射形式。
+            var cidx: int = cp.class_index
+            var cref: int = self.class_refs[cidx]
+            var kind_cidx: int = self.const_index_of(cref)
+            self.emit_op(0x07, v_slot)
+            self.emit_op(0x3E, kind_cidx)
+            fail_jumps.append(self.emit_jump(0x0A))
+            var fi: int = 0
+            while fi < len(cp.fields):
+                var fld: HirClassPatternField = cp.fields[fi]
+                if fld.pattern != null:
+                    self.emit_op(0x07, v_slot)
+                    self.emit_op(0x3C, fld.slot)
+                    var ftmp: int = self.alloc_temp_local()
+                    self.emit_op(0x08, ftmp)
+                    var fpat: HirPattern = fld.pattern as HirPattern
+                    self.emit_pattern_test(fpat, ftmp, fail_jumps)
+                fi = fi + 1
+            return
+        # 未知节点：保守失败（Sema 有诊断的程序不会发射）。
+        self.errors.append("unsupported pattern node in emitter: " + p.tag)
+        fail_jumps.append(self.emit_jump(0x09))
+
+    # 序列模式绑定（整树测试已成功后）：逐元素绑定（源序），最后构造 rest 新数组。
+    func emit_seq_bind(ap: HirArrayPattern, v_slot: int, is_tuple: bool) -> void:
+        var i: int = 0
+        while i < len(ap.elems):
+            self.emit_op(0x07, v_slot)
+            self.emit_int_value(i)
+            if is_tuple:
+                self.emit_op(0x1F, 0)
+            else:
+                self.emit_op(0x1C, 0)
+            var tmp: int = self.alloc_temp_local()
+            self.emit_op(0x08, tmp)
+            self.emit_pattern_bind(ap.elems[i], tmp)
+            i = i + 1
+        if ap.has_rest and not is_tuple:
+            if ap.rest_local < 0:
+                self.errors.append("array rest pattern has no binding local in HIR")
+                return
+            var rest_tmp: int = self.alloc_temp_local()
+            var idx_tmp: int = self.alloc_temp_local()
+            self.emit_op(0x19, 0)
+            self.emit_op(0x08, rest_tmp)
+            self.emit_int_value(len(ap.elems))
+            self.emit_op(0x08, idx_tmp)
+            var loop_start: int = len(self.code)
+            # 条件：idx < len(v)；假 → 结束循环（JUMP_IF_FALSE 弹出条件）。
+            self.emit_op(0x07, idx_tmp)
+            self.emit_op(0x07, v_slot)
+            self.emit_op(0x2D, 0)
+            self.emit_op(0x10, 0)
+            var jdone: int = self.emit_jump(0x0A)
+            # rest_tmp.push(v[idx])
+            self.emit_op(0x07, rest_tmp)
+            self.emit_op(0x07, v_slot)
+            self.emit_op(0x07, idx_tmp)
+            self.emit_op(0x1C, 0)
+            self.emit_op(0x1A, 0)
+            # idx = idx + 1
+            self.emit_op(0x07, idx_tmp)
+            self.emit_int_value(1)
+            self.emit_op(0x0C, 0)
+            self.emit_op(0x08, idx_tmp)
+            self.emit_op(0x09, loop_start)
+            self.patch_jump(jdone, len(self.code))
+            self.emit_op(0x07, rest_tmp)
+            self.emit_op(0x08, ap.rest_local)
+
+    # 数组模式绑定：按静态类型选 Array / Tuple 规则；any 时按运行期种类重测 tag。
+    func emit_array_bind(ap: HirArrayPattern, v_slot: int) -> void:
+        var static_tuple: bool = ap.type_name.starts_with("Tuple[") or ap.type_name == "Tuple"
+        var static_array: bool = ap.type_name.starts_with("Array[")
+        if static_tuple:
+            self.emit_seq_bind(ap, v_slot, true)
+        elif static_array:
+            self.emit_seq_bind(ap, v_slot, false)
+        else:
+            if ap.has_rest:
+                # 有 rest：匹配成功已保证运行期是 Array。
+                self.emit_seq_bind(ap, v_slot, false)
+            else:
+                self.emit_op(0x07, v_slot)
+                self.emit_op(0x49, 0)
+                var j_tuple: int = self.emit_jump(0x0A)
+                self.emit_seq_bind(ap, v_slot, false)
+                var j_done: int = self.emit_jump(0x09)
+                self.patch_jump(j_tuple, len(self.code))
+                self.emit_seq_bind(ap, v_slot, true)
+                self.patch_jump(j_done, len(self.code))
+
+    # 绑定提交（第二阶段）：只写绑定槽/构造 rest；不再做任何可能失败的测试。
+    # 对 OR：按测试阶段同一规则找出首个命中分支并只 bind 它；对 As：先内层后 as 槽。
+    func emit_pattern_bind(p: HirPattern, v_slot: int) -> void:
+        if p is HirWildcardPattern:
+            return
+        if p is HirLiteralPattern:
+            return
+        if p is HirNullPattern:
+            return
+        if p is HirEnumPattern:
+            return
+        if p is HirBindingPattern:
+            var bp: HirBindingPattern = p as HirBindingPattern
+            if bp.local_index < 0:
+                self.errors.append("capture pattern has no binding local in HIR")
+                return
+            self.emit_op(0x07, v_slot)
+            self.emit_op(0x08, bp.local_index)
+            return
+        if p is HirAsPattern:
+            var asp: HirAsPattern = p as HirAsPattern
+            if asp.inner != null:
+                var ainner2: HirPattern = asp.inner as HirPattern
+                self.emit_pattern_bind(ainner2, v_slot)
+            if asp.local_index < 0:
+                self.errors.append("as pattern has no binding local in HIR")
+                return
+            self.emit_op(0x07, v_slot)
+            self.emit_op(0x08, asp.local_index)
+            return
+        if p is HirOrPattern:
+            var orp: HirOrPattern = p as HirOrPattern
+            var done_jumps: Array[int] = []
+            var bi: int = 0
+            while bi < len(orp.branches):
+                var bfails: Array[int] = []
+                self.emit_pattern_test(orp.branches[bi], v_slot, bfails)
+                self.emit_pattern_bind(orp.branches[bi], v_slot)
+                done_jumps.append(self.emit_jump(0x09))
+                var next_branch_pos2: int = len(self.code)
+                for bf in bfails:
+                    self.patch_jump(bf, next_branch_pos2)
+                bi = bi + 1
+            var done_pos: int = len(self.code)
+            for dj in done_jumps:
+                self.patch_jump(dj, done_pos)
+            return
+        if p is HirArrayPattern:
+            var ap: HirArrayPattern = p as HirArrayPattern
+            self.emit_array_bind(ap, v_slot)
+            return
+        if p is HirMapPattern:
+            var mp: HirMapPattern = p as HirMapPattern
+            var mi: int = 0
+            while mi < len(mp.entries):
+                var ent: HirMapPatternEntry = mp.entries[mi]
+                if ent.pattern != null:
+                    self.emit_op(0x07, v_slot)
+                    self.load_const_ref(self.intern_string(ent.key))
+                    self.emit_op(0x22, 0)
+                    var vtmp2: int = self.alloc_temp_local()
+                    self.emit_op(0x08, vtmp2)
+                    var vpat2: HirPattern = ent.pattern as HirPattern
+                    self.emit_pattern_bind(vpat2, vtmp2)
+                mi = mi + 1
+            if mp.has_rest:
+                if mp.rest_local < 0:
+                    self.errors.append("map rest pattern has no binding local in HIR")
+                    return
+                var keys_tmp: int = self.alloc_temp_local()
+                var rd_tmp: int = self.alloc_temp_local()
+                var ridx_tmp: int = self.alloc_temp_local()
+                var rkey_tmp: int = self.alloc_temp_local()
+                self.emit_op(0x07, v_slot)
+                self.emit_op(0x26, 0)
+                self.emit_op(0x08, keys_tmp)
+                self.emit_op(0x20, 0)
+                self.emit_op(0x08, rd_tmp)
+                self.emit_int_value(0)
+                self.emit_op(0x08, ridx_tmp)
+                var rloop_start: int = len(self.code)
+                self.emit_op(0x07, ridx_tmp)
+                self.emit_op(0x07, keys_tmp)
+                self.emit_op(0x2D, 0)
+                self.emit_op(0x10, 0)
+                var rjdone: int = self.emit_jump(0x0A)
+                self.emit_op(0x07, keys_tmp)
+                self.emit_op(0x07, ridx_tmp)
+                self.emit_op(0x1C, 0)
+                self.emit_op(0x08, rkey_tmp)
+                # 若是本模式列出的键则跳过（按源字典顺序遍历所有键）。
+                var skip_jumps: Array[int] = []
+                var si: int = 0
+                while si < len(mp.entries):
+                    var sk: HirMapPatternEntry = mp.entries[si]
+                    self.emit_op(0x07, rkey_tmp)
+                    self.load_const_ref(self.intern_string(sk.key))
+                    self.emit_op(0x0F, 0)
+                    skip_jumps.append(self.emit_jump(0x0B))
+                    si = si + 1
+                # rd[key] = v[key]
+                self.emit_op(0x07, rd_tmp)
+                self.emit_op(0x07, rkey_tmp)
+                self.emit_op(0x07, v_slot)
+                self.emit_op(0x07, rkey_tmp)
+                self.emit_op(0x22, 0)
+                self.emit_op(0x21, 0)
+                var skip_pos: int = len(self.code)
+                for sj in skip_jumps:
+                    self.patch_jump(sj, skip_pos)
+                self.emit_op(0x07, ridx_tmp)
+                self.emit_int_value(1)
+                self.emit_op(0x0C, 0)
+                self.emit_op(0x08, ridx_tmp)
+                self.emit_op(0x09, rloop_start)
+                self.patch_jump(rjdone, len(self.code))
+                self.emit_op(0x07, rd_tmp)
+                self.emit_op(0x08, mp.rest_local)
+            return
+        if p is HirClassPattern:
+            var cp: HirClassPattern = p as HirClassPattern
+            var fi: int = 0
+            while fi < len(cp.fields):
+                var fld: HirClassPatternField = cp.fields[fi]
+                if fld.pattern != null:
+                    self.emit_op(0x07, v_slot)
+                    self.emit_op(0x3C, fld.slot)
+                    var ftmp2: int = self.alloc_temp_local()
+                    self.emit_op(0x08, ftmp2)
+                    var fpat2: HirPattern = fld.pattern as HirPattern
+                    self.emit_pattern_bind(fpat2, ftmp2)
+                fi = fi + 1
+            return
+        self.errors.append("unsupported pattern node in emitter: " + p.tag)
+
+    # match 语句整段发射：subject 一次求值 → 逐臂 test/bind/guard/body → end。
+    func emit_match(ms: HirMatchStmt) -> void:
+        if ms.subject == null:
+            self.errors.append("match statement without a subject in HIR")
+            return
+        if len(ms.arms) == 0:
+            self.errors.append("match statement without arms in HIR")
+            return
+        var subj: HirExpr = ms.subject as HirExpr
+        var subj_tmp: int = self.alloc_temp_local()
+        self.emit_expr(subj)
+        self.emit_op(0x08, subj_tmp)
+        var end_jumps: Array[int] = []
+        var ai: int = 0
+        while ai < len(ms.arms):
+            var arm: HirMatchArm = ms.arms[ai]
+            var next_jumps: Array[int] = []
+            self.emit_pattern_test(arm.pattern, subj_tmp, next_jumps)
+            self.emit_pattern_bind(arm.pattern, subj_tmp)
+            if arm.guard != null:
+                var guard_expr: HirExpr = arm.guard as HirExpr
+                self.emit_expr(guard_expr)
+                next_jumps.append(self.emit_jump(0x0A))
+            self.emit_block(arm.body)
+            end_jumps.append(self.emit_jump(0x09))
+            var next_pos: int = len(self.code)
+            for nj in next_jumps:
+                self.patch_jump(nj, next_pos)
+            ai = ai + 1
+        var end_pos: int = len(self.code)
+        for ej in end_jumps:
+            self.patch_jump(ej, end_pos)
 
     # ------------------------------------------------------------------ exceptions v1 statements
 
@@ -1577,6 +2086,19 @@ class BytecodeEmitter:
             if ts2.finally_body != null:
                 var fb2: HirBlock = ts2.finally_body as HirBlock
                 if self.block_has_own_bare_raise(fb2):
+                    return true
+            return false
+        if stmt is HirWithStmt:
+            # with 主体里的裸 raise 仍属当前 handler（with 不建立 handler 作用域）。
+            var ws3: HirWithStmt = stmt as HirWithStmt
+            var wb3: HirBlock = ws3.body as HirBlock
+            return self.block_has_own_bare_raise(wb3)
+        if stmt is HirMatchStmt:
+            # match 臂体内的裸 raise 同样属于外层 handler（batch 4 既有缺口；只影响
+            # 以前在 emit 阶段报错的程序 → 旧镜像字节不变）。
+            var ms3: HirMatchStmt = stmt as HirMatchStmt
+            for arm3 in ms3.arms:
+                if self.block_has_own_bare_raise(arm3.body):
                     return true
             return false
         return false
@@ -1819,10 +2341,239 @@ class BytecodeEmitter:
         var j1: int = self.emit_jump(0x09)
         first_frame.body_entry_jumps.append(j1)
 
+    # ------------------------------------------------------------------ with（批次 5）
+    #
+    # 契约：docs/JADEER_WITH_CONTRACT.md §6.3–§6.6。把 n 条目的 with 递归展开为 n 层
+    # 单管理器 with（e0→enter0→e1→enter1…；退出逆序；第 i 层进入代码在自身保护区
+    # 之外、外层条目的保护区之内，故进入失败自然触发已进入前缀的退出）。
+    #
+    # 相对契约 §6.3 伪代码的等价实现（可观察语义一致；详见 with_t3_README.md）：
+    #   1. 一条 with 语句的所有层共享同一组 exc/sup 槽（WithEmitState）：oracle 的
+    #      「任一 _exit true 抑制异常，但更外层 _exit 仍收到原异常」(sem15/sem39)
+    #      无法在逐层独立状态里实现。内层退出序列结束后若 exc != null，就跳到外层
+    #      层的 _exit 调用点（携带 exc/sup），而不是回到外层主体继续。
+    #   2. 主体异常用「通配 EXCEPT 表项」捕获（VM 把异常对象压栈，STORE 进 exc）；
+    #      抑制时无需 JO_CLEAR_PENDING —— 它会清空当前帧全部激活，当 with 位于某个
+    #      finally 体内（外层挂起激活仍在栈上）时会误删外层挂起异常/返回。
+    #   3. FINALLY 表项仍覆盖同一主体区段，供 JO_RET 的挂起返回扫描（vm_do_return
+    #      只咨询 FINALLY 表项）；return 经它进入退出序列（exc=null）。
+    #   4. _exit 调用不设本层 catch：_exit 抛出的异常从 CALL 指令重新派发，被外层
+    #      with 层的通配 EXCEPT（其主体区段覆盖本层退出代码）捕获 → 该 handler 重置
+    #      exc=E2、sup=false → 外层以 E2 继续 → 「替换 + 抑制复位」。
+    #   5. JO_GET_PENDING 在运行期实现并有原生测试；本发射器不需要它。
+    # 异常表每层 2 项：通配 EXCEPT（body 区段）+ FINALLY（同区段），内层先 append。
+    # 临时槽（全部经 alloc_temp_local → 帧局部槽 → GC 根）：每层 t_mgr 与按需的
+    # act_index；整条语句共享 exc/sup/ret。
+    func emit_with(ws: HirWithStmt) -> void:
+        if len(ws.entries) == 0:
+            self.errors.append("with statement without entries reached the emitter")
+            return
+        var wline: int = ws.span.start_line
+        var st: WithEmitState = WithEmitState.new()
+        st.exc_loc = self.alloc_temp_local()
+        st.sup_loc = self.alloc_temp_local()
+        st.ret_loc = self.alloc_temp_local()
+        if wline > 0:
+            self.cur_line = wline
+        # 语句入口初始化：动作（break/continue）直接跳进 L_exit_call 时也必须是 null/false。
+        self.emit_op(0x01, 0)
+        self.emit_op(0x08, st.exc_loc)
+        self.emit_op(0x03, 0)
+        self.emit_op(0x08, st.sup_loc)
+        var none_jumps: Array[int] = []
+        self.emit_with_level(ws.entries, 0, ws.body, wline, st, none_jumps)
+
+    # 第 i 层：求值 manager（恰好一次）→ _enter()（恰好一次）→ 成功才写别名 → 本层保护区。
+    # my_cont_jumps：本层注册、由父层（i-1）在自身 L_exit_call 处 patch 的
+    # 「仍有挂起异常 → 继续外层退出序列」跳转。
+    func emit_with_level(entries: Array[HirWithEntry], i: int, body: HirBlock, wline: int, st: WithEmitState, my_cont_jumps: Array[int]) -> void:
+        if i >= len(entries):
+            self.emit_block(body)
+            return
+        var e: HirWithEntry = entries[i]
+        if e.manager == null:
+            self.errors.append("with entry has no manager expression in HIR")
+            return
+        if wline > 0:
+            self.cur_line = wline
+        var t_mgr: int = self.alloc_temp_local()
+        self.emit_expr(e.manager as HirExpr)
+        self.emit_op(0x08, t_mgr)
+        self.emit_op(0x07, t_mgr)
+        var enter_ref: int = self.intern_string("_enter")
+        var enter_ci: int = self.const_index_of(enter_ref)
+        self.emit_op(0x42, enter_ci)
+        self.emit_op(0x13, 0)
+        if wline > 0:
+            self.cur_line = wline
+        if e.binding_index >= 0:
+            if e.binding_index >= len(self.current_fn.locals):
+                self.errors.append("with binding index out of range in HIR")
+            self.emit_op(0x08, e.binding_index)
+        else:
+            self.emit_op(0x05, 0)
+        self.emit_with_level_body(t_mgr, entries, i, body, wline, st, my_cont_jumps)
+
+    func emit_with_level_body(t_mgr: int, entries: Array[HirWithEntry], i: int, body: HirBlock, wline: int, st: WithEmitState, my_cont_jumps: Array[int]) -> void:
+        if wline > 0:
+            self.cur_line = wline
+        var exc_loc: int = st.exc_loc
+        var sup_loc: int = st.sup_loc
+        var ret_loc: int = st.ret_loc
+        var frame: FinallyFrame = FinallyFrame.new()
+        self.finally_frames.append(frame)
+        var child_cont_jumps: Array[int] = []
+        # ---- 保护区：后续条目 + body（末层即源码 body）----
+        var body_start: int = len(self.code)
+        self.emit_with_level(entries, i + 1, body, wline, st, child_cont_jumps)
+        var j_normal: int = self.emit_jump(0x09)
+        var body_end: int = len(self.code)
+        # ---- 本层主体异常 handler（通配 EXCEPT；异常对象已在操作数栈顶）----
+        var exc_handler: int = len(self.code)
+        if wline > 0:
+            self.cur_line = wline
+        self.emit_op(0x08, exc_loc)
+        self.emit_op(0x03, 0)
+        self.emit_op(0x08, sup_loc)
+        if frame.act_index >= 0:
+            self.emit_int_value(0)
+            self.emit_op(0x08, frame.act_index)
+        var j_exc_body: int = self.emit_jump(0x09)
+        # ---- normal 入口 + FINALLY handler（挂起 return 进入）----
+        var fin_entry: int = len(self.code)
+        frame.pro_label = fin_entry
+        if frame.act_index >= 0:
+            self.emit_int_value(0)
+            self.emit_op(0x08, frame.act_index)
+        self.emit_op(0x01, 0)
+        self.emit_op(0x08, exc_loc)
+        self.emit_op(0x03, 0)
+        self.emit_op(0x08, sup_loc)
+        # ---- L_exit_call：正常/return/动作/外层 continuation 的汇合点 ----
+        var exit_call: int = len(self.code)
+        frame.body_label = exit_call
+        for pj in frame.body_entry_jumps:
+            self.patch_jump(pj, exit_call)
+        self.patch_jump(j_exc_body, exit_call)
+        self.patch_jump(j_normal, fin_entry)
+        for cj in child_cont_jumps:
+            self.patch_jump(cj, exit_call)
+        # 调用本层 _exit(exc)（按方法名动态分派；虚/接口/trait/继承均运行期命中）。
+        self.emit_op(0x07, t_mgr)
+        var exit_ref: int = self.intern_string("_exit")
+        var exit_ci: int = self.const_index_of(exit_ref)
+        self.emit_op(0x42, exit_ci)
+        self.emit_op(0x07, exc_loc)
+        self.emit_op(0x13, 1)
+        self.emit_op(0x08, ret_loc)
+        # ret 为 false → L_not_true。
+        self.emit_op(0x07, ret_loc)
+        var j_ret_false: int = self.emit_jump(0x0A)
+        # ret 为 true：仅当 exc != null 才置 sup=true（非异常路径无效果）。
+        self.emit_op(0x07, exc_loc)
+        self.emit_op(0x01, 0)
+        self.emit_op(0x0F, 0)
+        var j_exc_null_1: int = self.emit_jump(0x0B)
+        self.emit_op(0x02, 0)
+        self.emit_op(0x08, sup_loc)
+        var l_not_true: int = len(self.code)
+        self.patch_jump(j_ret_false, l_not_true)
+        self.patch_jump(j_exc_null_1, l_not_true)
+        # exc == null → L_no_exception（挂起 return 由 END_FINALLY 续扫）。
+        self.emit_op(0x07, exc_loc)
+        self.emit_op(0x01, 0)
+        self.emit_op(0x0F, 0)
+        var j_exc_null_2: int = self.emit_jump(0x0B)
+        var j_sup_after: int = -1
+        var j_after_from_sup: int = -1
+        var l_suppressed: int = -1
+        if i > 0:
+            # 内层：仍有挂起异常（已抑制或未抑制）→ 交出外层退出序列（共享 exc/sup）。
+            var j_outer: int = self.emit_jump(0x09)
+            my_cont_jumps.append(j_outer)
+        else:
+            # 最外层：sup ? after : 重抛 exc。
+            self.emit_op(0x07, sup_loc)
+            j_sup_after = self.emit_jump(0x0B)
+            self.emit_op(0x07, exc_loc)
+            self.emit_op(0x15, 0)
+            l_suppressed = len(self.code)
+            j_after_from_sup = self.emit_jump(0x09)
+        var l_no_exception: int = len(self.code)
+        self.emit_op(0x16, fin_entry)
+        self.patch_jump(j_exc_null_2, l_no_exception)
+        if i == 0:
+            self.patch_jump(j_sup_after, l_suppressed)
+        # ---- action dispatch（与 emit_try 的 finally dispatch 同构）----
+        var after_jumps: Array[int] = []
+        if frame.act_index >= 0:
+            self.emit_op(0x07, frame.act_index)
+            self.emit_int_value(0)
+            self.emit_op(0x0F, 0)
+            after_jumps.append(self.emit_jump(0x0B))
+            for cont in frame.continuations:
+                self.emit_op(0x07, frame.act_index)
+                self.emit_int_value(cont.act_id)
+                self.emit_op(0x0F, 0)
+                var jnext: int = self.emit_jump(0x0A)
+                self.emit_int_value(0)
+                self.emit_op(0x08, frame.act_index)
+                if cont.next_frame_index >= 0:
+                    var next_fi: int = cont.next_frame_index
+                    var nf: FinallyFrame = self.finally_frames[next_fi]
+                    self.emit_int_value(cont.act_id)
+                    self.emit_op(0x08, nf.act_index)
+                    nf.body_entry_jumps.append(self.emit_jump(0x09))
+                else:
+                    var jt: int = self.emit_jump(0x09)
+                    if cont.loop != null:
+                        var tloop: LoopContext = cont.loop as LoopContext
+                        if cont.is_break:
+                            tloop.break_jumps.append(jt)
+                        else:
+                            tloop.continue_jumps.append(jt)
+                    else:
+                        self.errors.append("with finally continuation has no loop target")
+                self.patch_jump(jnext, len(self.code))
+            var after_label: int = len(self.code)
+            for waj in after_jumps:
+                self.patch_jump(waj, after_label)
+        var l_after: int = len(self.code)
+        if i == 0:
+            self.patch_jump(j_after_from_sup, l_after)
+        self.finally_frames.pop()
+        # ---- 异常表：本层 2 项，完成顺序（内层先 append，外层后 append）----
+        # (1) 通配 EXCEPT：捕获主体异常对象；cls_const 指向 JV_NULL 常量槽。
+        var null_ref: int = self.intern_null_const()
+        var e1: ExEntry5 = ExEntry5.new()
+        e1.start = body_start
+        e1.end = body_end
+        e1.handler = exc_handler
+        e1.kind = 0
+        e1.cls_const = self.const_index_of(null_ref)
+        self.ex_entries.append(e1)
+        # (2) FINALLY：仅用于 JO_RET 的挂起返回扫描；return 经此进入退出序列。
+        var e2: ExEntry5 = ExEntry5.new()
+        e2.start = body_start
+        e2.end = body_end
+        e2.handler = fin_entry
+        e2.kind = 1
+        e2.cls_const = 0
+        self.ex_entries.append(e2)
+
+    # JV_NULL 池常量（BC pool tag 0x00，空 body）：仅通配 EXCEPT 表项使用。
+    # 仅含 with 的程序才会调用 → 旧程序的池记录/常量表逐字节不变。
+    func intern_null_const() -> int:
+        if self.null_const_ref >= 0:
+            return self.null_const_ref
+        var nbody: ByteBuffer = ByteBuffer.new(self.errors)
+        self.null_const_ref = self.pool.add(0x00, nbody)
+        return self.null_const_ref
+
     func emit_store_target(target: HirLValue) -> void:
         if target is HirLocalTarget:
             var lt: HirLocalTarget = target as HirLocalTarget
-            self.emit_op(0x08, lt.index)
+            self.emit_store_local_slot(lt.index)
         elif target is HirGlobalTarget:
             var gt: HirGlobalTarget = target as HirGlobalTarget
             self.emit_op(0x45, gt.index)
@@ -1840,7 +2591,7 @@ class BytecodeEmitter:
     func emit_load_target(target: HirLValue) -> void:
         if target is HirLocalTarget:
             var lt: HirLocalTarget = target as HirLocalTarget
-            self.emit_op(0x07, lt.index)
+            self.emit_load_local_slot(lt.index)
         elif target is HirGlobalTarget:
             var gt: HirGlobalTarget = target as HirGlobalTarget
             self.emit_op(0x44, gt.index)
@@ -2115,7 +2866,7 @@ class BytecodeEmitter:
         self.emit_op(0x07, temp_iter)
         self.emit_op(0x07, temp_index)
         self.emit_op(0x1C, 0)
-        self.emit_op(0x08, fs.target_index)
+        self.emit_store_local_slot(fs.target_index)
         var ctx: LoopContext = LoopContext.new()
         ctx.finally_base = len(self.finally_frames)
         self.loop_stack.append(ctx)
@@ -2168,7 +2919,7 @@ class BytecodeEmitter:
             return
         if expr is HirLocalExpr:
             var le: HirLocalExpr = expr as HirLocalExpr
-            self.emit_op(0x07, le.index)
+            self.emit_load_local_slot(le.index)
             return
         if expr is HirGlobalExpr:
             var ge: HirGlobalExpr = expr as HirGlobalExpr
@@ -2490,6 +3241,13 @@ class BytecodeEmitter:
             if self.program.enums[ei].name == target_type:
                 return self.enum_class_refs[ei]
             ei = ei + 1
+        # with（批次 5）：内建异常类（BaseException/ValueError/...）也可作 `is` 目标
+        # （`error is ValueError` 等）。仅当内建异常类表已建立（uses_exceptions 或
+        # ensure_exception_class_table）时返回其类记录；旧程序只有在内建异常类表
+        # 已存在时才可能命中此分支（原本是 EmitError，不会产出旧 .jbc）。
+        var bei: int = self.builtin_exception_index(target_type)
+        if bei >= 0 and bei < len(self.builtin_exception_refs):
+            return self.builtin_exception_refs[bei]
         return -1
 
     # is：求值操作数 → JO_IS_KIND(常量下标；该常量槽的值为类记录) →（is not 时 JO_NOT）。
@@ -2859,7 +3617,907 @@ class BytecodeEmitter:
             self.errors.append("unsupported binary operator in minimal emitter")
             self.emit_op(0x01, 0)
 
+    # ------------------------------------------------------------------ call-syntax batch 3
+
+    # 程序级缺省参数哨兵：常量池里一条新鲜的空 Array 记录（tag 0x05, len 0）。
+    # 只能由 LOAD_CONST 取得；用户代码构造不出同一身份的对象。用 JO_EQ 身份比较。
+    # 旧程序不会调用此方法 → 不产生任何新池记录。
+    func ensure_sentinel() -> int:
+        if self.sentinel_ref >= 0:
+            return self.sentinel_ref
+        var sbody: ByteBuffer = ByteBuffer.new(self.errors)
+        sbody.u32(0)
+        self.sentinel_ref = self.pool.add(0x05, sbody)
+        return self.sentinel_ref
+
+    # 新语法运行期 TypeError 需要 19 个内置异常类记录。若程序本来没有异常特性
+    # （program.uses_exceptions=false，emit_program 开头没有预留），就在首次需要时
+    # 追加到池尾并立即填充；否则复用已预留的 19 条（全部函数发射完后才填充 body）。
+    func ensure_exception_class_table() -> void:
+        if len(self.builtin_exception_refs) == 19:
+            return
+        if len(self.builtin_exception_refs) != 0:
+            return
+        var eci2: int = 0
+        while eci2 < 19:
+            self.builtin_exception_refs.append(self.pool.reserve(0x09))
+            eci2 = eci2 + 1
+        self.emit_builtin_exception_records()
+
+    # 栈顶是 String 消息：构造内置 TypeError 并 JO_THROW（可被 except TypeError 捕获）。
+    func emit_typeerror_from_stack() -> void:
+        var tmsg: int = self.alloc_temp_local()
+        self.emit_op(0x08, tmsg)
+        self.ensure_exception_class_table()
+        self.load_const_ref(self.intern_builtin("exception.new"))
+        var tcls: int = self.builtin_exception_ref("TypeError")
+        self.load_const_ref(tcls)
+        self.emit_op(0x07, tmsg)
+        self.emit_op(0x13, 2)
+        self.emit_op(0x15, 0)
+
+    func emit_throw_typeerror_literal(msg: String) -> void:
+        self.load_const_ref(self.intern_string(msg))
+        self.emit_typeerror_from_stack()
+
+    # 动态消息：prefix + 临时局部里的 String + suffix → 拼出消息后抛 TypeError。
+    func emit_throw_typeerror_wrapped(prefix: String, middle_temp: int, suffix: String) -> void:
+        self.load_const_ref(self.intern_string(prefix))
+        self.emit_op(0x07, middle_temp)
+        self.emit_op(0x2F, 0)
+        self.load_const_ref(self.intern_string(suffix))
+        self.emit_op(0x2F, 0)
+        self.emit_typeerror_from_stack()
+
+    func local_is_out_param(index: int) -> bool:
+        if index >= 0 and index < len(self.current_fn.locals):
+            var hl: HirLocal = self.current_fn.locals[index]
+            return hl.is_out_param
+        return false
+
+    # 读局部：is_out_param 的槽里是单元素 Array 盒，读经 ARRAY_GET 0（旧局部仍是一条 LOAD_LOCAL）。
+    func emit_load_local_slot(index: int) -> void:
+        self.emit_op(0x07, index)
+        if self.local_is_out_param(index):
+            self.emit_int_value(0)
+            self.emit_op(0x1C, 0)
+
+    # 写局部（栈顶 value → 空栈）：is_out_param 的槽经 ARRAY_SET 写盒的 0 号位。
+    func emit_store_local_slot(index: int) -> void:
+        if not self.local_is_out_param(index):
+            self.emit_op(0x08, index)
+            return
+        var vtmp: int = self.alloc_temp_local()
+        self.emit_op(0x08, vtmp)
+        self.emit_op(0x07, index)
+        self.emit_int_value(0)
+        self.emit_op(0x07, vtmp)
+        self.emit_op(0x1D, 0)
+
+    # 入口 prologue：声明参数 i 的局部槽 = (param_count - len(param_names)) + i
+    #（方法是 1 + i，普通函数是 i）。只有带默认/抽象缺省位置的函数才产生指令。
+    func emit_param_prologue(fn: HirFunction) -> void:
+        var offset: int = fn.param_count - len(fn.param_names)
+        if offset < 0:
+            offset = 0
+        var i: int = 0
+        while i < len(fn.param_names):
+            var has_def: bool = false
+            if i < len(fn.default_exprs) and fn.default_exprs[i] != null:
+                has_def = true
+            var is_abs: bool = false
+            if i < len(fn.abstract_default_positions) and fn.abstract_default_positions[i]:
+                is_abs = true
+            if has_def or is_abs:
+                var slot: int = offset + i
+                var sref: int = self.ensure_sentinel()
+                self.emit_op(0x07, slot)
+                self.load_const_ref(sref)
+                self.emit_op(0x0F, 0)
+                var jskip: int = self.emit_jump(0x0A)
+                if has_def:
+                    var de: HirExpr = fn.default_exprs[i] as HirExpr
+                    self.emit_expr(de)
+                    self.emit_op(0x08, slot)
+                else:
+                    if fn.span.start_line > 0:
+                        self.cur_line = fn.span.start_line
+                    self.emit_throw_typeerror_literal("missing required argument '" + fn.param_names[i] + "'")
+                self.patch_jump(jskip, len(self.code))
+            i = i + 1
+
+    # 扩展调用（无 spread）的整体发射：求值 callee/receiver → 按 ext_args 源码顺序
+    # 求值到临时局部 → 按参数槽 0..param_count-1 压栈 → CALL → out 写回（声明序）→ 结果。
+    func emit_ext_call(call: HirCallExpr) -> void:
+        var line: int = call.span.start_line
+        if line > 0:
+            self.cur_line = line
+        if call.ext_sig == null:
+            self.errors.append("extended call has no signature in HIR (ext_sig is null)")
+            self.emit_op(0x01, 0)
+            return
+        if call.has_spread:
+            self.emit_spread_call(call)
+            return
+        var arg_count: int = len(call.ext_args)
+        if len(call.ext_slots) != arg_count:
+            self.errors.append("extended call ext_slots/ext_args length mismatch")
+        if call.ext_param_count < 0:
+            self.errors.append("extended call parameter count is negative")
+        self.emit_ext_callee_prelude(call)
+        var temps: Array[int] = []
+        var out_obj: Array[int] = []
+        var out_idx: Array[int] = []
+        var out_box: Array[int] = []
+        # F-2：positem/kwitem 先按源码顺序求值到临时量；`varargs`/`kwargs` 占位条目
+        # 再分别把这些临时量聚合成 Tuple / Dictionary 并写入对应槽。
+        var pos_item_temps: Array[int] = []
+        var kw_item_names: Array[String] = []
+        var kw_item_temps: Array[int] = []
+        var zi: int = 0
+        while zi < arg_count:
+            out_obj.append(-1)
+            out_idx.append(-1)
+            out_box.append(-1)
+            zi = zi + 1
+        var ai: int = 0
+        while ai < arg_count:
+            var ea: HirExtArg = call.ext_args[ai]
+            var ek: String = ea.kind
+            if ek == "out":
+                var tgt_opt: HirLValue? = ea.target
+                if tgt_opt == null:
+                    self.errors.append("out argument has no resolved target in HIR")
+                else:
+                    var tgt: HirLValue = tgt_opt as HirLValue
+                    if tgt is HirFieldTarget:
+                        var oft: HirFieldTarget = tgt as HirFieldTarget
+                        if oft.object == null:
+                            self.errors.append("out field target has no object in HIR")
+                        else:
+                            self.emit_expr(oft.object as HirExpr)
+                            var oft_t: int = self.alloc_temp_local()
+                            self.emit_op(0x08, oft_t)
+                            out_obj[ai] = oft_t
+                    elif tgt is HirIndexTarget:
+                        var oit: HirIndexTarget = tgt as HirIndexTarget
+                        if oit.object == null or oit.index == null:
+                            self.errors.append("out index target has no object/index in HIR")
+                        else:
+                            self.emit_expr(oit.object as HirExpr)
+                            var oit_b: int = self.alloc_temp_local()
+                            self.emit_op(0x08, oit_b)
+                            out_obj[ai] = oit_b
+                            self.emit_expr(oit.index as HirExpr)
+                            var oit_i: int = self.alloc_temp_local()
+                            self.emit_op(0x08, oit_i)
+                            out_idx[ai] = oit_i
+                    elif tgt is HirLocalTarget or tgt is HirGlobalTarget or tgt is HirStaticFieldTarget:
+                        pass
+                    else:
+                        self.errors.append("unsupported out target in HIR")
+                # 单元素 Array 盒（占位 null）：NEW_ARRAY(operand 必须 0); DUP; LOAD_NULL; ARRAY_PUSH。
+                self.emit_op(0x19, 0)
+                self.emit_op(0x06, 0)
+                self.emit_op(0x01, 0)
+                self.emit_op(0x1A, 0)
+                var obox: int = self.alloc_temp_local()
+                self.emit_op(0x08, obox)
+                out_box[ai] = obox
+                temps.append(obox)
+            elif ek == "sentinel":
+                self.load_const_ref(self.ensure_sentinel())
+                var stmp: int = self.alloc_temp_local()
+                self.emit_op(0x08, stmp)
+                temps.append(stmp)
+            elif ek == "default":
+                if ea.expr != null:
+                    self.emit_expr(ea.expr as HirExpr)
+                else:
+                    self.errors.append("default argument has no expression in HIR")
+                    self.emit_op(0x01, 0)
+                var dt: int = self.alloc_temp_local()
+                self.emit_op(0x08, dt)
+                temps.append(dt)
+            elif ek == "positional" or ek == "keyword":
+                if ea.expr != null:
+                    self.emit_expr(ea.expr as HirExpr)
+                else:
+                    self.errors.append("value argument has no expression in HIR")
+                    self.emit_op(0x01, 0)
+                var vt: int = self.alloc_temp_local()
+                self.emit_op(0x08, vt)
+                temps.append(vt)
+            elif ek == "positem" or ek == "kwitem":
+                if ea.expr != null:
+                    self.emit_expr(ea.expr as HirExpr)
+                else:
+                    self.errors.append("aggregate argument has no expression in HIR")
+                    self.emit_op(0x01, 0)
+                var iat: int = self.alloc_temp_local()
+                self.emit_op(0x08, iat)
+                temps.append(iat)
+                if ek == "positem":
+                    pos_item_temps.append(iat)
+                else:
+                    kw_item_names.append(ea.name)
+                    kw_item_temps.append(iat)
+            elif ek == "varargs":
+                # JO_NEW_TUPLE n：把此前按源码序求值的 positem 临时量依出现序合成 Tuple。
+                var pti: int = 0
+                while pti < len(pos_item_temps):
+                    self.emit_op(0x07, pos_item_temps[pti])
+                    pti = pti + 1
+                self.emit_op(0x1E, len(pos_item_temps))
+                var vtt: int = self.alloc_temp_local()
+                self.emit_op(0x08, vtt)
+                temps.append(vtt)
+            elif ek == "kwargs":
+                # JO_NEW_DICT 压入空字典；kwitem 临时量按出现序（插入序）写入，DUP 保引用。
+                self.emit_op(0x20, 0)
+                var kwi: int = 0
+                while kwi < len(kw_item_names):
+                    self.emit_op(0x06, 0)
+                    self.load_const_ref(self.intern_string(kw_item_names[kwi]))
+                    self.emit_op(0x07, kw_item_temps[kwi])
+                    self.emit_op(0x21, 0)
+                    kwi = kwi + 1
+                var kdt: int = self.alloc_temp_local()
+                self.emit_op(0x08, kdt)
+                temps.append(kdt)
+            else:
+                self.errors.append("unsupported argument kind in extended call: " + ek)
+                self.emit_op(0x01, 0)
+                var et: int = self.alloc_temp_local()
+                self.emit_op(0x08, et)
+                temps.append(et)
+            ai = ai + 1
+        var is_new: bool = call.kind == "new"
+        var do_init: bool = true
+        if is_new and call.init_function_index < 0:
+            do_init = false
+        if is_new:
+            if do_init:
+                self.emit_op(0x06, 0)
+                var iname_ref: int = self.intern_string("_init")
+                var iname_ci: int = self.const_index_of(iname_ref)
+                self.emit_op(0x42, iname_ci)
+            else:
+                if call.ext_param_count > 0:
+                    self.errors.append("class '" + call.callee_name + "': no _init constructor found for extended arguments")
+        var slot_i: int = 0
+        while slot_i < call.ext_param_count:
+            var found: int = -1
+            var sj: int = 0
+            while sj < len(call.ext_slots):
+                if call.ext_slots[sj] == slot_i:
+                    found = sj
+                    break
+                sj = sj + 1
+            if found >= 0 and found < len(temps):
+                self.emit_op(0x07, temps[found])
+            else:
+                self.errors.append("extended call slot mapping is not a bijection")
+                self.emit_op(0x01, 0)
+            slot_i = slot_i + 1
+        if is_new:
+            if do_init:
+                self.emit_op(0x13, call.ext_param_count)
+                self.emit_op(0x05, 0)
+        else:
+            self.emit_op(0x13, call.ext_param_count)
+        var has_out: bool = false
+        var oi: int = 0
+        while oi < arg_count:
+            if out_box[oi] >= 0:
+                has_out = true
+            oi = oi + 1
+        if has_out:
+            var ret_t: int = self.alloc_temp_local()
+            self.emit_op(0x08, ret_t)
+            self.emit_out_writebacks(call, out_obj, out_idx, out_box)
+            self.emit_op(0x07, ret_t)
+        return
+
+    # 扩展调用的 callee/receiver/构造对象准备（任何实参求值之前）：
+    # function → LOAD_CONST fn；method/iface/super → receiver 后 LOAD_METHOD/LOAD_SUPER；
+    # new → NEW_OBJECT + 字段默认初始化，新对象留在栈上。
+    func emit_ext_callee_prelude(call: HirCallExpr) -> void:
+        var kind: String = call.kind
+        if kind == "function":
+            var fi: int = call.function_index
+            if fi >= 0 and fi < len(self.function_refs):
+                self.load_const_ref(self.function_refs[fi])
+            else:
+                self.errors.append("bad function index in extended call")
+                self.emit_op(0x01, 0)
+            return
+        if kind == "method" or kind == "iface_method":
+            if call.receiver == null or call.method_name == "":
+                self.errors.append("method/interface call has no receiver/method name in HIR")
+                self.emit_op(0x01, 0)
+                return
+            self.emit_expr(call.receiver as HirExpr)
+            var mname_ref: int = self.intern_string(call.method_name)
+            var mname_ci: int = self.const_index_of(mname_ref)
+            self.emit_op(0x42, mname_ci)
+            return
+        if kind == "super":
+            if call.receiver == null or call.method_name == "":
+                self.errors.append("super call has no receiver/method name in HIR")
+                self.emit_op(0x01, 0)
+                return
+            self.emit_expr(call.receiver as HirExpr)
+            var sname_ref: int = self.intern_string(call.method_name)
+            var sname_ci: int = self.const_index_of(sname_ref)
+            self.emit_op(0x43, sname_ci)
+            return
+        if kind == "new":
+            self.emit_ext_new_prelude(call)
+            return
+        self.errors.append("extended call kind not supported: " + kind)
+        self.emit_op(0x01, 0)
+
+    # new 的实例化/字段初始化前奏（新语法路径专用；与旧 new 发射逐指令同构）。
+    # 结束后新对象留在栈顶（后续 DUP → LOAD_METHOD _init → argv → CALL）。
+    func emit_ext_new_prelude(call: HirCallExpr) -> void:
+        var nci: int = call.class_index
+        if nci < 0 or nci >= len(self.class_refs):
+            self.errors.append("new expression for unknown/unlowered class in minimal emitter: " + call.callee_name)
+            self.emit_op(0x01, 0)
+            return
+        var new_cls: HirClass = self.program.classes[nci]
+        var new_ci: int = self.const_index_of(self.class_refs[nci])
+        self.emit_op(0x3B, new_ci)
+        var chain: Array[HirClass] = []
+        var chain_cur: HirClass = new_cls
+        var chain_steps: int = 0
+        while chain_steps <= len(self.program.classes):
+            chain.append(chain_cur)
+            var chain_bi: int = chain_cur.base_index
+            if chain_bi < 0:
+                break
+            if chain_bi >= len(self.program.classes):
+                self.errors.append("class '" + new_cls.name + "': base class index out of range while constructing")
+                break
+            chain_cur = self.program.classes[chain_bi]
+            chain_steps = chain_steps + 1
+        if chain_steps > len(self.program.classes):
+            self.errors.append("class '" + new_cls.name + "': inheritance cycle while constructing")
+        var chain_i: int = len(chain) - 1
+        while chain_i >= 0:
+            var layer: HirClass = chain[chain_i]
+            for nfld in layer.fields:
+                if not nfld.is_static and not nfld.is_const and nfld.init != null:
+                    self.emit_op(0x06, 0)
+                    var nfinit: HirExpr = nfld.init as HirExpr
+                    self.emit_expr(nfinit)
+                    self.emit_op(0x3D, nfld.slot)
+            chain_i = chain_i - 1
+
+    # out 写回：按形参声明槽位 0..param_count-1 升序，只写本次调用的 out 实参。
+    func emit_out_writebacks(call: HirCallExpr, out_obj: Array[int], out_idx: Array[int], out_box: Array[int]) -> void:
+        var slot_i: int = 0
+        while slot_i < call.ext_param_count:
+            var ai: int = 0
+            while ai < len(call.ext_args):
+                if ai < len(call.ext_slots) and call.ext_slots[ai] == slot_i and ai < len(out_box) and out_box[ai] >= 0:
+                    self.emit_single_out_writeback(call, ai, out_obj, out_idx, out_box)
+                    break
+                ai = ai + 1
+            slot_i = slot_i + 1
+
+    func emit_single_out_writeback(call: HirCallExpr, arg_index: int, out_obj: Array[int], out_idx: Array[int], out_box: Array[int]) -> void:
+        var ea: HirExtArg = call.ext_args[arg_index]
+        var box: int = out_box[arg_index]
+        var tgt_opt: HirLValue? = ea.target
+        if tgt_opt == null:
+            self.errors.append("out argument has no target for writeback")
+            return
+        var tgt: HirLValue = tgt_opt as HirLValue
+        if tgt is HirLocalTarget:
+            var lt: HirLocalTarget = tgt as HirLocalTarget
+            self.emit_op(0x07, box)
+            self.emit_int_value(0)
+            self.emit_op(0x1C, 0)
+            self.emit_store_local_slot(lt.index)
+            return
+        if tgt is HirGlobalTarget:
+            var gt: HirGlobalTarget = tgt as HirGlobalTarget
+            self.emit_op(0x07, box)
+            self.emit_int_value(0)
+            self.emit_op(0x1C, 0)
+            self.emit_op(0x45, gt.index)
+            return
+        if tgt is HirFieldTarget:
+            var ft: HirFieldTarget = tgt as HirFieldTarget
+            if ft.slot < 0 or arg_index >= len(out_obj) or out_obj[arg_index] < 0:
+                self.errors.append("out field target has no captured object/slot in HIR")
+                return
+            self.emit_op(0x07, out_obj[arg_index])
+            self.emit_op(0x07, box)
+            self.emit_int_value(0)
+            self.emit_op(0x1C, 0)
+            self.emit_op(0x3D, ft.slot)
+            return
+        if tgt is HirStaticFieldTarget:
+            var sft: HirStaticFieldTarget = tgt as HirStaticFieldTarget
+            var sft_ci: int = sft.class_index
+            if sft.slot < 0 or sft_ci < 0 or sft_ci >= len(self.class_refs):
+                self.errors.append("out static target has no resolved class/slot in HIR")
+                return
+            self.load_const_ref(self.class_refs[sft_ci])
+            self.emit_op(0x07, box)
+            self.emit_int_value(0)
+            self.emit_op(0x1C, 0)
+            self.emit_op(0x41, sft.slot)
+            return
+        if tgt is HirIndexTarget:
+            var it: HirIndexTarget = tgt as HirIndexTarget
+            if arg_index >= len(out_obj) or out_obj[arg_index] < 0 or arg_index >= len(out_idx) or out_idx[arg_index] < 0:
+                self.errors.append("out index target has no captured base/index in HIR")
+                return
+            var ckind: String = it.container_kind
+            if ckind == "" and it.object != null:
+                var iobj: HirExpr = it.object as HirExpr
+                if iobj.type_name.starts_with("Dictionary["):
+                    ckind = "dictionary"
+                elif iobj.type_name.starts_with("Array["):
+                    ckind = "array"
+            self.emit_op(0x07, out_obj[arg_index])
+            self.emit_op(0x07, out_idx[arg_index])
+            self.emit_op(0x07, box)
+            self.emit_int_value(0)
+            self.emit_op(0x1C, 0)
+            if ckind == "dictionary":
+                self.emit_op(0x21, 0)
+            elif ckind == "array":
+                self.emit_op(0x1D, 0)
+            else:
+                self.errors.append("out indexed target is not an Array/Dictionary in HIR")
+            return
+        self.errors.append("unsupported out target kind for writeback")
+
+    # 含 * / ** spread 的调用：契约 §9.3.1 的运行期绑定代码生成。
+    # 全部既有 opcode + JO_TUPLE_FROM_ARRAY(0x48)；失败通道为内置 TypeError（JO_THROW）。
+    func emit_spread_call(call: HirCallExpr) -> void:
+        var line: int = call.span.start_line
+        var sig: HirExtSig = call.ext_sig as HirExtSig
+        var pc: int = call.ext_param_count
+        if pc < 0:
+            self.errors.append("spread call has negative parameter count")
+            pc = 0
+        if pc != len(sig.param_kinds) or pc != len(sig.param_names):
+            self.errors.append("spread call signature metadata does not match its parameter count")
+        var fixed_count: int = 0
+        var varargs_idx: int = -1
+        var kwargs_idx: int = -1
+        var p: int = 0
+        while p < pc:
+            var pk: String = "normal"
+            if p < len(sig.param_kinds):
+                pk = sig.param_kinds[p]
+            if pk == "varargs":
+                varargs_idx = p
+            elif pk == "kwargs":
+                kwargs_idx = p
+            elif pk == "normal" or pk == "out":
+                fixed_count = fixed_count + 1
+            p = p + 1
+        # 冻结形状：fixed(normal/out) 槽位总在 varargs/kwargs 之前；slotv 用 0..fixed_count-1 下标。
+        self.emit_ext_callee_prelude(call)
+        var pos: int = self.alloc_temp_local()
+        self.emit_op(0x19, 0)
+        self.emit_op(0x08, pos)
+        var knames: int = self.alloc_temp_local()
+        self.emit_op(0x19, 0)
+        self.emit_op(0x08, knames)
+        var kvals: int = self.alloc_temp_local()
+        self.emit_op(0x19, 0)
+        self.emit_op(0x08, kvals)
+        var filled: int = self.alloc_temp_local()
+        self.emit_op(0x19, 0)
+        self.emit_op(0x08, filled)
+        var slotv: int = self.alloc_temp_local()
+        self.emit_op(0x19, 0)
+        self.emit_op(0x08, slotv)
+        var extras: int = self.alloc_temp_local()
+        self.emit_op(0x19, 0)
+        self.emit_op(0x08, extras)
+        var kxnames: int = self.alloc_temp_local()
+        self.emit_op(0x19, 0)
+        self.emit_op(0x08, kxnames)
+        var kxvals: int = self.alloc_temp_local()
+        self.emit_op(0x19, 0)
+        self.emit_op(0x08, kxvals)
+        var fi0: int = 0
+        while fi0 < fixed_count:
+            self.emit_op(0x07, filled)
+            self.emit_op(0x03, 0)
+            self.emit_op(0x1A, 0)
+            self.emit_op(0x07, slotv)
+            self.emit_op(0x01, 0)
+            self.emit_op(0x1A, 0)
+            fi0 = fi0 + 1
+
+        # ---- 1) 按源码顺序求值实参到扁平列表（pos / knames+kvals）
+        var ai: int = 0
+        while ai < len(call.ext_args):
+            var ea: HirExtArg = call.ext_args[ai]
+            var ek: String = ea.kind
+            if ek == "positional":
+                self.emit_op(0x07, pos)
+                if ea.expr != null:
+                    self.emit_expr(ea.expr as HirExpr)
+                else:
+                    self.errors.append("spread-call positional argument has no expression in HIR")
+                    self.emit_op(0x01, 0)
+                self.emit_op(0x1A, 0)
+            elif ek == "keyword":
+                if ea.expr != null:
+                    self.emit_expr(ea.expr as HirExpr)
+                else:
+                    self.errors.append("spread-call keyword argument has no expression in HIR")
+                    self.emit_op(0x01, 0)
+                var kvt: int = self.alloc_temp_local()
+                self.emit_op(0x08, kvt)
+                self.emit_op(0x07, kvals)
+                self.emit_op(0x07, kvt)
+                self.emit_op(0x1A, 0)
+                self.emit_op(0x07, knames)
+                self.load_const_ref(self.intern_string(ea.name))
+                self.emit_op(0x1A, 0)
+            elif ek == "spread":
+                var svt: int = self.alloc_temp_local()
+                var is_tuple: bool = false
+                if ea.expr != null:
+                    var sexpr: HirExpr = ea.expr as HirExpr
+                    if sexpr.type_name.starts_with("Tuple["):
+                        is_tuple = true
+                    self.emit_expr(sexpr)
+                else:
+                    self.errors.append("spread argument has no expression in HIR")
+                    self.emit_op(0x01, 0)
+                self.emit_op(0x08, svt)
+                var li: int = self.alloc_temp_local()
+                var llen: int = self.alloc_temp_local()
+                self.emit_int_value(0)
+                self.emit_op(0x08, li)
+                self.emit_op(0x07, svt)
+                self.emit_op(0x2D, 0)
+                self.emit_op(0x08, llen)
+                var lstart: int = len(self.code)
+                self.emit_op(0x07, li)
+                self.emit_op(0x07, llen)
+                self.emit_op(0x10, 0)
+                var lend: int = self.emit_jump(0x0A)
+                self.emit_op(0x07, pos)
+                self.emit_op(0x07, svt)
+                self.emit_op(0x07, li)
+                if is_tuple:
+                    self.emit_op(0x1F, 0)
+                else:
+                    self.emit_op(0x1C, 0)
+                self.emit_op(0x1A, 0)
+                self.emit_op(0x07, li)
+                self.emit_int_value(1)
+                self.emit_op(0x0C, 0)
+                self.emit_op(0x08, li)
+                self.emit_op(0x09, lstart)
+                self.patch_jump(lend, len(self.code))
+            elif ek == "keyword_spread":
+                var dvt: int = self.alloc_temp_local()
+                if ea.expr != null:
+                    self.emit_expr(ea.expr as HirExpr)
+                else:
+                    self.errors.append("keyword-spread argument has no expression in HIR")
+                    self.emit_op(0x01, 0)
+                self.emit_op(0x08, dvt)
+                var keys: int = self.alloc_temp_local()
+                self.emit_op(0x07, dvt)
+                self.emit_op(0x26, 0)
+                self.emit_op(0x08, keys)
+                var li2: int = self.alloc_temp_local()
+                var llen2: int = self.alloc_temp_local()
+                self.emit_int_value(0)
+                self.emit_op(0x08, li2)
+                self.emit_op(0x07, keys)
+                self.emit_op(0x2D, 0)
+                self.emit_op(0x08, llen2)
+                var lstart2: int = len(self.code)
+                self.emit_op(0x07, li2)
+                self.emit_op(0x07, llen2)
+                self.emit_op(0x10, 0)
+                var lend2: int = self.emit_jump(0x0A)
+                self.emit_op(0x07, knames)
+                self.emit_op(0x07, keys)
+                self.emit_op(0x07, li2)
+                self.emit_op(0x1C, 0)
+                self.emit_op(0x1A, 0)
+                self.emit_op(0x07, kvals)
+                self.emit_op(0x07, dvt)
+                self.emit_op(0x07, keys)
+                self.emit_op(0x07, li2)
+                self.emit_op(0x1C, 0)
+                self.emit_op(0x22, 0)
+                self.emit_op(0x1A, 0)
+                self.emit_op(0x07, li2)
+                self.emit_int_value(1)
+                self.emit_op(0x0C, 0)
+                self.emit_op(0x08, li2)
+                self.emit_op(0x09, lstart2)
+                self.patch_jump(lend2, len(self.code))
+            else:
+                self.errors.append("unsupported argument kind in spread call: " + ek)
+            ai = ai + 1
+
+        # ---- 2) 位置绑定：前 fixed_count 个进 slotv/filled，其余进 extras
+        var p_len: int = self.alloc_temp_local()
+        self.emit_op(0x07, pos)
+        self.emit_op(0x2D, 0)
+        self.emit_op(0x08, p_len)
+        var pi_t: int = self.alloc_temp_local()
+        self.emit_int_value(0)
+        self.emit_op(0x08, pi_t)
+        var ploop: int = len(self.code)
+        self.emit_op(0x07, pi_t)
+        self.emit_op(0x07, p_len)
+        self.emit_op(0x10, 0)
+        var pend_any: int = self.emit_jump(0x0A)
+        self.emit_op(0x07, pi_t)
+        self.emit_int_value(fixed_count)
+        self.emit_op(0x10, 0)
+        var p_else: int = self.emit_jump(0x0A)
+        self.emit_op(0x07, slotv)
+        self.emit_op(0x07, pi_t)
+        self.emit_op(0x07, pos)
+        self.emit_op(0x07, pi_t)
+        self.emit_op(0x1C, 0)
+        self.emit_op(0x1D, 0)
+        self.emit_op(0x07, filled)
+        self.emit_op(0x07, pi_t)
+        self.emit_op(0x02, 0)
+        self.emit_op(0x1D, 0)
+        var p_join: int = self.emit_jump(0x09)
+        self.patch_jump(p_else, len(self.code))
+        self.emit_op(0x07, extras)
+        self.emit_op(0x07, pos)
+        self.emit_op(0x07, pi_t)
+        self.emit_op(0x1C, 0)
+        self.emit_op(0x1A, 0)
+        self.patch_jump(p_join, len(self.code))
+        self.emit_op(0x07, pi_t)
+        self.emit_int_value(1)
+        self.emit_op(0x0C, 0)
+        self.emit_op(0x08, pi_t)
+        self.emit_op(0x09, ploop)
+        self.patch_jump(pend_any, len(self.code))
+        if varargs_idx < 0:
+            self.emit_op(0x07, p_len)
+            self.emit_int_value(fixed_count)
+            self.emit_op(0x11, 0)
+            var j_notoo: int = self.emit_jump(0x0A)
+            if line > 0:
+                self.cur_line = line
+            self.emit_throw_typeerror_literal("too many positional arguments")
+            self.patch_jump(j_notoo, len(self.code))
+
+        # ---- 3) 关键字绑定：重复检查 → 名字比较链找 fixed 槽 →（未命中）kwargs 或 unexpected
+        var klen_t: int = self.alloc_temp_local()
+        self.emit_op(0x07, knames)
+        self.emit_op(0x2D, 0)
+        self.emit_op(0x08, klen_t)
+        var ki_t: int = self.alloc_temp_local()
+        self.emit_int_value(0)
+        self.emit_op(0x08, ki_t)
+        var kloop: int = len(self.code)
+        self.emit_op(0x07, ki_t)
+        self.emit_op(0x07, klen_t)
+        self.emit_op(0x10, 0)
+        var kend_j: int = self.emit_jump(0x0A)
+        var name_t: int = self.alloc_temp_local()
+        self.emit_op(0x07, knames)
+        self.emit_op(0x07, ki_t)
+        self.emit_op(0x1C, 0)
+        self.emit_op(0x08, name_t)
+        var val_t: int = self.alloc_temp_local()
+        self.emit_op(0x07, kvals)
+        self.emit_op(0x07, ki_t)
+        self.emit_op(0x1C, 0)
+        self.emit_op(0x08, val_t)
+        # 与更早的关键字比较（名字值相等）→ duplicate keyword argument
+        var dj_t: int = self.alloc_temp_local()
+        self.emit_int_value(0)
+        self.emit_op(0x08, dj_t)
+        var dloop: int = len(self.code)
+        self.emit_op(0x07, dj_t)
+        self.emit_op(0x07, ki_t)
+        self.emit_op(0x10, 0)
+        var dok_j: int = self.emit_jump(0x0A)
+        self.emit_op(0x07, knames)
+        self.emit_op(0x07, dj_t)
+        self.emit_op(0x1C, 0)
+        self.emit_op(0x07, name_t)
+        self.emit_op(0x0F, 0)
+        var dnext_j: int = self.emit_jump(0x0A)
+        if line > 0:
+            self.cur_line = line
+        self.emit_throw_typeerror_wrapped("duplicate keyword argument '", name_t, "'")
+        self.patch_jump(dnext_j, len(self.code))
+        self.emit_op(0x07, dj_t)
+        self.emit_int_value(1)
+        self.emit_op(0x0C, 0)
+        self.emit_op(0x08, dj_t)
+        self.emit_op(0x09, dloop)
+        self.patch_jump(dok_j, len(self.code))
+        # 按形参名比较链
+        var matched_jumps: Array[int] = []
+        var fp: int = 0
+        while fp < fixed_count:
+            var pname: String = ""
+            if fp < len(sig.param_names):
+                pname = sig.param_names[fp]
+            self.emit_op(0x07, name_t)
+            self.load_const_ref(self.intern_string(pname))
+            self.emit_op(0x0F, 0)
+            var j_nomatch: int = self.emit_jump(0x0A)
+            self.emit_op(0x07, filled)
+            self.emit_int_value(fp)
+            self.emit_op(0x1C, 0)
+            var j_notfilled: int = self.emit_jump(0x0A)
+            if line > 0:
+                self.cur_line = line
+            self.emit_throw_typeerror_wrapped("multiple values for argument '", name_t, "'")
+            self.patch_jump(j_notfilled, len(self.code))
+            self.emit_op(0x07, slotv)
+            self.emit_int_value(fp)
+            self.emit_op(0x07, val_t)
+            self.emit_op(0x1D, 0)
+            self.emit_op(0x07, filled)
+            self.emit_int_value(fp)
+            self.emit_op(0x02, 0)
+            self.emit_op(0x1D, 0)
+            matched_jumps.append(self.emit_jump(0x09))
+            self.patch_jump(j_nomatch, len(self.code))
+            fp = fp + 1
+        # 未命中任何 fixed 名：有 **kwargs 就收集，否则 unexpected keyword argument
+        if kwargs_idx >= 0:
+            self.emit_op(0x07, kxnames)
+            self.emit_op(0x07, name_t)
+            self.emit_op(0x1A, 0)
+            self.emit_op(0x07, kxvals)
+            self.emit_op(0x07, val_t)
+            self.emit_op(0x1A, 0)
+        else:
+            if line > 0:
+                self.cur_line = line
+            self.emit_throw_typeerror_wrapped("unexpected keyword argument '", name_t, "'")
+        var kmatched_label: int = len(self.code)
+        for mj in matched_jumps:
+            self.patch_jump(mj, kmatched_label)
+        self.emit_op(0x07, ki_t)
+        self.emit_int_value(1)
+        self.emit_op(0x0C, 0)
+        self.emit_op(0x08, ki_t)
+        self.emit_op(0x09, kloop)
+        self.patch_jump(kend_j, len(self.code))
+
+        # ---- 4) 未绑定固定槽位：缺省（caller 求值 / 哨兵）或 missing required TypeError
+        var up: int = 0
+        while up < fixed_count:
+            self.emit_op(0x07, filled)
+            self.emit_int_value(up)
+            self.emit_op(0x1C, 0)
+            var j_bound: int = self.emit_jump(0x0B)
+            var has_def: bool = false
+            if up < len(sig.has_default) and sig.has_default[up]:
+                has_def = true
+            var emitted_default: bool = false
+            if has_def:
+                var call_it: bool = sig.default_mode == "caller"
+                if call_it and up < len(sig.default_exprs) and sig.default_exprs[up] != null:
+                    var dflt: HirExpr = sig.default_exprs[up] as HirExpr
+                    self.emit_expr(dflt)
+                    emitted_default = true
+                elif not call_it:
+                    self.load_const_ref(self.ensure_sentinel())
+                    emitted_default = true
+            if emitted_default:
+                var dv_t: int = self.alloc_temp_local()
+                self.emit_op(0x08, dv_t)
+                self.emit_op(0x07, slotv)
+                self.emit_int_value(up)
+                self.emit_op(0x07, dv_t)
+                self.emit_op(0x1D, 0)
+            else:
+                if line > 0:
+                    self.cur_line = line
+                var mname: String = ""
+                if up < len(sig.param_names):
+                    mname = sig.param_names[up]
+                self.emit_throw_typeerror_literal("missing required argument '" + mname + "'")
+            self.patch_jump(j_bound, len(self.code))
+            up = up + 1
+
+        # ---- 5) 依声明序构造 argv（长度 = param_count；varargs 用 0x48 转 Tuple；kwargs 建 Dictionary）
+        var argv: int = self.alloc_temp_local()
+        self.emit_op(0x19, 0)
+        self.emit_op(0x08, argv)
+        var ap: int = 0
+        while ap < pc:
+            var apk: String = "normal"
+            if ap < len(sig.param_kinds):
+                apk = sig.param_kinds[ap]
+            if apk == "varargs":
+                self.emit_op(0x07, argv)
+                self.emit_op(0x07, extras)
+                self.emit_op(0x48, 0)
+                self.emit_op(0x1A, 0)
+            elif apk == "kwargs":
+                var da: int = self.alloc_temp_local()
+                self.emit_op(0x20, 0)
+                self.emit_op(0x08, da)
+                var dkj: int = self.alloc_temp_local()
+                var dklen: int = self.alloc_temp_local()
+                self.emit_int_value(0)
+                self.emit_op(0x08, dkj)
+                self.emit_op(0x07, kxnames)
+                self.emit_op(0x2D, 0)
+                self.emit_op(0x08, dklen)
+                var dkloop: int = len(self.code)
+                self.emit_op(0x07, dkj)
+                self.emit_op(0x07, dklen)
+                self.emit_op(0x10, 0)
+                var dkend: int = self.emit_jump(0x0A)
+                self.emit_op(0x07, da)
+                self.emit_op(0x07, kxnames)
+                self.emit_op(0x07, dkj)
+                self.emit_op(0x1C, 0)
+                self.emit_op(0x07, kxvals)
+                self.emit_op(0x07, dkj)
+                self.emit_op(0x1C, 0)
+                self.emit_op(0x21, 0)
+                self.emit_op(0x07, dkj)
+                self.emit_int_value(1)
+                self.emit_op(0x0C, 0)
+                self.emit_op(0x08, dkj)
+                self.emit_op(0x09, dkloop)
+                self.patch_jump(dkend, len(self.code))
+                self.emit_op(0x07, argv)
+                self.emit_op(0x07, da)
+                self.emit_op(0x1A, 0)
+            else:
+                self.emit_op(0x07, argv)
+                self.emit_op(0x07, slotv)
+                self.emit_int_value(ap)
+                self.emit_op(0x1C, 0)
+                self.emit_op(0x1A, 0)
+            ap = ap + 1
+
+        # ---- 6) 调用：callee/receiver 已在绑定代码之前压栈；argv 交给 JO_CALL_TUPLE 0
+        if call.kind == "new":
+            if call.init_function_index >= 0:
+                self.emit_op(0x06, 0)
+                var nref: int = self.intern_string("_init")
+                var nci: int = self.const_index_of(nref)
+                self.emit_op(0x42, nci)
+                self.emit_op(0x07, argv)
+                self.emit_op(0x46, 0)
+                self.emit_op(0x05, 0)
+            else:
+                if pc > 0:
+                    self.errors.append("class '" + call.callee_name + "': no _init constructor found for spread arguments")
+        else:
+            self.emit_op(0x07, argv)
+            self.emit_op(0x46, 0)
+        return
+
     func emit_call(call: HirCallExpr) -> void:
+        # 调用语法增强（batch 3）：扩展调用（ext_args 非空）走新发射路径；旧调用
+        # ext_args 为空 → 下面的既有发射序列一条指令都不变。
+        if len(call.ext_args) > 0:
+            self.emit_ext_call(call)
+            return
         if call.unsupported_args:
             self.errors.append("call has unsupported keyword/spread/out/default argument in minimal emitter")
             self.emit_op(0x01, 0)

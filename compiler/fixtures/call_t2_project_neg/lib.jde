@@ -1,0 +1,6 @@
+# call_t2_project_neg/lib.jde - cross-module negative fixture library.
+func f(a: int, b: int = 2) -> int:
+    return a * 10 + b
+
+func put(out x: int, v: int = 4) -> void:
+    x = v

@@ -1,0 +1,14 @@
+interface Res:
+    func _enter() -> int
+    func _exit(error: BaseException?) -> bool
+
+class C:
+    implements Res
+    func Res._enter() -> int:
+        return 3
+    func Res._exit(error: BaseException?) -> bool:
+        return false
+
+func main() -> void:
+    with C.new() as x:
+        print(x)

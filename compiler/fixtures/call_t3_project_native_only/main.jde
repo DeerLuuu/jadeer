@@ -1,0 +1,25 @@
+# call_t3_project_native_only/main.jde - expected (hand-computed, contract cm11 / D-06):
+#   a.m()      -> 4 + 100 = 104 (abstract default injected caller-side)
+#   a.put(n)   -> 5 + 200 = 205 (out writeback + abstract default)
+#   a.m(*empty)-> runtime target B.m has no own default; abstract-default prologue raises
+#                 TypeError(missing required argument 'x') -> "dropped-default".
+from lib import A
+
+class B:
+    extends A
+    func m(x: int) -> int:
+        return x + 100
+    func put(out o: int, v: int) -> void:
+        o = v + 200
+
+func main() -> void:
+    var a: A = B.new()
+    print(a.m())
+    var n: int = 0
+    a.put(n)
+    print(n)
+    var empty: Array[int] = []
+    try:
+        print(a.m(*empty))
+    except TypeError:
+        print("dropped-default")

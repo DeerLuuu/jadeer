@@ -1,0 +1,148 @@
+# with t3 runtime: try/except/else/finally interactions, return ordering and pending
+# completion preservation when a suppressed with-raising happens inside a finally body.
+
+class C:
+    var tag: String = ""
+    var suppress: bool = false
+    var fail_exit: bool = false
+
+    func _init(tag: String, suppress: bool, fail_exit: bool) -> void:
+        self.tag = tag
+        self.suppress = suppress
+        self.fail_exit = fail_exit
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        return self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.tag, "null")
+        else:
+            print("exit", self.tag, "err", error.message)
+        if self.fail_exit:
+            raise RuntimeError.new("exit-" + self.tag)
+        return self.suppress
+
+class W:
+    func _enter() -> int:
+        return 1
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("W-exit null")
+        else:
+            print("W-exit err", error.message)
+        return true
+
+func with_in_try() -> void:
+    try:
+        with C.new("try", false, false) as c:
+            raise ValueError.new("boom")
+        print("never")
+    except ValueError as e:
+        print("caught", e.message)
+
+func body_try() -> void:
+    with C.new("bt", false, false) as c:
+        try:
+            raise ValueError.new("inner")
+        except ValueError as e:
+            print("caught-inner", e.message)
+        else:
+            print("never-else")
+        finally:
+            print("inner-finally")
+        print("body-after")
+
+func in_except() -> void:
+    try:
+        raise ValueError.new("x")
+    except ValueError as e:
+        with C.new("except", false, false) as c:
+            print("in-except", e.message, c)
+
+func in_else() -> void:
+    try:
+        print("try-body")
+    except ValueError:
+        print("no")
+    else:
+        with C.new("else", false, false) as c:
+            print("in-else", c)
+
+func in_finally() -> void:
+    try:
+        print("try-f")
+    finally:
+        with C.new("finally", false, false) as c:
+            print("in-finally", c)
+
+func try_finally_return() -> int:
+    try:
+        with C.new("tfr", false, false) as c:
+            print("tfr-body")
+            return 5
+    finally:
+        print("tfr-finally")
+
+func ret_with_finally() -> int:
+    with C.new("ret", false, false) as c:
+        try:
+            print("body-ret")
+            return 4
+        finally:
+            print("inner-finally")
+
+func suppressed_then_finally() -> void:
+    try:
+        with C.new("s", true, false) as c:
+            raise ValueError.new("boom")
+    finally:
+        print("outer-finally")
+    print("after-suppressed")
+
+func exit_exception_outer_finally() -> void:
+    try:
+        try:
+            with C.new("a", false, true) as c:
+                print("body-a")
+        finally:
+            print("finally-a")
+    except RuntimeError as e:
+        print("caught", e.message)
+
+func pending_exception_survives_suppressed_with() -> void:
+    try:
+        try:
+            raise ValueError.new("E")
+        finally:
+            with W.new() as w:
+                print("in-with", w)
+                raise KeyError.new("E2")
+            print("after-inner-with")
+    except ValueError as e:
+        print("outer-caught", e.message)
+
+func main() -> void:
+    print("== with_in_try")
+    with_in_try()
+    print("== body_try")
+    body_try()
+    print("== in_except")
+    in_except()
+    print("== in_else")
+    in_else()
+    print("== in_finally")
+    in_finally()
+    print("== try_finally_return")
+    print("tfr-got", try_finally_return())
+    print("== ret_with_finally")
+    print("ret-got", ret_with_finally())
+    print("== suppressed_then_finally")
+    suppressed_then_finally()
+    print("== exit_exception_outer_finally")
+    exit_exception_outer_finally()
+    print("== pending_exception_survives_suppressed_with")
+    pending_exception_survives_suppressed_with()
+    print("done")

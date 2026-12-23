@@ -1,0 +1,7 @@
+# multiline arm span with a trailing comment on the header line.
+func main() -> void:
+    match 1:
+        case _:
+            print("wild")
+        case 1:  # dead arm with a trailing comment
+            print("one")

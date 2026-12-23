@@ -1,0 +1,2 @@
+func main() -> void:
+    with C.new() as c:

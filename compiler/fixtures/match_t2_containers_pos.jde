@@ -1,0 +1,68 @@
+# match_t2 container patterns: array exact/rest, fixed tuple, dictionary, nesting, any.
+func f(xs: Array[int]) -> void:
+    match xs:
+        case [1, *rest]:
+            print(rest)
+        case [*rest]:
+            print(rest)
+        case _:
+            print("other")
+    match xs:
+        case []:
+            print("empty")
+        case [1, 2, 3]:
+            print("three")
+        case _:
+            print("other2")
+
+func g(t: Tuple[int, String]) -> String:
+    match t:
+        case [1, "a"]:
+            return "hit"
+        case [n, s]:
+            return s
+        case _:
+            return "no"
+
+func h(d: Dictionary[String, int]) -> void:
+    match d:
+        case {"a": 1, **rest}:
+            print(rest)
+        case {"a": 1}:
+            print("a")
+        case _:
+            print("other")
+
+func e(d: Dictionary[String, int]) -> String:
+    match d:
+        case {}:
+            return "any"
+    return "never"
+
+func main() -> void:
+    f([1, 2, 3])
+    print(g((1, "a")))
+    h({"a": 1, "b": 2})
+    print(e({"x": 2}))
+    var a: any = [7, 8]
+    match a:
+        case [7, x]:
+            print(x)
+        case _:
+            pass
+    var m: any = {"k": "v"}
+    match m:
+        case {"k": "v"}:
+            print("map-any")
+        case _:
+            pass
+    match [[1, 2], [3, 4]]:
+        case [[x, y], [z, w]]:
+            print(x + y + z + w)
+        case _:
+            pass
+    match {"xs": [3, 4]}:
+        case {"xs": [3, x]}:
+            print(x)
+        case _:
+            pass

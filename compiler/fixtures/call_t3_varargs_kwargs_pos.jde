@@ -1,0 +1,109 @@
+# call_t3_varargs_kwargs_pos.jde - t3 emitter positive fixture: varargs / kwargs (B4).
+# *args empty/single/multiple, body Tuple[T,...] operations, **kwargs collection and
+# insertion order, forwarding with spread, generic/method/_init/static/trait/interface/
+# abstract targets, mixed with defaults.
+func f(a: int, *xs: int, **kw: int) -> int:
+    return a + len(xs) * 10 + len(kw) * 100
+
+func g(*xs: int) -> int:
+    return len(xs)
+
+func sum2(a: int, b: int) -> int:
+    return a * 10 + b
+
+func forward(*xs: int) -> int:
+    return sum2(*xs)
+
+func tuple_ops(*xs: int) -> void:
+    var t: Tuple[int, ...] = xs
+    print(len(t))
+    print(t)
+    if len(t) > 0:
+        print(t[0])
+    if len(t) > 1:
+        print(t[1])
+
+func kw_show(*xs: int, **kw: String) -> void:
+    print(xs)
+    print(kw)
+
+func kw_int(**kw: int) -> int:
+    var total: int = 0
+    for key in kw:
+        total = total + kw[key]
+    return total
+
+func gfoo[T](x: T, *extra: int, **kw: int) -> int:
+    return len(extra) * 10 + len(kw)
+
+class C:
+    var base: int = 0
+    func _init(start: int = 3, *extra: int) -> void:
+        self.base = start + len(extra)
+    func m(a: int, *xs: int, **kw: int) -> int:
+        return self.base * 100 + a + len(xs) * 10 + len(kw)
+    static func sm(*xs: int) -> int:
+        return len(xs) + 50
+
+class Plain:
+    var v: int = 0
+
+trait TV:
+    func tm(x: int, *xs: int) -> int:
+        return x + len(xs) * 10
+
+class UsesTV:
+    uses TV
+
+interface IV:
+    func im(*xs: int, **kw: int) -> int
+
+class ImplIV:
+    implements IV
+    func im(*xs: int, **kw: int) -> int:
+        return len(xs) * 10 + len(kw)
+
+abstract class AV:
+    func am(x: int = 1, *xs: int) -> int
+
+class ImplAV:
+    extends AV
+    func am(x: int = 1, *xs: int) -> int:
+        return x + len(xs) * 10
+
+func main() -> void:
+    print(f(1))
+    print(f(1, 2))
+    print(f(1, 2, 3, x = 7, y = 8))
+    print(f(a = 5))
+    print(g())
+    print(g(9, 8, 7))
+    var xs: Array[int] = [2, 3]
+    print(g(*xs))
+    print(forward(4, 5))
+    print(f(1, *xs, k = 1))
+    tuple_ops(7, 8)
+    tuple_ops()
+    kw_show(2, 3, k = "v", m = "w")
+    kw_show()
+    print(kw_int(z = 4, a = 1, m = 2))
+    print(gfoo[String]("a", 1, 2, 3, k = 4))
+    var c: C = C.new()
+    print(c.base)
+    print(c.m(1, 2, 3, k = 4))
+    var c2: C = C.new(start = 10)
+    print(c2.base)
+    print(C.new(1, 2, 3).base)
+    print(C.sm())
+    print(C.sm(1, 2, 3))
+    var p: Plain = Plain.new()
+    print(p.v)
+    var t: UsesTV = UsesTV.new()
+    print(t.tm(5))
+    print(t.tm(5, 6, 7))
+    var i: IV = ImplIV.new()
+    print(i.im())
+    print(i.im(1, 2, k = 3))
+    var a: AV = ImplAV.new()
+    print(a.am())
+    print(a.am(4, 5, 6))

@@ -1,0 +1,4 @@
+from lib import classify
+
+func main() -> void:
+    print(classify(true))

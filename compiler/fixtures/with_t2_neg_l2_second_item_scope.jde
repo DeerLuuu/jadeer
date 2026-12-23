@@ -1,0 +1,12 @@
+class C:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func make(n: int) -> C:
+    return C.new()
+
+func main() -> void:
+    with C.new() as a, make(a) as b:
+        print(a, b)

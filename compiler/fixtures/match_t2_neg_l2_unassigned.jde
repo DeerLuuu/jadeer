@@ -1,0 +1,9 @@
+# a local assigned only in some arms is not definitely assigned after the match.
+func main() -> void:
+    var y: int
+    match 3:
+        case 1:
+            y = 10
+        case _:
+            pass
+    print(y)

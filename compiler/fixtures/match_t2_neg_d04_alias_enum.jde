@@ -1,0 +1,12 @@
+# D-04: enum member patterns on an enum with aliased member values are rejected by native v1.
+enum Alias { A, B = 10, A2 = 10 }
+
+func main() -> void:
+    var x: Alias = Alias.A2
+    match x:
+        case Alias.A:
+            print("a")
+        case Alias.B:
+            print("b")
+        case Alias.A2:
+            print("a2")

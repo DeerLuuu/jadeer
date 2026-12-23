@@ -1,0 +1,14 @@
+class Base:
+    func _enter() -> int:
+        print("base enter")
+        return 1
+
+    func _exit(error: BaseException?) -> bool:
+        print("base exit")
+        return false
+
+class Sub:
+    extends Base
+    func _enter() -> int:
+        print("sub enter")
+        return 2

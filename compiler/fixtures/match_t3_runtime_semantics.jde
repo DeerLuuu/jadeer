@@ -1,0 +1,115 @@
+# match_t3_runtime_semantics.jde - emitter runtime semantics:
+# subject evaluated exactly once and before any test; source arm order; first match wins;
+# guards run only after a pattern test succeeds, false guard falls to the next arm;
+# nested match; break/continue/return in arm bodies; binding shadowing and restore;
+# exception from a guard propagates through finally to the enclosing try.
+
+var subject_calls: int = 0
+
+func subject(tag: int) -> int:
+    subject_calls = subject_calls + 1
+    return tag
+
+func guard_pos(x: int) -> bool:
+    print("guard")
+    return x > 10
+
+func boom() -> bool:
+    raise ValueError.new("guard-boom")
+
+func classify(n: int) -> String:
+    match n:
+        case 0:
+            return "zero"
+        case x if x < 0:
+            return "negative"
+        case _:
+            return "positive"
+
+func main() -> void:
+    match subject(0):
+        case 0:
+            print("zero")
+        case _:
+            print("other")
+    print(subject_calls)
+    match subject(5):
+        case 1:
+            print("one")
+        case n if n > 10:
+            print("big")
+        case n if guard_pos(n):
+            print("never")
+        case n if n > 3:
+            print("mid")
+        case _:
+            print("fall")
+    print(subject_calls)
+    match subject(2):
+        case n if n == 3:
+            print("no")
+        case n if n == 2:
+            print("two")
+        case _:
+            print("other")
+    print(subject_calls)
+    match 1:
+        case 2 if guard_pos(1):
+            print("bad")
+        case 0 if guard_pos(0):
+            print("bad")
+        case 1:
+            print("one-no-guard")
+        case _:
+            print("other")
+    print(classify(0))
+    print(classify(-5))
+    print(classify(9))
+    var tag: int = 0
+    for k in [0, 1, 2]:
+        match k:
+            case 0:
+                match 9:
+                    case 9:
+                        tag = tag + 10
+                    case _:
+                        tag = tag + 100
+                tag = tag + 1
+            case 1:
+                tag = tag + 2
+            case _:
+                match k:
+                    case 2:
+                        tag = tag + 3
+                    case _:
+                        tag = tag + 100
+    print(tag)
+    var i: int = 0
+    var total: int = 0
+    while i < 6:
+        i = i + 1
+        match i:
+            case 2:
+                continue
+            case 5:
+                break
+            case n:
+                total = total + n
+    print(total)
+    var x: int = 100
+    match 7:
+        case x:
+            print(x)
+    print(x)
+    try:
+        try:
+            match 1:
+                case n if boom():
+                    print("arm")
+                case _:
+                    print("no")
+        finally:
+            print("finally")
+    except ValueError as e:
+        print("caught")
+        print(e)

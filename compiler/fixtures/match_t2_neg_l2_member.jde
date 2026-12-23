@@ -1,0 +1,9 @@
+# unknown enum member.
+enum Color { Red, Green, Blue }
+
+func main() -> void:
+    match Color.Red:
+        case Color.Purple:
+            print("hit")
+        case _:
+            print("miss")

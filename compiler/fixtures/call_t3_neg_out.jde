@@ -1,0 +1,7 @@
+# call_t3_neg_out.jde - t3 negative fixture: out argument must be a writable lvalue
+# (InvalidOutArgument) and must not write a .jbc image.
+func put(out x: int, v: int) -> void:
+    x = v
+
+func main() -> void:
+    put(out (1 + 2), 3)

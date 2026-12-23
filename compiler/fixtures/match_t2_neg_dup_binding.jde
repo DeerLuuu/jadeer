@@ -1,0 +1,22 @@
+# the same binding name repeated in one arm.
+class P:
+    var x: int = 0
+    var y: int = 0
+    func _init(x: int, y: int) -> void:
+        self.x = x
+        self.y = y
+
+func main() -> void:
+    match [1, 2]:
+        case [x, x]:
+            print(x)
+        case _:
+            print("no")
+    match P.new(1, 2):
+        case P(x = v, y = v):
+            print(v)
+        case _:
+            print("no2")
+    match 1:
+        case _ as a as a:
+            print(a)

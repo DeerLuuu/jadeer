@@ -1,0 +1,51 @@
+# with t3 runtime: enter/exit ordering, interleaving, nesting, loop re-entry, eval-once.
+
+class C:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        return "v-" + self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.tag, "null")
+        else:
+            print("exit", self.tag, "err", error.message)
+        return false
+
+var made: int = 0
+
+func make(t: String) -> C:
+    made = made + 1
+    print("make", t)
+    return C.new(t)
+
+func main() -> void:
+    with C.new("a") as a:
+        print("body-a", a)
+    print("---")
+    with C.new("x") as x, C.new("y") as y, C.new("z"):
+        print("body-multi", x, y)
+    print("---")
+    with C.new("outer") as o:
+        print("outer-body", o)
+        with C.new("inner") as i:
+            print("inner-body", i)
+        print("outer-again", o)
+    print("---")
+    var n: int = 0
+    while n < 2:
+        n = n + 1
+        with C.new("loop") as w:
+            print("loop-body", n, w)
+    print("---")
+    with make("once") as m:
+        print("body-once", m)
+    print("made", made)
+    with C.new("p") as p, C.new("q") as q:
+        print("interleaved", p, q)
+    print("done")

@@ -1,0 +1,17 @@
+# t10 single-file counterpart of is_narrow_project/main.jde (same program shape;
+# no modules). Narrowing must keep the single-file output/bytecode unchanged.
+class Base:
+    var x: int = 0
+
+class Sub:
+    extends Base
+    var y: int = 1
+
+func f(b: Base) -> int:
+    if b is Sub:
+        return b.y
+    return b.x
+
+func main() -> void:
+    print(f(Sub.new()))
+    print(f(Base.new()))

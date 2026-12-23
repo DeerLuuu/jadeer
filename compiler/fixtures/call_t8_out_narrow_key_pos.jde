@@ -1,0 +1,9 @@
+# call_t8_out_narrow_key_pos.jde - F-1: narrowed nullable dictionary key base is accepted.
+func put(out x: int) -> void:
+    x = 1
+func main() -> void:
+    var d: Dictionary[String, int] = {"a": 0}
+    var k: String? = "a"
+    if k != null:
+        put(d[k])
+        print(d["a"])

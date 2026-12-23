@@ -1,0 +1,11 @@
+# with t3 negative (D-02): with bindings are read-only.
+class C:
+    func _enter() -> int:
+        return 1
+
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func main() -> void:
+    with C.new() as x:
+        x = 2

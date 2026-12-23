@@ -1,0 +1,37 @@
+# call_t2_neg_default_expr.jde - t2 frontend negative fixture: default expression errors.
+var G: int = 3
+
+func helper() -> int:
+    return 1
+
+func f1(a: int = "x") -> void:
+    pass
+
+func f2(a: int = G) -> void:
+    pass
+
+func f3(a: int = helper()) -> void:
+    pass
+
+func f4(a: int = 1 if true else 2) -> void:
+    pass
+
+func f5(a: int = [1]) -> void:
+    pass
+
+func f6(x: int = null) -> void:
+    pass
+
+func f7(x: void = 1) -> void:
+    pass
+
+func f8(a: int, b: int = a + 1) -> int:
+    return b
+
+class C:
+    var v: int = 1
+    func m(x: int = self.v) -> int:
+        return x
+
+func main() -> void:
+    pass

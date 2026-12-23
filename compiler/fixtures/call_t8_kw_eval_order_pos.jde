@@ -1,0 +1,8 @@
+# call_t8_kw_eval_order_pos.jde - F-2: kwargs item value is evaluated at its source position.
+func log(v: int) -> int:
+    print(v)
+    return v
+func f(a: int, b: int, **kw: int) -> int:
+    return a * 100 + b * 10 + len(kw)
+func main() -> void:
+    print(f(log(1), x = log(2), b = log(3)))

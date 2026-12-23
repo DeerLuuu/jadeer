@@ -1,0 +1,15 @@
+# t8 F-1 regression: only Sub/Leaf are imported. `_exit` lives on Base, which main
+# does not import; the with protocol lookup must find it through lib's exports.
+from lib import Sub
+from lib import Leaf
+
+func main() -> void:
+    with Sub.new() as x:
+        print("body", x)
+    with Leaf.new() as y:
+        print("leaf", y)
+    try:
+        with Sub.new() as z:
+            raise ValueError.new("boom")
+    except ValueError as e:
+        print("caught", e.message)

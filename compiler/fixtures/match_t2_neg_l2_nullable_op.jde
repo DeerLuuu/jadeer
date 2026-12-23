@@ -1,0 +1,5 @@
+# without guard narrowing a nullable binding stays nullable.
+func f(v: int?) -> int:
+    match v:
+        case n:
+            return n + 1

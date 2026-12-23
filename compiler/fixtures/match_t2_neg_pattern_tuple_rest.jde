@@ -1,0 +1,8 @@
+# fixed-length tuple cannot be matched with a rest pattern.
+func main() -> void:
+    var t: Tuple[int, int] = (1, 2)
+    match t:
+        case [a, *rest]:
+            print(a)
+        case _:
+            print("other")

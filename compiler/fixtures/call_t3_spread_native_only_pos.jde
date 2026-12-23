@@ -1,0 +1,27 @@
+# call_t3_spread_native_only_pos.jde - t3 emitter positive fixture (contract D-02, native-only):
+# an interface method WITHOUT *args called with * / ** spread.  The oracle lowers this to an
+# InvariantViolation; native v1 binds at run time against the interface declaration signature
+# and evaluates the interface defaults caller-side.  Expected output is hand-computed.
+interface IDef:
+    func dm(a: int = 4, b: int = 5) -> int
+
+class ImplIDef:
+    implements IDef
+    func dm(a: int = 4, b: int = 5) -> int:
+        return a * 10 + b
+
+func main() -> void:
+    var idf: IDef = ImplIDef.new()
+    var empty: Array[int] = []
+    print(idf.dm(*empty))
+    print(idf.dm(*[2]))
+    print(idf.dm(*[2, 3]))
+    print(idf.dm(*[2], **{"b": 7}))
+    try:
+        print(idf.dm(*[1, 2, 3]))
+    except TypeError:
+        print("too-many")
+    try:
+        print(idf.dm(**{"z": 1}))
+    except TypeError:
+        print("unexpected")

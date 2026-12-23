@@ -1,0 +1,33 @@
+# call_t3_project/lib.jde - cross-module library for the t3 call-syntax project fixture (B7).
+const K: int = 7
+enum Mode { Red, Blue }
+
+trait Tr:
+    func tm(x: int = 5) -> int:
+        return x + 50
+
+func add(a: int, b: int = K, *rest: int, **kw: int) -> int:
+    return a + b + len(rest) * 100 + len(kw) * 1000
+
+func put(out x: int, v: int = 3) -> void:
+    x = v + K
+
+func painted(c: Mode = Mode.Blue) -> int:
+    if c == Mode.Blue:
+        return 1
+    return 0
+
+class Box:
+    var v: int = 0
+    func _init(a: int = 1, b: int = 2) -> void:
+        self.v = a * 10 + b
+    func m(x: int, y: int = 2) -> int:
+        return x * 10 + y + self.v
+    static func sm(x: int, y: int = 4) -> int:
+        return x + y
+
+interface I:
+    func m(x: int = K) -> int
+
+func take[T](x: T, *more: T, **kw: int) -> int:
+    return len(more) * 10 + len(kw)

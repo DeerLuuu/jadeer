@@ -41,6 +41,18 @@ class LowerScope:
             return p.find(name)
         return null
 
+# 调用语法增强（batch 3）：调用点解析出的目标绑定签名（t2→t3 的 HIR 构造材料）。
+class LowerCallTarget:
+    var param_names: Array[String] = []
+    var param_types: Array[String] = []
+    var param_kinds: Array[String] = []
+    var default_exprs: Array[HirExpr?] = []
+    var param_count: int = 0
+    # "" | "interface" | "abstract"：缺省默认由调用方注入的类别。
+    #   非 spread：interface/abstract 均 caller；spread：仅 interface caller（抽象走运行时目标）。
+    var caller_default: String = ""
+    var returns_void: bool = false
+
 class Lowerer:
     var module: Module = Module.new()
     var program: HirProgram = HirProgram.new()
@@ -87,6 +99,10 @@ class Lowerer:
     # 当前模块是否使用了泛型语法（类型参数/显式类型实参）。只有这种模块才用 Sema 的
     # 精确表达式类型覆盖 Lower 的类型推断；旧程序（无泛型）保持逐字节不变。
     var generic_erased: bool = false
+    # 批次 4：当前正在 lower 的 match arm 已分配的模式绑定（名字 → 局部槽号）。
+    # OR 各分支按名字复用同一槽（Sema 已保证同名同型）；每条 arm 开始时清空。
+    var pat_names: Array[String] = []
+    var pat_locals: Array[int] = []
 
     func _init(module: Module) -> void:
         self.module = module
@@ -1027,6 +1043,19 @@ class Lowerer:
             var rase: RaiseStmt = stmt as RaiseStmt
             rase.value = self.erase_expr_tree(rase.value)
             rase.cause = self.erase_expr_tree(rase.cause)
+        elif stmt is MatchStmt:
+            # 批次 4：擦除 match 的 subject / guard / 臂体里出现的泛型应用 AST。
+            var mst: MatchStmt = stmt as MatchStmt
+            mst.subject = self.erase_expr_tree(mst.subject)
+            for marm in mst.arms:
+                marm.guard = self.erase_expr_tree(marm.guard)
+                self.erase_block_tree(marm.body)
+        elif stmt is WithStmt:
+            # 批次 5：擦除 with 条目 manager 表达式 / body 里出现的泛型应用 AST。
+            var wst: WithStmt = stmt as WithStmt
+            for witem in wst.items:
+                witem.context = self.erase_expr_tree(witem.context)
+            self.erase_block_tree(wst.body)
 
     func erase_module_generics() -> void:
         for decl in self.module.decls:
@@ -1387,6 +1416,89 @@ class Lowerer:
 
     # ------------------------------------------------------------------ program
 
+    # ------------------------------------------------------------------ 默认表达式 lowering（batch 3）
+    # 与声明形参对齐：仅 Normal 非 out 且带默认的形参项为声明上下文 lower 的 HirExpr，
+    # 其余为 null；整个函数没有任何默认形参时返回空数组（保持旧函数形状）。
+    func lower_default_array(params: Array[Param]) -> Array[HirExpr?]:
+        var has_any: bool = false
+        for p in params:
+            if p.default != null and p.kind == ParamKind.Normal and not p.is_out:
+                has_any = true
+        var out_arr: Array[HirExpr?] = []
+        if not has_any:
+            return out_arr
+        for p in params:
+            if p.default != null and p.kind == ParamKind.Normal and not p.is_out:
+                var de: Expr = p.default as Expr
+                var exp_t: String = self.type_text_or(p.ty, "")
+                var he: HirExpr = self.lower_expr_expected(de, exp_t)
+                out_arr.append(he)
+            else:
+                out_arr.append(null)
+        return out_arr
+
+    # 在模块作用域（无 current_function/局部/类成员上下文）为所有声明的默认表达式生成 HIR。
+    # 必须在全部函数/全局/类/接口壳建立之后调用，使默认表达式里的模块 const 引用可解析。
+    func lower_all_defaults() -> void:
+        var old_fn: HirFunction? = self.current_function
+        var old_scope: LowerScope = self.current_scope
+        var old_field: String = self.field_init_class
+        var old_static: String = self.static_init_class
+        var old_expected: String = self.expected_type
+        self.current_function = null
+        self.current_scope = LowerScope.new()
+        self.field_init_class = ""
+        self.static_init_class = ""
+        self.expected_type = ""
+        for decl in self.module.decls:
+            if decl is FuncDecl:
+                var fd: FuncDecl = decl as FuncDecl
+                var fi: int = self.find_function_index(fd.name.name)
+                if fi >= 0:
+                    var tfn: HirFunction = self.program.functions[fi]
+                    tfn.default_exprs = self.lower_default_array(fd.params)
+            elif decl is ClassDecl:
+                var cls: ClassDecl = decl as ClassDecl
+                var hc_opt: HirClass? = self.find_class(self.canonical_top_name(cls.name.name))
+                if hc_opt != null:
+                    var hc: HirClass = hc_opt as HirClass
+                    for member in self.class_members_in_order(cls):
+                        if member is FuncMember:
+                            var fm: FuncMember = member as FuncMember
+                            var mi: int = -1
+                            if fm.decl.qualifier != "":
+                                var qcanon: String = self.explicit_iface_canonical(fm.decl.qualifier)
+                                mi = self.find_method_index(hc, self.explicit_internal(qcanon, fm.decl.name.name))
+                            else:
+                                mi = self.find_method_index(hc, fm.decl.name.name)
+                            if mi >= 0:
+                                var hm: HirMethod = hc.methods[mi]
+                                var darr: Array[HirExpr?] = self.lower_default_array(fm.decl.params)
+                                hm.default_exprs = darr
+                                if hm.function_index >= 0 and hm.function_index < len(self.program.functions):
+                                    var hfi: int = hm.function_index
+                                    var hfn: HirFunction = self.program.functions[hfi]
+                                    hfn.default_exprs = darr
+            elif decl is InterfaceDecl:
+                var iface: InterfaceDecl = decl as InterfaceDecl
+                var ihc_opt: HirClass? = self.find_class(self.canonical_top_name(iface.name.name))
+                if ihc_opt != null:
+                    var ihc: HirClass = ihc_opt as HirClass
+                    for member2 in iface.members:
+                        if member2 is InterfaceMethodMember:
+                            var im: InterfaceMethodMember = member2 as InterfaceMethodMember
+                            var imi: int = 0
+                            while imi < len(ihc.iface_methods):
+                                var ifm: HirIfaceMember = ihc.iface_methods[imi]
+                                if ifm.name == im.decl.name.name:
+                                    ifm.default_exprs = self.lower_default_array(im.decl.params)
+                                imi = imi + 1
+        self.current_function = old_fn
+        self.current_scope = old_scope
+        self.field_init_class = old_field
+        self.static_init_class = old_static
+        self.expected_type = old_expected
+
     func lower_program() -> HirProgram:
         # t3：Sema 标记了“本模块表达式类型涉及泛型”（例如只调用导入的泛型工厂/成员，而
         # 自身没有泛型声明/类型标注）时，也必须启用 sema_type 覆盖，避免 Lower 自己的
@@ -1423,8 +1535,7 @@ class Lowerer:
                 for p in fn_decl.params:
                     fn.param_names.append(p.name.name)
                     fn.param_types.append(self.type_text_or(p.ty, ""))
-                    if p.default != null or p.kind != ParamKind.Normal or p.is_out:
-                        fn.has_unsupported_params = true
+                    fn.param_kinds.append(self.lower_param_kind_text(p))
                 self.program.functions.append(fn)
             elif decl is VarDecl:
                 var vd: VarDecl = decl as VarDecl
@@ -1474,6 +1585,10 @@ class Lowerer:
         # main 索引
         var mi: int = self.find_function_index("main")
         self.program.main_index = mi
+
+        # 1c) 全部壳/成员建立后：按声明上下文统一 lower 默认表达式（供 HirFunction/HirMethod/
+        #     HirIfaceMember 的默认数据与调用点的 caller-side 注入/sentinel 协议使用）。
+        self.lower_all_defaults()
 
         # 2) 模块初始化序列：顶层变量/常量初始化器 + 类 static var 初始化器，
         #    按模块源码声明顺序交错（§4.3/§7.2.4）。旧程序（无 static）与按 globals
@@ -1626,6 +1741,8 @@ class Lowerer:
                 imem.type_name = self.type_text_or(im.decl.ret_ty, "void")
                 for p in im.decl.params:
                     imem.param_types.append(self.type_text_or(p.ty, ""))
+                    imem.param_names.append(p.name.name)
+                    imem.param_kinds.append(self.lower_param_kind_text(p))
                 hc.iface_methods.append(imem)
             elif member is InterfacePropertyMember:
                 var ip: InterfacePropertyMember = member as InterfacePropertyMember
@@ -2008,6 +2125,10 @@ class Lowerer:
         hm.symbol_id = hc.symbol_id + "." + hm.name
         hm.is_static = fd.is_static
         hm.return_type = self.type_text_or(fd.ret_ty, "void")
+        for p_m in fd.params:
+            hm.param_names.append(p_m.name.name)
+            hm.param_types.append(self.type_text_or(p_m.ty, ""))
+            hm.param_kinds.append(self.lower_param_kind_text(p_m))
         if fd.qualifier != "":
             hm.is_explicit = true
             hm.explicit_iface = self.explicit_iface_canonical(fd.qualifier)
@@ -2053,8 +2174,7 @@ class Lowerer:
         for p in fd.params:
             fn.param_names.append(p.name.name)
             fn.param_types.append(self.type_text_or(p.ty, ""))
-            if p.default != null or p.kind != ParamKind.Normal or p.is_out:
-                fn.has_unsupported_params = true
+            fn.param_kinds.append(self.lower_param_kind_text(p))
         hm.function_index = len(self.program.functions)
         self.program.functions.append(fn)
         hc.methods.append(hm)
@@ -2128,8 +2248,54 @@ class Lowerer:
             fn.param_count = fn.param_count + 1
         for p in decl.params:
             var ptype: String = self.type_text_or(p.ty, "")
-            var local: HirLocal = self.add_local(p.name.name, ptype, true, false, p.span)
+            # 调用语法增强（batch 3）：*args / **kwargs 形参在函数体内的静态类型分别是
+            # Tuple[T, ...] / Dictionary[String, T]（局部槽类型与 Sema 视图一致，emitter 的
+            # len/index/print 等类型驱动路径据此选择；fn.param_types 仍保留元素类型 T）。
+            var local_t: String = ptype
+            if p.kind == ParamKind.VarArgs:
+                local_t = "Tuple[" + ptype + ", ...]"
+            elif p.kind == ParamKind.KwArgs:
+                local_t = "Dictionary[String, " + ptype + "]"
+            var local: HirLocal = self.add_local(p.name.name, local_t, true, false, p.span)
+            if p.is_out and p.kind == ParamKind.Normal:
+                local.is_out_param = true
             fn.param_count = fn.param_count + 1
+        # §9.4：自己没有默认、但覆写的某个抽象祖先声明在该位置有默认 → 入口收到哨兵时抛
+        # missing required。仅具体方法（有函数体/方法名）需要。
+        if fn.is_method and fn.owner_class != "":
+            var adp_any: bool = false
+            var adp: Array[bool] = []
+            var api: int = 0
+            while api < len(decl.params):
+                adp.append(false)
+                api = api + 1
+            var oc_opt: HirClass? = self.find_class(fn.owner_class)
+            if oc_opt != null and not (len(decl.params) == 0):
+                var oc: HirClass = oc_opt as HirClass
+                var anc_opt: HirClass? = self.base_class_of(oc)
+                var anc_depth: int = 0
+                while anc_opt != null and anc_depth < 64:
+                    var anc: HirClass = anc_opt as HirClass
+                    var am_opt: HirMethod? = self.find_method_in_hierarchy(anc, fn.method_name)
+                    if am_opt != null:
+                        var am: HirMethod = am_opt as HirMethod
+                        if am.function_index < 0:
+                            var dpi: int = 0
+                            while dpi < len(decl.params) and dpi < len(am.default_exprs):
+                                var own_def: bool = false
+                                if dpi < len(fn.default_exprs) and fn.default_exprs[dpi] != null:
+                                    own_def = true
+                                if not own_def and am.default_exprs[dpi] != null:
+                                    adp[dpi] = true
+                                    adp_any = true
+                                dpi = dpi + 1
+                    if anc.base_index < 0:
+                        anc_opt = null
+                    else:
+                        anc_opt = self.base_class_of(anc)
+                    anc_depth = anc_depth + 1
+            if adp_any:
+                fn.abstract_default_positions = adp
         if decl.body != null:
             var body: Block = decl.body as Block
             fn.body = self.lower_block(body, false)
@@ -2256,6 +2422,10 @@ class Lowerer:
             return hw
         if stmt is ForStmt:
             return self.lower_for(stmt as ForStmt)
+        if stmt is MatchStmt:
+            return self.lower_match_stmt(stmt as MatchStmt)
+        if stmt is WithStmt:
+            return self.lower_with_stmt(stmt as WithStmt)
         if stmt is TryStmt:
             return self.lower_try_stmt(stmt as TryStmt)
         if stmt is RaiseStmt:
@@ -2304,6 +2474,242 @@ class Lowerer:
         var hp: HirPassStmt = HirPassStmt.new()
         hp.span = stmt.span
         return hp
+
+    # ------------------------------------------------------------------ match / 模式（批次 4）
+
+    func pattern_binding_local(name: String, type_name: String, span: Span) -> int:
+        var i: int = 0
+        while i < len(self.pat_names):
+            if self.pat_names[i] == name:
+                return self.pat_locals[i]
+            i = i + 1
+        var local: HirLocal = self.add_local(name, type_name, false, true, span)
+        local.kind = "match"
+        self.pat_names.append(name)
+        self.pat_locals.append(local.index)
+        return local.index
+
+    # AST Pattern → HirPattern（Sema 的 sema_type / bind_type / rest_type / head_type /
+    # enum_type 标注给出全部已解析信息；绑定局部槽在此分配）。
+    func lower_pattern(pat: Pattern) -> HirPattern:
+        if pat is WildcardPattern:
+            var hwild: HirWildcardPattern = HirWildcardPattern.new()
+            hwild.span = pat.span
+            hwild.type_name = pat.sema_type
+            hwild.tag = "wildcard"
+            return hwild
+        if pat is CapturePattern:
+            var cp: CapturePattern = pat as CapturePattern
+            var hbind: HirBindingPattern = HirBindingPattern.new()
+            hbind.span = pat.span
+            hbind.type_name = pat.sema_type
+            hbind.tag = "binding"
+            hbind.name = cp.name.name
+            hbind.local_index = self.pattern_binding_local(cp.name.name, pat.bind_type, cp.name.span)
+            return hbind
+        if pat is LiteralPattern:
+            var lp: LiteralPattern = pat as LiteralPattern
+            if lp.kind == "null":
+                var hnull: HirNullPattern = HirNullPattern.new()
+                hnull.span = pat.span
+                hnull.type_name = pat.sema_type
+                hnull.tag = "null"
+                return hnull
+            var hlit: HirLiteralPattern = HirLiteralPattern.new()
+            hlit.span = pat.span
+            hlit.type_name = pat.sema_type
+            hlit.tag = "literal"
+            hlit.lit_kind = lp.kind
+            hlit.int_radix = lp.radix
+            hlit.int_digits = lp.digits
+            hlit.float_value = lp.float_value
+            hlit.string_value = lp.string_value
+            hlit.bool_value = lp.bool_value
+            if lp.kind == "int":
+                hlit.int_raw = lp.raw
+            elif lp.kind == "float":
+                hlit.float_raw = lp.raw
+            elif lp.kind == "String":
+                hlit.string_raw = lp.raw
+            return hlit
+        if pat is EnumPattern:
+            var ep: EnumPattern = pat as EnumPattern
+            var henum_pat: HirEnumPattern = HirEnumPattern.new()
+            henum_pat.span = pat.span
+            henum_pat.type_name = pat.sema_type
+            henum_pat.tag = "enum"
+            var mename: String = ""
+            if len(ep.path.segments) > 0:
+                mename = ep.path.segments[len(ep.path.segments) - 1].name
+            henum_pat.member_name = mename
+            var enum_opt: HirEnum? = self.find_enum(ep.enum_type)
+            if enum_opt != null:
+                var henum: HirEnum = enum_opt as HirEnum
+                henum_pat.enum_index = self.enum_local_index(henum)
+                henum_pat.enum_name = henum.name
+                henum_pat.enum_module = henum.module_name
+                henum_pat.enum_symbol_id = henum.symbol_id
+                henum_pat.member_index = self.find_enum_member_index(henum, mename)
+            return henum_pat
+        if pat is OrPattern:
+            var op: OrPattern = pat as OrPattern
+            var hor: HirOrPattern = HirOrPattern.new()
+            hor.span = pat.span
+            hor.type_name = pat.sema_type
+            hor.tag = "or"
+            var oi: int = 0
+            while oi < len(op.branches):
+                hor.branches.append(self.lower_pattern(op.branches[oi]))
+                oi = oi + 1
+            return hor
+        if pat is AsPattern:
+            var ap: AsPattern = pat as AsPattern
+            var hasp: HirAsPattern = HirAsPattern.new()
+            hasp.span = pat.span
+            hasp.type_name = pat.sema_type
+            hasp.tag = "as"
+            hasp.name = ap.name.name
+            if ap.inner != null:
+                hasp.inner = self.lower_pattern(ap.inner as Pattern)
+            hasp.local_index = self.pattern_binding_local(ap.name.name, pat.bind_type, ap.name.span)
+            return hasp
+        if pat is ArrayPattern:
+            var arrp: ArrayPattern = pat as ArrayPattern
+            var harr: HirArrayPattern = HirArrayPattern.new()
+            harr.span = pat.span
+            harr.type_name = pat.sema_type
+            harr.tag = "array"
+            var aei: int = 0
+            while aei < len(arrp.elems):
+                harr.elems.append(self.lower_pattern(arrp.elems[aei]))
+                aei = aei + 1
+            if arrp.has_rest:
+                harr.has_rest = true
+                harr.rest_name = arrp.rest.name
+                harr.rest_local = self.pattern_binding_local(arrp.rest.name, arrp.rest_type, arrp.rest.span)
+            return harr
+        if pat is MapPattern:
+            var mapp: MapPattern = pat as MapPattern
+            var hmap: HirMapPattern = HirMapPattern.new()
+            hmap.span = pat.span
+            hmap.type_name = pat.sema_type
+            hmap.tag = "map"
+            var mei: int = 0
+            while mei < len(mapp.entries):
+                var ment: MapPatternEntry = mapp.entries[mei]
+                var hent: HirMapPatternEntry = HirMapPatternEntry.new()
+                hent.key = ment.key
+                if ment.value != null:
+                    hent.pattern = self.lower_pattern(ment.value as Pattern)
+                hmap.entries.append(hent)
+                mei = mei + 1
+            if mapp.has_rest:
+                hmap.has_rest = true
+                hmap.rest_name = mapp.rest.name
+                hmap.rest_local = self.pattern_binding_local(mapp.rest.name, mapp.rest_type, mapp.rest.span)
+            return hmap
+        if pat is ClassPattern:
+            var clp: ClassPattern = pat as ClassPattern
+            var hcls: HirClassPattern = HirClassPattern.new()
+            hcls.span = pat.span
+            hcls.type_name = pat.sema_type
+            hcls.class_name = clp.head_type
+            hcls.is_interface = clp.is_interface
+            if clp.is_interface:
+                hcls.tag = "interface"
+            else:
+                hcls.tag = "class"
+            var hc_opt: HirClass? = self.find_class(clp.head_type)
+            if hc_opt != null:
+                var hc: HirClass = hc_opt as HirClass
+                hcls.class_index = self.class_local_index(hc)
+                hcls.class_module = hc.module_name
+                hcls.class_symbol_id = hc.symbol_id
+            var cfi: int = 0
+            while cfi < len(clp.fields):
+                var cfield: ClassPatternField = clp.fields[cfi]
+                var hfield: HirClassPatternField = HirClassPatternField.new()
+                hfield.name = cfield.name.name
+                if cfield.pattern != null:
+                    var hsub_pat: HirPattern = self.lower_pattern(cfield.pattern as Pattern)
+                    hfield.pattern = hsub_pat
+                    hfield.type_name = hsub_pat.type_name
+                if hc_opt != null:
+                    var hc2: HirClass = hc_opt as HirClass
+                    var hfld_opt: HirField? = self.find_field_in_hierarchy(hc2, cfield.name.name)
+                    if hfld_opt != null:
+                        var hfld: HirField = hfld_opt as HirField
+                        hfield.slot = hfld.slot
+                        if hfield.type_name == "":
+                            hfield.type_name = hfld.type_name
+                hcls.fields.append(hfield)
+                cfi = cfi + 1
+            return hcls
+        # ErrorPattern / 未知：按 wildcard 占位（有 Sema 诊断时不会发射）。
+        var herr: HirWildcardPattern = HirWildcardPattern.new()
+        herr.span = pat.span
+        herr.type_name = pat.sema_type
+        herr.tag = "wildcard"
+        return herr
+
+    func lower_match_stmt(ms: MatchStmt) -> HirMatchStmt:
+        var hm: HirMatchStmt = HirMatchStmt.new()
+        hm.span = ms.span
+        if ms.subject != null:
+            hm.subject = self.lower_expr(ms.subject as Expr)
+        var ai: int = 0
+        while ai < len(ms.arms):
+            var arm: MatchArm = ms.arms[ai]
+            var harm: HirMatchArm = HirMatchArm.new()
+            harm.span = arm.span
+            self.push_scope()
+            self.pat_names = []
+            self.pat_locals = []
+            harm.pattern = self.lower_pattern(arm.pattern)
+            if arm.guard != null:
+                harm.guard = self.lower_expr(arm.guard as Expr)
+            harm.body = self.lower_block(arm.body, true)
+            self.pop_scope()
+            self.pat_names = []
+            self.pat_locals = []
+            hm.arms.append(harm)
+            ai = ai + 1
+        return hm
+
+    # with（批次 5）：逐条目（源码顺序）lower manager 表达式；别名局部在本 with 的
+    # 独立作用域里按条目顺序声明（kind="with"，只读），因此后续条目的 manager 表达式
+    # 看不到前面条目的别名（与 Sema 的作用域一致）。body 用普通 lower_block。
+    # 半成品（entries 为空 / manager 缺失 / 别名缺名 / body 缺失）绝不静默发射：
+    # 记入 program.unsupported_decls，由 emitter 报错并拒绝写镜像。
+    func lower_with_stmt(ws: WithStmt) -> HirWithStmt:
+        var hw: HirWithStmt = HirWithStmt.new()
+        hw.span = ws.span
+        if len(ws.items) == 0:
+            self.program.unsupported_decls.append("with statement has no entries (internal: missing semantic info)")
+        self.push_scope()
+        var wi: int = 0
+        while wi < len(ws.items):
+            var item: WithItem = ws.items[wi]
+            var he: HirWithEntry = HirWithEntry.new()
+            he.span = item.span
+            if item.context != null:
+                var ctx_e: Expr = item.context as Expr
+                he.manager = self.lower_expr(ctx_e)
+            else:
+                self.program.unsupported_decls.append("with item has no manager expression (internal: missing semantic info)")
+            if item.binding != null:
+                var bind_id: Ident = item.binding as Ident
+                if bind_id.name == "":
+                    self.program.unsupported_decls.append("with binding has no name (internal: missing semantic info)")
+                else:
+                    var bloc: HirLocal = self.add_local(bind_id.name, item.binding_type, false, true, bind_id.span)
+                    bloc.kind = "with"
+                    he.binding_index = bloc.index
+            hw.entries.append(he)
+            wi = wi + 1
+        hw.body = self.lower_block(ws.body, true)
+        self.pop_scope()
+        return hw
 
     func lower_if(stmt: IfStmt) -> HirIfStmt:
         var hi: HirIfStmt = HirIfStmt.new()
@@ -3604,6 +4010,379 @@ class Lowerer:
                     self.peek_param_types = mfn.param_types
                     self.peek_param_names = mfn.param_names
 
+    # ------------------------------------------------------------------ 调用语法增强（batch 3）HIR 材料
+
+    func lower_param_kind_text(p: Param) -> String:
+        if p.kind == ParamKind.VarArgs:
+            return "varargs"
+        if p.kind == ParamKind.KwArgs:
+            return "kwargs"
+        if p.is_out:
+            return "out"
+        return "normal"
+
+    func lower_param_type_at(t: LowerCallTarget, idx: int) -> String:
+        if idx >= 0 and idx < len(t.param_types):
+            return t.param_types[idx]
+        return ""
+
+    func lower_target_empty() -> LowerCallTarget:
+        var t: LowerCallTarget = LowerCallTarget.new()
+        t.param_count = 0
+        t.returns_void = false
+        return t
+
+    func lower_target_from_function(fn: HirFunction, caller_kind: String) -> LowerCallTarget:
+        var t: LowerCallTarget = LowerCallTarget.new()
+        t.param_names = fn.param_names
+        t.param_types = fn.param_types
+        t.param_kinds = fn.param_kinds
+        t.default_exprs = fn.default_exprs
+        t.param_count = len(fn.param_names)
+        t.caller_default = caller_kind
+        if fn.return_type == "void" or fn.return_type == "":
+            t.returns_void = true
+        return t
+
+    func lower_target_from_method(hm: HirMethod, caller_kind: String) -> LowerCallTarget:
+        var t: LowerCallTarget = LowerCallTarget.new()
+        if hm.function_index >= 0:
+            var fnn_opt: HirFunction? = self.function_at(hm.module_name, hm.function_index)
+            if fnn_opt != null:
+                var fnn: HirFunction = fnn_opt as HirFunction
+                t.param_names = fnn.param_names
+                t.param_types = fnn.param_types
+                t.param_kinds = fnn.param_kinds
+                t.default_exprs = fnn.default_exprs
+                t.param_count = len(fnn.param_names)
+                t.caller_default = caller_kind
+                if fnn.return_type == "void" or fnn.return_type == "":
+                    t.returns_void = true
+                return t
+        t.param_names = hm.param_names
+        t.param_types = hm.param_types
+        t.param_kinds = hm.param_kinds
+        t.default_exprs = hm.default_exprs
+        t.param_count = len(hm.param_names)
+        t.caller_default = caller_kind
+        if hm.return_type == "void" or hm.return_type == "":
+            t.returns_void = true
+        return t
+
+    func lower_target_from_iface(im: HirIfaceMember) -> LowerCallTarget:
+        var t: LowerCallTarget = LowerCallTarget.new()
+        t.param_names = im.param_names
+        t.param_types = im.param_types
+        t.param_kinds = im.param_kinds
+        t.default_exprs = im.default_exprs
+        t.param_count = len(im.param_names)
+        t.caller_default = "interface"
+        if im.type_name == "void" or im.type_name == "":
+            t.returns_void = true
+        return t
+
+    func iface_find_method_member(cls: HirClass, mname: String) -> HirIfaceMember?:
+        for im in cls.iface_methods:
+            if im.name == mname:
+                return im
+        var i: int = 0
+        while i < len(cls.direct_interfaces):
+            var pc_opt: HirClass? = self.find_class(cls.direct_interfaces[i])
+            if pc_opt != null:
+                var r: HirIfaceMember? = self.iface_find_method_member(pc_opt as HirClass, mname)
+                if r != null:
+                    return r
+            i = i + 1
+        return null
+
+    func build_ext_sig(t: LowerCallTarget, mode: String) -> HirExtSig:
+        var sg: HirExtSig = HirExtSig.new()
+        sg.param_names = t.param_names
+        var i: int = 0
+        while i < t.param_count:
+            var k: String = "normal"
+            if i < len(t.param_kinds):
+                k = t.param_kinds[i]
+            sg.param_kinds.append(k)
+            var hd: bool = i < len(t.default_exprs) and t.default_exprs[i] != null
+            sg.has_default.append(hd)
+            if i < len(t.default_exprs):
+                sg.default_exprs.append(t.default_exprs[i])
+            else:
+                sg.default_exprs.append(null)
+            i = i + 1
+        sg.default_mode = mode
+        return sg
+
+    func call_arg_has_spread(call: CallExpr) -> bool:
+        for arg in call.args:
+            if arg.is_spread or arg.is_keyword_spread:
+                return true
+        return false
+
+    # 扩展调用判定：目标签名有扩展形态，或实参含关键字/keyword_spread/out/spread → 走新 HIR；
+    # 否则返回不做任何事，旧调用路径/字节保持不变。
+    func maybe_extend_call(hc: HirCallExpr, call: CallExpr, t: LowerCallTarget) -> void:
+        var ext_needed: bool = false
+        var i: int = 0
+        while i < t.param_count:
+            var k: String = "normal"
+            if i < len(t.param_kinds):
+                k = t.param_kinds[i]
+            if k != "normal":
+                ext_needed = true
+            if i < len(t.default_exprs) and t.default_exprs[i] != null:
+                ext_needed = true
+            i = i + 1
+        var special: bool = false
+        for arg in call.args:
+            if arg.name != null or arg.is_out or arg.is_spread or arg.is_keyword_spread:
+                special = true
+        if not ext_needed and not special:
+            return
+        if self.call_arg_has_spread(call):
+            self.build_spread_call(hc, call, t)
+        else:
+            self.build_extended_call(hc, call, t)
+
+    func build_extended_call(hc: HirCallExpr, call: CallExpr, t: LowerCallTarget) -> void:
+        var fixed: Array[int] = []
+        var varargs_idx: int = -1
+        var kwargs_idx: int = -1
+        var i: int = 0
+        while i < t.param_count:
+            var k: String = "normal"
+            if i < len(t.param_kinds):
+                k = t.param_kinds[i]
+            if k == "varargs":
+                varargs_idx = i
+            elif k == "kwargs":
+                kwargs_idx = i
+            else:
+                fixed.append(i)
+            i = i + 1
+        var assigned: Array[bool] = []
+        i = 0
+        while i < t.param_count:
+            assigned.append(false)
+            i = i + 1
+        var ext_args: Array[HirExtArg] = []
+        var ext_slots: Array[int] = []
+        var pos_ord: int = 0
+        hc.args = []
+        hc.arg_slots = []
+        hc.needs_arg_reorder = false
+        hc.unsupported_args = false
+        var ai: int = 0
+        while ai < len(call.args):
+            var arg: CallArg = call.args[ai]
+            if arg.is_spread or arg.is_keyword_spread:
+                ai = ai + 1
+                continue
+            var slot: int = -1
+            if arg.name == null:
+                if pos_ord < len(fixed):
+                    slot = fixed[pos_ord]
+                elif varargs_idx >= 0:
+                    slot = varargs_idx
+                pos_ord = pos_ord + 1
+            else:
+                var kn: Ident = arg.name as Ident
+                var fi: int = 0
+                while fi < len(fixed):
+                    var fp: int = fixed[fi]
+                    if fp < len(t.param_names) and t.param_names[fp] == kn.name:
+                        slot = fp
+                        break
+                    fi = fi + 1
+                if slot < 0 and kwargs_idx >= 0:
+                    slot = kwargs_idx
+            var slot_kind: String = "normal"
+            if slot >= 0 and slot < len(t.param_kinds):
+                slot_kind = t.param_kinds[slot]
+            var arg_expr_opt: Expr? = arg.value
+            if slot_kind == "out" and slot >= 0 and arg.name == null:
+                var eao: HirExtArg = HirExtArg.new()
+                eao.kind = "out"
+                eao.span = arg.span
+                if arg_expr_opt != null:
+                    eao.target = self.lower_lvalue(arg_expr_opt as Expr)
+                ext_args.append(eao)
+                ext_slots.append(slot)
+                assigned[slot] = true
+            elif slot_kind == "out" and slot >= 0:
+                # 关键字绑定到 out 形参（name = lvalue）。
+                var eaok: HirExtArg = HirExtArg.new()
+                eaok.kind = "out"
+                eaok.span = arg.span
+                if arg.name != null:
+                    var eaokn: Ident = arg.name as Ident
+                    eaok.name = eaokn.name
+                if arg_expr_opt != null:
+                    eaok.target = self.lower_lvalue(arg_expr_opt as Expr)
+                ext_args.append(eaok)
+                ext_slots.append(slot)
+                assigned[slot] = true
+            elif slot == varargs_idx and slot >= 0 and arg.name == null:
+                # F-2：多余位置实参按源码顺序各自成一条 positem 条目（求值到临时量），
+                # 之后由 `varargs` 占位条目聚合为 Tuple（emitter 在占位处建元组）。
+                var eap: HirExtArg = HirExtArg.new()
+                eap.kind = "positem"
+                eap.span = arg.span
+                if arg_expr_opt != null:
+                    eap.expr = self.lower_expr_expected(arg_expr_opt as Expr, self.lower_param_type_at(t, varargs_idx))
+                ext_args.append(eap)
+                ext_slots.append(-1)
+            elif slot == kwargs_idx and slot >= 0 and arg.name != null:
+                # F-2：进入 **kwargs 的关键字实参在源码位置各自成一条 kwitem 条目
+                # （求值到临时量；name=关键字名），由 `kwargs` 占位条目按出现序聚合为字典。
+                var kn2: Ident = arg.name as Ident
+                var eakw: HirExtArg = HirExtArg.new()
+                eakw.kind = "kwitem"
+                eakw.name = kn2.name
+                eakw.span = arg.span
+                if arg_expr_opt != null:
+                    eakw.expr = self.lower_expr_expected(arg_expr_opt as Expr, self.lower_param_type_at(t, kwargs_idx))
+                ext_args.append(eakw)
+                ext_slots.append(-1)
+            elif slot >= 0:
+                var eav: HirExtArg = HirExtArg.new()
+                if arg.name != null:
+                    eav.kind = "keyword"
+                    var kn3: Ident = arg.name as Ident
+                    eav.name = kn3.name
+                eav.span = arg.span
+                if arg_expr_opt != null:
+                    var hexpr: HirExpr = self.lower_expr_expected(arg_expr_opt as Expr, self.lower_param_type_at(t, slot))
+                    eav.expr = hexpr
+                ext_args.append(eav)
+                ext_slots.append(slot)
+                assigned[slot] = true
+            else:
+                hc.unsupported_args = true
+            ai = ai + 1
+        # *args 槽占位：emitter 在该占位处把此前按源码顺序求值的 positem 临时量
+        # 依出现序合成 Tuple（0 个 positem → 空 Tuple），写入 varargs 槽。
+        if varargs_idx >= 0:
+            var eav2: HirExtArg = HirExtArg.new()
+            eav2.kind = "varargs"
+            eav2.span = call.span
+            ext_args.append(eav2)
+            ext_slots.append(varargs_idx)
+        # **kwargs 槽占位：emitter 在该占位处把此前按源码顺序求值的 kwitem 临时量
+        # 按出现序（插入序）写入新字典（0 个 kwitem → 空字典），写入 kwargs 槽。
+        if kwargs_idx >= 0:
+            var eav3: HirExtArg = HirExtArg.new()
+            eav3.kind = "kwargs"
+            eav3.span = call.span
+            ext_args.append(eav3)
+            ext_slots.append(kwargs_idx)
+        # 未绑定的固定槽位：按形参声明序追加缺省条目（caller 默认 / sentinel）。
+        var pi: int = 0
+        while pi < t.param_count:
+            var pk: String = "normal"
+            if pi < len(t.param_kinds):
+                pk = t.param_kinds[pi]
+            if (pk == "normal" or pk == "out") and not assigned[pi]:
+                var has_def: bool = pi < len(t.default_exprs) and t.default_exprs[pi] != null
+                var ead: HirExtArg = HirExtArg.new()
+                ead.span = call.span
+                if has_def and t.caller_default != "":
+                    ead.kind = "default"
+                    ead.expr = t.default_exprs[pi]
+                else:
+                    ead.kind = "sentinel"
+                ext_args.append(ead)
+                ext_slots.append(pi)
+                assigned[pi] = true
+            pi = pi + 1
+        var mode: String = "callee"
+        if t.caller_default == "interface" or t.caller_default == "abstract":
+            mode = "caller"
+        hc.ext_args = ext_args
+        hc.ext_slots = ext_slots
+        hc.ext_sig = self.build_ext_sig(t, mode)
+        hc.has_spread = false
+        hc.ext_param_count = t.param_count
+        hc.ext_returns_void = t.returns_void
+
+    func build_spread_call(hc: HirCallExpr, call: CallExpr, t: LowerCallTarget) -> void:
+        var fixed: Array[int] = []
+        var varargs_idx: int = -1
+        var kwargs_idx: int = -1
+        var i: int = 0
+        while i < t.param_count:
+            var k: String = "normal"
+            if i < len(t.param_kinds):
+                k = t.param_kinds[i]
+            if k == "varargs":
+                varargs_idx = i
+            elif k == "kwargs":
+                kwargs_idx = i
+            else:
+                fixed.append(i)
+            i = i + 1
+        var ext_args: Array[HirExtArg] = []
+        hc.args = []
+        hc.arg_slots = []
+        hc.needs_arg_reorder = false
+        hc.unsupported_args = false
+        var pos_cursor: int = 0
+        var ai: int = 0
+        while ai < len(call.args):
+            var arg: CallArg = call.args[ai]
+            var ea: HirExtArg = HirExtArg.new()
+            ea.span = arg.span
+            var expected: String = ""
+            if arg.is_spread:
+                ea.kind = "spread"
+                if arg.value != null:
+                    ea.expr = self.lower_expr(arg.value as Expr)
+            elif arg.is_keyword_spread:
+                ea.kind = "keyword_spread"
+                if arg.value != null:
+                    ea.expr = self.lower_expr(arg.value as Expr)
+            elif arg.name != null:
+                ea.kind = "keyword"
+                var kn: Ident = arg.name as Ident
+                ea.name = kn.name
+                var fslot: int = -1
+                var fj: int = 0
+                while fj < len(fixed):
+                    var fp: int = fixed[fj]
+                    if fp < len(t.param_names) and t.param_names[fp] == kn.name:
+                        fslot = fp
+                        break
+                    fj = fj + 1
+                if fslot >= 0:
+                    expected = self.lower_param_type_at(t, fslot)
+                elif kwargs_idx >= 0:
+                    expected = self.lower_param_type_at(t, kwargs_idx)
+                if arg.value != null:
+                    var kexpr: HirExpr = self.lower_expr_expected(arg.value as Expr, expected)
+                    ea.expr = kexpr
+            else:
+                ea.kind = "positional"
+                if pos_cursor < len(fixed):
+                    expected = self.lower_param_type_at(t, fixed[pos_cursor])
+                elif varargs_idx >= 0:
+                    expected = self.lower_param_type_at(t, varargs_idx)
+                pos_cursor = pos_cursor + 1
+                if arg.value != null:
+                    var pexpr: HirExpr = self.lower_expr_expected(arg.value as Expr, expected)
+                    ea.expr = pexpr
+            ext_args.append(ea)
+            ai = ai + 1
+        var mode: String = "callee"
+        if t.caller_default == "interface":
+            mode = "caller"
+        hc.ext_args = ext_args
+        hc.ext_slots = []
+        hc.ext_sig = self.build_ext_sig(t, mode)
+        hc.has_spread = true
+        hc.ext_param_count = t.param_count
+        hc.ext_returns_void = t.returns_void
+
     func lower_call(call: CallExpr) -> HirExpr:
         var hc: HirCallExpr = HirCallExpr.new()
         hc.span = call.span
@@ -3751,6 +4530,7 @@ class Lowerer:
                             hc.args.append(v)
                         if has_special or has_keyword:
                             hc.unsupported_args = true
+                        self.maybe_extend_call(hc, call, self.lower_target_from_method(im_m, ""))
                         return hc
                     if im_m.is_static and im_m.function_index >= 0:
                         # 裸名 static func 调用：普通字节码函数直接调用（无 receiver）。
@@ -3767,6 +4547,7 @@ class Lowerer:
                             hc.args.append(v)
                         if has_special or has_keyword:
                             hc.unsupported_args = true
+                        self.maybe_extend_call(hc, call, self.lower_target_from_method(im_m, ""))
                         return hc
             var fi: int = self.find_function_index(name)
             var call_fn_opt: HirFunction? = null
@@ -3861,6 +4642,7 @@ class Lowerer:
                     hc.needs_arg_reorder = false
                     for v in values:
                         hc.args.append(v)
+                self.maybe_extend_call(hc, call, self.lower_target_from_function(call_fn, ""))
                 return hc
             var std_original: String = self.find_std_import_original(name)
             if std_original != "" and self.current_scope.find(name) == null and self.find_global_index(name) < 0 and self.find_binding(name) == null:
@@ -3944,6 +4726,7 @@ class Lowerer:
                 hc.kind = "super"
                 hc.method_name = me.member.name
                 hc.receiver = self.implicit_self_expr(call.span)
+                var super_target_hm: HirMethod? = null
                 var sc_opt: HirClass? = self.lower_class_context()
                 if sc_opt != null:
                     var sc_cls: HirClass = sc_opt as HirClass
@@ -3954,6 +4737,7 @@ class Lowerer:
                             var sm_opt: HirMethod? = self.find_method_in_hierarchy(sb_cls, me.member.name)
                             if sm_opt != null:
                                 var sm: HirMethod = sm_opt as HirMethod
+                                super_target_hm = sm
                                 hc.function_index = sm.function_index
                                 hc.callee_module = sm.module_name
                                 hc.target_class = self.method_owner_name(sm)
@@ -3970,6 +4754,8 @@ class Lowerer:
                     hc.args.append(v)
                 if has_special or has_keyword:
                     hc.unsupported_args = true
+                if super_target_hm != null:
+                    self.maybe_extend_call(hc, call, self.lower_target_from_method(super_target_hm as HirMethod, ""))
                 return hc
             # 类名 receiver 的 static func 调用：C.sm(args) / D.sm(args)（继承的静态方法解析到
             # 声明类的函数）→ 普通直接函数调用（无 receiver，不进类方法表）。
@@ -3996,6 +4782,7 @@ class Lowerer:
                             hc.args.append(v)
                         if has_special or has_keyword:
                             hc.unsupported_args = true
+                        self.maybe_extend_call(hc, call, self.lower_target_from_method(cn_m, ""))
                         return hc
             if me.member.name == "new" and me.object is NameExpr:
                 var cne: NameExpr = me.object as NameExpr
@@ -4030,6 +4817,7 @@ class Lowerer:
                 hc.callee_name = new_class_name
                 hc.type_name = new_class_name
                 hc.target_class = new_class_name
+                var new_init_hm: HirMethod? = null
                 var ncls_opt: HirClass? = self.find_class(new_class_name)
                 if ncls_opt != null:
                     var ncls: HirClass = ncls_opt as HirClass
@@ -4040,6 +4828,7 @@ class Lowerer:
                     var ninit_opt: HirMethod? = self.find_method_in_hierarchy(ncls, "_init")
                     if ninit_opt != null:
                         var ninit: HirMethod = ninit_opt as HirMethod
+                        new_init_hm = ninit
                         if not ninit.is_static and ninit.function_index >= 0:
                             hc.init_function_index = ninit.function_index
                             hc.init_owner_class = self.method_owner_name(ninit)
@@ -4048,6 +4837,10 @@ class Lowerer:
                     hc.args.append(v)
                 if has_special or has_keyword:
                     hc.unsupported_args = true
+                if new_init_hm != null:
+                    self.maybe_extend_call(hc, call, self.lower_target_from_method(new_init_hm as HirMethod, ""))
+                else:
+                    self.maybe_extend_call(hc, call, self.lower_target_empty())
                 return hc
             hc.kind = "method"
             hc.method_name = me.member.name
@@ -4151,17 +4944,22 @@ class Lowerer:
                     hc.args.append(v)
                 if has_special or has_keyword:
                     hc.unsupported_args = true
+                var iface_im: HirIfaceMember? = self.iface_find_method_member(iface_recv, me.member.name)
+                if iface_im != null:
+                    self.maybe_extend_call(hc, call, self.lower_target_from_iface(iface_im as HirIfaceMember))
                 return hc
             # 静态解析：receiver 类型名 → HirClass → HirMethod（function_index 指回 BYTECODE_FN）。
             var mcls_opt: HirClass? = self.find_class(recv_type)
             if mcls_opt == null:
                 mcls_opt = self.find_class(self.strip_nullable_type(recv_type))
+            var mh_hit: HirMethod? = null
             if mcls_opt != null:
                 var mcls: HirClass = mcls_opt as HirClass
                 hc.target_class = mcls.name
                 var mh_opt: HirMethod? = self.find_method_in_hierarchy(mcls, hc.method_name)
                 if mh_opt != null:
                     var mh: HirMethod = mh_opt as HirMethod
+                    mh_hit = mh
                     var mh_owner: String = self.method_owner_name(mh)
                     hc.target_class = mh_owner
                     var mh_owner_cls_opt: HirClass? = self.find_class(mh_owner)
@@ -4182,6 +4980,11 @@ class Lowerer:
                 hc.args.append(v)
             if has_special or has_keyword:
                 hc.unsupported_args = true
+            if mh_hit != null:
+                var mh_call_kind: String = ""
+                if (mh_hit as HirMethod).function_index < 0:
+                    mh_call_kind = "abstract"
+                self.maybe_extend_call(hc, call, self.lower_target_from_method(mh_hit as HirMethod, mh_call_kind))
             return hc
         hc.kind = "expr"
         if call.callee != null:

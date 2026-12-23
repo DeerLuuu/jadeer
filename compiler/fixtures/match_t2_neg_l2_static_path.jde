@@ -1,0 +1,10 @@
+# a dotted path pattern is always an enum-member pattern.
+class Cfg:
+    static var limit: int = 3
+
+func main() -> void:
+    match 3:
+        case Cfg.limit:
+            print("three")
+        case _:
+            print("other")

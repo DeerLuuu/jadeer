@@ -1,0 +1,24 @@
+# call_t2_neg_param_list.jde - t2 frontend negative fixture: InvalidParameterList shapes (L1).
+func a(x: int = 1, y: int) -> void:
+    pass
+
+func b(*xs: int, y: int = 1) -> void:
+    pass
+
+func c(out x: int = 1) -> void:
+    x = 1
+
+func d(**kw: int, *xs: int) -> void:
+    pass
+
+func e(*xs: int, *ys: int) -> void:
+    pass
+
+func f(**a: int, **b: int) -> void:
+    pass
+
+func g(x: int = 1, out y: int) -> void:
+    y = 1
+
+func main() -> void:
+    pass

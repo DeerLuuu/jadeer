@@ -1,0 +1,35 @@
+from lib import Kind as K
+from lib import Point as P
+from lib import positive
+
+# aliased imported class: `P(...) as whole` binds whole with the class type (annotation
+# is `lib::Point`, not `main::Point` — visible in --hir dump of the local type).
+func use_point(p: P) -> int:
+    match p:
+        case P(x = 4) as whole:
+            return 1
+        case _:
+            return 0
+
+func f(k: K) -> String:
+    match k:
+        case K.A:
+            return "a"
+        case K.B:
+            return "b"
+
+func main() -> void:
+    print(f(K.A))
+    print(f(K.B))
+    print(use_point(P.new(4)))
+    var a: any = K.A
+    match a:
+        case K.A:
+            print("any-a")
+        case _:
+            pass
+    match 3:
+        case n if positive(n):
+            print(n)
+        case _:
+            pass

@@ -1,0 +1,77 @@
+# with t2 positive: flow analysis around with (normal exit = body normal exit).
+
+class C:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func always_returns() -> int:
+    with C.new() as x:
+        return x
+
+func always_raises() -> int:
+    with C.new() as x:
+        raise ValueError.new("boom")
+
+func maybe_returns(flag: bool) -> int:
+    with C.new() as x:
+        if flag:
+            return x
+    return 0
+
+func returns_through_nested() -> int:
+    with C.new() as a:
+        with C.new() as b:
+            return a + b
+    return 9
+
+func break_out() -> int:
+    var i: int = 0
+    while i < 5:
+        i = i + 1
+        with C.new() as c:
+            print("body", i)
+            if i == 2:
+                break
+    return i
+
+func continue_loop() -> int:
+    var i: int = 0
+    while i < 3:
+        i = i + 1
+        with C.new() as c:
+            if i == 1:
+                continue
+            print("body", i)
+    return i
+
+func inner_loop_break() -> void:
+    with C.new() as c:
+        var i: int = 0
+        while i < 3:
+            i = i + 1
+            if i == 2:
+                break
+            print("i", i)
+        print("after loop", i)
+
+func da_from_body() -> int:
+    var y: int
+    with C.new() as x:
+        y = 5
+    return y
+
+func main() -> void:
+    print(always_returns())
+    print(maybe_returns(true))
+    print(maybe_returns(false))
+    print(returns_through_nested())
+    print(break_out())
+    print(continue_loop())
+    inner_loop_break()
+    print(da_from_body())
+    try:
+        always_raises()
+    except ValueError as e:
+        print("caught", e.message)

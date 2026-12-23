@@ -62,10 +62,10 @@ static void test_n16_validation(void) {
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
-    /* V1: opcode 0x48 (0x00..0x47 are defined; 0x48..0xFF reserved). */
+    /* V1: opcode 0x4B (0x00..0x49 are defined; 0x4B..0xFF reserved). */
     {
         uint32_t code[2];
-        code[0] = 0x48000000u;
+        code[0] = 0x4B000000u;
         code[1] = rnia_u(JO_RET, 0);
         expect_bad_encoding_fn(s, "v1_47", NULL, 0, code, 2, 0);
     }

@@ -1,0 +1,55 @@
+# match_t2 basic syntax: multi-statement arm, pass body, nested match, match in loops,
+# comments/blank lines, trailing commas, multi-line patterns inside brackets.
+func classify(x: int) -> String:
+    match x:
+        case 1:
+            print("one")
+            return "one"
+        case 2 | 3:
+            return "two-three"
+        case _:
+            # comment inside an arm body
+            return "other"
+
+func main() -> void:
+    match classify(1):
+        case "one":
+            print("got one")
+        case _:
+            pass
+    var a: int = 1
+    if a > 0:
+        match a:
+            case 1:
+                match a + 1:
+                    case 2:
+                        print("nested")
+                    case _:
+                        print("inner-other")
+            case _:
+                pass
+    while a > 0:
+        a = a - 1
+        match a:
+            case 0:
+                print("zero")
+            case _:
+                pass
+
+    # trailing commas / multi-line patterns
+    match [1, 2]:
+        case [1,
+              2,]:
+            print("multi-array")
+        case _:
+            pass
+    match {"k": 1}:
+        case {"k": 1,}:
+            print("map-tail")
+        case _:
+            pass
+    match (1, "a"):
+        case [1, "a",]:
+            print("tuple-tail")
+        case _:
+            pass

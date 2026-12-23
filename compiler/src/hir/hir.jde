@@ -50,6 +50,10 @@ class HirLocal:
     var index: int = 0
     var is_param: bool = false
     var is_const: bool = false
+    # 局部槽来源："" = 普通局部/参数；"match" = match 模式绑定（只读；批次 4）。
+    var kind: String = ""
+    # 调用语法增强（batch 3）：该形参局部是 out 形参（槽内是单元素 Array 盒；读写经盒）。
+    var is_out_param: bool = false
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
 
 class HirFunction:
@@ -76,6 +80,15 @@ class HirFunction:
     var super_target_module: String = ""
     # 默认参数 / *args / **kwargs / out 参数：最小发射器暂不支持，记录后拒绝发射。
     var has_unsupported_params: bool = false
+    # 调用语法增强（batch 3）：与声明形参一一对齐的扩展签名信息（旧函数为空）。
+    #   param_kinds[i] ∈ "normal" | "out" | "varargs" | "kwargs"
+    #   default_exprs[i] 为声明上下文 lower 的默认表达式（无默认为 null）；
+    #     函数没有任何默认形参时 default_exprs 为空数组（旧函数形状）。
+    #   abstract_default_positions[i]=true：该位没有自己的默认、但覆写的抽象祖先
+    #     在该位有默认——入口收到哨兵时抛 TypeError("missing required argument")。
+    var param_kinds: Array[String] = []
+    var default_exprs: Array[HirExpr?] = []
+    var abstract_default_positions: Array[bool] = []
     var return_type: String = "void"
     var body: HirBlock = HirBlock.new()
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
@@ -122,6 +135,12 @@ class HirMethod:
     var explicit_iface: String = ""
     # t4：方法声明返回类型（抽象方法 function_index=-1 时调用点仍可取得结果类型）。
     var return_type: String = ""
+    # 调用语法增强（batch 3）：形参名/类型/种类与声明上下文 lower 的默认表达式。
+    # 具体方法的 default_exprs 与 HirFunction.default_exprs 语义一致（同一数组对象）。
+    var param_names: Array[String] = []
+    var param_types: Array[String] = []
+    var param_kinds: Array[String] = []
+    var default_exprs: Array[HirExpr?] = []
 
 # t4：接口记录自身声明的属性要求/方法签名（供 Lowerer 槽名/返回类型和属性类型使用；
 # 接口不发射函数体，这些不是 HirMethod）。
@@ -129,6 +148,10 @@ class HirIfaceMember:
     var name: String = ""
     var type_name: String = ""
     var param_types: Array[String] = []
+    # 调用语法增强（batch 3）：接口声明的形参名/种类/默认表达式（接口调用的绑定签名）。
+    var param_names: Array[String] = []
+    var param_kinds: Array[String] = []
+    var default_exprs: Array[HirExpr?] = []
 
 # t4：类记录方法表末尾追加的接口方法槽/属性访问器槽（name → function_index）。
 class HirSlotEntry:
@@ -423,6 +446,32 @@ class HirAsExpr:
     var expr: HirExpr? = null
     var target_type: String = ""
 
+# 调用语法增强（batch 3）：一次扩展调用的一个实参条目。
+#   kind ∈ "positional" | "keyword" | "spread" | "keyword_spread" | "out" | "default" | "sentinel"
+#   - "out"：target 是已解析的 HirLValue（不读原值；不产生值 expr）。
+#   - "sentinel"：缺省形参的 sentinel 哨兵（expr 为 null；callee-side 默认协议）。
+#   - "default"：caller-side 默认（expr 为声明上下文 lower 的默认表达式；接口/非 spread 抽象）。
+#   - 静态绑定下 varargs 槽的条目 kind="positional" 且 expr 为合成的 HirTupleExpr；
+#     kwargs 槽的条目 kind="positional" 且 expr 为合成的 HirDictExpr（键为常量 String 字面量）。
+#   含 spread 的调用：ext_args 仅含源码顺序的 positional/keyword/spread/keyword_spread。
+class HirExtArg:
+    var kind: String = "positional"
+    var name: String = ""
+    var expr: HirExpr? = null
+    var target: HirLValue? = null
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# 调用语法增强（batch 3）：绑定的静态签名（运行期绑定 & 缺省策略用）。
+#   param_kinds[i] ∈ "normal" | "out" | "varargs" | "kwargs"（每个声明形参一项，声明序）
+#   default_mode = "callee"（缺省传哨兵，由运行时目标入口 prologue 补默认）或
+#                   "caller"（运行期绑定处按 default_exprs 求值；仅接口调用）。
+class HirExtSig:
+    var param_names: Array[String] = []
+    var param_kinds: Array[String] = []
+    var has_default: Array[bool] = []
+    var default_exprs: Array[HirExpr?] = []
+    var default_mode: String = "callee"
+
 class HirCallExpr:
     extends HirExpr
     # kind: "function" / "builtin" / "method" / "new" / "expr" / "unknown"
@@ -460,6 +509,20 @@ class HirCallExpr:
     # 关键字实参无法重排 / spread / out / 默认参数缺参时置位；
     # 发射器遇到时记录 error 并拒绝输出，避免静默误编译。
     var unsupported_args: bool = false
+    # 调用语法增强（batch 3，§9.6）：旧调用这些字段保持空/零。
+    #   ext_args：扩展实参条目（静态绑定：显式实参源码序 + 末尾按形参声明序的缺省条目；
+    #             含 spread：仅源码顺序的 positional/keyword/spread/keyword_spread）。
+    #   ext_slots：与 ext_args 并行；静态绑定时各显式条目进入的形参槽位（每个槽位恰一次）。
+    #   ext_sig：绑定的静态签名（含缺省策略/默认表达式）。
+    #   has_spread=true → emitter 走运行期绑定代码；false 且 ext_args 非空 → 静态绑定。
+    #   ext_param_count：目标声明形参总数（含 varargs/kwargs 槽）。
+    #   ext_returns_void：目标返回 void。
+    var ext_args: Array[HirExtArg] = []
+    var ext_slots: Array[int] = []
+    var ext_sig: HirExtSig? = null
+    var has_spread: bool = false
+    var ext_param_count: int = 0
+    var ext_returns_void: bool = false
 
 # std.fs 字节 API 的专用调用节点：只有 `from std.fs import read_bytes, write_bytes`
 # （含 as 别名）绑定出的名字才会降到这里。std_name 是标准库原名，builtin_name 是
@@ -741,3 +804,128 @@ class HirRaiseStmt:
     extends HirStmt
     var value: HirExpr? = null
     var cause: HirExpr? = null
+
+# ---------------------------------------------------------------------------
+# 模式匹配 match / case（批次 4）
+# ---------------------------------------------------------------------------
+# HirPattern 子树：每个节点带 span 与 type_name（该位置被匹配值的静态类型文本，
+# 语义/擦除后：如 "any" / "Array[int]" / "Tuple[int, String]" / "Dictionary[String, int]" /
+# "int?" / 规范类名等）。emitter 用 type_name == "any" 判断是否需要运行期 kind/tag 测试。
+# class/interface/enum 下标在项目模式下属于各自模块；link 时按 *_module 重定位。
+# 绑定槽 local_index 是所属函数 locals 的下标（每条 arm 的绑定是不同槽；OR 分支共享）。
+
+# 所有 HirPattern 子类都隐式带 tag 语义；为方便 emitter 的总分派，基类 tag 字段由 lowering 填。
+class HirPattern:
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var type_name: String = ""
+    var tag: String = ""
+
+class HirWildcardPattern:
+    extends HirPattern
+
+class HirBindingPattern:
+    extends HirPattern
+    var local_index: int = -1
+    var name: String = ""
+
+class HirLiteralPattern:
+    extends HirPattern
+    # lit_kind ∈ "int" / "float" / "String" / "bool"
+    var lit_kind: String = ""
+    var int_radix: Radix = Radix.Decimal
+    var int_digits: String = ""
+    var int_raw: String = ""
+    var float_value: float = 0.0
+    var float_raw: String = ""
+    var string_value: String = ""
+    var string_raw: String = ""
+    var bool_value: bool = false
+
+class HirNullPattern:
+    extends HirPattern
+
+class HirEnumPattern:
+    extends HirPattern
+    var enum_index: int = -1
+    var enum_name: String = ""
+    var enum_module: String = ""
+    var enum_symbol_id: String = ""
+    var member_index: int = -1
+    var member_name: String = ""
+
+class HirOrPattern:
+    extends HirPattern
+    var branches: Array[HirPattern] = []
+
+class HirAsPattern:
+    extends HirPattern
+    var inner: HirPattern? = null
+    var local_index: int = -1
+    var name: String = ""
+
+class HirArrayPattern:
+    extends HirPattern
+    var elems: Array[HirPattern] = []
+    var has_rest: bool = false
+    var rest_local: int = -1
+    var rest_name: String = ""
+
+class HirMapPatternEntry:
+    var key: String = ""
+    var pattern: HirPattern? = null
+
+class HirMapPattern:
+    extends HirPattern
+    var entries: Array[HirMapPatternEntry] = []
+    var has_rest: bool = false
+    var rest_local: int = -1
+    var rest_name: String = ""
+
+class HirClassPatternField:
+    # 实例字段槽（含继承前缀；与 emitter 的 JO_GET_FIELD 操作数一致）。
+    var slot: int = -1
+    var name: String = ""
+    var type_name: String = ""
+    var pattern: HirPattern? = null
+
+class HirClassPattern:
+    extends HirPattern
+    # class_index 属于 class_module 的 program.classes（单文件模式为当前 program）；
+    # is_interface=true 时 class_index 指向接口记录（is_interface 的 HirClass）。
+    var class_index: int = -1
+    var class_name: String = ""
+    var class_module: String = ""
+    var class_symbol_id: String = ""
+    var is_interface: bool = false
+    var fields: Array[HirClassPatternField] = []
+
+class HirMatchArm:
+    var pattern: HirPattern = HirPattern.new()
+    var guard: HirExpr? = null
+    var body: HirBlock = HirBlock.new()
+    # 整条 arm 的自然 span（case 关键字 → 臂体末尾；可跨行）。
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# match <subject>: + 臂列表。subject 只求值一次（emitter 用临时槽保存）。
+class HirMatchStmt:
+    extends HirStmt
+    var subject: HirExpr? = null
+    var arms: Array[HirMatchArm] = []
+
+# ---------------------------------------------------------------------------
+# with 语句与资源清理（批次 5）
+# ---------------------------------------------------------------------------
+# 条目（源码顺序）：manager 是已 lower 的表达式；binding_index == -1 表示无别名，
+# 否则是所属函数 HirFunction.locals 的下标（HirLocal.kind == "with" 的只读局部；
+# 类型 = `_enter` 返回类型文本）。entries 至少 1 项。
+class HirWithEntry:
+    var manager: HirExpr? = null
+    var binding_index: int = -1
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# with <entries...>: <body>。语义：逐条目交错求值 manager/调用 `_enter`（成功才写
+# binding 槽），body 正常/异常/return/break/continue 离开时按条目逆序调用 `_exit`。
+class HirWithStmt:
+    extends HirStmt
+    var entries: Array[HirWithEntry] = []
+    var body: HirBlock = HirBlock.new()

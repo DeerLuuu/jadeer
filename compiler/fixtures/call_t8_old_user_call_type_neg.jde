@@ -1,0 +1,5 @@
+# call_t8_old_user_call_type_neg.jde - F-3: old-shaped user call argument type now uses oracle code/message.
+func g(a: int) -> int:
+    return a
+func main() -> void:
+    print(g("x"))

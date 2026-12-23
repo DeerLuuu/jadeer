@@ -1,0 +1,9 @@
+class AliasCtx:
+    func _enter() -> String:
+        return "alias-value"
+
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func run_lib() -> void:
+    pass

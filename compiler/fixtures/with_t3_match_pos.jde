@@ -1,0 +1,69 @@
+# with t3 runtime: match/case interactions (match in body, with in arm, break out of
+# loop from a with in a match arm, match binding as manager, alias in guard).
+
+class C:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        return "v-" + self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        print("exit", self.tag)
+        return false
+
+func match_in_body(v: int) -> void:
+    with C.new("mb") as c:
+        match v:
+            case 1:
+                print("one", c)
+            case _:
+                print("other", c)
+
+func with_in_arm(v: int) -> void:
+    match v:
+        case 2:
+            with C.new("arm") as c:
+                print("arm", c)
+        case _:
+            print("no-arm")
+
+func break_in_arm() -> void:
+    var i: int = 0
+    while i < 3:
+        i = i + 1
+        match i:
+            case 2:
+                with C.new("brk") as c:
+                    print("brk-body", c)
+                    break
+            case _:
+                print("arm-other", i)
+    print("after-loop", i)
+
+func match_binding_manager() -> void:
+    match C.new("bound"):
+        case m:
+            with m as x:
+                print("match-bind", x)
+
+func alias_in_guard() -> void:
+    with C.new("guard") as x:
+        match "g":
+            case "g" if x == "v-guard":
+                print("guard-hit")
+            case _:
+                print("guard-miss")
+
+func main() -> void:
+    match_in_body(1)
+    match_in_body(9)
+    with_in_arm(2)
+    with_in_arm(7)
+    break_in_arm()
+    match_binding_manager()
+    alias_in_guard()
+    print("done")

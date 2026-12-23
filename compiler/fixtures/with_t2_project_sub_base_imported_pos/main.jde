@@ -1,0 +1,6 @@
+# t8 F-1 control: importing the base class too keeps the existing behaviour unchanged.
+from lib import Sub, Base
+
+func main() -> void:
+    with Sub.new() as x:
+        print(x)

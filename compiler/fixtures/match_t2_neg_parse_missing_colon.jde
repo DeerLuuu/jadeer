@@ -1,0 +1,5 @@
+# match subject requires ':'.
+func main() -> void:
+    match 1
+        case _:
+            pass

@@ -1,0 +1,49 @@
+from lib import Kind, Shape, Square, Named, C, MyError, classify, positive
+import lib
+
+func f(k: Kind) -> String:
+    match k:
+        case Kind.A:
+            return "a"
+        case Kind.B:
+            return "b"
+
+func g(s: Shape) -> String:
+    match s:
+        case Square(sides = 4):
+            return "square"
+        case Shape(sides = 0):
+            return "round"
+        case _:
+            return "other"
+
+func main() -> void:
+    print(f(Kind.A))
+    print(classify(0))
+    print(g(Square.new()))
+    var c: C = C.new()
+    var n: Named = c
+    match n:
+        case Named():
+            print("impl")
+        case _:
+            print("other")
+    var a: any = Kind.B
+    match a:
+        case lib.Kind.B:
+            print("alias-path")
+        case _:
+            print("no")
+    try:
+        raise MyError.new("boom")
+    except Exception as e:
+        match e:
+            case MyError():
+                print("my-error")
+            case _:
+                print("base")
+    match 8:
+        case n if positive(n):
+            print("positive")
+        case _:
+            pass

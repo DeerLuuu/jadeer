@@ -1,0 +1,8 @@
+# map pattern on an Array subject.
+func main() -> void:
+    var a: Array[int] = [1, 2]
+    match a:
+        case {"a": 1}:
+            print("hit")
+        case _:
+            print("miss")

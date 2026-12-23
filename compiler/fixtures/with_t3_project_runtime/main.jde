@@ -1,0 +1,18 @@
+from lib import C, make, Box, LibError, with_in_lib
+
+func main() -> void:
+    with C.new("lib", true) as x:
+        print("body", x)
+        raise ValueError.new("boom")
+    print("after suppressed")
+    with make() as y:
+        print("factory", y)
+    with make(tag = "kw") as z:
+        print("kw", z)
+    with Box[int].new() as b:
+        print("box", b + 1)
+    try:
+        with_in_lib()
+    except LibError as e:
+        print("caught", e.message)
+    print("done")

@@ -1,0 +1,8 @@
+# D-05: a match binding is read-only.
+func main() -> void:
+    var n: int = 1
+    match 5:
+        case n:
+            n = 7
+            print(n)
+    print(n)

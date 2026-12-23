@@ -1,0 +1,9 @@
+# call_t2_neg_varargs.jde - t2 frontend negative fixture: *args / **kwargs binding errors.
+func f(a: int, *xs: int, **kw: int) -> int:
+    return a + len(xs) + len(kw)
+
+func main() -> void:
+    print(f(1, "x"))
+    print(f(a = 1, xs = 2))
+    print(f(1, 2, a = 3))
+    print(f(1, k = "v"))

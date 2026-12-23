@@ -1,0 +1,15 @@
+# match_t3_neg_wrong_enum.jde - enum member patterns from another enum are rejected
+# statically (PatternTypeMismatch) even when the member names coincide.
+# expected sema code: PatternTypeMismatch; build must write no image.
+enum A { X, Y }
+enum B { X, Y }
+
+func main() -> void:
+    var b: B = B.X
+    match b:
+        case A.X:
+            print("bad")
+        case B.X:
+            print("x")
+        case B.Y:
+            print("y")

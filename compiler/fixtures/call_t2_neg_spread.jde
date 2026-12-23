@@ -1,0 +1,20 @@
+# call_t2_neg_spread.jde - t2 frontend negative fixture: * / ** static checks.
+func f(a: int, b: String) -> int:
+    return a
+
+func main() -> void:
+    var xs: Array[String] = ["a"]
+    print(f(*xs))
+    print(f(*(1 + 2)))
+    var s: String = "ab"
+    print(f(*s))
+    var d: Dictionary[int, int] = {1: 2}
+    print(f(**d))
+    var any_d: Dictionary[String, any] = {"a": 1}
+    print(f(**any_d))
+    var any_a: Array[any] = [1, 2]
+    print(f(*any_a))
+    var t: Tuple[int, int, int] = (1, 2, 3)
+    print(f(*t))
+    var d2: Dictionary[String, int] = {"a": 1}
+    print(f(**d2))

@@ -1,0 +1,50 @@
+class C:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        return "v-" + self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.tag, "null")
+        else:
+            print("exit", self.tag, "err", error.message)
+        return false
+
+func make(tag: String = "d") -> C:
+    return C.new(tag)
+
+class Box[T]:
+    var v: int = 6
+    func _enter() -> int:
+        print("enter")
+        return self.v
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+abstract class Base:
+    func _enter() -> int:
+        print("base enter")
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+class Sub:
+    extends Base
+    func _enter() -> int:
+        print("sub enter")
+        return 2
+
+func make_base() -> Base:
+    return Sub.new()
+
+class LibError:
+    extends Exception
+
+func with_in_lib() -> void:
+    with C.new("in-lib") as x:
+        print("lib body", x)

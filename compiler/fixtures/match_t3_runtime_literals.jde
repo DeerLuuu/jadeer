@@ -1,0 +1,130 @@
+# match_t3_runtime_literals.jde - literal patterns at runtime, strict tag comparison on
+# any subjects (JO_EQ, never numeric cross-tag equality), radix literals, wildcard/capture,
+# duplicate literal arms (first hit only), OR binding selection, `as`, nested literals.
+
+func main() -> void:
+    match 42:
+        case 41:
+            print("bad")
+        case 42:
+            print("int-hit")
+        case _:
+            print("miss")
+    match 0x10:
+        case 16:
+            print("hex-hit")
+        case _:
+            print("hex-miss")
+    match 1_000:
+        case 1_000:
+            print("underscore-hit")
+        case _:
+            print("underscore-miss")
+    match 0b1010:
+        case 10:
+            print("bin-hit")
+        case _:
+            print("bin-miss")
+    match 1.5:
+        case 1.5:
+            print("float-hit")
+        case _:
+            print("miss")
+    match "abc":
+        case "abd":
+            print("bad")
+        case "abc":
+            print("str-hit")
+        case _:
+            print("miss")
+    match true:
+        case false:
+            print("bad")
+        case true:
+            print("bool-hit")
+        case _:
+            print("bool-miss")
+    var n: int? = null
+    match n:
+        case 1:
+            print("bad")
+        case null:
+            print("null-hit")
+        case _:
+            print("miss")
+    var a: any = 1
+    match a:
+        case 1.0:
+            print("bad")
+        case true:
+            print("bad")
+        case "1":
+            print("bad")
+        case 1:
+            print("strict-int")
+        case _:
+            print("miss")
+    var f: any = 1.0
+    match f:
+        case 1:
+            print("bad")
+        case 1.0:
+            print("strict-float")
+        case _:
+            print("miss")
+    var b: any = true
+    match b:
+        case 1:
+            print("bad")
+        case true:
+            print("strict-bool")
+        case _:
+            print("miss")
+    var s: any = "1"
+    match s:
+        case 1:
+            print("bad")
+        case "1":
+            print("strict-string")
+        case _:
+            print("miss")
+    var nil: any = null
+    match nil:
+        case 0:
+            print("bad")
+        case null:
+            print("strict-null")
+        case _:
+            print("miss")
+    match 5:
+        case 5:
+            print("first")
+        case 5:
+            print("bad-second")
+        case _:
+            print("miss")
+    match 9:
+        case n2:
+            print(n2)
+    match [1, 2]:
+        case [x, 3] | [x, 2]:
+            print(x)
+        case _:
+            print("miss")
+    var mixed: Array[any] = ["a", 2]
+    match mixed:
+        case [x2, 2] | [x2, 3]:
+            print(x2)
+        case _:
+            print("miss")
+    match 7:
+        case 7 as n3:
+            print(n3)
+        case _:
+            print("miss")
+    var mixed4: Array[any] = [1, "x", 2.5, true]
+    match mixed4:
+        case [1, "x", 2.5, true]:
+            print("nested-lit")
+        case _:
+            print("miss")

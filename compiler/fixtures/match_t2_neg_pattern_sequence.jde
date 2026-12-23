@@ -1,0 +1,7 @@
+# sequence pattern on an int subject.
+func main() -> void:
+    match 1:
+        case [a]:
+            print(a)
+        case _:
+            print("other")

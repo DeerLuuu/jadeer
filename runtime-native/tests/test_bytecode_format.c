@@ -1597,8 +1597,8 @@ static void test_load_errors(void) {
     /* Invalid VM code hidden inside the image is caught by equivalent
      * validation (L12) while slot operands are deliberately not checked (V9). */
     {
-        /* 0x48 is outside the V1 opcode set (0x00..0x47 defined by Exceptions v1). */
-        const uint32_t bad_v1[1] = {0x48000000u};
+        /* 0x4B is outside the V1 opcode set (0x00..0x49 defined after match/case batch 4). */
+        const uint32_t bad_v1[1] = {0x4B000000u};
         const uint32_t bad_v2[1] = {U(JO_ARRAY_PUSH, 1)};
         const uint32_t bad_v3[1] = {U(JO_LOAD_CONST, 0)};
         const uint32_t ok_v9[2] = {U(JO_GET_FIELD, 0x00FFFFFFu),

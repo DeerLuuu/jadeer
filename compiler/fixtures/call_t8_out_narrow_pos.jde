@@ -1,0 +1,10 @@
+# call_t8_out_narrow_pos.jde - F-1: narrowed nullable base is accepted for out field lvalue.
+class C:
+    var v: int = 0
+func put(out x: int) -> void:
+    x = 1
+func main() -> void:
+    var c: C? = C.new()
+    if c != null:
+        put(c.v)
+        print(c.v)

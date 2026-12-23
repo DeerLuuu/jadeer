@@ -1,0 +1,6 @@
+# D-05: compound assignment to a match binding is rejected.
+func main() -> void:
+    match 5:
+        case n:
+            n += 1
+            print(n)

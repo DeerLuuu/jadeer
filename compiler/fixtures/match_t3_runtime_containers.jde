@@ -1,0 +1,118 @@
+# match_t3_runtime_containers.jde - emitter container patterns at runtime:
+# array exact/rest (rest is a fresh copy), fixed tuple, dictionary keys/rest (fresh copy,
+# source order), any-typed subjects dispatch on runtime tag (Array / Tuple / Dictionary),
+# nested patterns, empty map pattern.
+
+func main() -> void:
+    var xs: Array[int] = [1, 2, 3, 4]
+    match xs:
+        case [1, *rest]:
+            rest[0] = 99
+            print(rest)
+            print(xs)
+        case _:
+            print("miss")
+    var ys: Array[int] = [5]
+    match ys:
+        case [a, *tail]:
+            print(tail)
+        case _:
+            print("no")
+    match ys:
+        case [*all]:
+            print(all)
+        case _:
+            pass
+    match ys:
+        case []:
+            print("empty")
+        case [x]:
+            print(x)
+        case _:
+            pass
+    var es: Array[int] = []
+    match es:
+        case []:
+            print("empty-hit")
+        case _:
+            print("empty-miss")
+    var tp: Tuple[int, String] = (1, "a")
+    match tp:
+        case [n, s]:
+            print(n)
+            print(s)
+        case _:
+            pass
+    match tp:
+        case [1, "b"]:
+            print("bad")
+        case [1, "a"]:
+            print("tuple-hit")
+        case _:
+            print("tuple-miss")
+    var d: Dictionary[String, int] = {"a": 1, "b": 2, "c": 3}
+    match d:
+        case {"a": av, **rest}:
+            print(av)
+            print(rest)
+            print(d)
+            rest["z"] = 9
+            print(rest)
+            print(d)
+        case _:
+            pass
+    match d:
+        case {"b": 2, "a": 1}:
+            print("map-subset")
+        case _:
+            pass
+    match {"x": 7}:
+        case {"x": xv}:
+            print(xv)
+        case _:
+            pass
+    var aa: any = [7, 8]
+    match aa:
+        case [7, x2]:
+            print(x2)
+        case _:
+            print("any-arr-miss")
+    var xt: any = 5
+    match xt:
+        case [7, x3]:
+            print("bad")
+        case [*r]:
+            print("bad2")
+        case _:
+            print("any-not-seq")
+    var tt: any = (3, 4)
+    match tt:
+        case [3, y2]:
+            print(y2)
+        case _:
+            print("any-tuple-miss")
+    var am: any = {"k": 5}
+    match am:
+        case {"k": kv}:
+            print(kv)
+        case _:
+            print("any-map-miss")
+    match am:
+        case {"z": _}:
+            print("bad")
+        case _:
+            print("any-map-miss2")
+    match [[1, 2], [3, 4]]:
+        case [[a1, b1], [a2, b2]]:
+            print(a1 + b2)
+        case _:
+            pass
+    match {"xs": [3, 4]}:
+        case {"xs": [3, z2]}:
+            print(z2)
+        case _:
+            pass
+    var em: Dictionary[String, int] = {"q": 0}
+    match em:
+        case {}:
+            print("any-dict")

@@ -1,0 +1,8 @@
+# call_t3_neg_spread.jde - t3 negative fixture: '*' spread needs an Array/Tuple value
+# (InvalidSpreadArgument) and must not write a .jbc image.
+func f(a: int, b: int = 2) -> int:
+    return a + b
+
+func main() -> void:
+    var s: String = "ab"
+    print(f(*s))

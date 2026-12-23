@@ -1,0 +1,43 @@
+# match_t2 OR / as patterns: same-name same-type bindings, as whole value, chained as,
+# precedence (| tighter than as).
+class P:
+    var x: int = 0
+    func _init(x: int) -> void:
+        self.x = x
+
+func f(pair: Array[int]) -> int:
+    match pair:
+        case [x, 0] | [1, x]:
+            return x
+        case _:
+            return -1
+
+func main() -> void:
+    print(f([7, 0]))
+    var a: any = P.new(1)
+    match a:
+        case P(x = 1) as p:
+            print(p.x)
+        case _:
+            pass
+    match 3:
+        case 1 | 2 as n:
+            print(n)
+        case _:
+            print("no")
+    match 7:
+        case _ as a1 as a2:
+            print(a1)
+            print(a2)
+    var xs: any = [5, 1]
+    match xs:
+        case [x, 1] | [x, 2]:
+            print(x)
+        case _:
+            print("mismatch")
+    var pair: Array[int] = [1, 9]
+    match pair:
+        case [x, 2] | [1, x]:
+            print(x)
+        case _:
+            pass

@@ -1,0 +1,11 @@
+# class pattern heads cannot take type arguments.
+class Box[T]:
+    var value: T? = null
+
+func main() -> void:
+    var b: Box[int] = Box[int].new()
+    match b:
+        case Box[int](value = v):
+            print("box")
+        case _:
+            print("other")

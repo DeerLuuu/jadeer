@@ -1,0 +1,9 @@
+class Bad:
+    func _enter(x: int) -> int:
+        return x
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func run() -> void:
+    with Bad.new() as b:
+        print(b)

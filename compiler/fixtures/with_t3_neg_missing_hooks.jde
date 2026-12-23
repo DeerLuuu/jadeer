@@ -1,0 +1,8 @@
+# with t3 negative: a user class without _enter/_exit cannot be a context manager.
+class Plain:
+    func _init() -> void:
+        pass
+
+func main() -> void:
+    with Plain.new():
+        print("never")

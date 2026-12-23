@@ -1,0 +1,2 @@
+class Bad:
+    var x: int = 0

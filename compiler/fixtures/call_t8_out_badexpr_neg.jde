@@ -1,0 +1,6 @@
+# call_t8_out_badexpr_neg.jde - F-1: non-lvalue expression operand is a normal read (DA checked).
+func put(out x: int) -> void:
+    x = 1
+func main() -> void:
+    var a: int
+    put(a + 1)

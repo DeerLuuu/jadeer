@@ -425,7 +425,19 @@ typedef enum JOp {
     JO_CALL_TUPLE = 0x46,
     /* Exceptions v1: discard the current frame's pending exception/return
      * and idle the dispatch cursor (operand must be 0). */
-    JO_CLEAR_PENDING = 0x47
+    JO_CLEAR_PENDING = 0x47,
+    /* Call-syntax batch 3: [array] -> [tuple] (same length/order; operand
+     * must be 0). Non-array tag -> JR_ERR_BAD_TAG. */
+    JO_TUPLE_FROM_ARRAY = 0x48,
+    /* Match/case batch 4: [value] -> [bool], operand selects the runtime
+     * tag: 0 = Array, 1 = Tuple, 2 = Dictionary. Never fails on any value
+     * tag; any other operand is rejected by structural validation. */
+    JO_IS_TAG = 0x49,
+    /* With/resource-cleanup batch 5: push the current frame's pending
+     * exception (or JV_NULL when there is none / only a pending return).
+     * Read-only: never clears or changes the pending state; operand must
+     * be 0; exactly one step; allocates nothing. appended after JO_IS_TAG. */
+    JO_GET_PENDING = 0x4A
 } JOp;
 
 typedef struct JVmErrorInfo {

@@ -1,0 +1,3 @@
+func main() -> void:
+    with null as x:
+        print(x)

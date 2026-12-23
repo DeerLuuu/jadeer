@@ -1,0 +1,12 @@
+# field sub-patterns require `name = pattern`.
+class P:
+    var x: int = 0
+    func _init(x: int) -> void:
+        self.x = x
+
+func main() -> void:
+    match P.new(1):
+        case P(x):
+            print("x")
+        case _:
+            pass

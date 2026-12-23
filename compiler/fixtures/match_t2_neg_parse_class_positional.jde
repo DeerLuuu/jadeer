@@ -1,0 +1,12 @@
+# positional class patterns are not supported.
+class P:
+    var x: int = 0
+    func _init(x: int) -> void:
+        self.x = x
+
+func main() -> void:
+    match P.new(1):
+        case P(1):
+            print("x")
+        case _:
+            pass

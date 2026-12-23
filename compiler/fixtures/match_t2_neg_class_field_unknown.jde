@@ -1,0 +1,10 @@
+# unknown field name.
+class C:
+    var x: int = 0
+
+func main() -> void:
+    match C.new():
+        case C(nope = 1):
+            print("hit")
+        case _:
+            print("miss")

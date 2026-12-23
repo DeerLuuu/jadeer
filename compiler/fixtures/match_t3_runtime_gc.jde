@@ -1,0 +1,34 @@
+# match_t3_runtime_gc.jde - GC-rooting stress for match bindings and rest construction:
+# every arm iteration builds a fresh rest Array / rest Dictionary (allocating in loops);
+# the subject temp, extracted element temps, binding slots and in-progress rest container
+# are frame locals, so the runtime GC may run at any allocation without losing them.
+
+func main() -> void:
+    var xs: Array[int] = []
+    var i: int = 0
+    while i < 40:
+        xs.append(i)
+        i = i + 1
+    var total: int = 0
+    var rep: int = 0
+    while rep < 300:
+        match xs:
+            case [0, *rest]:
+                total = total + len(rest)
+                if rep % 100 == 0:
+                    total = total + rest[0]
+            case _:
+                total = total - 1
+        rep = rep + 1
+    print(total)
+    var d: Dictionary[String, int] = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5}
+    var dsum: int = 0
+    var r2: int = 0
+    while r2 < 300:
+        match d:
+            case {"a": av, **rest}:
+                dsum = dsum + av + len(rest)
+            case _:
+                dsum = dsum - 1
+        r2 = r2 + 1
+    print(dsum)

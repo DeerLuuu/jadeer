@@ -1,0 +1,5 @@
+from lib import Bad
+
+func main() -> void:
+    with Bad.new() as b:
+        print(b)

@@ -1,0 +1,79 @@
+# with t3 runtime: user exceptions, hierarchy checks, selective suppression, bare raise
+# inside a with suite nested in an except handler.
+
+class MyErr:
+    extends Exception
+
+class Trace:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        return self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.tag, "null")
+        else:
+            print("exit", self.tag, "err", error.message)
+        return false
+
+class Catching:
+    func _enter() -> int:
+        return 1
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("ce-exit null")
+            return false
+        print("ce-exit", error is MyErr, error is Exception, error is BaseException, error.message)
+        if error is MyErr:
+            print("ce-suppress")
+            return true
+        return false
+
+func raise_user_suppressed() -> void:
+    with Catching.new() as c:
+        raise MyErr.new("mine")
+    print("after-user-with")
+
+func other_exception_not_suppressed() -> void:
+    try:
+        with Catching.new() as c:
+            raise ValueError.new("ve")
+    except ValueError as e:
+        print("caught-ve", e.message)
+
+func bare_raise_inside_with_in_handler() -> void:
+    try:
+        try:
+            raise MyErr.new("bare")
+        except MyErr as e:
+            with Trace.new("h") as t:
+                print("in-handler", e.message, t)
+                raise
+    except MyErr as e:
+        print("outer-caught", e.message)
+
+func bare_raise_in_match_arm_inside_with() -> void:
+    try:
+        try:
+            raise MyErr.new("match-bare")
+        except MyErr as e:
+            match 1:
+                case _:
+                    with Trace.new("m") as t:
+                        print("in-match-handler", e.message, t)
+                        raise
+    except MyErr as e:
+        print("match-outer-caught", e.message)
+
+func main() -> void:
+    raise_user_suppressed()
+    other_exception_not_suppressed()
+    bare_raise_inside_with_in_handler()
+    bare_raise_in_match_arm_inside_with()
+    print("done")

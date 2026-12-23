@@ -1,0 +1,15 @@
+# `_` cannot be used as an as / rest binding name.
+func main() -> void:
+    match 1:
+        case _ as _:
+            print("x")
+    match [1, 2]:
+        case [1, *_]:
+            print("y")
+        case _:
+            print("no-y")
+    match {"a": 1}:
+        case {"a": 1, **_}:
+            print("z")
+        case _:
+            print("no-z")

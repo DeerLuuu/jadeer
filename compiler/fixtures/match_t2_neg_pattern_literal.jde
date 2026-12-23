@@ -1,0 +1,12 @@
+# literal pattern does not match subject type.
+func main() -> void:
+    match "abc":
+        case 1:
+            print("one")
+        case _:
+            print("other")
+    match 1:
+        case null:
+            print("none")
+        case _:
+            pass

@@ -1,0 +1,87 @@
+# with t2 positive: grammar, suites, multiple managers, nesting, placements.
+
+class C:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func _enter() -> String:
+        print("enter", self.tag)
+        return "v-" + self.tag
+
+    func _exit(error: BaseException?) -> bool:
+        if error == null:
+            print("exit", self.tag, "null")
+        else:
+            print("exit", self.tag, "err", error.message)
+        return false
+
+
+class Holder:
+    var c: C = C.new("field")
+
+    func _init() -> void:
+        with self.c as h:
+            print("init", h)
+
+    static func go() -> void:
+        with C.new("static") as s:
+            print("static", s)
+
+
+func main() -> void:
+    with C.new("a") as a:  # comment after colon
+        # comment inside the suite
+        print("one", a)
+
+        print("two")
+        pass
+
+    with C.new("b"):
+        print("no alias")
+
+    with C.new("a") as a, C.new("b") as b, C.new("c") as c:
+        print("multi", a, b, c)
+
+    with C.new("x") as x, C.new("y"):
+        with C.new("inner") as i:
+            print("nested", x, i)
+        print("outer again", x)
+
+    var flag: bool = true
+    with C.new("cond") if flag else C.new("other") as chosen:
+        print("cond", chosen)
+
+    with (
+        C.new("multiline")
+    ) as m:
+        print("ml", m)
+
+    with (C.new("paren")) as p:
+        print("paren", p)
+
+    with C.new("plain") as with_ident:
+        print("ident", with_ident)
+
+    var raw: any = C.new("castparen")
+    with (raw as C) as casted:
+        print("cast paren", casted)
+
+    var i: int = 0
+    while i < 2:
+        i = i + 1
+        if i == 1:
+            with C.new("if") as w:
+                print("if", i, w)
+        else:
+            with C.new("else") as e:
+                print("else", i, e)
+
+    for k in [1, 2]:
+        with C.new("for") as f:
+            print("for", k, f)
+
+    Holder.new()
+    Holder.go()
+    print("done")

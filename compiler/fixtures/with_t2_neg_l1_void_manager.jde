@@ -1,0 +1,6 @@
+func nop() -> void:
+    pass
+
+func main() -> void:
+    with nop() as c:
+        print(c)

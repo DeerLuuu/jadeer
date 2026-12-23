@@ -498,6 +498,86 @@ func dump_except_handler(handler: ExceptHandler, level: int) -> String:
     result = result + "\n" + dump_block(handler.body, level + 1)
     return result
 
+# 模式匹配（批次 4）：模式与臂的文本展示。
+func dump_pattern(pat: Pattern, level: int) -> String:
+    if pat is WildcardPattern:
+        return indent_text(level) + "WildcardPattern"
+    if pat is CapturePattern:
+        var cp: CapturePattern = pat as CapturePattern
+        return indent_text(level) + "CapturePattern(" + ident_text(cp.name) + ")"
+    if pat is LiteralPattern:
+        var lp: LiteralPattern = pat as LiteralPattern
+        return indent_text(level) + "LiteralPattern(kind=" + quote_text(lp.kind) + ", raw=" + quote_text(lp.raw) + ")"
+    if pat is EnumPattern:
+        var ep: EnumPattern = pat as EnumPattern
+        return indent_text(level) + "EnumPattern(path=" + name_path_text(ep.path) + ")"
+    if pat is OrPattern:
+        var op: OrPattern = pat as OrPattern
+        var result_or: String = indent_text(level) + "OrPattern(branches=" + int_text(len(op.branches)) + ")"
+        for ob in op.branches:
+            result_or = result_or + "\n" + dump_pattern(ob, level + 1)
+        return result_or
+    if pat is AsPattern:
+        var ap: AsPattern = pat as AsPattern
+        var result_as: String = indent_text(level) + "AsPattern(name=" + ident_text(ap.name) + ")"
+        if ap.inner != null:
+            var ap_in: Pattern = ap.inner as Pattern
+            result_as = result_as + "\n" + dump_pattern(ap_in, level + 1)
+        return result_as
+    if pat is ArrayPattern:
+        var arrp: ArrayPattern = pat as ArrayPattern
+        var rest_text: String = ""
+        if arrp.has_rest:
+            rest_text = ", rest=" + ident_text(arrp.rest)
+        var result_arrp: String = indent_text(level) + "ArrayPattern(elems=" + int_text(len(arrp.elems)) + rest_text + ")"
+        for arrp_e in arrp.elems:
+            result_arrp = result_arrp + "\n" + dump_pattern(arrp_e, level + 1)
+        return result_arrp
+    if pat is MapPattern:
+        var mapp: MapPattern = pat as MapPattern
+        var rest_map_text: String = ""
+        if mapp.has_rest:
+            rest_map_text = ", rest=" + ident_text(mapp.rest)
+        var result_mapp: String = indent_text(level) + "MapPattern(entries=" + int_text(len(mapp.entries)) + rest_map_text + ")"
+        for mapp_e in mapp.entries:
+            result_mapp = result_mapp + "\n" + indent_text(level + 1) + "key=" + quote_text(mapp_e.key) + ":\n"
+            if mapp_e.value != null:
+                var mapp_v: Pattern = mapp_e.value as Pattern
+                result_mapp = result_mapp + dump_pattern(mapp_v, level + 2)
+        return result_mapp
+    if pat is ClassPattern:
+        var clp: ClassPattern = pat as ClassPattern
+        var result_clp: String = indent_text(level) + "ClassPattern(head=" + name_path_text(clp.path) + ", fields=" + int_text(len(clp.fields)) + ")"
+        for clp_f in clp.fields:
+            result_clp = result_clp + "\n" + indent_text(level + 1) + "field=" + ident_text(clp_f.name) + ":\n"
+            if clp_f.pattern != null:
+                var clp_fp: Pattern = clp_f.pattern as Pattern
+                result_clp = result_clp + dump_pattern(clp_fp, level + 2)
+        return result_clp
+    if pat is ErrorPattern:
+        return indent_text(level) + "ErrorPattern"
+    return indent_text(level) + "Pattern"
+
+func dump_match_arm(arm: MatchArm, level: int) -> String:
+    var result_arm: String = indent_text(level) + "MatchArm"
+    result_arm = result_arm + "\n" + indent_text(level + 1) + "pattern:\n" + dump_pattern(arm.pattern, level + 2)
+    if arm.guard != null:
+        var guard_e: Expr = arm.guard as Expr
+        result_arm = result_arm + "\n" + indent_text(level + 1) + "guard:\n" + dump_expr(guard_e, level + 2)
+    result_arm = result_arm + "\n" + indent_text(level + 1) + "body:\n" + dump_block(arm.body, level + 2)
+    return result_arm
+
+# with 条目：manager 表达式 + 可选别名（批次 5）。
+func dump_with_item(item: WithItem, level: int) -> String:
+    var result_item: String = indent_text(level) + "WithItem"
+    if item.context != null:
+        var ctx_e: Expr = item.context as Expr
+        result_item = result_item + "\n" + indent_text(level + 1) + "context:\n" + dump_expr(ctx_e, level + 2)
+    if item.binding != null:
+        var bind_i: Ident = item.binding as Ident
+        result_item = result_item + "\n" + indent_text(level + 1) + "binding: " + ident_text(bind_i)
+    return result_item
+
 func dump_stmt(stmt: Stmt, level: int) -> String:
     if stmt is VarStmt:
         var vs: VarStmt = stmt as VarStmt
@@ -564,6 +644,22 @@ func dump_stmt(stmt: Stmt, level: int) -> String:
             var body_f: Block = fs.body as Block
             result_f = result_f + "\n" + dump_block(body_f, level + 1)
         return result_f
+    if stmt is MatchStmt:
+        var ms: MatchStmt = stmt as MatchStmt
+        var result_m: String = indent_text(level) + "MatchStmt(arms=" + int_text(len(ms.arms)) + ")"
+        if ms.subject != null:
+            var subj_m: Expr = ms.subject as Expr
+            result_m = result_m + "\n" + indent_text(level + 1) + "subject:\n" + dump_expr(subj_m, level + 2)
+        for arm_m in ms.arms:
+            result_m = result_m + "\n" + dump_match_arm(arm_m, level + 1)
+        return result_m
+    if stmt is WithStmt:
+        var wst: WithStmt = stmt as WithStmt
+        var result_with: String = indent_text(level) + "WithStmt(items=" + int_text(len(wst.items)) + ")"
+        for item_w in wst.items:
+            result_with = result_with + "\n" + dump_with_item(item_w, level + 1)
+        result_with = result_with + "\n" + indent_text(level + 1) + "body:\n" + dump_block(wst.body, level + 2)
+        return result_with
     if stmt is TryStmt:
         var ts: TryStmt = stmt as TryStmt
         var result_t: String = indent_text(level) + "TryStmt(handlers=" + int_text(len(ts.handlers)) + ")"

@@ -1,0 +1,6 @@
+# call_t8_parse_dup_neg.jde - F-6: one PositionalArgumentAfterKeyword diagnostic for out after keyword.
+func put(out x: int, v: int) -> void:
+    x = v
+func main() -> void:
+    var n: int = 0
+    put(v = 1, out n)

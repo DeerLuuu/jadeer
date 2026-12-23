@@ -1,0 +1,4 @@
+func main() -> void:
+    with C.new() as a,
+         C.new() as b:
+        pass

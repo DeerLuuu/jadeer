@@ -1,0 +1,5 @@
+# an exhaustive match does not invent a return value.
+func f(x: int) -> int:
+    match x:
+        case _:
+            pass

@@ -1,0 +1,35 @@
+enum Kind { A, B, C }
+
+class Base:
+    var a: int = 0
+    func _init(a: int) -> void:
+        self.a = a
+
+class Sub:
+    extends Base
+    var b: int = 0
+    func _init(a: int, b: int) -> void:
+        super._init(a)
+        self.b = b
+
+interface Named:
+    func name() -> String
+
+class NamedThing:
+    implements Named
+    var v: int = 0
+    func _init(v: int) -> void:
+        self.v = v
+    func name() -> String:
+        return "nt"
+
+class LibError:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+func twice(n: int) -> int:
+    return n + n
+
+func positive(n: int) -> bool:
+    return n > 0

@@ -1,0 +1,29 @@
+# call_t2_neg_override.jde - t2 frontend negative fixture: override/trait/interface compatibility.
+class A:
+    func m(x: int = 1) -> int:
+        return x
+
+class B:
+    extends A
+    func m(x: int) -> int:
+        return x
+
+trait T:
+    func t(x: int = 5) -> int:
+        return x
+
+class C:
+    uses T
+    func t(x: int) -> int:
+        return x
+
+interface I:
+    func im(out x: int, v: int) -> void
+
+class D:
+    implements I
+    func im(x: int, v: int) -> void:
+        pass
+
+func main() -> void:
+    pass

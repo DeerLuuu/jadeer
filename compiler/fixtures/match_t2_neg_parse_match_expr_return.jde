@@ -1,0 +1,8 @@
+# match is not an expression.
+func f(x: int) -> int:
+    return match x:
+        case _:
+            1
+
+func main() -> void:
+    print(f(1))

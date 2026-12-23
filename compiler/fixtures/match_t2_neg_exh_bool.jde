@@ -1,0 +1,8 @@
+# bool true/false arms are not exhaustive.
+func main() -> void:
+    var b: bool = true
+    match b:
+        case true:
+            print("yes")
+        case false:
+            print("no")

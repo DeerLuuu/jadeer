@@ -1,0 +1,9 @@
+# call_t2_neg_parse_positional_after_keyword.jde - L3: positional-class arg after keyword-class arg.
+func f(a: int, b: int) -> int:
+    return a + b
+
+func main() -> void:
+    print(f(a = 1, 2))
+    var xs: Array[int] = [1]
+    print(f(b = 1, *xs))
+    print(f(**{"a": 1}, 2))

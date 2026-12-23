@@ -1,0 +1,11 @@
+class Base:
+    var x: int = 0
+
+class Sub:
+    extends Base
+    var y: int = 1
+
+class Box:
+    var item: Base? = null
+    func _init(b: Base) -> void:
+        self.item = b

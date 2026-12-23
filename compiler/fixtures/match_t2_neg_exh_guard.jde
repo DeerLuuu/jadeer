@@ -1,0 +1,14 @@
+# guarded arms never count towards coverage.
+enum Color { Red, Green, Blue }
+
+var flag: bool = true
+
+func main() -> void:
+    var c: Color = Color.Green
+    match c:
+        case Color.Red if flag:
+            print("r")
+        case Color.Green:
+            print("g")
+        case Color.Blue:
+            print("b")

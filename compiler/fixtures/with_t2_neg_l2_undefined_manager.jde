@@ -1,0 +1,3 @@
+func main() -> void:
+    with missing_thing as x:
+        print(x)

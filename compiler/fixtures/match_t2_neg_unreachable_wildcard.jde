@@ -1,0 +1,9 @@
+# every arm after an unguarded irrefutable arm is unreachable.
+func main() -> void:
+    match 1:
+        case _:
+            print("wild")
+        case 1:
+            print("one")
+        case x:
+            print(x)

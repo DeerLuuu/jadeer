@@ -1,0 +1,6 @@
+enum Kind { A, B }
+
+class Point:
+    var x: int = 0
+    func _init(x: int) -> void:
+        self.x = x

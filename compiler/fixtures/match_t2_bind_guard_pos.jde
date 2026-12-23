@@ -1,0 +1,64 @@
+# match_t2 bindings and guards: scope, guard true/false, guard narrowing, OR bindings,
+# default-argument call inside guard.
+func not_null(n: int?) -> bool:
+    return n != null
+
+class P:
+    var x: int = 0
+    func _init(x: int) -> void:
+        self.x = x
+
+func add(a: int, b: int = 10) -> int:
+    return a + b
+
+func f(v: int?) -> int:
+    match v:
+        case n if n != null:
+            return n + 1
+        case _:
+            return 0
+
+func main() -> void:
+    print(f(5))
+    print(f(null))
+    # t7 E-11: oracle rejects `any` in a public declaration signature (AnyNotAllowed);
+    # keep the `n is P` guard-narrowing coverage with a local any subject instead.
+    var vp: any = P.new(7)
+    match vp:
+        case n if n is P:
+            print(n.x)
+        case _:
+            print(-1)
+    var vn: any = 1
+    match vn:
+        case n if n is P:
+            print(n.x)
+        case _:
+            print(-1)
+    match 4:
+        case n if n == 4:
+            print(n)
+        case _:
+            pass
+    match 5:
+        case n if n > 10:
+            print("big")
+        case n if n > 0:
+            print(n)
+        case _:
+            pass
+    match 6:
+        case n if n > 0 and add(n, 10) > 0:
+            print("and")
+        case _:
+            pass
+    match 3:
+        case n if not_null(n):
+            print("helper")
+        case _:
+            pass
+    var outer: int = 1
+    match 5:
+        case outer:
+            print(outer)
+    print(outer)

@@ -1,0 +1,56 @@
+# match_t2 literal / capture / wildcard patterns.
+const LIMIT: int = 3
+
+class Point:
+    var x: int = 0
+    func _init(x: int) -> void:
+        self.x = x
+
+func main() -> void:
+    var i: int = 0x10
+    match i:
+        case 0x10:
+            print("hex")
+        case _:
+            pass
+    var f: float = 1.5
+    match f:
+        case 1.5:
+            print("float")
+        case _:
+            pass
+    var s: String = "a\nb"
+    match s:
+        case "a\nb":
+            print("str")
+        case _:
+            pass
+    var b: bool = true
+    match b:
+        case true:
+            print("bool-true")
+        case false:
+            print("bool-false")
+        case _:
+            print("bool-other")
+    var n: int? = null
+    match n:
+        case null:
+            print("null")
+        case 7:
+            print("seven")
+        case _:
+            print("other")
+    var v: int = 1
+    match v:
+        case v:
+            print(v)
+    match 5:
+        case LIMIT:
+            print("captured-const")
+    match 42:
+        case Point:
+            print("captured-type")
+    match 9:
+        case _:
+            pass

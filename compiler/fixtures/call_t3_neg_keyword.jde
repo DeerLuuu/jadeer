@@ -1,0 +1,7 @@
+# call_t3_neg_keyword.jde - t3 negative fixture: unknown keyword must be rejected at compile
+# time (UnknownKeywordArgument) and must not write a .jbc image.
+func f(a: int, b: int = 2) -> int:
+    return a + b
+
+func main() -> void:
+    print(f(1, z = 3))

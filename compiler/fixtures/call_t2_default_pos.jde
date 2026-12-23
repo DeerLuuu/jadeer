@@ -1,0 +1,97 @@
+# call_t2_default_pos.jde - t2 frontend positive fixture: default parameters.
+# Covers literals, const expressions, module const, enum, null, container literals
+# (fresh per call), function/method/_init/static/generic/abstract/interface/trait/super defaults.
+const K: int = 7
+enum Color { Red, Green }
+
+func add(a: int, b: int = 2, c: int = 1 + 2) -> int:
+    return a + b + c
+
+func use_const(x: int = K, f: float = 1.5, s: String = "ok", flag: bool = true) -> String:
+    if flag:
+        return s
+    return "no"
+
+func use_containers(xs: Array[int] = [], d: Dictionary[String, int] = {}, t: Tuple[int, ...] = ()) -> int:
+    xs.append(1)
+    return len(xs) + len(d) + len(t)
+
+func use_nullable(x: int? = null, c: Color = Color.Green) -> int:
+    if x == null:
+        return 1
+    return x
+
+class Box:
+    var v: int = 0
+    func m(x: int = K, y: int = 3) -> int:
+        return x + y + self.v
+    static func sm(x: int = 4) -> int:
+        return x
+    func _init(x: int = 5) -> void:
+        self.v = x
+
+class Base:
+    func m(x: int = 1) -> int:
+        return x + 10
+
+class Sub:
+    extends Base
+    func m(x: int = 2) -> int:
+        return x + 20
+    func use_super() -> int:
+        return super.m() + super.m(4)
+
+abstract class Abs:
+    func am(x: int = 3) -> int
+
+class Impl:
+    extends Abs
+    func am(x: int) -> int:
+        return x + 30
+
+interface IG:
+    func im(x: int = 4) -> int
+
+class ImplI:
+    implements IG
+    func im(x: int) -> int:
+        return x + 40
+
+trait Tr:
+    func tm(x: int = 5) -> int:
+        return x + 50
+
+class ImplT:
+    uses Tr
+
+class Gen[T]:
+    var held: T? = null
+    func m(x: T, n: int = 6) -> T:
+        return x
+
+func gen[T](x: T, n: int = 7) -> T:
+    return x
+
+func main() -> void:
+    print(add(1))
+    print(add(1, 3))
+    print(add(c = 4, a = 2))
+    print(use_const())
+    print(use_containers())
+    print(use_nullable())
+    var b: Box = Box.new()
+    print(b.m())
+    print(b.m(y = 9))
+    print(Box.sm())
+    print(Box.new(x = 8).v)
+    var base: Base = Sub.new()
+    print(base.m())
+    print(Sub.new().use_super())
+    var a: Abs = Impl.new()
+    print(a.am())
+    var i: IG = ImplI.new()
+    print(i.im())
+    var t: ImplT = ImplT.new()
+    print(t.tm())
+    print(gen[int](10))
+    print(gen[int](10, n = 3))
