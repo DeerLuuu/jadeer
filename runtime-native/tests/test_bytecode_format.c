@@ -739,20 +739,20 @@ static void test_classes_methods(void) {
             JValue got;
             args[0] = bobj;
             got = run_fn_ok(s, entry, args, 1);
-            CHECK(got.tag == JV_BIGINT);
+            CHECK(got.tag == JV_INT);
             {
                 int64_t v = 0;
                 CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 1);
             }
             args[0] = dobj;
             got = run_fn_ok(s, entry, args, 1);
-            CHECK(got.tag == JV_BIGINT);
+            CHECK(got.tag == JV_INT);
             {
                 int64_t v = 0;
                 CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 2);
             }
             got = run_fn_ok(s, sentry, args, 1);
-            CHECK(got.tag == JV_BIGINT);
+            CHECK(got.tag == JV_INT);
             {
                 int64_t v = 0;
                 CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 1);
@@ -843,7 +843,7 @@ static void test_classes_methods(void) {
                 JValue got;
                 args[0] = lb;
                 got = run_fn_ok(s, l_entry, args, 1);
-                CHECK(got.tag == JV_BIGINT);
+                CHECK(got.tag == JV_INT);
                 {
                     int64_t v = 0;
                     CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 1);
@@ -852,17 +852,17 @@ static void test_classes_methods(void) {
                 got = run_fn_ok(s, l_entry, args, 1);
                 {
                     int64_t v = 0;
-                    CHECK(got.tag == JV_BIGINT);
+                    CHECK(got.tag == JV_INT);
                     CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 2);
                 }
                 got = run_fn_ok(s, l_sentry, args, 1);
                 {
                     int64_t v = 0;
-                    CHECK(got.tag == JV_BIGINT);
+                    CHECK(got.tag == JV_INT);
                     CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 1);
                 }
                 got = run_fn_ok(s, l_make, NULL, 0);
-                CHECK(got.tag == JV_BIGINT);
+                CHECK(got.tag == JV_INT);
                 {
                     int64_t v = 0;
                     CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 2);
@@ -981,7 +981,7 @@ static void test_functions_full(void) {
         got = run_fn_ok(s, j_vm_module_function_at(s, mod, 3), args, 1);
         {
             int64_t v = 0;
-            CHECK(got.tag == JV_BIGINT);
+            CHECK(got.tag == JV_INT);
             CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 1);
         }
         args[0] = B(s, 1);
@@ -1079,7 +1079,7 @@ static void test_functions_full(void) {
             JValue arg = B(s, 4);
             JValue got = run_fn_ok(s, lr, &arg, 1);
             int64_t v = 0;
-            CHECK(got.tag == JV_BIGINT);
+            CHECK(got.tag == JV_INT);
             CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 1);
         }
         {
@@ -1231,7 +1231,8 @@ static void test_save_errors(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
 
-    /* Native function, callable, bound method, task and JV_INT constants. */
+    /* Native function, callable, bound method and task constants stay
+     * unserializable; JV_INT is a scalar now (positive case below). */
     {
         JValue nf = keep(s, j_function_new(
                                 s, mkstr(s, "native"), 0, false, native_noop));
@@ -1262,10 +1263,20 @@ static void test_save_errors(void) {
                 s, keep(s, module_with_const(s, task)));
         }
         {
-            JValue iv;
-            iv.tag = JV_INT;
-            iv.as.ptr = NULL;
-            expect_save_unserializable(s, keep(s, module_with_const(s, iv)));
+            /* JV_INT constant: saves per occurrence as a 0x03 record and
+             * loads back as the immediate (same value). */
+            JValue iv = j_value_int((int64_t)-42);
+            char* b2 = NULL;
+            size_t l2 = 0;
+            JValue m2 = keep(s, module_with_const(s, iv));
+            CHECK(j_bc_save(s, m2, &b2, &l2) == JR_OK);
+            JValue lm2 = sentinel_value();
+            CHECK(j_bc_load(s, b2, l2, &lm2) == JR_OK);
+            keep(s, lm2);
+            JValue lfn = j_vm_module_function_at(s, lm2, 0);
+            CHECK(j_vm_function_const_at(s, lfn, 0).tag == JV_INT);
+            CHECK(j_vm_function_const_at(s, lfn, 0).as.i == -42);
+            j_bc_free(b2);
         }
     }
     /* A native method in a class method table makes the class unserializable. */
@@ -1892,7 +1903,7 @@ static void test_gc(void) {
                 JValue obj = keep(s, j_object_new(s, k0));
                 JValue got = run_fn_ok(s, method_caller_gc(s), &obj, 1);
                 int64_t v = 0;
-                CHECK(got.tag == JV_BIGINT);
+                CHECK(got.tag == JV_INT);
                 CHECK(j_bigint_to_i64(s, got, &v) == JR_OK && v == 5);
             }
         }

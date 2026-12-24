@@ -29,7 +29,7 @@ enum SymbolKind {
 enum TypeKind {
     Unknown, Error, Int, Float, String, Bool, Void, Null, Any,
     Class, Interface, Enum, Array, Dictionary, Tuple, Set, Task, Function, TypeParam,
-    Callable
+    Callable, Range
 }
 
 # ---------------------------------------------------------------------------
@@ -465,6 +465,9 @@ class Sema:
     # 最近一次 check_member 解析的异常 `.message` 读取节点；赋值目标检查据此报
     # InvalidAssignmentTarget（只读成员）。
     var last_exception_message_expr: MemberExpr? = null
+    # t4：最近一次 check_member 解析的 Range 只读字段（.start/.stop/.step）读取节点；
+    # 赋值目标检查据此报 InvalidAssignmentTarget（只读成员，同异常 `.message` 路径）。
+    var last_range_field_expr: MemberExpr? = null
     # 调用语法增强（batch 3）：out 左值分析上下文深度（>0 时正在分析 out 实参的左值
     # 位置子树）。只用于“是否记录成员位置键”（F-7 性能）：普通成员访问不记录；子表达式
     # 的读取仍按普通读取检查 DA/收窄（in_out_lvalue 的旧子树豁免已移除，F-1）。
@@ -493,6 +496,8 @@ class Sema:
     var type_any: SemaType = SemaType.new()
     # 闭包批次：不透明内建类型 `Callable`（不可参数化、无成员、无签名）。
     var type_callable: SemaType = SemaType.new()
+    # t4：内建不可变值类型 Range。
+    var type_range: SemaType = SemaType.new()
     # 闭包批次：lambda 字面量分析上下文（栈）与词法函数帧计数。
     var lambda_stack: Array[LambdaCtx] = []
     var next_lambda_frame_id: int = 1
@@ -532,6 +537,7 @@ class Sema:
         self.type_null = self.make_type(TypeKind.Null, "null")
         self.type_any = self.make_type(TypeKind.Any, "any")
         self.type_callable = self.make_type(TypeKind.Callable, "Callable")
+        self.type_range = self.make_type(TypeKind.Range, "Range")
         self.current_return_type = self.type_void
 
     func init_builtins() -> void:
@@ -547,6 +553,7 @@ class Sema:
         names.append("abs")
         names.append("min")
         names.append("max")
+        names.append("Range")
         for name in names:
             var sym: Symbol = Symbol.new()
             sym.name = name
@@ -655,6 +662,8 @@ class Sema:
             return "bool"
         if t.kind == TypeKind.String:
             return "String"
+        if t.kind == TypeKind.Range:
+            return "Range"
         if t.kind == TypeKind.Void:
             return "void"
         if t.kind == TypeKind.Any:
@@ -1454,6 +1463,8 @@ class Sema:
             return "float"
         if t.kind == TypeKind.String:
             return "String"
+        if t.kind == TypeKind.Range:
+            return "Range"
         if t.kind == TypeKind.Bool:
             return "bool"
         if t.kind == TypeKind.Void:
@@ -1545,6 +1556,8 @@ class Sema:
             return "float"
         if t.kind == TypeKind.String:
             return "String"
+        if t.kind == TypeKind.Range:
+            return "Range"
         if t.kind == TypeKind.Bool:
             return "bool"
         if t.kind == TypeKind.Void:
@@ -2082,7 +2095,7 @@ class Sema:
             return true
         if l.kind == TypeKind.Enum:
             return l.name == r.name
-        if l.kind == TypeKind.Array or l.kind == TypeKind.Tuple or l.kind == TypeKind.Dictionary or l.kind == TypeKind.Set or l.kind == TypeKind.Function or l.kind == TypeKind.Callable:
+        if l.kind == TypeKind.Array or l.kind == TypeKind.Tuple or l.kind == TypeKind.Dictionary or l.kind == TypeKind.Set or l.kind == TypeKind.Function or l.kind == TypeKind.Callable or l.kind == TypeKind.Range:
             return self.is_assignable(l, r) or self.is_assignable(r, l)
         if l.kind == TypeKind.Task:
             return self.same_nonnull(l, r)
@@ -2406,6 +2419,8 @@ class Sema:
             return self.type_any
         if name == "Callable":
             return self.type_callable
+        if name == "Range":
+            return self.type_range
         var symbol: Symbol? = self.top_scope.lookup_local(name)
         if symbol != null:
             var s: Symbol = symbol as Symbol
@@ -3011,6 +3026,19 @@ class Sema:
         ft.is_builtin_method = true
         return ft
 
+    # t5：带尾随省略默认参数的内建方法（strip_edges 0..2、substr 1..2）。
+    # required_params 给出必须提供的位置实参下限；被省略的尾部实参由 lower
+    # 补编译期常量，host builtin 侧保持定 arity。
+    func make_method_type_optional(params: Array[SemaType], required: int, ret: SemaType) -> SemaType:
+        var ft: SemaType = SemaType.new()
+        ft.kind = TypeKind.Function
+        ft.params = params
+        ft.required_params = required
+        ft.return_type = ret
+        ft.rejects_out = true
+        ft.is_builtin_method = true
+        return ft
+
     # 标准库合成模块（std.fs/std.env/std.text/std.num/std.bytes）的冻结签名表。
     # 返回 null 表示该模块/名字不在表内（调用方负责报 UnresolvedImportName）。
     # 标准库参数一律 positional-only：param_names 保持为空，关键字实参会被
@@ -3018,6 +3046,7 @@ class Sema:
     func standard_module_function_type(module_name: String, original: String) -> SemaType?:
         var params: Array[SemaType] = []
         var ret: SemaType = self.type_void
+        var required: int = -1
         if module_name == "std.fs":
             if original == "read_text":
                 params.append(self.type_string)
@@ -3031,11 +3060,59 @@ class Sema:
             elif original == "write_bytes":
                 params.append(self.type_string)
                 params.append(self.array_type(self.type_int))
+            elif original == "list_dir":
+                # t6: Array[String] (OS enumeration order, no sorting).
+                params.append(self.type_string)
+                ret = self.array_type(self.type_string)
+            elif original == "exists" or original == "is_dir" or original == "is_file":
+                params.append(self.type_string)
+                ret = self.type_bool
+            elif original == "mkdir":
+                # t6: mkdir(path, recursive=false); only the trailing bool is
+                # optional (positional-only).
+                params.append(self.type_string)
+                params.append(self.type_bool)
+                required = 1
+            elif original == "remove":
+                params.append(self.type_string)
+            elif original == "rename":
+                params.append(self.type_string)
+                params.append(self.type_string)
             else:
                 return null
         elif module_name == "std.env":
             if original == "args":
                 ret = self.array_type(self.type_string)
+            elif original == "get":
+                params.append(self.type_string)
+                ret = self.nullable_type(self.type_string)
+            elif original == "has":
+                params.append(self.type_string)
+                ret = self.type_bool
+            elif original == "get_or":
+                params.append(self.type_string)
+                params.append(self.type_string)
+                ret = self.type_string
+            else:
+                return null
+        elif module_name == "std.io":
+            if original == "read_line":
+                ret = self.nullable_type(self.type_string)
+            elif original == "read_all":
+                ret = self.type_string
+            elif original == "read_all_bytes":
+                ret = self.array_type(self.type_int)
+            elif original == "write" or original == "write_line" or original == "write_err" or original == "write_err_line":
+                params.append(self.type_string)
+            elif original == "write_bytes" or original == "write_err_bytes":
+                params.append(self.array_type(self.type_int))
+            elif original == "flush" or original == "flush_err":
+                ret = self.type_void
+            else:
+                return null
+        elif module_name == "std.time":
+            if original == "unix_ms" or original == "monotonic_ms":
+                ret = self.type_int
             else:
                 return null
         elif module_name == "std.text":
@@ -3066,13 +3143,22 @@ class Sema:
         var ft: SemaType = SemaType.new()
         ft.kind = TypeKind.Function
         ft.params = params
-        ft.required_params = len(params)
+        if required < 0:
+            required = len(params)
+        ft.required_params = required
         ft.return_type = ret
         ft.rejects_out = true
         return ft
 
     func is_standard_signature_module(name: String) -> bool:
-        return name == "std.fs" or name == "std.env" or name == "std.text" or name == "std.num" or name == "std.bytes"
+        return name == "std.fs" or name == "std.env" or name == "std.text" or name == "std.num" or name == "std.bytes" or name == "std.io" or name == "std.time"
+
+    # t7 (contract §10.2): the only element types accepted by Array.sort().
+    # Type parameters and nullable element types never qualify.
+    func array_sortable_element(t: SemaType) -> bool:
+        if t.is_nullable:
+            return false
+        return t.kind == TypeKind.Int or t.kind == TypeKind.Float or t.kind == TypeKind.String or t.kind == TypeKind.Bool
 
     # 阶段 2 内建方法签名：只覆盖本前端会发射的方法。其它成员名返回 null，
     # 由调用方保留既有行为（未知/由 emitter 明确拒绝）。
@@ -3080,10 +3166,72 @@ class Sema:
         if obj_t.is_nullable:
             return null
         if obj_t.kind == TypeKind.String:
-            if member_name == "starts_with" or member_name == "ends_with":
+            # 既有方法（不变）+ t5 begins_with 别名（同一 host 行）。
+            if member_name == "starts_with" or member_name == "ends_with" or member_name == "begins_with":
                 var sp: Array[SemaType] = []
                 sp.append(self.type_string)
                 return self.make_method_type(sp, self.type_bool)
+            # t5：String 方法 v1（契约 §5.2）。全部 positional-only；参数类型
+            # 精确（CallArgumentType 复用既有模板）。
+            if member_name == "split":
+                var splp: Array[SemaType] = []
+                splp.append(self.type_string)
+                return self.make_method_type(splp, self.array_type(self.type_string))
+            if member_name == "trim" or member_name == "trim_start" or member_name == "trim_end" or member_name == "to_upper" or member_name == "to_lower":
+                var tn0: Array[SemaType] = []
+                return self.make_method_type(tn0, self.type_string)
+            if member_name == "trim_chars" or member_name == "trim_start_chars" or member_name == "trim_end_chars":
+                var tcp: Array[SemaType] = []
+                tcp.append(self.type_string)
+                return self.make_method_type(tcp, self.type_string)
+            if member_name == "strip_edges":
+                # strip_edges(left=true, right=true)：两者皆可省略（仅位置，
+                # 关键字照常拒绝）；lower 补 true/true。
+                var sep: Array[SemaType] = []
+                sep.append(self.type_bool)
+                sep.append(self.type_bool)
+                return self.make_method_type_optional(sep, 0, self.type_string)
+            if member_name == "contains":
+                var cop: Array[SemaType] = []
+                cop.append(self.type_string)
+                return self.make_method_type(cop, self.type_bool)
+            if member_name == "find" or member_name == "rfind":
+                var fip: Array[SemaType] = []
+                fip.append(self.type_string)
+                return self.make_method_type(fip, self.type_int)
+            if member_name == "replace":
+                var rep: Array[SemaType] = []
+                rep.append(self.type_string)
+                rep.append(self.type_string)
+                return self.make_method_type(rep, self.type_string)
+            if member_name == "substr":
+                # substr(from, len=-1)：from 必填，len 可省略；lower 补 -1。
+                var sup: Array[SemaType] = []
+                sup.append(self.type_int)
+                sup.append(self.type_int)
+                return self.make_method_type_optional(sup, 1, self.type_string)
+            if member_name == "left" or member_name == "right" or member_name == "repeat":
+                var lip: Array[SemaType] = []
+                lip.append(self.type_int)
+                return self.make_method_type(lip, self.type_string)
+            if member_name == "join":
+                var jop: Array[SemaType] = []
+                jop.append(self.array_type(self.type_string))
+                return self.make_method_type(jop, self.type_string)
+            return null
+        if obj_t.kind == TypeKind.Range:
+            # t4: Range size()/is_empty()/has(int).  All positional-only
+            # (make_method_type sets rejects_out / is_builtin_method).
+            if member_name == "size":
+                var rszp: Array[SemaType] = []
+                return self.make_method_type(rszp, self.type_int)
+            if member_name == "is_empty":
+                var remp: Array[SemaType] = []
+                return self.make_method_type(remp, self.type_bool)
+            if member_name == "has":
+                var rhp: Array[SemaType] = []
+                rhp.append(self.type_int)
+                return self.make_method_type(rhp, self.type_bool)
             return null
         if obj_t.kind == TypeKind.Array:
             var elem: SemaType = self.type_unknown
@@ -3096,6 +3244,48 @@ class Sema:
             if member_name == "pop":
                 var pp: Array[SemaType] = []
                 return self.make_method_type(pp, elem)
+            # t7: Array method subset (contract §10.2).
+            if member_name == "size":
+                var asz: Array[SemaType] = []
+                return self.make_method_type(asz, self.type_int)
+            if member_name == "is_empty":
+                var aem: Array[SemaType] = []
+                return self.make_method_type(aem, self.type_bool)
+            if member_name == "insert":
+                var aip: Array[SemaType] = []
+                aip.append(self.type_int)
+                aip.append(elem)
+                return self.make_method_type(aip, self.type_void)
+            if member_name == "erase":
+                var aep: Array[SemaType] = []
+                aep.append(elem)
+                return self.make_method_type(aep, self.type_void)
+            if member_name == "pop_at":
+                var apap: Array[SemaType] = []
+                apap.append(self.type_int)
+                return self.make_method_type(apap, elem)
+            if member_name == "clear":
+                var aclp: Array[SemaType] = []
+                return self.make_method_type(aclp, self.type_void)
+            if member_name == "has":
+                var ahp: Array[SemaType] = []
+                ahp.append(elem)
+                return self.make_method_type(ahp, self.type_bool)
+            if member_name == "find":
+                var afp: Array[SemaType] = []
+                afp.append(elem)
+                return self.make_method_type(afp, self.type_int)
+            if member_name == "slice":
+                var aslp: Array[SemaType] = []
+                aslp.append(self.type_int)
+                aslp.append(self.type_int)
+                return self.make_method_type(aslp, self.array_type(elem))
+            if member_name == "reverse" or member_name == "sort":
+                var arvp: Array[SemaType] = []
+                return self.make_method_type(arvp, self.type_void)
+            if member_name == "duplicate":
+                var adup: Array[SemaType] = []
+                return self.make_method_type(adup, self.array_type(elem))
             return null
         if obj_t.kind == TypeKind.Dictionary:
             var dict_k: SemaType = self.type_unknown
@@ -3115,6 +3305,35 @@ class Sema:
             if member_name == "values":
                 var vp: Array[SemaType] = []
                 return self.make_method_type(vp, self.array_type(dict_v))
+            # t7: Dictionary method subset (contract §10.3).
+            if member_name == "size":
+                var dsz: Array[SemaType] = []
+                return self.make_method_type(dsz, self.type_int)
+            if member_name == "is_empty":
+                var dem: Array[SemaType] = []
+                return self.make_method_type(dem, self.type_bool)
+            if member_name == "has":
+                var dhp: Array[SemaType] = []
+                dhp.append(dict_k)
+                return self.make_method_type(dhp, self.type_bool)
+            if member_name == "erase":
+                var dep: Array[SemaType] = []
+                dep.append(dict_k)
+                return self.make_method_type(dep, self.type_bool)
+            if member_name == "clear":
+                var dclp: Array[SemaType] = []
+                return self.make_method_type(dclp, self.type_void)
+            if member_name == "merge":
+                # merge(other: Dictionary[K,V], overwrite: bool = false):
+                # the other dictionary must be exactly the receiver's type;
+                # only the trailing overwrite may be omitted.
+                var dmp: Array[SemaType] = []
+                dmp.append(obj_t)
+                dmp.append(self.type_bool)
+                return self.make_method_type_optional(dmp, 1, self.type_void)
+            if member_name == "duplicate":
+                var ddup: Array[SemaType] = []
+                return self.make_method_type(ddup, self.clone_type(obj_t))
             return null
         if obj_t.kind == TypeKind.Set:
             var set_e: SemaType = self.type_unknown
@@ -3302,7 +3521,7 @@ class Sema:
             return false
         if t.kind == TypeKind.Class or t.kind == TypeKind.Interface or t.kind == TypeKind.Enum:
             return true
-        if t.kind == TypeKind.Int or t.kind == TypeKind.Float or t.kind == TypeKind.String or t.kind == TypeKind.Bool:
+        if t.kind == TypeKind.Int or t.kind == TypeKind.Float or t.kind == TypeKind.String or t.kind == TypeKind.Bool or t.kind == TypeKind.Range:
             return true
         if t.kind == TypeKind.Callable:
             return true
@@ -3386,6 +3605,10 @@ class Sema:
                     # 19 个内置异常名是保留顶层名；类声明不能重声明它们。
                     self.add_error("ReservedName", "'" + cls.name.name + "' is a reserved name", cls.name.span)
                     continue
+                if cls.name.name == "Range":
+                    # t4: Range is a reserved built-in type name (contract §3.1/§12.3).
+                    self.add_error("ReservedName", "'Range' is a reserved name", cls.name.span)
+                    continue
                 var ty: SemaType = self.make_type(TypeKind.Class, cls.name.name)
                 var sym: Symbol = self.make_symbol(cls.name.name, SymbolKind.Class, ty, cls.name.span)
                 sym.type_param_names = self.type_param_scope_names(cls.type_params, [], false)
@@ -3393,6 +3616,9 @@ class Sema:
                 self.insert_symbol(self.top_scope, sym)
             elif decl is EnumDecl:
                 var en: EnumDecl = decl as EnumDecl
+                if en.name.name == "Range":
+                    self.add_error("ReservedName", "'Range' is a reserved name", en.name.span)
+                    continue
                 var ety: SemaType = self.make_type(TypeKind.Enum, en.name.name)
                 var esym: Symbol = self.make_symbol(en.name.name, SymbolKind.Enum, ety, en.name.span)
                 esym.enum_alias_values = self.enum_has_alias_values(en)
@@ -3402,6 +3628,9 @@ class Sema:
                 self.insert_symbol(self.top_scope, esym)
             elif decl is InterfaceDecl:
                 var iface: InterfaceDecl = decl as InterfaceDecl
+                if iface.name.name == "Range":
+                    self.add_error("ReservedName", "'Range' is a reserved name", iface.name.span)
+                    continue
                 var ity: SemaType = self.make_type(TypeKind.Interface, iface.name.name)
                 var isym: Symbol = self.make_symbol(iface.name.name, SymbolKind.Interface, ity, iface.name.span)
                 isym.type_param_names = self.type_param_scope_names(iface.type_params, [], false)
@@ -5937,6 +6166,10 @@ class Sema:
             if obj_t.kind == TypeKind.String:
                 self.last_index_kind = 2
                 return self.type_string
+            if obj_t.kind == TypeKind.Range:
+                # t4: r[i] -> int (read-only; assignment rejected via kind 5).
+                self.last_index_kind = 5
+                return self.type_int
             if obj_t.kind == TypeKind.Tuple:
                 if ix.index == null:
                     return self.type_unknown
@@ -6053,6 +6286,14 @@ class Sema:
         if op == BinaryOp.In or op == BinaryOp.NotIn:
             if lt.kind == TypeKind.Any or rt.kind == TypeKind.Any:
                 self.add_error("InvalidOperator", "membership tests are not supported on 'any'", span)
+                return self.type_error
+            if rt.kind == TypeKind.Range:
+                # t4: `x in r` (right operand a Range) is not supported in v1
+                # (use r.has(x)); diagnosed with the existing InvalidOperator
+                # family.  A Range used as the left operand (e.g.
+                # `Range(0,3) in [Range(0,3)]`) stays an ordinary Array
+                # membership test and is allowed.
+                self.add_error("InvalidOperator", "membership test is not supported for Range (use Range.has)", span)
                 return self.type_error
             if self.membership_compatible(lt, rt):
                 return self.type_bool
@@ -6289,6 +6530,8 @@ class Sema:
                 if not len_args_ok:
                     return self.type_error
                 return self.type_int
+            if builtin_name == "Range":
+                return self.check_range_call(call, builtin_arg_types)
             if builtin_name == "assert":
                 return self.check_assert_call(call, builtin_arg_types)
             if builtin_name == "int" or builtin_name == "float" or builtin_name == "bool" or builtin_name == "String":
@@ -6401,7 +6644,7 @@ class Sema:
             self.add_error("CallArgumentType", "len expects an Array, Tuple, Dictionary, Set, String or Range operand, found nullable", larg.span)
             return false
         t = self.view_type(t)
-        if t.kind == TypeKind.Array or t.kind == TypeKind.Dictionary or t.kind == TypeKind.Tuple or t.kind == TypeKind.Set or t.kind == TypeKind.String:
+        if t.kind == TypeKind.Array or t.kind == TypeKind.Dictionary or t.kind == TypeKind.Tuple or t.kind == TypeKind.Set or t.kind == TypeKind.String or t.kind == TypeKind.Range:
             return true
         self.add_error("CallArgumentType", "len expects an Array, Tuple, Dictionary, Set, String or Range operand, found " + self.type_name(t), larg.span)
         return false
@@ -6502,6 +6745,31 @@ class Sema:
             self.add_error("CallArgumentType", name + " expects " + allowed_text + ", found " + self.type_name(t), call.args[0].span)
             return self.type_error
         return rt
+
+    # t4: Range(stop) / Range(start, stop) / Range(start, stop, step).
+    # 1..3 positional-only int arguments (exactly int, not nullable/float/bool/
+    # any); the call expression has static type Range.  step == 0 is a runtime
+    # catchable ValueError (not a compile-time error), so it is not checked here.
+    func check_range_call(call: CallExpr, arg_types: Array[SemaType]) -> SemaType:
+        var bad_form: bool = len(call.args) < 1 or len(call.args) > 3
+        for arg in call.args:
+            if arg.name != null or arg.is_spread or arg.is_keyword_spread or arg.is_out:
+                bad_form = true
+        if bad_form:
+            self.add_error("CallArgumentCount", "Range expects 1 to 3 positional arguments, found " + sema_int_text(len(call.args)), call.span)
+            return self.type_error
+        var i: int = 0
+        var bad_arg: bool = false
+        while i < len(arg_types):
+            var t: SemaType = arg_types[i]
+            if not self.is_errorish(t):
+                if t.is_nullable or t.kind != TypeKind.Int:
+                    self.add_error("CallArgumentType", "Range expects int arguments, found " + self.type_name(t), call.args[i].span)
+                    bad_arg = true
+            i = i + 1
+        if bad_arg:
+            return self.type_error
+        return self.type_range
 
     # §6.4.1 abs(x)：恰好 1 个位置实参；允许 int 或 float；返回实参同型。
     func check_abs_call(call: CallExpr, arg_types: Array[SemaType]) -> SemaType:
@@ -7672,6 +7940,7 @@ class Sema:
 
     func check_member(member: MemberExpr) -> SemaType:
         self.last_exception_message_expr = null
+        self.last_range_field_expr = null
         var node_is_callee: bool = self.callee_current
         # `super.x` 作值/取属性/赋值目标等（非调用形态）一律 InvalidSuperUse（span = super）。
         if member.object is SuperExpr:
@@ -7790,7 +8059,33 @@ class Sema:
                     return self.type_error
                 return sig_s as SemaType
             return self.type_any
+        if obj_t.kind == TypeKind.Range:
+            # t4: Range members.  `.start/.stop/.step` are read-only int fields
+            # (assignment is rejected in check_assign_target); size()/is_empty()/
+            # has(int) are builtin methods; anything else is UnknownMember.
+            if member.member.name == "start" or member.member.name == "stop" or member.member.name == "step":
+                self.last_range_field_expr = member
+                return self.type_int
+            var sig_r: SemaType? = self.builtin_method_type(obj_t, member.member.name)
+            if sig_r != null:
+                if not node_is_callee:
+                    self.add_error("InvalidCallableTarget", "builtin method '" + member.member.name + "' cannot be used as a function reference", member.member.span)
+                    return self.type_error
+                return sig_r as SemaType
+            if self.allow_unknown:
+                return self.type_unknown
+            self.add_error("UnknownMember", "type Range has no member '" + member.member.name + "'", member.member.span)
+            return self.type_unknown
         if obj_t.kind == TypeKind.Array:
+            # t7: Array.sort only exists for the four frozen element types.
+            # The diagnostic is emitted once at the call site (not for a
+            # function-reference use, which gets InvalidCallableTarget).
+            if node_is_callee and member.member.name == "sort":
+                var sort_elem: SemaType = self.type_unknown
+                if obj_t.element != null:
+                    sort_elem = obj_t.element as SemaType
+                if not self.is_errorish(sort_elem) and not self.array_sortable_element(sort_elem):
+                    self.add_error("CallArgumentType", "Array.sort requires an Array with int, float, String or bool elements, found " + self.type_name(sort_elem), member.member.span)
             var sig_a: SemaType? = self.builtin_method_type(obj_t, member.member.name)
             if sig_a != null:
                 if not node_is_callee:
@@ -9792,7 +10087,7 @@ class Sema:
             if not iter_t.is_nullable:
                 # 上界视图（§3.6）：for-in 迭代能力按 view(t) 判定。
                 iter_t = self.view_type(iter_t)
-            if iter_t.is_nullable or not (iter_t.kind == TypeKind.Array or iter_t.kind == TypeKind.Set or iter_t.kind == TypeKind.String or iter_t.kind == TypeKind.Tuple or iter_t.kind == TypeKind.Dictionary or iter_t.kind == TypeKind.Any or self.is_errorish(iter_t)):
+            if iter_t.is_nullable or not (iter_t.kind == TypeKind.Array or iter_t.kind == TypeKind.Set or iter_t.kind == TypeKind.String or iter_t.kind == TypeKind.Tuple or iter_t.kind == TypeKind.Dictionary or iter_t.kind == TypeKind.Range or iter_t.kind == TypeKind.Any or self.is_errorish(iter_t)):
                 self.add_error("InvalidForIterable", "for loop iterable must be an Array, Dictionary, Set, Range or String", stmt.span)
             var iter_elem: SemaType = self.type_unknown
             if iter_t.kind == TypeKind.Array and iter_t.element != null:
@@ -9803,6 +10098,8 @@ class Sema:
                 iter_elem = iter_t.key_type as SemaType
             elif iter_t.kind == TypeKind.String:
                 iter_elem = self.type_string
+            elif iter_t.kind == TypeKind.Range:
+                iter_elem = self.type_int
             elif iter_t.kind == TypeKind.Tuple and not iter_t.is_nullable:
                 # oracle: for-in over a Tuple is UnsupportedSemanticFeature(TupleIteration)。
                 self.add_error("UnsupportedSemanticFeature(TupleIteration)", "unsupported semantic feature in Stage 1: TupleIteration", stmt.span)
@@ -10009,12 +10306,21 @@ class Sema:
                 if last_msg_member == expr:
                     # 异常 `.message` 只读（含复合赋值）：InvalidAssignmentTarget（L1）。
                     self.add_error("InvalidAssignmentTarget", "invalid assignment target", me.member.span)
+            if self.last_range_field_expr != null:
+                var last_rng_member: MemberExpr = self.last_range_field_expr as MemberExpr
+                if last_rng_member == expr:
+                    # t4: Range `.start/.stop/.step` are read-only (L2, existing
+                    # InvalidAssignmentTarget family; Range is immutable).
+                    self.add_error("InvalidAssignmentTarget", "invalid assignment target", me.member.span)
             return
         if expr is IndexExpr:
             if self.last_index_kind == 2:
                 self.add_error("AssignToString", "String values are immutable and cannot be assigned", expr.span)
             elif self.last_index_kind == 3:
                 self.add_error("AssignToTuple", "tuple elements are immutable and cannot be assigned", expr.span)
+            elif self.last_index_kind == 5:
+                # t4: Range indexing is read-only (L2, existing family).
+                self.add_error("InvalidAssignmentTarget", "invalid assignment target", expr.span)
             return
         self.add_error("InvalidAssignmentTarget", "invalid assignment target", expr.span)
 

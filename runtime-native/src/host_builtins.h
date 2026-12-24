@@ -16,14 +16,23 @@ typedef struct JHostBuiltinDesc {
     uint32_t    caps;      /* capability bit mask (descriptive only) */
 } JHostBuiltinDesc;
 
-/* The core table, 38 rows in id order (defined in host_builtins.c): the
- * frozen RN-J rows 1..14, the appended raw-byte FS rows 15..16, the appended
- * pure string/format rows 17..22 and the appended pure UTF-8-bytes /
- * float-bits rows 23..24, the appended pure byte-sequence rows 25..26 and
- * the appended batch-1 rows 27..35 (conv.*, num.abs/min/max, print.render,
- * assert.fail), and the Exceptions v1 rows 36..38 (exception.new,
- * exception.message, exception.with_cause). */
-extern const JHostBuiltinDesc j_host_core_table[38];
+/* The core table, 96 rows in final Appendix A id order (defined in
+ * host_builtins.c; the row index + 1 is the frozen id):
+ *   ids 1..38   the frozen RN-J rows in their original order (RN-J 1..14,
+ *               raw-byte FS 15..16, string/format 17..22, byte/float bits
+ *               23..24, byte-sequence 25..26, batch-1 27..35, Exceptions
+ *               v1 36..38) -- byte-for-byte unchanged;
+ *   ids 39..44  t6 std.fs/std.env rows: fs.is_file, fs.mkdir, fs.remove,
+ *               fs.rename, proc.env_has, proc.env_or;
+ *   ids 45..63  t5 String methods: str.split .. str.join;
+ *   ids 64..70  t4 Range rows: range.new/start/stop/step/size/is_empty/has;
+ *   ids 71..89  t7 Array/Dictionary methods: arr.size .. arr.duplicate,
+ *               dict.size .. dict.duplicate;
+ *   ids 90..96  t6 std.io rows: io.write_line, io.write_err_line,
+ *               io.write_bytes, io.write_err_bytes, io.read_line,
+ *               io.read_all, io.read_all_bytes.
+ * Binding is always by name; ids are the frozen registry/record ids. */
+extern const JHostBuiltinDesc j_host_core_table[96];
 
 /* The Host exception class names, base class first (9 rows; AssertionError
  * appended as index 8 for batch 1). */

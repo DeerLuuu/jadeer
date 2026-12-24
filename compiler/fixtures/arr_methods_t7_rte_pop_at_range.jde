@@ -1,0 +1,5 @@
+# t7 ARR-RTE: pop_at(position == len) -> HostRange, array unchanged.
+func main() -> void:
+    var a: Array[int] = [1, 2]
+    print(a.pop_at(2))
+    print(a)

@@ -154,7 +154,8 @@ static void check_bool(JValue v, bool want) {
 }
 
 static void check_big(JState* s, JValue v, const char* want) {
-    CHECK(v.tag == JV_BIGINT);
+    /* Language int result: either representation renders identically. */
+    CHECK(j_value_is_int(v));
     size_t needed = j_bigint_to_str_size(s, v);
     char* buf = (char*)malloc(needed);
     CHECK(buf != NULL);
@@ -164,7 +165,7 @@ static void check_big(JState* s, JValue v, const char* want) {
 }
 
 static int64_t big_i64(JState* s, JValue v) {
-    CHECK(v.tag == JV_BIGINT);
+    CHECK(j_value_is_int(v));
     int64_t x = 0;
     CHECK(j_bigint_to_i64(s, v, &x) == JR_OK);
     return x;

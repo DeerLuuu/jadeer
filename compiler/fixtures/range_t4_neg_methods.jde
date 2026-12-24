@@ -1,0 +1,9 @@
+# t4: Range method argument diagnostics (positional-only, exact arity/types).
+func main() -> void:
+    var r: Range = Range(0, 3)
+    print(r.has("1"))
+    print(r.has(1.0))
+    print(r.size(1))
+    print(r.is_empty(1))
+    print(r.has(v = 1))
+    print(r.foo())

@@ -1,0 +1,4 @@
+# t4 RNG-N-02: uncaught Range step == 0 -> builtin ValueError, exit code 1.
+func main() -> void:
+    var r: Range = Range(0, 10, 0)
+    print("unreachable")

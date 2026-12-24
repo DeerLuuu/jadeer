@@ -1,4 +1,4 @@
-/* Independent RN-J verification: GC/stress unit layer — every builtin
+/* Independent RN-J verification: GC/stress unit layer 鈥?every builtin
  * group success and failure path under stress collection, registry
  * rooting and identity across churn, lazy Host-class creation counted
  * exactly once, >=5000-round multi-JState churn with save, and the
@@ -40,7 +40,8 @@ static void rnj_expect_byte_array(JState* s, JValue arr,
     for (i = 0; i < n; ++i) {
         JValue el = j_array_get(s, arr, i);
         int64_t v = -1;
-        CHECK_C(el.tag == JV_BIGINT);
+        /* Fresh byte arrays hold the JV_INT immediate elements. */
+        CHECK_C(el.tag == JV_INT);
         CHECK_C(j_bigint_to_i64(s, el, &v) == JR_OK);
         CHECK_C(v == (int64_t)want[i]);
     }
@@ -207,7 +208,7 @@ int main(int argc, char** argv) {
             JValue tm = rnj_bind(s, "time.monotonic_ms");
             JValue o = j_value_null();
             CHECK_C(j_function_call(s, tm, NULL, 0, &o) == JR_OK);
-            CHECK_C(o.tag == JV_BIGINT);
+            CHECK_C(j_value_is_int(o));
         }
         j_gc_set_stress(s, false);
         /* bc.save_file under stress through the bytecode bridge: the
@@ -235,23 +236,37 @@ int main(int argc, char** argv) {
     /* ---- GC2: registry rooting + identity across churn ---- */
     {
         JState* a = j_rt_new();
-        static const char* const names[38] = {
+        static const char* const names[96] = {
             "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
             "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
             "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
             "time.unix_ms", "bc.save_file", "fs.write_bytes", "fs.read_bytes",
             "str.len", "str.at", "str.starts_with", "str.ends_with",
             "str.from_int", "str.from_bool", "str.utf8_bytes", "num.float_bits",
-            "bytes.concat", "bytes.fnv1a64",
-            "conv.int", "conv.float", "conv.bool", "conv.string", "num.abs",
-            "num.min", "num.max", "print.render", "assert.fail",
-            "exception.new", "exception.message", "exception.with_cause"
+            "bytes.concat", "bytes.fnv1a64", "conv.int", "conv.float",
+            "conv.bool", "conv.string", "num.abs", "num.min",
+            "num.max", "print.render", "assert.fail", "exception.new",
+            "exception.message", "exception.with_cause", "fs.is_file", "fs.mkdir",
+            "fs.remove", "fs.rename", "proc.env_has", "proc.env_or",
+            "str.split", "str.trim", "str.trim_start", "str.trim_end",
+            "str.trim_chars", "str.trim_start_chars", "str.trim_end_chars", "str.strip_edges",
+            "str.contains", "str.find", "str.rfind", "str.replace",
+            "str.to_upper", "str.to_lower", "str.substr", "str.left",
+            "str.right", "str.repeat", "str.join", "range.new",
+            "range.start", "range.stop", "range.step", "range.size",
+            "range.is_empty", "range.has", "arr.size", "arr.is_empty",
+            "arr.insert", "arr.erase", "arr.pop_at", "arr.clear",
+            "arr.has", "arr.find", "arr.slice", "arr.reverse",
+            "arr.sort", "arr.duplicate", "dict.size", "dict.is_empty",
+            "dict.has", "dict.erase", "dict.clear", "dict.merge",
+            "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
+            "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes"
         };
-        JValue handles[38];
+        JValue handles[96];
         size_t before;
         size_t after;
         j_host_builtins_set(a, J_HOST_SET_CORE);
-        for (i = 0; i < 38; ++i) {
+        for (i = 0; i < 96; ++i) {
             handles[i] = rnj_bind(a, names[i]);
         }
         for (i = 0; i < 50; ++i) {
@@ -263,7 +278,7 @@ int main(int argc, char** argv) {
         j_gc_collect(a);
         after = j_gc_object_count(a);
         CHECK_C(before == after); /* only registry objects remain */
-        for (i = 0; i < 38; ++i) {
+        for (i = 0; i < 96; ++i) {
             CHECK_C(rnj_bind(a, names[i]).as.ptr == handles[i].as.ptr);
         }
         j_rt_free(a);

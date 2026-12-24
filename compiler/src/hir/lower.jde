@@ -684,6 +684,8 @@ class Lowerer:
     func is_builtin_name(name: String) -> bool:
         if name == "print" or name == "len" or name == "assert" or name == "range":
             return true
+        if name == "Range":
+            return true
         if name == "int" or name == "float" or name == "bool" or name == "String":
             return true
         if name == "abs" or name == "min" or name == "max":
@@ -697,6 +699,8 @@ class Lowerer:
             return "int"
         if name == "range":
             return "Array[int]"
+        if name == "Range":
+            return "Range"
         if name == "int":
             return "int"
         if name == "float":
@@ -745,16 +749,22 @@ class Lowerer:
             if imp.level != 0 or imp.is_wildcard:
                 continue
             var mod_name: String = self.path_text(imp.path)
-            if mod_name != "std.fs" and mod_name != "std.env" and mod_name != "std.text" and mod_name != "std.num" and mod_name != "std.bytes":
+            if mod_name != "std.fs" and mod_name != "std.env" and mod_name != "std.text" and mod_name != "std.num" and mod_name != "std.bytes" and mod_name != "std.io" and mod_name != "std.time":
                 continue
             for item in imp.items:
                 var original: String = item.name.name
                 var known: bool = false
                 if mod_name == "std.fs":
-                    if original == "read_bytes" or original == "write_bytes" or original == "read_text" or original == "write_text":
+                    if original == "read_bytes" or original == "write_bytes" or original == "read_text" or original == "write_text" or original == "list_dir" or original == "exists" or original == "is_dir" or original == "is_file" or original == "mkdir" or original == "remove" or original == "rename":
                         known = true
                 elif mod_name == "std.env":
-                    if original == "args":
+                    if original == "args" or original == "get" or original == "has" or original == "get_or":
+                        known = true
+                elif mod_name == "std.io":
+                    if original == "read_line" or original == "read_all" or original == "read_all_bytes" or original == "write" or original == "write_line" or original == "write_err" or original == "write_err_line" or original == "write_bytes" or original == "write_err_bytes" or original == "flush" or original == "flush_err":
+                        known = true
+                elif mod_name == "std.time":
+                    if original == "unix_ms" or original == "monotonic_ms":
                         known = true
                 elif mod_name == "std.text":
                     if original == "utf8_bytes":
@@ -2882,6 +2892,8 @@ class Lowerer:
             return "set"
         if type_name == "String":
             return "string"
+        if type_name == "Range":
+            return "range"
         if type_name.starts_with("Tuple["):
             return "tuple"
         return ""
@@ -2901,6 +2913,8 @@ class Lowerer:
             return ""
         if type_name == "String":
             return "String"
+        if type_name == "Range":
+            return "int"
         return ""
 
     # Tuple 类型文本的第 index 个分量（可变元组取元素类型；越界/不匹配返回 ""）。
@@ -2929,6 +2943,8 @@ class Lowerer:
             return "tuple"
         if obj_type == "String":
             return "string"
+        if obj_type == "Range":
+            return "range"
         return ""
 
     func dict_value_type_text(obj_type: String) -> String:
@@ -2949,6 +2965,15 @@ class Lowerer:
         til.raw = til.digits
         til.type_name = "int"
         return til
+
+    # t5：strip_edges 省略尾部实参补的 true 常量（与 BoolLiteralExpr 的
+    # lowering 同形；emitter 走既有 LOAD_TRUE 路径）。
+    func make_bool_literal(value: bool, span: Span) -> HirBoolLiteral:
+        var tbl: HirBoolLiteral = HirBoolLiteral.new()
+        tbl.span = span
+        tbl.value = value
+        tbl.type_name = "bool"
+        return tbl
 
     func decimal_int_text(n: int) -> String:
         if n == 0:
@@ -3333,6 +3358,8 @@ class Lowerer:
                     it.type_name = self.array_element_type(iobj_type)
                 elif it.container_kind == "string":
                     it.type_name = "String"
+                elif it.container_kind == "range":
+                    it.type_name = "int"
             return it
         var err_t: HirErrorTarget = HirErrorTarget.new()
         err_t.span = expr.span
@@ -3372,6 +3399,8 @@ class Lowerer:
         if tn == "":
             return false
         if tn == "int" or tn == "float" or tn == "String" or tn == "bool" or tn == "void" or tn == "any" or tn == "null" or tn == "Function" or tn == "Callable":
+            return true
+        if tn == "Range":
             return true
         if tn.starts_with("Array[") or tn.starts_with("Set[") or tn.starts_with("Dictionary[") or tn.starts_with("Tuple[") or tn.starts_with("Task["):
             return true
@@ -3799,6 +3828,18 @@ class Lowerer:
                         hf.field_module = fld.module_name
                         hf.field_symbol_id = fld.symbol_id
                         return hf
+            if obj_type == "Range" and hm.object != null:
+                # t4: Range `.start/.stop/.step` are read-only int fields, lowered
+                # to the range.start/range.stop/range.step host builtins (one
+                # argument: the already-lowered receiver).
+                if me.member.name == "start" or me.member.name == "stop" or me.member.name == "step":
+                    var hrfield: HirHostBuiltinCallExpr = HirHostBuiltinCallExpr.new()
+                    hrfield.span = expr.span
+                    hrfield.std_name = "Range." + me.member.name
+                    hrfield.builtin_name = "range." + me.member.name
+                    hrfield.type_name = "int"
+                    hrfield.args.append(hm.object as HirExpr)
+                    return hrfield
             hm.type_name = ""
             return hm
         if expr is IndexExpr:
@@ -3829,6 +3870,8 @@ class Lowerer:
                     hix.type_name = "String"
                 elif hix.container_kind == "dictionary":
                     hix.type_name = self.dict_value_type_text(obj_type)
+                elif hix.container_kind == "range":
+                    hix.type_name = "int"
                 else:
                     hix.type_name = self.array_element_type(obj_type)
             return hix
@@ -4116,12 +4159,41 @@ class Lowerer:
         if recv_type == "" or recv_type.ends_with("?"):
             return result
         if recv_type == "String":
-            if method_name == "starts_with" or method_name == "ends_with":
+            # 既有 starts_with/ends_with + t5 begins_with 别名 + t5 新方法
+            # （契约 §5.2；零参方法返回空数组，expected 预扫自然为空）。
+            if method_name == "starts_with" or method_name == "ends_with" or method_name == "begins_with" or method_name == "split" or method_name == "trim_chars" or method_name == "trim_start_chars" or method_name == "trim_end_chars" or method_name == "contains" or method_name == "find" or method_name == "rfind":
                 result.append("String")
+            elif method_name == "replace":
+                result.append("String")
+                result.append("String")
+            elif method_name == "strip_edges":
+                result.append("bool")
+                result.append("bool")
+            elif method_name == "substr":
+                result.append("int")
+                result.append("int")
+            elif method_name == "left" or method_name == "right" or method_name == "repeat":
+                result.append("int")
+            elif method_name == "join":
+                result.append("Array[String]")
+            return result
+        if recv_type == "Range":
+            if method_name == "has":
+                result.append("int")
             return result
         if recv_type.starts_with("Array["):
             if method_name == "append":
                 result.append(self.array_element_type(recv_type))
+            elif method_name == "insert":
+                result.append("int")
+                result.append(self.array_element_type(recv_type))
+            elif method_name == "erase" or method_name == "has" or method_name == "find":
+                result.append(self.array_element_type(recv_type))
+            elif method_name == "pop_at":
+                result.append("int")
+            elif method_name == "slice":
+                result.append("int")
+                result.append("int")
             return result
         if recv_type.starts_with("Dictionary["):
             var d_inner: String = self.bracket_inner_text(recv_type, "Dictionary[")
@@ -4135,6 +4207,11 @@ class Lowerer:
             if method_name == "get":
                 result.append(dk)
                 result.append(dv)
+            elif method_name == "has" or method_name == "erase":
+                result.append(dk)
+            elif method_name == "merge":
+                result.append(recv_type)
+                result.append("bool")
             return result
         if recv_type.starts_with("Set["):
             if method_name == "add" or method_name == "remove":
@@ -4868,9 +4945,78 @@ class Lowerer:
                 elif std_module == "std.fs" and std_original == "write_text":
                     hhost.builtin_name = "fs.write_text"
                     hhost.type_name = "void"
+                elif std_module == "std.fs" and std_original == "list_dir":
+                    hhost.builtin_name = "fs.list_dir"
+                    hhost.type_name = "Array[String]"
+                elif std_module == "std.fs" and std_original == "exists":
+                    hhost.builtin_name = "fs.exists"
+                    hhost.type_name = "bool"
+                elif std_module == "std.fs" and std_original == "is_dir":
+                    hhost.builtin_name = "fs.is_dir"
+                    hhost.type_name = "bool"
+                elif std_module == "std.fs" and std_original == "is_file":
+                    hhost.builtin_name = "fs.is_file"
+                    hhost.type_name = "bool"
+                elif std_module == "std.fs" and std_original == "mkdir":
+                    hhost.builtin_name = "fs.mkdir"
+                    hhost.type_name = "void"
+                elif std_module == "std.fs" and std_original == "remove":
+                    hhost.builtin_name = "fs.remove"
+                    hhost.type_name = "void"
+                elif std_module == "std.fs" and std_original == "rename":
+                    hhost.builtin_name = "fs.rename"
+                    hhost.type_name = "void"
                 elif std_module == "std.env" and std_original == "args":
                     hhost.builtin_name = "proc.args"
                     hhost.type_name = "Array[String]"
+                elif std_module == "std.env" and std_original == "get":
+                    hhost.builtin_name = "proc.env"
+                    hhost.type_name = "String?"
+                elif std_module == "std.env" and std_original == "has":
+                    hhost.builtin_name = "proc.env_has"
+                    hhost.type_name = "bool"
+                elif std_module == "std.env" and std_original == "get_or":
+                    hhost.builtin_name = "proc.env_or"
+                    hhost.type_name = "String"
+                elif std_module == "std.io" and std_original == "read_line":
+                    hhost.builtin_name = "io.read_line"
+                    hhost.type_name = "String?"
+                elif std_module == "std.io" and std_original == "read_all":
+                    hhost.builtin_name = "io.read_all"
+                    hhost.type_name = "String"
+                elif std_module == "std.io" and std_original == "read_all_bytes":
+                    hhost.builtin_name = "io.read_all_bytes"
+                    hhost.type_name = "Array[int]"
+                elif std_module == "std.io" and std_original == "write":
+                    hhost.builtin_name = "stdout.write"
+                    hhost.type_name = "void"
+                elif std_module == "std.io" and std_original == "write_line":
+                    hhost.builtin_name = "io.write_line"
+                    hhost.type_name = "void"
+                elif std_module == "std.io" and std_original == "write_err":
+                    hhost.builtin_name = "stderr.write"
+                    hhost.type_name = "void"
+                elif std_module == "std.io" and std_original == "write_err_line":
+                    hhost.builtin_name = "io.write_err_line"
+                    hhost.type_name = "void"
+                elif std_module == "std.io" and std_original == "write_bytes":
+                    hhost.builtin_name = "io.write_bytes"
+                    hhost.type_name = "void"
+                elif std_module == "std.io" and std_original == "write_err_bytes":
+                    hhost.builtin_name = "io.write_err_bytes"
+                    hhost.type_name = "void"
+                elif std_module == "std.io" and std_original == "flush":
+                    hhost.builtin_name = "stdout.flush"
+                    hhost.type_name = "void"
+                elif std_module == "std.io" and std_original == "flush_err":
+                    hhost.builtin_name = "stderr.flush"
+                    hhost.type_name = "void"
+                elif std_module == "std.time" and std_original == "unix_ms":
+                    hhost.builtin_name = "time.unix_ms"
+                    hhost.type_name = "int"
+                elif std_module == "std.time" and std_original == "monotonic_ms":
+                    hhost.builtin_name = "time.monotonic_ms"
+                    hhost.type_name = "int"
                 elif std_module == "std.text" and std_original == "utf8_bytes":
                     hhost.builtin_name = "str.utf8_bytes"
                     hhost.type_name = "Array[int]"
@@ -4885,6 +5031,10 @@ class Lowerer:
                     hhost.type_name = "Array[int]"
                 for v in values:
                     hhost.args.append(v)
+                if std_module == "std.fs" and std_original == "mkdir" and not has_special and not has_keyword and len(values) == 1:
+                    # trailing default: recursive=false (positional-only; the
+                    # runtime host row always sees the full arity 2)
+                    hhost.args.append(self.make_bool_literal(false, call.span) as HirExpr)
                 if has_special or has_keyword:
                     hhost.unsupported_args = true
                 return hhost
@@ -5094,6 +5244,150 @@ class Lowerer:
                 if has_special or has_keyword:
                     hstr.unsupported_args = true
                 return hstr
+            if recv_type == "String":
+                # t5：String 方法 v1（契约 §5.2）→ HOST_BUILTIN 调用，receiver
+                # 作第 1 实参；begins_with 是 starts_with 的别名（同一 host 行，
+                # 不新增）。尾随省略的默认实参在此补编译期常量（strip_edges 的
+                # true/true、substr 的 -1）；关键字/spread/out 照常标记不支持。
+                var b5: String = ""
+                var t5: String = ""
+                var lo5: int = 0
+                var hi5: int = 0
+                var fill_edges5: bool = false
+                var fill_substr5: bool = false
+                if recv_member == "begins_with":
+                    b5 = "str.starts_with"
+                    t5 = "bool"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "split":
+                    b5 = "str.split"
+                    t5 = "Array[String]"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "trim":
+                    b5 = "str.trim"
+                    t5 = "String"
+                elif recv_member == "trim_start":
+                    b5 = "str.trim_start"
+                    t5 = "String"
+                elif recv_member == "trim_end":
+                    b5 = "str.trim_end"
+                    t5 = "String"
+                elif recv_member == "trim_chars":
+                    b5 = "str.trim_chars"
+                    t5 = "String"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "trim_start_chars":
+                    b5 = "str.trim_start_chars"
+                    t5 = "String"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "trim_end_chars":
+                    b5 = "str.trim_end_chars"
+                    t5 = "String"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "strip_edges":
+                    b5 = "str.strip_edges"
+                    t5 = "String"
+                    hi5 = 2
+                    fill_edges5 = true
+                elif recv_member == "contains":
+                    b5 = "str.contains"
+                    t5 = "bool"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "find":
+                    b5 = "str.find"
+                    t5 = "int"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "rfind":
+                    b5 = "str.rfind"
+                    t5 = "int"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "replace":
+                    b5 = "str.replace"
+                    t5 = "String"
+                    lo5 = 2
+                    hi5 = 2
+                elif recv_member == "to_upper":
+                    b5 = "str.to_upper"
+                    t5 = "String"
+                elif recv_member == "to_lower":
+                    b5 = "str.to_lower"
+                    t5 = "String"
+                elif recv_member == "substr":
+                    b5 = "str.substr"
+                    t5 = "String"
+                    lo5 = 1
+                    hi5 = 2
+                    fill_substr5 = true
+                elif recv_member == "left":
+                    b5 = "str.left"
+                    t5 = "String"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "right":
+                    b5 = "str.right"
+                    t5 = "String"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "repeat":
+                    b5 = "str.repeat"
+                    t5 = "String"
+                    lo5 = 1
+                    hi5 = 1
+                elif recv_member == "join":
+                    b5 = "str.join"
+                    t5 = "String"
+                    lo5 = 1
+                    hi5 = 1
+                if b5 != "":
+                    var hst5: HirHostBuiltinCallExpr = HirHostBuiltinCallExpr.new()
+                    hst5.span = call.span
+                    hst5.std_name = "String." + recv_member
+                    hst5.builtin_name = b5
+                    hst5.type_name = t5
+                    if hc.receiver != null:
+                        hst5.args.append(hc.receiver as HirExpr)
+                    for v in values:
+                        hst5.args.append(v)
+                    # 默认实参只按纯位置调用补齐；带关键字/special 的调用由
+                    # emitter 按既有三条拒绝，实参数量越界时保持不补（emitter
+                    # 的 arity 检查给出错误；Sema 已给出正式诊断）。
+                    if not has_special and not has_keyword and len(values) >= lo5 and len(values) <= hi5:
+                        if fill_edges5:
+                            while len(hst5.args) < hi5 + 1:
+                                hst5.args.append(self.make_bool_literal(true, call.span) as HirExpr)
+                        if fill_substr5 and len(hst5.args) < hi5 + 1:
+                            hst5.args.append(self.make_tuple_index_literal(0 - 1, call.span) as HirExpr)
+                    else:
+                        if has_special or has_keyword:
+                            hst5.unsupported_args = true
+                    return hst5
+            if recv_type == "Range":
+                # t4: Range.size()/is_empty()/has(int) -> range.* host builtins
+                # (receiver is the first argument; receiver already evaluated once).
+                if recv_member == "size" or recv_member == "is_empty" or recv_member == "has":
+                    var hrng: HirHostBuiltinCallExpr = HirHostBuiltinCallExpr.new()
+                    hrng.span = call.span
+                    hrng.std_name = "Range." + recv_member
+                    hrng.builtin_name = "range." + recv_member
+                    if recv_member == "size":
+                        hrng.type_name = "int"
+                    else:
+                        hrng.type_name = "bool"
+                    if hc.receiver != null:
+                        hrng.args.append(hc.receiver as HirExpr)
+                    for v in values:
+                        hrng.args.append(v)
+                    if has_special or has_keyword:
+                        hrng.unsupported_args = true
+                    return hrng
             if recv_type.starts_with("Array[") and not recv_type.ends_with("?"):
                 if recv_member == "append" or recv_member == "pop":
                     hc.kind = "array_" + recv_member
@@ -5106,6 +5400,61 @@ class Lowerer:
                     if has_special or has_keyword:
                         hc.unsupported_args = true
                     return hc
+                # t7: Array method subset (contract §10.2) -> arr.* host
+                # builtins with the receiver as the first argument (already
+                # evaluated exactly once).  The existing append/pop opcode
+                # lowering above is untouched.
+                var b7a: String = ""
+                var t7a: String = ""
+                if recv_member == "size":
+                    b7a = "arr.size"
+                    t7a = "int"
+                elif recv_member == "is_empty":
+                    b7a = "arr.is_empty"
+                    t7a = "bool"
+                elif recv_member == "insert":
+                    b7a = "arr.insert"
+                    t7a = "void"
+                elif recv_member == "erase":
+                    b7a = "arr.erase"
+                    t7a = "void"
+                elif recv_member == "pop_at":
+                    b7a = "arr.pop_at"
+                    t7a = self.array_element_type(recv_type)
+                elif recv_member == "clear":
+                    b7a = "arr.clear"
+                    t7a = "void"
+                elif recv_member == "has":
+                    b7a = "arr.has"
+                    t7a = "bool"
+                elif recv_member == "find":
+                    b7a = "arr.find"
+                    t7a = "int"
+                elif recv_member == "slice":
+                    b7a = "arr.slice"
+                    t7a = recv_type
+                elif recv_member == "reverse":
+                    b7a = "arr.reverse"
+                    t7a = "void"
+                elif recv_member == "sort":
+                    b7a = "arr.sort"
+                    t7a = "void"
+                elif recv_member == "duplicate":
+                    b7a = "arr.duplicate"
+                    t7a = recv_type
+                if b7a != "":
+                    var hst7a: HirHostBuiltinCallExpr = HirHostBuiltinCallExpr.new()
+                    hst7a.span = call.span
+                    hst7a.std_name = "Array." + recv_member
+                    hst7a.builtin_name = b7a
+                    hst7a.type_name = t7a
+                    if hc.receiver != null:
+                        hst7a.args.append(hc.receiver as HirExpr)
+                    for v in values:
+                        hst7a.args.append(v)
+                    if has_special or has_keyword:
+                        hst7a.unsupported_args = true
+                    return hst7a
             # 容器内建方法（容器自举）：Dictionary.get/keys/values、Set.add/remove。
             # 与 array_append/array_pop 同一约定：receiver 已求值一次，args 位置顺序。
             if recv_type.starts_with("Dictionary[") and not recv_type.ends_with("?"):
@@ -5133,6 +5482,51 @@ class Lowerer:
                     if has_special or has_keyword:
                         hc.unsupported_args = true
                     return hc
+                # t7: Dictionary method subset (contract §10.3) -> dict.*
+                # host builtins; receiver first.  merge(other, overwrite)
+                # fills the omitted trailing overwrite with false when the
+                # call is plain positional with exactly one argument.
+                var b7d: String = ""
+                var t7d: String = ""
+                var fill_merge7: bool = false
+                if recv_member == "size":
+                    b7d = "dict.size"
+                    t7d = "int"
+                elif recv_member == "is_empty":
+                    b7d = "dict.is_empty"
+                    t7d = "bool"
+                elif recv_member == "has":
+                    b7d = "dict.has"
+                    t7d = "bool"
+                elif recv_member == "erase":
+                    b7d = "dict.erase"
+                    t7d = "bool"
+                elif recv_member == "clear":
+                    b7d = "dict.clear"
+                    t7d = "void"
+                elif recv_member == "merge":
+                    b7d = "dict.merge"
+                    t7d = "void"
+                    fill_merge7 = true
+                elif recv_member == "duplicate":
+                    b7d = "dict.duplicate"
+                    t7d = recv_type
+                if b7d != "":
+                    var hst7d: HirHostBuiltinCallExpr = HirHostBuiltinCallExpr.new()
+                    hst7d.span = call.span
+                    hst7d.std_name = "Dictionary." + recv_member
+                    hst7d.builtin_name = b7d
+                    hst7d.type_name = t7d
+                    if hc.receiver != null:
+                        hst7d.args.append(hc.receiver as HirExpr)
+                    for v in values:
+                        hst7d.args.append(v)
+                    if not has_special and not has_keyword and len(values) == 1:
+                        if fill_merge7:
+                            hst7d.args.append(self.make_bool_literal(false, call.span) as HirExpr)
+                    if has_special or has_keyword:
+                        hst7d.unsupported_args = true
+                    return hst7d
             if recv_type.starts_with("Set[") and not recv_type.ends_with("?"):
                 if recv_member == "add" or recv_member == "remove":
                     hc.kind = "set_" + recv_member

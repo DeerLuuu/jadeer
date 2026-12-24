@@ -1,0 +1,6 @@
+# t7 ARR-N: methods outside the frozen Array surface stay unknown to the
+# emitter (the baseline Array unknown-method channel, not a new Sema error).
+func main() -> void:
+    var a: Array[int] = [1, 2, 3]
+    a.merge(a)
+    print("done")

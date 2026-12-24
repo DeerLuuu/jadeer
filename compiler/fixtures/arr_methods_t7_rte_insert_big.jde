@@ -1,0 +1,5 @@
+# t7 ARR-RTE: a BigInt insert position beyond int64 / len -> HostRange.
+func main() -> void:
+    var a: Array[int] = [1, 2]
+    a.insert(1000000000000000000000000000000, 5)
+    print(a)

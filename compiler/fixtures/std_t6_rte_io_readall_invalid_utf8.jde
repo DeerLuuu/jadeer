@@ -1,0 +1,4 @@
+# t6: stdin bytes with invalid UTF-8 -> read_all HostInvalidUtf8.
+from std.io import read_all
+func main() -> void:
+    print(read_all())

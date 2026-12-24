@@ -145,7 +145,8 @@ static JValue make_bc(JState* s, const char* name, size_t arity,
 }
 
 static void check_big_text(JState* s, JValue v, const char* want) {
-    CHECK(v.tag == JV_BIGINT);
+    /* Language int result: either representation renders identically. */
+    CHECK(j_value_is_int(v));
     size_t needed = j_bigint_to_str_size(s, v);
     char* buf = (char*)malloc(needed);
     CHECK(buf != NULL);
@@ -218,7 +219,8 @@ static JValue make_native(JState* s, const char* name, size_t arity,
 static JResult native_add(JState* s, const JValue* args, size_t argc,
                           JValue* out) {
     CHECK(argc == 2);
-    CHECK(args[0].tag == JV_BIGINT && args[1].tag == JV_BIGINT);
+    /* The VM passes ints as JValues in either representation. */
+    CHECK(j_value_is_int(args[0]) && j_value_is_int(args[1]));
     *out = j_bigint_add(s, args[0], args[1]);
     return JR_OK;
 }
@@ -1633,11 +1635,10 @@ static void test_type_errors(void) {
         check_error(s, JR_ERR_BAD_TAG, fn2, 1, 0);
     }
 
-    /* The reserved JV_INT tag is not accepted by the arithmetic opcodes. */
+    /* JV_INT is the immediate int representation: arithmetic accepts it and
+     * returns the normal form (JV_INT(0) + JV_INT(0) == JV_INT(0)). */
     {
-        JValue iv;
-        iv.tag = JV_INT;
-        iv.as.ptr = NULL;
+        JValue iv = j_value_int(0);
         JValue k[2];
         k[0] = iv;
         k[1] = iv;
@@ -1647,6 +1648,22 @@ static void test_type_errors(void) {
         code[2] = U(JO_ADD, 0);
         code[3] = U(JO_RET, 0);
         JValue fn = make_bc(s, "add-int", 0, 0, k, 2, code, 4);
+        JValue sum = run_ok(s, fn, NULL, 0);
+        CHECK(sum.tag == JV_INT);
+        CHECK(sum.as.i == 0);
+    }
+
+    /* Non-int operands keep the BAD_TAG error. */
+    {
+        JValue k[2];
+        k[0] = j_value_null();
+        k[1] = j_value_int(1);
+        uint32_t code[4];
+        code[0] = U(JO_LOAD_CONST, 0);
+        code[1] = U(JO_LOAD_CONST, 1);
+        code[2] = U(JO_ADD, 0);
+        code[3] = U(JO_RET, 0);
+        JValue fn = make_bc(s, "add-bad", 0, 0, k, 2, code, 4);
         CHECK(run_err(s, fn, NULL, 0, &out) == JR_ERR_BAD_TAG);
         check_error(s, JR_ERR_BAD_TAG, fn, 2, 0);
     }
@@ -2128,8 +2145,10 @@ static void test_gc_buffer_root(void) {
     JValue* buf2 = (JValue*)calloc(4, sizeof(JValue));
     CHECK(buf1 != NULL && buf2 != NULL);
 
-    JValue b1 = j_bigint_from_i64(s, 11);
-    JValue b2 = j_bigint_from_i64(s, 22);
+    /* Large BigInt constants stay GC objects (i64-range values would be
+     * JV_INT immediates and invisible to the buffer-root machinery). */
+    JValue b1 = parse_big(s, "18446744073709551616");                 /* 2^64 */
+    JValue b2 = parse_big(s, "340282366920938463463374607431768211456"); /* 2^128 */
     buf1[0] = b1;
     buf2[0] = b2;
     CHECK(j_gc_object_count(s) == 2);
@@ -2165,7 +2184,8 @@ static void test_gc_buffer_root(void) {
     CHECK(j_gc_object_count(s) == 0);
 
     /* The dropped slots are reusable and a new registration works. */
-    JValue b3 = j_bigint_from_i64(s, 33);
+    JValue b3 = parse_big(s,
+        "115792089237316195423570985008687907853269984665640564039457584007913129639936");
     buf2[0] = b3;
     size_t h3 = j_root_buffer(s, &buf2, 1);
     CHECK(h3 != 0);
@@ -2304,7 +2324,9 @@ static void test_gc_roots_and_cycles(void) {
         CHECK(s != NULL);
         size_t mark = j_root_mark(s);
 
-        JValue inner = j_bigint_from_i64(s, 42);
+        /* A BigInt object constant (i64-range values would be immediates
+         * and invisible to the rooted object graph). */
+        JValue inner = parse_big(s, "18446744073709551616"); /* 2^64 */
         JValue arr = j_array_new(s);
         j_array_push(s, arr, inner);
         JValue str = make_string(s, "const-string");
@@ -2326,7 +2348,7 @@ static void test_gc_roots_and_cycles(void) {
         j_gc_collect(s);
         CHECK(j_gc_object_count(s) == total);
 
-        check_big_text(s, run_ok(s, fn, NULL, 0), "42");
+        check_big_text(s, run_ok(s, fn, NULL, 0), "18446744073709551616");
 
         /* Drop the only root: function, name, constants, array and inner
          * bigint are all reclaimed together. */
@@ -2462,7 +2484,10 @@ static void test_gc_churn(void) {
 
         JValue out;
         CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
-        CHECK(out.tag == JV_BIGINT);
+        /* The round constant is an i64 value: the LOAD_CONST result is the
+         * JV_INT immediate equal to the (immediate) constant value. */
+        CHECK(out.tag == JV_INT);
+        CHECK(out.as.i == round);
         CHECK(j_value_equal(s, out, k[0]));
 
         j_root_restore(s, mark);

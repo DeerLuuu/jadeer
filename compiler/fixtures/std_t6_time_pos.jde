@@ -1,0 +1,26 @@
+# t6 std.time positive: unix_ms (wall clock, epoch ms) and monotonic_ms
+# (non-decreasing, arbitrary origin), both int immediate / NF values.
+from std.time import unix_ms, monotonic_ms
+
+func main() -> void:
+    var u1: int = unix_ms()
+    var u2: int = unix_ms()
+    # 2024-01-01 .. 2100-01-01 in epoch milliseconds (sanity window)
+    print("unix recent=" + String(u1 > 1704067200000) + " " + String(u1 < 4102444800000))
+    print("unix nondecreasing=" + String(u2 >= u1))
+    var m1: int = monotonic_ms()
+    var m2: int = monotonic_ms()
+    print("mono nondecreasing=" + String(m2 >= m1))
+    var ok: bool = true
+    var prev: int = monotonic_ms()
+    var i: int = 0
+    while i < 200:
+        var cur: int = monotonic_ms()
+        if cur < prev:
+            ok = false
+        prev = cur
+        i = i + 1
+    print("mono loop=" + String(ok))
+    # values behave as ordinary ints (fast-path arithmetic)
+    print("diff sane=" + String(u2 - u1 >= 0) + " " + String(m2 - m1 >= 0))
+    print("done")

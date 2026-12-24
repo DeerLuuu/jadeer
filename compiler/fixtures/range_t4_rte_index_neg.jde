@@ -1,0 +1,5 @@
+# t4 RNG-N-03: negative Range index -> the same VM index error as an Array
+# (runtime error bad-value, process exit code 5; not catchable by except).
+func main() -> void:
+    var r: Range = Range(0, 3)
+    print(r[-1])

@@ -1,0 +1,46 @@
+# t7 ARR-P-02: Array.slice clamp rules / fresh copy / shallow elements and
+# Array.reverse for empty..odd lengths and aliases.  Native extension.
+
+func main() -> void:
+    var a: Array[int] = [10, 20, 30, 40, 50]
+    print(a.slice(1, 3))
+    print(a.slice(0, 5))
+    print(a.slice(-5, 99))
+    print(a.slice(4, 2))
+    print(a.slice(-9, 2))
+    print(a.slice(2, 99))
+    print(a.slice(0, 0))
+    print(a.slice(5, 5))
+    print(a.slice(100000000000000000000, -100000000000000000000))
+    print(a.slice(-100000000000000000000, 100000000000000000000))
+    print(a)
+    var s: Array[int] = a.slice(1, 3)
+    s.append(99)
+    s[0] = -1
+    print(s, a)
+    var e: Array[int] = []
+    e.reverse()
+    print(e)
+    var o: Array[int] = [1]
+    o.reverse()
+    print(o)
+    var t: Array[int] = [1, 2, 3]
+    t.reverse()
+    print(t)
+    var f: Array[int] = [1, 2, 3, 4]
+    f.reverse()
+    print(f)
+    var g: Array[int] = [1, 2, 3, 4, 5]
+    g.reverse()
+    print(g)
+    var alias: Array[int] = g
+    g.reverse()
+    print(alias)
+    var inner: Array[int] = [1, 2]
+    var outer: Array[Array[int]] = [inner, [3]]
+    var sl: Array[Array[int]] = outer.slice(0, 1)
+    sl[0].append(7)
+    print(inner)
+    print(outer)
+    print(sl)
+    print("done")

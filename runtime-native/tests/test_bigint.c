@@ -55,12 +55,17 @@ static JValue parse_ok(JState* s, const char* text) {
     JValue v = j_value_float(7.25);
     JResult r = j_bigint_parse(s, text, strlen(text), &v);
     CHECK(r == JR_OK);
-    CHECK(v.tag == JV_BIGINT);
+    CHECK(j_value_is_int(v));
     return v;
 }
 
-/* White-box check of the frozen canonical-layout rules (contract 2.1). */
-static void check_canonical(JValue v) {
+/* White-box check of the frozen canonical-layout rules (contract 2.1) plus
+ * the SI normal-form rule N1: an i64-range value is the JV_INT immediate,
+ * and a BigInt result never fits int64. */
+static void check_canonical(JState* s, JValue v) {
+    if (v.tag == JV_INT) {
+        return;
+    }
     CHECK(v.tag == JV_BIGINT);
     CHECK(v.as.ptr != NULL);
     const JBigInt* b = (const JBigInt*)v.as.ptr;
@@ -74,10 +79,11 @@ static void check_canonical(JValue v) {
     if (b->nlimbs == 1 && b->limbs[0] == 0) {
         CHECK(b->sign == 0);
     }
+    CHECK(!j_bigint_fits_i64(s, v));
 }
 
 static void expect_str(JState* s, JValue v, const char* expected) {
-    check_canonical(v);
+    check_canonical(s, v);
     size_t expected_len = strlen(expected);
     size_t needed = j_bigint_to_str_size(s, v);
     if (needed != expected_len + 1) {
@@ -108,8 +114,10 @@ static void expect_str(JState* s, JValue v, const char* expected) {
 
 static JValue i64(JState* s, int64_t value) {
     JValue v = j_bigint_from_i64(s, value);
-    CHECK(j_value_is_bigint(v));
-    CHECK(j_value_tag(v) == JV_BIGINT);
+    /* Normal form: every int64 value is the JV_INT immediate. */
+    CHECK(j_value_is_int(v));
+    CHECK(j_value_tag(v) == JV_INT);
+    CHECK(v.as.i == value);
     return v;
 }
 
@@ -135,10 +143,12 @@ static void test_from_i64_roundtrip(void) {
         size_t mark = j_root_mark(s);
         JValue v = j_bigint_from_i64(s, value);
         j_root_push(s, &v);
-        CHECK(v.tag == JV_BIGINT);
-        CHECK(j_value_is_bigint(v));
+        CHECK(v.tag == JV_INT);
+        CHECK(v.as.i == value);
+        CHECK(j_value_is_int(v));
+        CHECK(!j_value_is_bigint(v));
         CHECK(!j_value_is_string(v));
-        check_canonical(v);
+        check_canonical(s, v);
 
         char expected[32];
         int wrote = snprintf(expected, sizeof expected, "%" PRId64, value);
@@ -185,10 +195,10 @@ static void test_parse_valid(void) {
 
     /* "-0" and all-zero strings are the canonical non-negative zero. */
     JValue nz = parse_ok(s, "-0000");
-    const JBigInt* zb = (const JBigInt*)nz.as.ptr;
-    CHECK(zb->sign == 0);
-    CHECK(zb->nlimbs == 1);
-    CHECK(zb->limbs[0] == 0);
+    /* Normal form: the zero value is the JV_INT immediate (the canonical
+     * zero *object* layout stays frozen but no public API produces it). */
+    CHECK(nz.tag == JV_INT);
+    CHECK(nz.as.i == 0);
 
     j_rt_free(s);
 }
@@ -539,8 +549,9 @@ static void test_mul_cases(void) {
         j_root_push(s, &zero_product);
         expect_str(s, zero_product, "0");
         {
-            const JBigInt* zb = (const JBigInt*)zero_product.as.ptr;
-            CHECK(zb->sign == 0 && zb->nlimbs == 1 && zb->limbs[0] == 0);
+            /* NF: the zero product is the JV_INT immediate. */
+            CHECK(zero_product.tag == JV_INT);
+            CHECK(zero_product.as.i == 0);
         }
         j_root_restore(s, mark);
     }
@@ -644,8 +655,8 @@ static void test_cmp_cases(void) {
             expect_str(s, zero_a, "0");
             CHECK(j_bigint_cmp(s, zero_a, zero) == 0);
             {
-                const JBigInt* zb = (const JBigInt*)zero_a.as.ptr;
-                CHECK(zb->sign == 0 && zb->nlimbs == 1 && zb->limbs[0] == 0);
+                CHECK(zero_a.tag == JV_INT);
+                CHECK(zero_a.as.i == 0);
             }
         }
 
@@ -811,9 +822,11 @@ static void test_gc_unrooted_and_rooted(void) {
     j_root_push(s, &held);
     JValue doubled = j_bigint_add(s, held, held);
     j_root_push(s, &doubled);
-    CHECK(j_gc_object_count(s) == 2);
+    /* Normal form: the immediate operand needs no object; only the
+     * promoted result (-2^64) is a BigInt object. */
+    CHECK(j_gc_object_count(s) == 1);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 2);
+    CHECK(j_gc_object_count(s) == 1);
     expect_str(s, held, "-9223372036854775808");
     expect_str(s, doubled, "-18446744073709551616");
     j_root_restore(s, mark);
@@ -862,11 +875,11 @@ static void test_gc_stress_bigint(void) {
 
     for (int i = 0; i < 400; ++i) {
         CHECK(j_bigint_parse(s, BIG_B, strlen(BIG_B), &b) == JR_OK);
-        check_canonical(b);
+        check_canonical(s, b);
         c = j_bigint_mul(s, a, b);
-        check_canonical(c);
+        check_canonical(s, c);
         c = j_bigint_add(s, a, c);
-        check_canonical(c);
+        check_canonical(s, c);
 
         /* Decimal round trip under stress. */
         char buf[128];
@@ -877,11 +890,12 @@ static void test_gc_stress_bigint(void) {
         round.tag = JV_NULL;
         round.as.ptr = NULL;
         CHECK(j_bigint_parse(s, buf, strlen(buf), &round) == JR_OK);
-        check_canonical(round);
+        check_canonical(s, round);
         CHECK(j_bigint_cmp(s, c, round) == 0);
     }
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 3);
+    /* a is the JV_INT immediate: only b and c are live objects. */
+    CHECK(j_gc_object_count(s) == 2);
     expect_str(s, b, BIG_B);
 
     /* Unrooted parse results are reclaimed by the next stress allocation. */
@@ -890,11 +904,11 @@ static void test_gc_stress_bigint(void) {
         tmp.tag = JV_NULL;
         tmp.as.ptr = NULL;
         CHECK(j_bigint_parse(s, BIG_A, strlen(BIG_A), &tmp) == JR_OK);
-        check_canonical(tmp);
+        check_canonical(s, tmp);
         CHECK(j_bigint_to_str_size(s, tmp) == 31);
     }
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 3);
+    CHECK(j_gc_object_count(s) == 2);
 
     j_root_restore(s, mark);
     j_gc_collect(s);
@@ -907,7 +921,7 @@ static void test_gc_stress_bigint(void) {
     j_gc_set_stress(s2, true);
     for (int i = 0; i < 2000; ++i) {
         JValue tmp = j_bigint_from_i64(s2, (int64_t)i * 1000003 - 500000);
-        check_canonical(tmp);
+        check_canonical(s2, tmp);
     }
     j_rt_free(s2);
 }

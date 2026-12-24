@@ -1,0 +1,4 @@
+# t6: empty path is invalid -> HostBadArg (path validation before OS call).
+from std.fs import exists
+func main() -> void:
+    print(exists(""))

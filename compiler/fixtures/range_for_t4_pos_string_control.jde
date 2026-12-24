@@ -1,0 +1,81 @@
+# t4 FOR-P-02 (for String control flow): break/continue/return/raise,
+# try/finally, nested loops, per-iteration closure captures, target
+# assignment, iterable evaluated exactly once.
+
+func early_return(s: String) -> String:
+    for c in s:
+        if c == "d":
+            return "found " + c
+    return "none"
+
+func raise_in_string(s: String) -> int:
+    try:
+        for c in s:
+            if c == "中":
+                raise ValueError.new("hit cjk")
+    except ValueError as e:
+        print("caught " + e.message)
+        return 5
+    finally:
+        print("finally string")
+    return 0
+
+func iterable_once(tag: String) -> String:
+    print("iterable evaluated " + tag)
+    return tag
+
+func main() -> void:
+    var buf: String = ""
+    for c in "abcdef":
+        if c == "b":
+            continue
+        if c == "e":
+            break
+        buf = buf + c
+    print(buf)
+    print(early_return("xyz"))
+    print(early_return("xyzd"))
+    print(raise_in_string("a中b"))
+    # nested loops: break/continue only affect the innermost loop
+    var obuf: String = ""
+    for a in "ab":
+        for b in "12":
+            if b == "1":
+                continue
+            obuf = obuf + a + b
+        if a == "a":
+            continue
+        obuf = obuf + "!"
+    print(obuf)
+    # closures capturing the loop variable get a fresh cell each round
+    var fs: Array[Callable] = []
+    for c in "xyz":
+        var cc: String = c
+        fs.append(func() -> String: cc)
+    var joined: String = ""
+    for f in fs:
+        joined = joined + (f() as String)
+    print(joined)
+    var caps: Array[Callable] = []
+    for c in "pq":
+        caps.append(func() -> String: c)
+    var joined2: String = ""
+    for f in caps:
+        joined2 = joined2 + (f() as String)
+    print(joined2)
+    # iterable evaluated once; empty iterable body never runs
+    for c in iterable_once("ab"):
+        print(c)
+    var n: int = 0
+    for c in "":
+        n = n + 1
+    print(n)
+    # try/finally inside the loop body
+    var m: int = 0
+    for c in "ab":
+        try:
+            m = m + 1
+        finally:
+            m = m + 10
+    print(m)
+    print("done")

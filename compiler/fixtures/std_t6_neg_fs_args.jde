@@ -1,0 +1,15 @@
+# t6 std.fs compile-time diagnostics (CallArgumentType / CallArgumentCount).
+from std.fs import exists, is_file, mkdir, remove, rename, list_dir
+func main() -> void:
+    print(exists(1))
+    print(is_file(true))
+    print(mkdir(1))
+    print(mkdir("a", 1))
+    print(mkdir())
+    print(mkdir("a", true, true))
+    print(remove())
+    print(remove("a", "b"))
+    print(rename("a"))
+    print(rename("a", 1))
+    print(list_dir())
+    print(list_dir(1, 2))

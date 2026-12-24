@@ -1,0 +1,18 @@
+# t7 ARR-N: argument type diagnostics (CallArgumentType, existing template).
+func main() -> void:
+    var a: Array[int] = [1, 2, 3]
+    a.insert("1", 1)
+    a.insert(1, "x")
+    a.has("x")
+    a.find("x")
+    a.erase("x")
+    a.slice("0", 1)
+    a.slice(0, "1")
+    a.pop_at("0")
+    var f: Array[float] = [1.0, 2.0]
+    f.insert(0, "x")
+    f.has(1)
+    var s: Array[String] = ["a"]
+    s.has(1)
+    s.find(true)
+    print("done")

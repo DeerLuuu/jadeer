@@ -59,10 +59,69 @@ enum {
     HB_ASSERT_FAIL,
     HB_EXCEPTION_NEW,
     HB_EXCEPTION_MESSAGE,
-    HB_EXCEPTION_WITH_CAUSE
+    HB_EXCEPTION_WITH_CAUSE,
+    /* ---- Appendix A final order: ids 39..96 (0-based enum index 38..95) ---- */
+    HB_FS_IS_FILE,
+    HB_FS_MKDIR,
+    HB_FS_REMOVE,
+    HB_FS_RENAME,
+    HB_PROC_ENV_HAS,
+    HB_PROC_ENV_OR,
+    HB_STR_SPLIT,
+    HB_STR_TRIM,
+    HB_STR_TRIM_START,
+    HB_STR_TRIM_END,
+    HB_STR_TRIM_CHARS,
+    HB_STR_TRIM_START_CHARS,
+    HB_STR_TRIM_END_CHARS,
+    HB_STR_STRIP_EDGES,
+    HB_STR_CONTAINS,
+    HB_STR_FIND,
+    HB_STR_RFIND,
+    HB_STR_REPLACE,
+    HB_STR_TO_UPPER,
+    HB_STR_TO_LOWER,
+    HB_STR_SUBSTR,
+    HB_STR_LEFT,
+    HB_STR_RIGHT,
+    HB_STR_REPEAT,
+    HB_STR_JOIN,
+    HB_RANGE_NEW,
+    HB_RANGE_START,
+    HB_RANGE_STOP,
+    HB_RANGE_STEP,
+    HB_RANGE_SIZE,
+    HB_RANGE_IS_EMPTY,
+    HB_RANGE_HAS,
+    HB_ARR_SIZE,
+    HB_ARR_IS_EMPTY,
+    HB_ARR_INSERT,
+    HB_ARR_ERASE,
+    HB_ARR_POP_AT,
+    HB_ARR_CLEAR,
+    HB_ARR_HAS,
+    HB_ARR_FIND,
+    HB_ARR_SLICE,
+    HB_ARR_REVERSE,
+    HB_ARR_SORT,
+    HB_ARR_DUPLICATE,
+    HB_DICT_SIZE,
+    HB_DICT_IS_EMPTY,
+    HB_DICT_HAS,
+    HB_DICT_ERASE,
+    HB_DICT_CLEAR,
+    HB_DICT_MERGE,
+    HB_DICT_DUPLICATE,
+    HB_IO_WRITE_LINE,
+    HB_IO_WRITE_ERR_LINE,
+    HB_IO_WRITE_BYTES,
+    HB_IO_WRITE_ERR_BYTES,
+    HB_IO_READ_LINE,
+    HB_IO_READ_ALL,
+    HB_IO_READ_ALL_BYTES
 };
 
-const JHostBuiltinDesc j_host_core_table[38] = {
+const JHostBuiltinDesc j_host_core_table[96] = {
     {"fs.read_text", 1u, 1u, false, J_HOST_CAP_FS},
     {"fs.write_text", 2u, 2u, false, J_HOST_CAP_FS},
     {"fs.list_dir", 3u, 1u, false, J_HOST_CAP_FS},
@@ -77,23 +136,18 @@ const JHostBuiltinDesc j_host_core_table[38] = {
     {"time.monotonic_ms", 12u, 0u, false, J_HOST_CAP_TIME},
     {"time.unix_ms", 13u, 0u, false, J_HOST_CAP_TIME},
     {"bc.save_file", 14u, 1u, false, J_HOST_CAP_BC},
-    /* Appended raw-byte FS builtins: stable ids 15 and 16. */
     {"fs.write_bytes", 15u, 2u, false, J_HOST_CAP_FS},
     {"fs.read_bytes", 16u, 1u, false, J_HOST_CAP_FS},
-    /* Appended pure string/format builtins: stable ids 17..22. */
     {"str.len", 17u, 1u, false, J_HOST_CAP_STR},
     {"str.at", 18u, 2u, false, J_HOST_CAP_STR},
     {"str.starts_with", 19u, 2u, false, J_HOST_CAP_STR},
     {"str.ends_with", 20u, 2u, false, J_HOST_CAP_STR},
     {"str.from_int", 21u, 1u, false, J_HOST_CAP_STR},
     {"str.from_bool", 22u, 1u, false, J_HOST_CAP_STR},
-    /* Appended pure byte / bit-view builtins: stable ids 23 and 24. */
     {"str.utf8_bytes", 23u, 1u, false, J_HOST_CAP_STR},
     {"num.float_bits", 24u, 1u, false, J_HOST_CAP_NUM},
-    /* Appended pure byte-sequence builtins: stable ids 25 and 26. */
     {"bytes.concat", 25u, 1u, false, J_HOST_CAP_BYTES},
     {"bytes.fnv1a64", 26u, 1u, false, J_HOST_CAP_BYTES},
-    /* Appended batch-1 builtins: stable ids 27..35. */
     {"conv.int", 27u, 1u, false, J_HOST_CAP_STR},
     {"conv.float", 28u, 1u, false, J_HOST_CAP_STR},
     {"conv.bool", 29u, 1u, false, J_HOST_CAP_STR},
@@ -103,10 +157,73 @@ const JHostBuiltinDesc j_host_core_table[38] = {
     {"num.max", 33u, 2u, true, J_HOST_CAP_NUM},
     {"print.render", 34u, 1u, false, J_HOST_CAP_STR},
     {"assert.fail", 35u, 1u, false, J_HOST_CAP_STR},
-    /* Appended Exceptions v1 builtins: stable ids 36..38. */
     {"exception.new", 36u, 2u, false, J_HOST_CAP_STR},
     {"exception.message", 37u, 1u, false, J_HOST_CAP_STR},
-    {"exception.with_cause", 38u, 2u, false, J_HOST_CAP_STR}
+    {"exception.with_cause", 38u, 2u, false, J_HOST_CAP_STR},
+    /* t6 std.fs rows: Appendix A ids 39..42. */
+    {"fs.is_file", 39u, 1u, false, J_HOST_CAP_FS},
+    {"fs.mkdir", 40u, 2u, false, J_HOST_CAP_FS},
+    {"fs.remove", 41u, 1u, false, J_HOST_CAP_FS},
+    {"fs.rename", 42u, 2u, false, J_HOST_CAP_FS},
+    /* t6 std.env rows: Appendix A ids 43..44. */
+    {"proc.env_has", 43u, 1u, false, J_HOST_CAP_PROC},
+    {"proc.env_or", 44u, 2u, false, J_HOST_CAP_PROC},
+    /* t5 String-method rows: Appendix A ids 45..63. */
+    {"str.split", 45u, 2u, false, J_HOST_CAP_STR},
+    {"str.trim", 46u, 1u, false, J_HOST_CAP_STR},
+    {"str.trim_start", 47u, 1u, false, J_HOST_CAP_STR},
+    {"str.trim_end", 48u, 1u, false, J_HOST_CAP_STR},
+    {"str.trim_chars", 49u, 2u, false, J_HOST_CAP_STR},
+    {"str.trim_start_chars", 50u, 2u, false, J_HOST_CAP_STR},
+    {"str.trim_end_chars", 51u, 2u, false, J_HOST_CAP_STR},
+    {"str.strip_edges", 52u, 3u, false, J_HOST_CAP_STR},
+    {"str.contains", 53u, 2u, false, J_HOST_CAP_STR},
+    {"str.find", 54u, 2u, false, J_HOST_CAP_STR},
+    {"str.rfind", 55u, 2u, false, J_HOST_CAP_STR},
+    {"str.replace", 56u, 3u, false, J_HOST_CAP_STR},
+    {"str.to_upper", 57u, 1u, false, J_HOST_CAP_STR},
+    {"str.to_lower", 58u, 1u, false, J_HOST_CAP_STR},
+    {"str.substr", 59u, 3u, false, J_HOST_CAP_STR},
+    {"str.left", 60u, 2u, false, J_HOST_CAP_STR},
+    {"str.right", 61u, 2u, false, J_HOST_CAP_STR},
+    {"str.repeat", 62u, 2u, false, J_HOST_CAP_STR},
+    {"str.join", 63u, 2u, false, J_HOST_CAP_STR},
+    /* t4 Range rows: Appendix A ids 64..70. */
+    {"range.new", 64u, 3u, false, J_HOST_CAP_NUM},
+    {"range.start", 65u, 1u, false, J_HOST_CAP_NUM},
+    {"range.stop", 66u, 1u, false, J_HOST_CAP_NUM},
+    {"range.step", 67u, 1u, false, J_HOST_CAP_NUM},
+    {"range.size", 68u, 1u, false, J_HOST_CAP_NUM},
+    {"range.is_empty", 69u, 1u, false, J_HOST_CAP_NUM},
+    {"range.has", 70u, 2u, false, J_HOST_CAP_NUM},
+    /* t7 Array/Dictionary method rows: Appendix A ids 71..89. */
+    {"arr.size", 71u, 1u, false, J_HOST_CAP_NUM},
+    {"arr.is_empty", 72u, 1u, false, J_HOST_CAP_NUM},
+    {"arr.insert", 73u, 3u, false, J_HOST_CAP_NUM},
+    {"arr.erase", 74u, 2u, false, J_HOST_CAP_NUM},
+    {"arr.pop_at", 75u, 2u, false, J_HOST_CAP_NUM},
+    {"arr.clear", 76u, 1u, false, J_HOST_CAP_NUM},
+    {"arr.has", 77u, 2u, false, J_HOST_CAP_NUM},
+    {"arr.find", 78u, 2u, false, J_HOST_CAP_NUM},
+    {"arr.slice", 79u, 3u, false, J_HOST_CAP_NUM},
+    {"arr.reverse", 80u, 1u, false, J_HOST_CAP_NUM},
+    {"arr.sort", 81u, 1u, false, J_HOST_CAP_NUM},
+    {"arr.duplicate", 82u, 1u, false, J_HOST_CAP_NUM},
+    {"dict.size", 83u, 1u, false, J_HOST_CAP_NUM},
+    {"dict.is_empty", 84u, 1u, false, J_HOST_CAP_NUM},
+    {"dict.has", 85u, 2u, false, J_HOST_CAP_NUM},
+    {"dict.erase", 86u, 2u, false, J_HOST_CAP_NUM},
+    {"dict.clear", 87u, 1u, false, J_HOST_CAP_NUM},
+    {"dict.merge", 88u, 3u, false, J_HOST_CAP_NUM},
+    {"dict.duplicate", 89u, 1u, false, J_HOST_CAP_NUM},
+    /* t6 std.io rows: Appendix A ids 90..96. */
+    {"io.write_line", 90u, 1u, false, J_HOST_CAP_IO},
+    {"io.write_err_line", 91u, 1u, false, J_HOST_CAP_IO},
+    {"io.write_bytes", 92u, 1u, false, J_HOST_CAP_IO},
+    {"io.write_err_bytes", 93u, 1u, false, J_HOST_CAP_IO},
+    {"io.read_line", 94u, 0u, false, J_HOST_CAP_IO},
+    {"io.read_all", 95u, 0u, false, J_HOST_CAP_IO},
+    {"io.read_all_bytes", 96u, 0u, false, J_HOST_CAP_IO},
 };
 
 const char* const j_host_class_names[9] = {
@@ -210,6 +327,17 @@ static bool host_arg_is_string(const JValue* args, size_t i) {
     return args[i].tag == JV_STRING && args[i].as.ptr != NULL;
 }
 
+/* t4: a language int argument in either representation (a NULL BigInt handle
+ * is not a valid int). */
+static bool host_arg_is_int(const JValue* args, size_t i) {
+    return j_value_is_int(args[i]) &&
+           !(args[i].tag == JV_BIGINT && args[i].as.ptr == NULL);
+}
+
+static bool host_arg_is_range(const JValue* args, size_t i) {
+    return args[i].tag == JV_RANGE && args[i].as.ptr != NULL;
+}
+
 /* UTF-8 scalar width from its lead byte.  JString guarantees valid RFC 3629
  * UTF-8, so callers only use this on bytes of a validated JString.  Only the
  * >4GB fallback of HB_STR_AT needs it now. */
@@ -225,9 +353,10 @@ static bool host_equal_bytes(const char* a, size_t alen, const char* b) {
     return alen == blen && (alen == 0 || memcmp(a, b, alen) == 0);
 }
 
-/* A fresh Array[int] with one BigInt 0..255 per supplied byte, in order.
- * The growing array stays rooted across every element allocation (stress
- * collections happen inside j_bigint_from_i64).  The caller stores the
+/* A fresh Array[int] with one language int 0..255 per supplied byte, in
+ * order.  Every element is the JV_INT immediate (no allocation, no GC
+ * object per byte); only the array object itself allocates.  The growing
+ * array stays rooted across the element pushes.  The caller stores the
  * result into *out immediately after return. */
 static JValue host_byte_array(JState* s, const unsigned char* bytes,
                               size_t len) {
@@ -744,6 +873,31 @@ static void host_render_bigint(JState* s, JValue v, HostBuf* b) {
     free(buf);
 }
 
+/* JV_INT renders the same decimal text as the identical BigInt value
+ * (sign + digits, no leading zeros); no allocation and no BigInt object. */
+static void host_render_i64(JValue v, HostBuf* b) {
+    char tmp[24];
+    int k = 0;
+    int64_t x = v.as.i;
+    uint64_t mag = j_int_i64_magnitude(x);
+    if (mag == 0) {
+        host_buf_putc(b, '0');
+        return;
+    }
+    while (mag != 0) {
+        tmp[k] = (char)('0' + (char)(mag % 10u));
+        mag /= 10u;
+        k = k + 1;
+    }
+    if (x < 0) {
+        host_buf_putc(b, '-');
+    }
+    while (k > 0) {
+        k = k - 1;
+        host_buf_putc(b, tmp[k]);
+    }
+}
+
 static void host_render_string(JState* s, JValue v, int nested, HostBuf* b) {
     const char* data = j_string_data(s, v);
     size_t len = j_string_len(s, v);
@@ -770,6 +924,16 @@ static void host_render_string(JState* s, JValue v, int nested, HostBuf* b) {
         }
     }
     host_buf_putc(b, '\'');
+}
+
+/* t4: render a normal-form int value (JV_INT immediate or canonical BigInt)
+ * with the same decimal text print(int) already uses. */
+static void host_render_int_value(JState* s, JValue v, HostBuf* b) {
+    if (v.tag == JV_INT) {
+        host_render_i64(v, b);
+    } else {
+        host_render_bigint(s, v, b);
+    }
 }
 
 /* Closures batch 6: in project mode the native function records carry the
@@ -815,6 +979,26 @@ static int host_render_value(JState* s, JValue v, int nested, int depth,
         if (v.as.ptr == NULL) return 0;
         host_render_bigint(s, v, b);
         return 1;
+    case JV_INT:
+        host_render_i64(v, b);
+        return 1;
+    case JV_RANGE: {
+        /* t4: range(start, stop) when step == 1, else range(start, stop, step);
+         * components are decimal arbitrary-precision ints.  Top-level and
+         * nested-in-container rendering use this same branch. */
+        const JRange* rg = (const JRange*)v.as.ptr;
+        if (rg == NULL) return 0;
+        host_buf_puts(b, "range(");
+        host_render_int_value(s, rg->start, b);
+        host_buf_puts(b, ", ");
+        host_render_int_value(s, rg->stop, b);
+        if (!(rg->step.tag == JV_INT && rg->step.as.i == 1)) {
+            host_buf_puts(b, ", ");
+            host_render_int_value(s, rg->step, b);
+        }
+        host_buf_putc(b, ')');
+        return 1;
+    }
     case JV_STRING:
         if (v.as.ptr == NULL) return 0;
         host_render_string(s, v, nested, b);
@@ -1162,40 +1346,21 @@ JValue j_host_class_at(JState* s, size_t class_index) {
 }
 
 /* ======================================================================== */
-/* Exact uint64 -> BigInt                                                    */
+/* Exact uint64 -> normal-form int (i64 -> JV_INT, above -> BigInt)          */
 /* ======================================================================== */
 
 JValue j_host_u64_to_bigint(JState* s, uint64_t v) {
-    size_t mark;
-    JValue high;
-    JValue shift;
-    JValue shifted;
-    JValue low;
-    JValue sum;
-    uint32_t hi;
-    uint32_t lo;
-
     if (s == NULL) abort();
     if (v <= (uint64_t)INT64_MAX) {
-        return j_bigint_from_i64(s, (int64_t)v);
+        /* Every value inside int64 is the JV_INT immediate. */
+        return j_value_int((int64_t)v);
     }
-    hi = (uint32_t)(v >> 32);
-    lo = (uint32_t)(v & UINT32_C(0xFFFFFFFF));
-    mark = j_root_mark(s);
-    high = j_bigint_from_i64(s, (int64_t)hi);
-    j_root_push(s, &high);
-    shift = j_bigint_from_i64(s, (int64_t)32);
-    j_root_push(s, &shift);
-    shifted = j_value_null();
-    if (j_bigint_shl(s, high, shift, &shifted) != JR_OK) {
-        abort(); /* hi < 2^31: the shift is always within the range limit */
-    }
-    j_root_push(s, &shifted);
-    low = j_bigint_from_i64(s, (int64_t)lo);
-    j_root_push(s, &low);
-    sum = j_bigint_add(s, shifted, low);
-    j_root_restore(s, mark);
-    return sum;
+    /* v > INT64_MAX: exactly two magnitude limbs, built on the stack; the
+     * normal-form constructor allocates the one BigInt result object. */
+    uint32_t mag[2];
+    mag[0] = (uint32_t)v;
+    mag[1] = (uint32_t)(v >> 32);
+    return j_int_from_magnitude(s, 0, mag, 2);
 }
 
 /* ======================================================================== */
@@ -1276,6 +1441,236 @@ static JResult host_unicode_scalars_fallback(JState* s, JValue* out) {
     rc = j_string_new(s, (const char*)bytes, len, out);
     free(bytes);
     return rc;
+}
+
+/* ======================================================================== */
+/* t5 helpers: String methods (stdlib contract section 5).  All index/length */
+/* units are Unicode scalars (code points); the whitespace set for the trim  */
+/* family is the six ASCII bytes; repeat/join/replace share the 16 MiB       */
+/* amplification cap.  Result JStrings are built with j_string_new (copy     */
+/* before allocation, stress-GC safe); temporary buffers are malloc'd and    */
+/* never escape the call.                                                    */
+/* ======================================================================== */
+
+/* The amplification cap J_STD_STRING_MAX_BYTES (16 MiB) is defined once in
+ * runtime_internal.h.  Non-amplifying operations (split/trim/substr/left/right/
+ * case) never exceed the input size and gain no new cap; the empty-needle /
+ * empty-what identity results return the receiver itself. */
+
+/* Byte offset of scalar index idx (0 <= idx <= count) inside a validated
+ * UTF-8 JString.  offsets is the count+1 entry j_string_scalar_offsets
+ * table (NULL only for the practically impossible >4 GiB fallback). */
+static size_t host_scalar_byte_at(const char* data, const uint32_t* offsets,
+                                  size_t idx) {
+    size_t off = 0;
+    size_t i;
+    if (offsets != NULL) return (size_t)offsets[idx];
+    for (i = 0; i < idx; ++i) {
+        off += host_utf8_seq_len((unsigned char)data[off]);
+    }
+    return off;
+}
+
+/* First byte offset >= from at a scalar boundary of hay that starts a match
+ * of ned (byte-exact; both sides are valid UTF-8, so a byte match can never
+ * begin in the middle of a hay scalar).  An empty ned matches at `from`.
+ * Returns SIZE_MAX when there is no match. */
+static size_t host_str_find_byte(const char* hay, size_t hlen,
+                                 const char* ned, size_t nlen, size_t from) {
+    if (nlen == 0) return from;
+    if (nlen > hlen) return (size_t)-1;
+    while (from + nlen <= hlen) {
+        if (hay[from] == ned[0] && memcmp(hay + from, ned, nlen) == 0) {
+            return from;
+        }
+        from += host_utf8_seq_len((unsigned char)hay[from]);
+    }
+    return (size_t)-1;
+}
+
+/* Scalar-index domain find/rfind over one string.  hay/hlen/offsets/count
+ * describe the receiver (hlen is its byte length); ned/nlen the needle.
+ * Returns the scalar index of the first (find) / last (rfind) boundary
+ * starting a match, or -1.  Empty needle: find -> 0, rfind -> count (frozen
+ * convention).
+ *
+ * A candidate match starts at a scalar boundary, but the scalar count check
+ * (i + ncount <= count) does not prove that nlen bytes are readable at
+ * `off`: a multi-byte needle can occupy more bytes than the remaining
+ * receiver bytes (e.g. "ab".find(two U+00E9 scalars, 4 bytes)).  A match
+ * therefore also requires
+ * nlen <= hlen - off.  find stops at the first boundary where the byte
+ * range does not fit (later boundaries are even closer to the end); rfind
+ * skips that boundary and continues with --i. */
+static int64_t host_str_find_scalar(const char* hay, size_t hlen,
+                                    const uint32_t* offsets, size_t count,
+                                    const char* ned, size_t nlen,
+                                    bool last) {
+    size_t ncount;
+    size_t i;
+    if (nlen == 0) return last ? (int64_t)count : 0;
+    if (nlen > hlen) return -1;
+    ncount = 0;
+    {
+        size_t off = 0;
+        while (off < nlen) {
+            ncount++;
+            off += host_utf8_seq_len((unsigned char)ned[off]);
+        }
+    }
+    if (ncount > count) return -1;
+    if (!last) {
+        for (i = 0; i + ncount <= count; ++i) {
+            size_t off = host_scalar_byte_at(hay, offsets, i);
+            if (nlen > hlen - off) break;
+            if (memcmp(hay + off, ned, nlen) == 0) return (int64_t)i;
+        }
+        return -1;
+    }
+    i = count - ncount;
+    for (;;) {
+        size_t off = host_scalar_byte_at(hay, offsets, i);
+        if (nlen <= hlen - off && memcmp(hay + off, ned, nlen) == 0) {
+            return (int64_t)i;
+        }
+        if (i == 0) return -1;
+        --i;
+    }
+}
+
+/* Scalar set for the trim_chars family: the receiver `chars` string viewed
+ * as a set of whole scalars (duplicates ignored, order irrelevant). */
+typedef struct HostScalarSet {
+    const char* data;
+    const uint32_t* offsets; /* scalar offsets of the chars string */
+    size_t count;
+} HostScalarSet;
+
+static bool host_scalar_set_has(const HostScalarSet* set, const char* data,
+                                const uint32_t* offsets, size_t idx) {
+    size_t off;
+    size_t len;
+    size_t k;
+    if (set->count == 0) return false;
+    off = host_scalar_byte_at(data, offsets, idx);
+    len = host_scalar_byte_at(data, offsets, idx + 1) - off;
+    for (k = 0; k < set->count; ++k) {
+        size_t soff = host_scalar_byte_at(set->data, set->offsets, k);
+        size_t slen = host_scalar_byte_at(set->data, set->offsets, k + 1) - soff;
+        if (slen == len && memcmp(set->data + soff, data + off, slen) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Shared trim core: keeps [a, b) bytes of data (count scalars).  ASCII
+ * whitespace is a single-byte scalar set, so byte-domain scanning equals
+ * scalar-domain scanning; trim_chars works in the scalar domain. */
+static void host_str_trim_range(const char* data, const uint32_t* offsets,
+                                size_t count, const HostScalarSet* set,
+                                bool left, bool right, size_t* out_a,
+                                size_t* out_b) {
+    if (set != NULL) {
+        size_t a = 0;
+        size_t b = count;
+        if (left) {
+            while (a < b && host_scalar_set_has(set, data, offsets, a)) ++a;
+        }
+        if (right) {
+            while (b > a && host_scalar_set_has(set, data, offsets, b - 1)) --b;
+        }
+        *out_a = host_scalar_byte_at(data, offsets, a);
+        *out_b = host_scalar_byte_at(data, offsets, b);
+        return;
+    }
+    {
+        size_t a = 0;
+        size_t b = host_scalar_byte_at(data, offsets, count);
+        if (left) {
+            while (a < b && host_is_ascii_ws(data[a])) ++a;
+        }
+        if (right) {
+            while (b > a && host_is_ascii_ws(data[b - 1])) --b;
+        }
+        *out_a = a;
+        *out_b = b;
+    }
+}
+
+/* str.trim / trim_start / trim_end / trim_chars / trim_start_chars /
+ * trim_end_chars / strip_edges.  argc==1: whitespace set; argc==2: scalar
+ * set from args[1]; strip_edges passes left/right flags (args[1]/args[2]
+ * validated as bool by the dispatch case). */
+static JResult host_str_trim_impl(JState* s, const JValue* args, size_t argc,
+                                  bool left, bool right, JValue* out) {
+    const char* data = j_string_data(s, args[0]);
+    size_t len = j_string_len(s, args[0]);
+    size_t count = 0;
+    const uint32_t* offsets = j_string_scalar_offsets(s, args[0], &count);
+    size_t a = 0;
+    size_t b = len;
+    HostScalarSet set;
+    HostScalarSet* setp = NULL;
+    if (argc >= 2) {
+        set.data = j_string_data(s, args[1]);
+        set.count = 0;
+        set.offsets = j_string_scalar_offsets(s, args[1], &set.count);
+        setp = &set;
+    }
+    host_str_trim_range(data, offsets, count, setp, left, right, &a, &b);
+    if (a == 0 && b == len) {
+        *out = args[0]; /* unchanged content; identity is unobservable */
+        return JR_OK;
+    }
+    return j_string_new(s, data + a, b - a, out);
+}
+
+/* str.to_upper / str.to_lower: ASCII-only A-Z/a-z byte mapping (ASCII bytes
+ * never occur as UTF-8 continuation bytes, so byte mapping == scalar
+ * mapping).  Non-ASCII scalars are byte-identical. */
+static JResult host_str_case_impl(JState* s, const JValue* args, bool upper,
+                                  JValue* out) {
+    const char* data = j_string_data(s, args[0]);
+    size_t len = j_string_len(s, args[0]);
+    char* buf;
+    size_t i;
+    bool changed = false;
+    for (i = 0; i < len; ++i) {
+        char c = data[i];
+        if (upper ? (c >= 'a' && c <= 'z') : (c >= 'A' && c <= 'Z')) {
+            changed = true;
+            break;
+        }
+    }
+    if (!changed) {
+        *out = args[0];
+        return JR_OK;
+    }
+    buf = (char*)malloc(len);
+    if (buf == NULL) j_rt_oom();
+    for (i = 0; i < len; ++i) {
+        char c = data[i];
+        if (upper) {
+            if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+        } else {
+            if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        }
+        buf[i] = c;
+    }
+    {
+        JResult rc = j_string_new(s, buf, len, out);
+        free(buf);
+        return rc;
+    }
+}
+
+/* Int-family argument read: BAD_TAG for a non-int (or NULL BigInt),
+ * JR_ERR_RANGE when the value does not fit int64 (the caller decides the
+ * out-of-range meaning, e.g. a huge substr `from` is simply past the end). */
+static bool host_str_arg_is_int(const JValue* arg) {
+    return arg->tag == JV_INT ||
+           (arg->tag == JV_BIGINT && arg->as.ptr != NULL);
 }
 
 /* Returns JR_OK with *out written, JR_ERR_BAD_TAG (internal channel, *out
@@ -1461,7 +1856,10 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         for (i = 0; i < len; ++i) {
             JValue item = j_array_get(s, args[1], i);
             int64_t value = 0;
-            if (item.tag != JV_BIGINT || item.as.ptr == NULL) {
+            /* Elements are the language int family: JV_INT immediate or
+             * canonical BigInt; a malformed NULL BigInt stays BAD_ARG. */
+            if (!j_value_is_int(item) ||
+                (item.tag == JV_BIGINT && item.as.ptr == NULL)) {
                 free(bytes);
                 return JR_ERR_BAD_ARG;
             }
@@ -1506,8 +1904,8 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         size_t off = 0;
         size_t clen;
         JResult rc;
-        if (!host_arg_is_string(args, 0) || args[1].tag != JV_BIGINT ||
-            args[1].as.ptr == NULL) {
+        if (!host_arg_is_string(args, 0) || !j_value_is_int(args[1]) ||
+            (args[1].tag == JV_BIGINT && args[1].as.ptr == NULL)) {
             return JR_ERR_BAD_TAG;
         }
         /* Any index outside int64 is outside every real string's scalar
@@ -1572,7 +1970,8 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         size_t cap;
         char* buf;
         JResult rc;
-        if (args[0].tag != JV_BIGINT || args[0].as.ptr == NULL) {
+        if (!j_value_is_int(args[0]) ||
+            (args[0].tag == JV_BIGINT && args[0].as.ptr == NULL)) {
             return JR_ERR_BAD_TAG;
         }
         /* j_bigint_to_str_size includes the trailing NUL.  Arbitrary
@@ -1655,7 +2054,8 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
             for (j = 0; j < n; ++j) {
                 JValue item = j_array_get(s, part, j);
                 int64_t v = 0;
-                if (item.tag != JV_BIGINT || item.as.ptr == NULL) {
+                if (!j_value_is_int(item) ||
+                    (item.tag == JV_BIGINT && item.as.ptr == NULL)) {
                     return JR_ERR_BAD_ARG;
                 }
                 if (j_bigint_to_i64(s, item, &v) != JR_OK ||
@@ -1675,6 +2075,8 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
                 int64_t v = 0;
                 JValue byte;
                 (void)j_bigint_to_i64(s, item, &v);
+                /* Fresh byte element: the JV_INT immediate (never a
+                 * BigInt allocation). */
                 byte = j_bigint_from_i64(s, v);
                 j_array_push(s, arr, byte);
             }
@@ -1697,7 +2099,8 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         for (i = 0; i < len; ++i) {
             JValue item = j_array_get(s, args[0], i);
             int64_t v = 0;
-            if (item.tag != JV_BIGINT || item.as.ptr == NULL) {
+            if (!j_value_is_int(item) ||
+                (item.tag == JV_BIGINT && item.as.ptr == NULL)) {
                 return JR_ERR_BAD_ARG;
             }
             if (j_bigint_to_i64(s, item, &v) != JR_OK ||
@@ -1712,12 +2115,18 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
     }
     case HB_CONV_INT: {
         JValue a = args[0];
-        if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
-            *out = a;
+        /* int family: the normal form of the value itself (immediate
+         * stays immediate, small BigInt -> JV_INT, big BigInt unchanged).
+         * A malformed NULL BigInt keeps the old BAD_TAG. */
+        if (j_value_is_int(a)) {
+            if (a.tag == JV_BIGINT && a.as.ptr == NULL) {
+                return JR_ERR_BAD_TAG;
+            }
+            *out = j_value_normalize_int(s, a);
             return JR_OK;
         }
         if (a.tag == JV_BOOL) {
-            *out = j_bigint_from_i64(s, a.as.b ? 1 : 0);
+            *out = j_value_int(a.as.b ? 1 : 0);
             return JR_OK;
         }
         if (a.tag == JV_FLOAT) {
@@ -1754,7 +2163,8 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
             *out = a;
             return JR_OK;
         }
-        if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
+        if (j_value_is_int(a) &&
+            (a.tag != JV_BIGINT || a.as.ptr != NULL)) {
             *out = j_value_float(j_bigint_to_double(s, a));
             return JR_OK;
         }
@@ -1777,6 +2187,10 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         JValue a = args[0];
         if (a.tag == JV_BOOL) {
             *out = a;
+            return JR_OK;
+        }
+        if (a.tag == JV_INT) {
+            *out = j_value_bool(a.as.i != 0);
             return JR_OK;
         }
         if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
@@ -1805,7 +2219,8 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
             *out = a;
             return JR_OK;
         }
-        if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
+        if (j_value_is_int(a) &&
+            (a.tag != JV_BIGINT || a.as.ptr != NULL)) {
             size_t cap = j_bigint_to_str_size(s, a);
             char* buf;
             JResult rc;
@@ -1844,15 +2259,37 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
             *out = j_value_float(ax);
             return JR_OK;
         }
+        if (a.tag == JV_INT) {
+            /* |immediate|: non-negative stays the same immediate; only
+             |INT64_MIN| = 2^63 is promoted to the BigInt result object. */
+            if (a.as.i >= 0) {
+                *out = a;
+                return JR_OK;
+            }
+            if (a.as.i == INT64_MIN) {
+                uint32_t mag[2];
+                mag[0] = 0u;
+                mag[1] = 0x80000000u;
+                *out = j_int_from_magnitude(s, 0, mag, 2);
+                return JR_OK;
+            }
+            *out = j_value_int(-a.as.i);
+            return JR_OK;
+        }
         if (a.tag == JV_BIGINT && a.as.ptr != NULL) {
             const JBigInt* bi = (const JBigInt*)a.as.ptr;
             if (bi->sign == 0) {
-                *out = a;
+                /* Non-negative result is normal form: a small BigInt
+                 * argument collapses to its immediate. */
+                *out = j_value_normalize_int(s, a);
                 return JR_OK;
             }
             {
                 size_t mark = j_root_mark(s);
-                JValue zero = j_bigint_from_i64(s, 0);
+                /* The immediate zero never allocates; j_bigint_sub
+                 * accepts the int family and returns the normal form of
+                 * |a| (allocating only the BigInt result itself). */
+                JValue zero = j_value_int(0);
                 JValue neg;
                 j_root_push(s, &zero);
                 neg = j_bigint_sub(s, zero, a);
@@ -1868,22 +2305,28 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         JValue best = args[0];
         bool want_min = index == HB_NUM_MIN;
         size_t i;
-        if (best.tag != JV_BIGINT && best.tag != JV_FLOAT) {
+        /* The domain is uniform: all int family (immediates and BigInts
+         * mixed freely) or all float; int mixed with float is BAD_TAG. */
+        bool best_is_float = (best.tag == JV_FLOAT);
+        if (!best_is_float && !j_value_is_int(best)) {
             return JR_ERR_BAD_TAG;
         }
         for (i = 1; i < argc; ++i) {
-            if (args[i].tag != best.tag) return JR_ERR_BAD_TAG;
-            if (best.tag == JV_BIGINT) {
-                int c = j_bigint_cmp(s, args[i], best);
-                if (want_min ? (c < 0) : (c > 0)) best = args[i];
-            } else {
+            if (best_is_float) {
+                if (args[i].tag != JV_FLOAT) return JR_ERR_BAD_TAG;
                 if (want_min ? (args[i].as.f < best.as.f)
                              : (args[i].as.f > best.as.f)) {
                     best = args[i];
                 }
+            } else {
+                if (!j_value_is_int(args[i])) return JR_ERR_BAD_TAG;
+                int c = j_bigint_cmp(s, args[i], best);
+                if (want_min ? (c < 0) : (c > 0)) best = args[i];
             }
         }
-        *out = best;
+        /* The winner is returned in normal form (a winning small BigInt
+         * collapses to the JV_INT immediate). */
+        *out = j_value_normalize_int(s, best);
         return JR_OK;
     }
     case HB_PRINT_RENDER: {
@@ -1963,6 +2406,721 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         cls = j_throwable_class(s, args[0]);
         msg = j_throwable_message(s, args[0]);
         *out = j_throwable_new(s, cls, msg, args[1]);
+        return JR_OK;
+    }
+    /* ---- t4: Range builtins (range.new/start/stop/step/size/is_empty/has) ---- */
+    case HB_RANGE_NEW: {
+        /* range.new(start, stop, step): language-level lowering has already
+         * evaluated all arguments and raised the catchable ValueError for
+         * step == 0; the host row itself accepts only int-family arguments
+         * and validates step != 0 (BAD_ARG -> HostBadArg on a dynamic path). */
+        if (!host_arg_is_int(args, 0) || !host_arg_is_int(args, 1) ||
+            !host_arg_is_int(args, 2)) {
+            return JR_ERR_BAD_TAG;
+        }
+        if (j_bigint_cmp(s, args[2], j_value_int(0)) == 0) {
+            return JR_ERR_BAD_ARG;
+        }
+        *out = j_range_new(s, args[0], args[1], args[2]);
+        return JR_OK;
+    }
+    case HB_RANGE_START:
+    case HB_RANGE_STOP:
+    case HB_RANGE_STEP: {
+        const JRange* rg;
+        if (!host_arg_is_range(args, 0)) return JR_ERR_BAD_TAG;
+        rg = (const JRange*)args[0].as.ptr;
+        if (index == HB_RANGE_START) {
+            *out = rg->start;
+        } else if (index == HB_RANGE_STOP) {
+            *out = rg->stop;
+        } else {
+            *out = rg->step;
+        }
+        return JR_OK;
+    }
+    case HB_RANGE_SIZE: {
+        if (!host_arg_is_range(args, 0)) return JR_ERR_BAD_TAG;
+        *out = j_range_len(s, args[0]);
+        return JR_OK;
+    }
+    case HB_RANGE_IS_EMPTY: {
+        const JRange* rg;
+        if (!host_arg_is_range(args, 0)) return JR_ERR_BAD_TAG;
+        rg = (const JRange*)args[0].as.ptr;
+        /* Empty iff the first element already reaches or crosses stop.  step
+         * is never zero (range.new rejects it); comparing the endpoints is
+         * exactly equivalent to len == 0 and avoids the arbitrary-precision
+         * floor division j_range_len would perform. */
+        if (j_bigint_cmp(s, rg->step, j_value_int(0)) > 0) {
+            *out = j_value_bool(j_bigint_cmp(s, rg->start, rg->stop) >= 0);
+        } else {
+            *out = j_value_bool(j_bigint_cmp(s, rg->start, rg->stop) <= 0);
+        }
+        return JR_OK;
+    }
+    case HB_RANGE_HAS: {
+        if (!host_arg_is_range(args, 0) || !host_arg_is_int(args, 1)) {
+            return JR_ERR_BAD_TAG;
+        }
+        *out = j_value_bool(j_range_contains(s, args[0], args[1]));
+        return JR_OK;
+    }
+    /* ---- t5: String methods (frozen stdlib contract section 5) ---- */
+    case HB_STR_SPLIT: {
+        const char* data;
+        const char* ddata;
+        size_t len;
+        size_t dlen;
+        size_t count = 0;
+        const uint32_t* offsets;
+        JValue arr;
+        JValue piece;
+        JResult rc;
+        size_t seg;
+        size_t o;
+        size_t mark;
+        if (!host_arg_is_string(args, 0) || !host_arg_is_string(args, 1)) {
+            return JR_ERR_BAD_TAG;
+        }
+        data = j_string_data(s, args[0]);
+        len = j_string_len(s, args[0]);
+        ddata = j_string_data(s, args[1]);
+        dlen = j_string_len(s, args[1]);
+        offsets = j_string_scalar_offsets(s, args[0], &count);
+        mark = j_root_mark(s);
+        arr = j_array_new(s);
+        j_root_push(s, &arr);
+        rc = JR_OK;
+        if (dlen == 0) {
+            /* Empty delimiter: one single-scalar String per Unicode scalar
+             * (not per byte, not per grapheme); "" splits to []. */
+            size_t i;
+            for (i = 0; rc == JR_OK && i < count; ++i) {
+                size_t off = host_scalar_byte_at(data, offsets, i);
+                size_t elen = host_scalar_byte_at(data, offsets, i + 1) - off;
+                rc = j_string_new(s, data + off, elen, &piece);
+                if (rc == JR_OK) j_array_push(s, arr, piece);
+            }
+        } else {
+            /* Non-overlapping left-to-right delimiter matches; every empty
+             * segment (leading/trailing/adjacent delimiters) is kept; no
+             * match at all -> [s] (including s == "" -> [""]). */
+            seg = 0;
+            o = 0;
+            while (rc == JR_OK) {
+                size_t m = host_str_find_byte(data, len, ddata, dlen, o);
+                if (m == (size_t)-1) {
+                    rc = j_string_new(s, data + seg, len - seg, &piece);
+                    if (rc == JR_OK) j_array_push(s, arr, piece);
+                    break;
+                }
+                rc = j_string_new(s, data + seg, m - seg, &piece);
+                if (rc == JR_OK) {
+                    j_array_push(s, arr, piece);
+                    seg = m + dlen;
+                    o = seg;
+                }
+            }
+        }
+        j_root_restore(s, mark);
+        if (rc != JR_OK) return rc;
+        *out = arr;
+        return JR_OK;
+    }
+    case HB_STR_TRIM:
+    case HB_STR_TRIM_START:
+    case HB_STR_TRIM_END: {
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        return host_str_trim_impl(s, args, 1, index != HB_STR_TRIM_END,
+                                  index != HB_STR_TRIM_START, out);
+    }
+    case HB_STR_TRIM_CHARS:
+    case HB_STR_TRIM_START_CHARS:
+    case HB_STR_TRIM_END_CHARS: {
+        if (!host_arg_is_string(args, 0) || !host_arg_is_string(args, 1)) {
+            return JR_ERR_BAD_TAG;
+        }
+        return host_str_trim_impl(s, args, 2, index != HB_STR_TRIM_END_CHARS,
+                                  index != HB_STR_TRIM_START_CHARS, out);
+    }
+    case HB_STR_STRIP_EDGES: {
+        if (!host_arg_is_string(args, 0) || args[1].tag != JV_BOOL ||
+            args[2].tag != JV_BOOL) {
+            return JR_ERR_BAD_TAG;
+        }
+        return host_str_trim_impl(s, args, 1, args[1].as.b, args[2].as.b,
+                                  out);
+    }
+    case HB_STR_CONTAINS: {
+        const char* hay;
+        const char* ned;
+        size_t count = 0;
+        const uint32_t* offsets;
+        int64_t at;
+        if (!host_arg_is_string(args, 0) || !host_arg_is_string(args, 1)) {
+            return JR_ERR_BAD_TAG;
+        }
+        hay = j_string_data(s, args[0]);
+        offsets = j_string_scalar_offsets(s, args[0], &count);
+        ned = j_string_data(s, args[1]);
+        at = host_str_find_scalar(hay, j_string_len(s, args[0]), offsets,
+                                  count, ned,
+                                  j_string_len(s, args[1]), false);
+        *out = j_value_bool(at >= 0);
+        return JR_OK;
+    }
+    case HB_STR_FIND:
+    case HB_STR_RFIND: {
+        const char* hay;
+        const char* ned;
+        size_t count = 0;
+        const uint32_t* offsets;
+        int64_t at;
+        if (!host_arg_is_string(args, 0) || !host_arg_is_string(args, 1)) {
+            return JR_ERR_BAD_TAG;
+        }
+        hay = j_string_data(s, args[0]);
+        offsets = j_string_scalar_offsets(s, args[0], &count);
+        ned = j_string_data(s, args[1]);
+        at = host_str_find_scalar(hay, j_string_len(s, args[0]), offsets,
+                                  count, ned,
+                                  j_string_len(s, args[1]),
+                                  index == HB_STR_RFIND);
+        *out = j_bigint_from_i64(s, at);
+        return JR_OK;
+    }
+    case HB_STR_REPLACE: {
+        const char* data;
+        const char* what;
+        const char* with;
+        size_t len;
+        size_t wlen;
+        size_t rlen;
+        size_t matches = 0;
+        size_t o = 0;
+        size_t kept;
+        size_t total;
+        char* buf;
+        size_t used = 0;
+        JResult rc;
+        if (!host_arg_is_string(args, 0) || !host_arg_is_string(args, 1) ||
+            !host_arg_is_string(args, 2)) {
+            return JR_ERR_BAD_TAG;
+        }
+        data = j_string_data(s, args[0]);
+        len = j_string_len(s, args[0]);
+        what = j_string_data(s, args[1]);
+        wlen = j_string_len(s, args[1]);
+        with = j_string_data(s, args[2]);
+        rlen = j_string_len(s, args[2]);
+        if (wlen == 0) {
+            /* Frozen: what == "" returns the receiver content unchanged. */
+            *out = args[0];
+            return JR_OK;
+        }
+        /* Pass one: count non-overlapping left-to-right matches (the scan
+         * cursor always sits on a scalar boundary; a match consumes exactly
+         * its own bytes). */
+        while (o + wlen <= len) {
+            if (data[o] == what[0] && memcmp(data + o, what, wlen) == 0) {
+                matches++;
+                o += wlen;
+            } else {
+                o += host_utf8_seq_len((unsigned char)data[o]);
+            }
+        }
+        kept = len - matches * wlen;
+        if (rlen != 0 && matches > (SIZE_MAX - kept) / rlen) {
+            return JR_ERR_RANGE;
+        }
+        total = kept + matches * rlen;
+        if (total > J_STD_STRING_MAX_BYTES) return JR_ERR_RANGE;
+        buf = (char*)malloc(total == 0 ? 1u : total);
+        if (buf == NULL) j_rt_oom();
+        o = 0;
+        while (o < len) {
+            if (o + wlen <= len && data[o] == what[0] &&
+                memcmp(data + o, what, wlen) == 0) {
+                if (rlen != 0) memcpy(buf + used, with, rlen);
+                used += rlen;
+                o += wlen;
+            } else {
+                size_t sl = host_utf8_seq_len((unsigned char)data[o]);
+                memcpy(buf + used, data + o, sl);
+                used += sl;
+                o += sl;
+            }
+        }
+        rc = j_string_new(s, buf, total, out);
+        free(buf);
+        return rc;
+    }
+    case HB_STR_TO_UPPER:
+    case HB_STR_TO_LOWER: {
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        return host_str_case_impl(s, args, index == HB_STR_TO_UPPER, out);
+    }
+    case HB_STR_SUBSTR: {
+        const char* data;
+        size_t len;
+        size_t count = 0;
+        const uint32_t* offsets;
+        int64_t from = 0;
+        int64_t want = 0;
+        size_t ufrom;
+        size_t avail;
+        size_t take;
+        size_t off0;
+        size_t off1;
+        if (!host_arg_is_string(args, 0) || !host_str_arg_is_int(&args[1]) ||
+            !host_str_arg_is_int(&args[2])) {
+            return JR_ERR_BAD_TAG;
+        }
+        data = j_string_data(s, args[0]);
+        len = j_string_len(s, args[0]);
+        offsets = j_string_scalar_offsets(s, args[0], &count);
+        /* from < 0, from > n (incl. values beyond int64) -> "". */
+        if (j_bigint_to_i64(s, args[1], &from) != JR_OK || from < 0 ||
+            from > (int64_t)count) {
+            return j_string_new(s, "", 0, out);
+        }
+        ufrom = (size_t)from;
+        avail = count - ufrom;
+        if (j_bigint_to_i64(s, args[2], &want) != JR_OK) {
+            take = avail; /* a value beyond int64 is >= avail or < 0 */
+        } else if (want < 0) {
+            take = avail; /* negative len (default -1): through the end */
+        } else {
+            take = ((uint64_t)want >= (uint64_t)avail) ? avail
+                                                       : (size_t)want;
+        }
+        off0 = host_scalar_byte_at(data, offsets, ufrom);
+        off1 = host_scalar_byte_at(data, offsets, ufrom + take);
+        if (off1 == off0) return j_string_new(s, "", 0, out);
+        return j_string_new(s, data + off0, off1 - off0, out);
+    }
+    case HB_STR_LEFT:
+    case HB_STR_RIGHT: {
+        const char* data;
+        size_t len;
+        size_t count = 0;
+        const uint32_t* offsets;
+        int64_t n = 0;
+        size_t un;
+        if (!host_arg_is_string(args, 0) || !host_str_arg_is_int(&args[1])) {
+            return JR_ERR_BAD_TAG;
+        }
+        data = j_string_data(s, args[0]);
+        len = j_string_len(s, args[0]);
+        offsets = j_string_scalar_offsets(s, args[0], &count);
+        if (j_bigint_to_i64(s, args[1], &n) != JR_OK) {
+            /* Beyond int64: negative -> "", positive -> the whole string. */
+            if (j_bigint_cmp(s, args[1], j_value_int(0)) < 0) {
+                return j_string_new(s, "", 0, out);
+            }
+            *out = args[0];
+            return JR_OK;
+        }
+        if (n <= 0) return j_string_new(s, "", 0, out);
+        if (n >= (int64_t)count) {
+            *out = args[0];
+            return JR_OK;
+        }
+        un = (size_t)n;
+        if (index == HB_STR_LEFT) {
+            size_t off = host_scalar_byte_at(data, offsets, un);
+            if (off == 0) return j_string_new(s, "", 0, out);
+            return j_string_new(s, data, off, out);
+        }
+        {
+            size_t off = host_scalar_byte_at(data, offsets, count - un);
+            if (len - off == 0) return j_string_new(s, "", 0, out);
+            return j_string_new(s, data + off, len - off, out);
+        }
+    }
+    case HB_STR_REPEAT: {
+        const char* data;
+        size_t len;
+        int64_t n = 0;
+        size_t total;
+        char* buf;
+        size_t i;
+        JResult rc;
+        if (!host_arg_is_string(args, 0) || !host_str_arg_is_int(&args[1])) {
+            return JR_ERR_BAD_TAG;
+        }
+        data = j_string_data(s, args[0]);
+        len = j_string_len(s, args[0]);
+        if (len == 0) return j_string_new(s, "", 0, out);
+        if (j_bigint_to_i64(s, args[1], &n) != JR_OK) {
+            /* Beyond int64: negative/zero -> "", positive -> over the cap
+             * (a non-empty receiver repeated that often cannot fit). */
+            if (j_bigint_cmp(s, args[1], j_value_int(0)) < 0) {
+                return j_string_new(s, "", 0, out);
+            }
+            return JR_ERR_RANGE;
+        }
+        if (n <= 0) return j_string_new(s, "", 0, out);
+        if ((uint64_t)n > J_STD_STRING_MAX_BYTES / len) return JR_ERR_RANGE;
+        total = len * (size_t)n;
+        buf = (char*)malloc(total);
+        if (buf == NULL) j_rt_oom();
+        for (i = 0; i < (size_t)n; ++i) {
+            memcpy(buf + i * len, data, len);
+        }
+        rc = j_string_new(s, buf, total, out);
+        free(buf);
+        return rc;
+    }
+    case HB_STR_JOIN: {
+        const char* sep;
+        size_t seplen;
+        size_t plen;
+        size_t total = 0;
+        size_t used = 0;
+        size_t i;
+        char* tmp;
+        JResult rc;
+        if (!host_arg_is_string(args, 0) || args[1].tag != JV_ARRAY ||
+            args[1].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        sep = j_string_data(s, args[0]);
+        seplen = j_string_len(s, args[0]);
+        plen = j_array_len(s, args[1]);
+        /* Pass one: validate every element (non-String -> BAD_TAG) and
+         * compute the exact result size; any cap overflow fails before any
+         * buffer exists (no partial result). */
+        for (i = 0; i < plen; ++i) {
+            JValue elem = j_array_get(s, args[1], i);
+            if (!host_arg_is_string(&elem, 0)) return JR_ERR_BAD_TAG;
+            {
+                size_t elen = j_string_len(s, elem);
+                if (elen > J_STD_STRING_MAX_BYTES - total) {
+                    return JR_ERR_RANGE;
+                }
+                total += elen;
+            }
+        }
+        if (plen > 1 && seplen != 0) {
+            if (plen - 1 > (J_STD_STRING_MAX_BYTES - total) / seplen) {
+                return JR_ERR_RANGE;
+            }
+            total += (plen - 1) * seplen;
+        }
+        tmp = (char*)malloc(total == 0 ? 1u : total);
+        if (tmp == NULL) j_rt_oom();
+        for (i = 0; i < plen; ++i) {
+            JValue elem;
+            const char* edata;
+            size_t elen;
+            if (i > 0 && seplen != 0) {
+                memcpy(tmp + used, sep, seplen);
+                used += seplen;
+            }
+            elem = j_array_get(s, args[1], i);
+            edata = j_string_data(s, elem);
+            elen = j_string_len(s, elem);
+            if (elen != 0) {
+                memcpy(tmp + used, edata, elen);
+                used += elen;
+            }
+        }
+        rc = j_string_new(s, tmp, total, out);
+        free(tmp);
+        return rc;
+    }
+    /* ---- t6: std.fs / std.env / std.io (contract sections 6..8) ---- */
+    case HB_FS_IS_FILE: {
+        const char* path;
+        size_t plen;
+        bool is_file = false;
+        JResult rc;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        path = j_string_data(s, args[0]);
+        plen = j_string_len(s, args[0]);
+        if (!host_text_key_valid(path, plen, false)) return JR_ERR_BAD_ARG;
+        rc = j_fs_is_file(s, path, plen, &is_file);
+        if (rc == JR_OK) *out = j_value_bool(is_file);
+        return rc;
+    }
+    case HB_FS_MKDIR: {
+        const char* path;
+        size_t plen;
+        JResult rc;
+        if (!host_arg_is_string(args, 0) || args[1].tag != JV_BOOL) {
+            return JR_ERR_BAD_TAG;
+        }
+        path = j_string_data(s, args[0]);
+        plen = j_string_len(s, args[0]);
+        if (!host_text_key_valid(path, plen, false)) return JR_ERR_BAD_ARG;
+        rc = j_fs_mkdir(s, path, plen, args[1].as.b);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_FS_REMOVE: {
+        const char* path;
+        size_t plen;
+        JResult rc;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        path = j_string_data(s, args[0]);
+        plen = j_string_len(s, args[0]);
+        if (!host_text_key_valid(path, plen, false)) return JR_ERR_BAD_ARG;
+        rc = j_fs_remove(s, path, plen);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_FS_RENAME: {
+        const char* from;
+        const char* to;
+        size_t flen;
+        size_t tlen;
+        JResult rc;
+        if (!host_arg_is_string(args, 0) || !host_arg_is_string(args, 1)) {
+            return JR_ERR_BAD_TAG;
+        }
+        from = j_string_data(s, args[0]);
+        flen = j_string_len(s, args[0]);
+        to = j_string_data(s, args[1]);
+        tlen = j_string_len(s, args[1]);
+        /* Both path texts are validated before any OS call. */
+        if (!host_text_key_valid(from, flen, false) ||
+            !host_text_key_valid(to, tlen, false)) {
+            return JR_ERR_BAD_ARG;
+        }
+        rc = j_fs_rename(s, from, flen, to, tlen);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_PROC_ENV_HAS: {
+        const char* name;
+        size_t nlen;
+        bool exists = false;
+        JResult rc;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        name = j_string_data(s, args[0]);
+        nlen = j_string_len(s, args[0]);
+        if (!host_text_key_valid(name, nlen, true)) return JR_ERR_BAD_ARG;
+        rc = j_process_env_has(s, name, nlen, &exists);
+        if (rc == JR_OK) *out = j_value_bool(exists);
+        return rc;
+    }
+    case HB_PROC_ENV_OR: {
+        const char* name;
+        const char* def;
+        size_t nlen;
+        size_t dlen;
+        if (!host_arg_is_string(args, 0) || !host_arg_is_string(args, 1)) {
+            return JR_ERR_BAD_TAG;
+        }
+        name = j_string_data(s, args[0]);
+        nlen = j_string_len(s, args[0]);
+        def = j_string_data(s, args[1]);
+        dlen = j_string_len(s, args[1]);
+        if (!host_text_key_valid(name, nlen, true)) return JR_ERR_BAD_ARG;
+        return j_process_env_or(s, name, nlen, def, dlen, out);
+    }
+    case HB_IO_WRITE_LINE: {
+        const char* bytes;
+        size_t len;
+        JResult rc;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        bytes = j_string_data(s, args[0]);
+        len = j_string_len(s, args[0]);
+        rc = j_io_write_stdout(s, bytes, len);
+        if (rc == JR_OK) {
+            rc = j_io_write_stdout(s, "\n", 1);
+        }
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_IO_WRITE_ERR_LINE: {
+        const char* bytes;
+        size_t len;
+        JResult rc;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        bytes = j_string_data(s, args[0]);
+        len = j_string_len(s, args[0]);
+        rc = j_io_write_stderr(s, bytes, len);
+        if (rc == JR_OK) {
+            rc = j_io_write_stderr(s, "\n", 1);
+        }
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_IO_WRITE_BYTES:
+    case HB_IO_WRITE_ERR_BYTES: {
+        size_t len;
+        size_t i;
+        unsigned char* bytes = NULL;
+        JResult rc;
+        if (args[0].tag != JV_ARRAY || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        len = j_array_len(s, args[0]);
+        if (len > 0) {
+            bytes = (unsigned char*)malloc(len);
+            if (bytes == NULL) j_rt_oom();
+        }
+        for (i = 0; i < len; ++i) {
+            JValue item = j_array_get(s, args[0], i);
+            int64_t value = 0;
+            if (!j_value_is_int(item) ||
+                (item.tag == JV_BIGINT && item.as.ptr == NULL)) {
+                free(bytes);
+                return JR_ERR_BAD_ARG;
+            }
+            if (j_bigint_to_i64(s, item, &value) != JR_OK || value < 0 ||
+                value > 255) {
+                free(bytes);
+                return JR_ERR_RANGE;
+            }
+            bytes[i] = (unsigned char)value;
+        }
+        if (index == HB_IO_WRITE_BYTES) {
+            rc = j_io_write_stdout_bytes(s, (const char*)bytes, len);
+        } else {
+            rc = j_io_write_stderr_bytes(s, (const char*)bytes, len);
+        }
+        free(bytes);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_IO_READ_LINE:
+        return j_io_read_line(s, out);
+    case HB_IO_READ_ALL:
+        return j_io_read_all(s, out);
+    case HB_IO_READ_ALL_BYTES:
+        return j_io_read_all_bytes(s, out);
+    /* ---- t7: Array / Dictionary methods (frozen contract section 10) ----
+     * Receiver tag is validated here before calling the internal helper;
+     * position/type failures are returned as JResult so host_call maps
+     * RANGE -> HostRange and keeps BAD_TAG as an uncatchable tag error. */
+    case HB_ARR_SIZE: {
+        if (args[0].tag != JV_ARRAY || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        *out = j_value_int((int64_t)j_array_len(s, args[0]));
+        return JR_OK;
+    }
+    case HB_ARR_IS_EMPTY: {
+        if (args[0].tag != JV_ARRAY || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        *out = j_value_bool(j_array_len(s, args[0]) == 0);
+        return JR_OK;
+    }
+    case HB_ARR_INSERT: {
+        JResult rc = j_array_insert(s, args[0], args[1], args[2]);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_ARR_ERASE: {
+        bool removed = false;
+        JResult rc = j_array_erase(s, args[0], args[1], &removed);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_ARR_POP_AT:
+        return j_array_pop_at(s, args[0], args[1], out);
+    case HB_ARR_CLEAR: {
+        if (args[0].tag != JV_ARRAY || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        j_array_clear(s, args[0]);
+        *out = j_value_null();
+        return JR_OK;
+    }
+    case HB_ARR_HAS: {
+        JValue idx;
+        JResult rc = j_array_find(s, args[0], args[1], &idx);
+        if (rc != JR_OK) return rc;
+        *out = j_value_bool(idx.tag == JV_INT && idx.as.i >= 0);
+        return JR_OK;
+    }
+    case HB_ARR_FIND: {
+        JValue idx;
+        JResult rc = j_array_find(s, args[0], args[1], &idx);
+        if (rc != JR_OK) return rc;
+        *out = idx;
+        return JR_OK;
+    }
+    case HB_ARR_SLICE:
+        return j_array_slice(s, args[0], args[1], args[2], out);
+    case HB_ARR_REVERSE: {
+        JResult rc = j_array_reverse(s, args[0]);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_ARR_SORT: {
+        JResult rc = j_array_sort(s, args[0]);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_ARR_DUPLICATE: {
+        if (args[0].tag != JV_ARRAY || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        *out = j_array_clone(s, args[0]);
+        return JR_OK;
+    }
+    case HB_DICT_SIZE: {
+        if (args[0].tag != JV_DICT || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        *out = j_value_int((int64_t)j_dict_len(s, args[0]));
+        return JR_OK;
+    }
+    case HB_DICT_IS_EMPTY: {
+        if (args[0].tag != JV_DICT || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        *out = j_value_bool(j_dict_len(s, args[0]) == 0);
+        return JR_OK;
+    }
+    case HB_DICT_HAS: {
+        bool found = false;
+        JResult rc;
+        if (args[0].tag != JV_DICT || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        rc = j_dict_contains(s, args[0], args[1], &found);
+        if (rc != JR_OK) return rc;
+        *out = j_value_bool(found);
+        return JR_OK;
+    }
+    case HB_DICT_ERASE: {
+        bool removed = false;
+        JResult rc;
+        if (args[0].tag != JV_DICT || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        rc = j_dict_remove(s, args[0], args[1], &removed);
+        if (rc != JR_OK) return rc;
+        *out = j_value_bool(removed);
+        return JR_OK;
+    }
+    case HB_DICT_CLEAR: {
+        if (args[0].tag != JV_DICT || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        j_dict_clear(s, args[0]);
+        *out = j_value_null();
+        return JR_OK;
+    }
+    case HB_DICT_MERGE: {
+        JResult rc;
+        if (args[2].tag != JV_BOOL) return JR_ERR_BAD_TAG;
+        rc = j_dict_merge(s, args[0], args[1], args[2].as.b);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_DICT_DUPLICATE: {
+        if (args[0].tag != JV_DICT || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        *out = j_dict_clone(s, args[0]);
         return JR_OK;
     }
     default:
@@ -2058,6 +3216,12 @@ static JResult host_call(JState* s, uint32_t index, const JValue* args,
     }
     rc = host_dispatch(s, index, args, argc, out);
     if (rc == JR_OK) return JR_OK;
+    /* t7: a dictionary key that is unhashable at runtime (e.g. an Array or
+     * NaN reaching dict.has/erase through an erased/any key) stays the
+     * native JR_ERR_UNHASHABLE runtime error, exactly like the existing
+     * Dictionary opcode path; it is not wrapped into a catchable language
+     * exception.  No pre-t7 host row ever returns this code. */
+    if (rc == JR_ERR_UNHASHABLE) return rc;
     if (rc == JR_ERR_BAD_TAG || rc == JR_ERR_ARITY ||
         rc == JR_ERR_THROWN) {
         return rc;
@@ -2109,8 +3273,66 @@ HOST_DEFINE_THUNK(34)
 HOST_DEFINE_THUNK(35)
 HOST_DEFINE_THUNK(36)
 HOST_DEFINE_THUNK(37)
+HOST_DEFINE_THUNK(38)
+HOST_DEFINE_THUNK(39)
+HOST_DEFINE_THUNK(40)
+HOST_DEFINE_THUNK(41)
+HOST_DEFINE_THUNK(42)
+HOST_DEFINE_THUNK(43)
+HOST_DEFINE_THUNK(44)
+HOST_DEFINE_THUNK(45)
+HOST_DEFINE_THUNK(46)
+HOST_DEFINE_THUNK(47)
+HOST_DEFINE_THUNK(48)
+HOST_DEFINE_THUNK(49)
+HOST_DEFINE_THUNK(50)
+HOST_DEFINE_THUNK(51)
+HOST_DEFINE_THUNK(52)
+HOST_DEFINE_THUNK(53)
+HOST_DEFINE_THUNK(54)
+HOST_DEFINE_THUNK(55)
+HOST_DEFINE_THUNK(56)
+HOST_DEFINE_THUNK(57)
+HOST_DEFINE_THUNK(58)
+HOST_DEFINE_THUNK(59)
+HOST_DEFINE_THUNK(60)
+HOST_DEFINE_THUNK(61)
+HOST_DEFINE_THUNK(62)
+HOST_DEFINE_THUNK(63)
+HOST_DEFINE_THUNK(64)
+HOST_DEFINE_THUNK(65)
+HOST_DEFINE_THUNK(66)
+HOST_DEFINE_THUNK(67)
+HOST_DEFINE_THUNK(68)
+HOST_DEFINE_THUNK(69)
+HOST_DEFINE_THUNK(70)
+HOST_DEFINE_THUNK(71)
+HOST_DEFINE_THUNK(72)
+HOST_DEFINE_THUNK(73)
+HOST_DEFINE_THUNK(74)
+HOST_DEFINE_THUNK(75)
+HOST_DEFINE_THUNK(76)
+HOST_DEFINE_THUNK(77)
+HOST_DEFINE_THUNK(78)
+HOST_DEFINE_THUNK(79)
+HOST_DEFINE_THUNK(80)
+HOST_DEFINE_THUNK(81)
+HOST_DEFINE_THUNK(82)
+HOST_DEFINE_THUNK(83)
+HOST_DEFINE_THUNK(84)
+HOST_DEFINE_THUNK(85)
+HOST_DEFINE_THUNK(86)
+HOST_DEFINE_THUNK(87)
+HOST_DEFINE_THUNK(88)
+HOST_DEFINE_THUNK(89)
+HOST_DEFINE_THUNK(90)
+HOST_DEFINE_THUNK(91)
+HOST_DEFINE_THUNK(92)
+HOST_DEFINE_THUNK(93)
+HOST_DEFINE_THUNK(94)
+HOST_DEFINE_THUNK(95)
 
-static const JNativeFn host_thunk_table[38] = {
+static const JNativeFn host_thunk_table[96] = {
     host_thunk_0, host_thunk_1, host_thunk_2, host_thunk_3,
     host_thunk_4, host_thunk_5, host_thunk_6, host_thunk_7,
     host_thunk_8, host_thunk_9, host_thunk_10, host_thunk_11,
@@ -2120,8 +3342,28 @@ static const JNativeFn host_thunk_table[38] = {
     host_thunk_24, host_thunk_25, host_thunk_26, host_thunk_27,
     host_thunk_28, host_thunk_29, host_thunk_30, host_thunk_31,
     host_thunk_32, host_thunk_33, host_thunk_34, host_thunk_35,
-    host_thunk_36, host_thunk_37
+    host_thunk_36, host_thunk_37, host_thunk_38, host_thunk_39,
+    host_thunk_40, host_thunk_41, host_thunk_42, host_thunk_43,
+    host_thunk_44, host_thunk_45, host_thunk_46, host_thunk_47,
+    host_thunk_48, host_thunk_49, host_thunk_50, host_thunk_51,
+    host_thunk_52, host_thunk_53, host_thunk_54, host_thunk_55,
+    host_thunk_56, host_thunk_57, host_thunk_58, host_thunk_59,
+    host_thunk_60, host_thunk_61, host_thunk_62, host_thunk_63,
+    host_thunk_64, host_thunk_65, host_thunk_66, host_thunk_67,
+    host_thunk_68, host_thunk_69, host_thunk_70, host_thunk_71,
+    host_thunk_72, host_thunk_73, host_thunk_74, host_thunk_75,
+    host_thunk_76, host_thunk_77, host_thunk_78, host_thunk_79,
+    host_thunk_80, host_thunk_81, host_thunk_82, host_thunk_83,
+    host_thunk_84, host_thunk_85, host_thunk_86, host_thunk_87,
+    host_thunk_88, host_thunk_89, host_thunk_90, host_thunk_91,
+    host_thunk_92, host_thunk_93, host_thunk_94, host_thunk_95
 };
+
+/* Compile-time guard: the thunk table must stay parallel to the core table,
+ * so an appended row can never silently index past the thunks. */
+_Static_assert(sizeof(host_thunk_table) / sizeof(host_thunk_table[0]) ==
+                   sizeof(j_host_core_table) / sizeof(j_host_core_table[0]),
+               "thunk table must have one entry per core builtin row");
 
 /* ======================================================================== */
 /* Registry: configuration, lookup, binding                                  */

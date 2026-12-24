@@ -66,12 +66,17 @@ static JValue parse_ok(JState* s, const char* text) {
     JValue v = j_value_float(7.25);
     JResult r = j_bigint_parse(s, text, strlen(text), &v);
     CHECK(r == JR_OK);
-    CHECK(v.tag == JV_BIGINT);
+    CHECK(j_value_is_int(v));
     return v;
 }
 
-/* White-box check of the frozen canonical-layout rules (RN-A 2.1). */
-static void check_canonical(JValue v) {
+/* White-box check of the frozen canonical-layout rules (RN-A 2.1) plus the
+ * SI normal-form rule: an i64-range value is the immediate and a BigInt
+ * result never fits int64. */
+static void check_canonical(JState* s, JValue v) {
+    if (v.tag == JV_INT) {
+        return;
+    }
     CHECK(v.tag == JV_BIGINT);
     CHECK(v.as.ptr != NULL);
     const JBigInt* b = (const JBigInt*)v.as.ptr;
@@ -83,10 +88,11 @@ static void check_canonical(JValue v) {
     if (b->nlimbs == 1 && b->limbs[0] == 0) {
         CHECK(b->sign == 0);
     }
+    CHECK(!j_bigint_fits_i64(s, v));
 }
 
 static void expect_str(JState* s, JValue v, const char* expected) {
-    check_canonical(v);
+    check_canonical(s, v);
     size_t expected_len = strlen(expected);
     size_t needed = j_bigint_to_str_size(s, v);
     if (needed != expected_len + 1) {
@@ -115,11 +121,19 @@ static JValue i64v(JState* s, int64_t v) {
 }
 
 static bool value_is_zero(JValue v) {
+    if (v.tag == JV_INT) {
+        return v.as.i == 0;
+    }
+    CHECK(v.tag == JV_BIGINT);
     const JBigInt* b = (const JBigInt*)v.as.ptr;
     return b->nlimbs == 1 && b->limbs[0] == 0;
 }
 
 static int value_sign(JValue v) {
+    if (v.tag == JV_INT) {
+        return (v.as.i < 0) ? -1 : ((v.as.i == 0) ? 0 : 1);
+    }
+    CHECK(v.tag == JV_BIGINT);
     const JBigInt* b = (const JBigInt*)v.as.ptr;
     if (b->sign) {
         return -1;
@@ -129,6 +143,13 @@ static int value_sign(JValue v) {
 
 /* Fresh non-negative magnitude copy of a BigInt (new object when negative). */
 static JValue abs_value(JState* s, JValue v) {
+    if (v.tag == JV_INT) {
+        if (v.as.i >= 0) {
+            return v;
+        }
+        return j_bigint_sub(s, i64v(s, 0), v);
+    }
+    CHECK(v.tag == JV_BIGINT);
     const JBigInt* b = (const JBigInt*)v.as.ptr;
     if (b->sign) {
         return j_bigint_sub(s, i64v(s, 0), v);
@@ -140,34 +161,45 @@ static void check_eq(JState* s, JValue a, JValue b) {
     CHECK(j_bigint_cmp(s, a, b) == 0);
 }
 
-typedef struct Snapshot {
-    int32_t sign;
-    size_t nlimbs;
-    uint32_t* limbs;
-} Snapshot;
-
-static void snap_take(JValue v, Snapshot* sn) {
-    CHECK(v.tag == JV_BIGINT);
-    const JBigInt* b = (const JBigInt*)v.as.ptr;
-    sn->sign = b->sign;
-    sn->nlimbs = b->nlimbs;
-    sn->limbs = (uint32_t*)malloc(b->nlimbs * sizeof(uint32_t));
-    CHECK(sn->limbs != NULL);
-    memcpy(sn->limbs, b->limbs, b->nlimbs * sizeof(uint32_t));
+/* Object-identity freshness only applies between two BigInt objects:
+ * JV_INT immediates carry no identity at all, so any pair involving an
+ * immediate is trivially "distinct". */
+static bool si_distinct_objects(JValue x, JValue y) {
+    if (x.tag != JV_BIGINT || y.tag != JV_BIGINT) {
+        return true;
+    }
+    return x.as.ptr != y.as.ptr;
 }
 
-static void snap_expect(JValue v, const Snapshot* sn) {
-    CHECK(v.tag == JV_BIGINT);
-    const JBigInt* b = (const JBigInt*)v.as.ptr;
-    CHECK(b->header.kind == OBJ_BIGINT);
-    CHECK(b->sign == sn->sign);
-    CHECK(b->nlimbs == sn->nlimbs);
-    CHECK(memcmp(b->limbs, sn->limbs, sn->nlimbs * sizeof(uint32_t)) == 0);
+/* Failure side-effect snapshots: capture the operand's decimal VALUE (both
+ * int representations render identically) and require it to be unchanged
+ * after a failed or pure operation. */
+typedef struct Snapshot {
+    char* text;
+} Snapshot;
+
+static void snap_take(JState* s, JValue v, Snapshot* sn) {
+    size_t needed = j_bigint_to_str_size(s, v);
+    sn->text = (char*)malloc(needed);
+    CHECK(sn->text != NULL);
+    CHECK(j_bigint_to_str(s, v, sn->text, needed) == JR_OK);
+}
+
+static void snap_expect(JState* s, JValue v, const Snapshot* sn) {
+    size_t needed = j_bigint_to_str_size(s, v);
+    char* buf = (char*)malloc(needed);
+    CHECK(buf != NULL);
+    CHECK(j_bigint_to_str(s, v, buf, needed) == JR_OK);
+    if (strcmp(buf, sn->text) != 0) {
+        fprintf(stderr, "operand changed: was '%s', now '%s'\n", sn->text, buf);
+    }
+    CHECK(strcmp(buf, sn->text) == 0);
+    free(buf);
 }
 
 static void snap_free(Snapshot* sn) {
-    free(sn->limbs);
-    sn->limbs = NULL;
+    free(sn->text);
+    sn->text = NULL;
 }
 
 /* ---- Deterministic PRNG (xorshift64*) ---- */
@@ -220,8 +252,8 @@ static JValue random_operand(JState* s) {
 
 /* Verify all frozen floor-division invariants for a given (a,b,q,r). */
 static void verify_divmod(JState* s, JValue a, JValue b, JValue q, JValue r) {
-    check_canonical(q);
-    check_canonical(r);
+    check_canonical(s, q);
+    check_canonical(s, r);
     CHECK(!value_is_zero(b));
 
     /* a == b*q + r */
@@ -322,15 +354,21 @@ static void test_divmod_anchors(void) {
         JValue r = j_value_float(1.5);
         Snapshot sa;
         Snapshot sb;
-        snap_take(a, &sa);
-        snap_take(b, &sb);
+        snap_take(s, a, &sa);
+        snap_take(s, b, &sb);
 
         CHECK(j_bigint_divmod(s, a, b, &q, &r) == JR_OK);
         expect_str(s, q, c->q);
         expect_str(s, r, c->r);
-        CHECK(q.as.ptr != a.as.ptr && q.as.ptr != b.as.ptr);
-        CHECK(r.as.ptr != a.as.ptr && r.as.ptr != b.as.ptr);
-        CHECK(q.as.ptr != r.as.ptr);
+        /* Freshness is only an object-level property: an i64-range result
+         * is the JV_INT immediate (no object identity at all). */
+        if (q.tag == JV_BIGINT) {
+            CHECK(si_distinct_objects(q, a) && si_distinct_objects(q, b));
+            CHECK(si_distinct_objects(q, r));
+        }
+        if (r.tag == JV_BIGINT) {
+            CHECK(si_distinct_objects(r, a) && si_distinct_objects(r, b));
+        }
         verify_divmod(s, a, b, q, r);
 
         JValue q1 = j_value_float(1.5);
@@ -339,14 +377,18 @@ static void test_divmod_anchors(void) {
         CHECK(j_bigint_mod(s, a, b, &r1) == JR_OK);
         expect_str(s, q1, c->q);
         expect_str(s, r1, c->r);
-        CHECK(q1.as.ptr != a.as.ptr && q1.as.ptr != b.as.ptr);
-        CHECK(r1.as.ptr != a.as.ptr && r1.as.ptr != b.as.ptr);
+        if (q1.tag == JV_BIGINT) {
+            CHECK(si_distinct_objects(q1, a) && si_distinct_objects(q1, b));
+        }
+        if (r1.tag == JV_BIGINT) {
+            CHECK(si_distinct_objects(r1, a) && si_distinct_objects(r1, b));
+        }
         CHECK(j_bigint_cmp(s, q1, q) == 0);
         CHECK(j_bigint_cmp(s, r1, r) == 0);
 
         /* Operands are unchanged (white-box). */
-        snap_expect(a, &sa);
-        snap_expect(b, &sb);
+        snap_expect(s, a, &sa);
+        snap_expect(s, b, &sb);
         snap_free(&sa);
         snap_free(&sb);
     }
@@ -423,28 +465,30 @@ static void check_div_identities(JState* s, JValue a) {
     JValue r = j_value_float(1.5);
 
     CHECK(j_bigint_div(s, a, one, &q) == JR_OK);
-    check_canonical(q);
+    check_canonical(s, q);
     CHECK(j_bigint_cmp(s, q, a) == 0);
-    CHECK(q.as.ptr != a.as.ptr);
+    if (q.tag == JV_BIGINT && a.tag == JV_BIGINT) {
+        CHECK(si_distinct_objects(q, a));
+    }
 
     CHECK(j_bigint_div(s, a, minus_one, &q) == JR_OK);
     JValue neg = j_bigint_sub(s, zero, a);
     CHECK(j_bigint_cmp(s, q, neg) == 0);
-    check_canonical(q);
+    check_canonical(s, q);
 
     CHECK(j_bigint_mod(s, a, one, &r) == JR_OK);
     CHECK(value_is_zero(r));
-    check_canonical(r);
+    check_canonical(s, r);
     CHECK(j_bigint_mod(s, a, minus_one, &r) == JR_OK);
     CHECK(value_is_zero(r));
-    check_canonical(r);
+    check_canonical(s, r);
 
     if (!value_is_zero(a)) {
         CHECK(j_bigint_div(s, a, a, &q) == JR_OK);
         expect_str(s, q, "1");
         CHECK(j_bigint_mod(s, a, a, &r) == JR_OK);
         CHECK(value_is_zero(r));
-        check_canonical(r);
+        check_canonical(s, r);
         JValue q2 = j_value_float(1.5);
         JValue r2 = j_value_float(1.5);
         CHECK(j_bigint_divmod(s, a, a, &q2, &r2) == JR_OK);
@@ -456,10 +500,10 @@ static void check_div_identities(JState* s, JValue a) {
     CHECK(j_bigint_div(s, zero, a, &q) == (value_is_zero(a) ? JR_ERR_DIV_ZERO : JR_OK));
     if (!value_is_zero(a)) {
         CHECK(value_is_zero(q));
-        check_canonical(q);
+        check_canonical(s, q);
         CHECK(j_bigint_mod(s, zero, a, &r) == JR_OK);
         CHECK(value_is_zero(r));
-        check_canonical(r);
+        check_canonical(s, r);
     }
 }
 
@@ -575,7 +619,7 @@ static void test_pow_anchors(void) {
         JValue out = j_value_float(1.5);
         CHECK(j_bigint_pow(s, b, e, &out) == JR_OK);
         expect_str(s, out, c->expected);
-        CHECK(out.as.ptr != b.as.ptr && out.as.ptr != e.as.ptr);
+        CHECK(si_distinct_objects(out, b) && si_distinct_objects(out, e));
         expect_str(s, b, c->base);
         expect_str(s, e, c->exp);
     }
@@ -601,7 +645,7 @@ static void test_pow_cross_and_identities(void) {
             }
             JValue p = j_value_float(1.5);
             CHECK(j_bigint_pow(s, base, j_bigint_from_i64(s, n), &p) == JR_OK);
-            check_canonical(p);
+            check_canonical(s, p);
             CHECK(j_bigint_cmp(s, p, chain) == 0);
         }
     }
@@ -668,13 +712,13 @@ static void test_pow_errors(void) {
             JValue out = j_value_float(3.25);
             Snapshot sb;
             Snapshot se;
-            snap_take(base, &sb);
-            snap_take(exps[i], &se);
+            snap_take(s, base, &sb);
+            snap_take(s, exps[i], &se);
             CHECK(j_bigint_pow(s, base, exps[i], &out) == JR_ERR_BAD_VALUE);
             CHECK(out.tag == JV_FLOAT && out.as.f == 3.25);
             CHECK(j_gc_object_count(s) == before);
-            snap_expect(base, &sb);
-            snap_expect(exps[i], &se);
+            snap_expect(s, base, &sb);
+            snap_expect(s, exps[i], &se);
             snap_free(&sb);
             snap_free(&se);
         }
@@ -708,8 +752,8 @@ static void test_pow_errors(void) {
         JValue e_bigexp = parse_ok(s, "1000000000");
         Snapshot s10;
         Snapshot seh;
-        snap_take(ten, &s10);
-        snap_take(e_huge, &seh);
+        snap_take(s, ten, &s10);
+        snap_take(s, e_huge, &seh);
         before = j_gc_object_count(s);
         CHECK(j_bigint_pow(s, two, e_huge, &out) == JR_ERR_RANGE);
         CHECK(out.tag == JV_FLOAT && out.as.f == 3.25);
@@ -717,8 +761,8 @@ static void test_pow_errors(void) {
         CHECK(j_bigint_pow(s, ten, e_bigexp, &out) == JR_ERR_RANGE);
         CHECK(out.tag == JV_FLOAT && out.as.f == 3.25);
         CHECK(j_gc_object_count(s) == before);
-        snap_expect(ten, &s10);
-        snap_expect(e_huge, &seh);
+        snap_expect(s, ten, &s10);
+        snap_expect(s, e_huge, &seh);
         snap_free(&s10);
         snap_free(&seh);
     }
@@ -729,8 +773,9 @@ static void test_pow_errors(void) {
         JValue out = j_value_float(3.25);
         CHECK(j_bigint_pow(s, bigbase, zero, &out) == JR_OK);
         expect_str(s, out, "1");
-        CHECK(out.as.ptr != bigbase.as.ptr && out.as.ptr != zero.as.ptr);
-        CHECK(j_gc_object_count(s) == before + 1);
+        CHECK(si_distinct_objects(out, bigbase) && si_distinct_objects(out, zero));
+        /* Normal form: 1 is the JV_INT immediate -> no new object. */
+        CHECK(j_gc_object_count(s) == before);
         CHECK(j_bigint_pow(s, zero, zero, &out) == JR_OK);
         expect_str(s, out, "1");
         CHECK(j_bigint_pow(s, two, zero, &out) == JR_OK);
@@ -799,8 +844,8 @@ static void test_bits_anchors(void) {
         JValue b = parse_ok(s, c->b);
         Snapshot sa;
         Snapshot sb;
-        snap_take(a, &sa);
-        snap_take(b, &sb);
+        snap_take(s, a, &sa);
+        snap_take(s, b, &sb);
 
         JValue av = j_bigint_and(s, a, b);
         JValue ov = j_bigint_or(s, a, b);
@@ -808,10 +853,10 @@ static void test_bits_anchors(void) {
         expect_str(s, av, c->anded);
         expect_str(s, ov, c->ored);
         expect_str(s, xv, c->xored);
-        CHECK(av.as.ptr != a.as.ptr && av.as.ptr != b.as.ptr);
-        CHECK(ov.as.ptr != a.as.ptr && ov.as.ptr != b.as.ptr);
-        CHECK(xv.as.ptr != a.as.ptr && xv.as.ptr != b.as.ptr);
-        CHECK(av.as.ptr != ov.as.ptr && av.as.ptr != xv.as.ptr && ov.as.ptr != xv.as.ptr);
+        CHECK(si_distinct_objects(av, a) && si_distinct_objects(av, b));
+        CHECK(si_distinct_objects(ov, a) && si_distinct_objects(ov, b));
+        CHECK(si_distinct_objects(xv, a) && si_distinct_objects(xv, b));
+        CHECK(si_distinct_objects(av, ov) && si_distinct_objects(av, xv) && si_distinct_objects(ov, xv));
 
         /* Symbol rules. */
         int sx = value_sign(a);
@@ -826,8 +871,8 @@ static void test_bits_anchors(void) {
         check_eq(s, j_bigint_or(s, a, neg_one), neg_one);
         check_eq(s, j_bigint_xor(s, a, neg_one), j_bigint_inv(s, a));
 
-        snap_expect(a, &sa);
-        snap_expect(b, &sb);
+        snap_expect(s, a, &sa);
+        snap_expect(s, b, &sb);
         snap_free(&sa);
         snap_free(&sb);
     }
@@ -862,7 +907,7 @@ static void test_inv_anchors(void) {
         JValue x = parse_ok(s, inv_anchor_cases[i].x);
         JValue r = j_bigint_inv(s, x);
         expect_str(s, r, inv_anchor_cases[i].expected);
-        CHECK(r.as.ptr != x.as.ptr);
+        CHECK(si_distinct_objects(r, x));
         check_eq(s, j_bigint_inv(s, r), x);
         /* inv(x) == -(x + 1) = 0 - (x + 1) */
         JValue by_arith = j_bigint_sub(s, zero, j_bigint_add(s, x, one));
@@ -895,7 +940,7 @@ static void test_bits_properties(void) {
         check_eq(s, j_bigint_or(s, x, x), x);
         JValue xx = j_bigint_xor(s, x, x);
         CHECK(value_is_zero(xx));
-        check_canonical(xx);
+        check_canonical(s, xx);
         check_eq(s, j_bigint_inv(s, inv_x), x);
 
         /* Units / absorbs. */
@@ -981,9 +1026,15 @@ static void test_bits_width_independence(void) {
         JValue inv = j_bigint_inv(s, x);
         check_eq(s, j_bigint_xor(s, neg_one, x), inv);
         check_eq(s, j_bigint_xor(s, x, neg_one), inv);
-        /* The shorter -1 operand must not truncate the wider x. */
+        /* The shorter -1 operand must not truncate the wider x.  The
+         * object-level limb-width check only applies to BigInt operands;
+         * i64-range values are JV_INT immediates and were verified by
+         * value above. */
         JValue r = j_bigint_and(s, neg_one, x);
-        CHECK(((const JBigInt*)r.as.ptr)->nlimbs == ((const JBigInt*)x.as.ptr)->nlimbs);
+        if (r.tag == JV_BIGINT && x.tag == JV_BIGINT) {
+            CHECK(((const JBigInt*)r.as.ptr)->nlimbs ==
+                  ((const JBigInt*)x.as.ptr)->nlimbs);
+        }
         CHECK(j_bigint_cmp(s, r, x) == 0);
     }
     /* -4 & 3 == 0, -4 & 7 == 4, -4 | 3 == -1 (mixed widths). */
@@ -1065,7 +1116,7 @@ static void test_shift_anchors(void) {
         JValue out = j_value_float(1.5);
         CHECK(j_bigint_shl(s, a, n, &out) == JR_OK);
         expect_str(s, out, c->expected);
-        CHECK(out.as.ptr != a.as.ptr && out.as.ptr != n.as.ptr);
+        CHECK(si_distinct_objects(out, a) && si_distinct_objects(out, n));
         expect_str(s, a, c->a);
         expect_str(s, n, c->n);
     }
@@ -1076,7 +1127,7 @@ static void test_shift_anchors(void) {
         JValue out = j_value_float(1.5);
         CHECK(j_bigint_shr(s, a, n, &out) == JR_OK);
         expect_str(s, out, c->expected);
-        CHECK(out.as.ptr != a.as.ptr && out.as.ptr != n.as.ptr);
+        CHECK(si_distinct_objects(out, a) && si_distinct_objects(out, n));
     }
     /* shl(a, 0) and shr(a, 0) return fresh objects equal to a. */
     {
@@ -1086,9 +1137,9 @@ static void test_shift_anchors(void) {
         JValue r = j_value_float(1.5);
         CHECK(j_bigint_shl(s, a, zero_n, &l) == JR_OK);
         CHECK(j_bigint_shr(s, a, zero_n, &r) == JR_OK);
-        CHECK(l.as.ptr != a.as.ptr);
-        CHECK(r.as.ptr != a.as.ptr);
-        CHECK(l.as.ptr != r.as.ptr);
+        CHECK(si_distinct_objects(l, a));
+        CHECK(si_distinct_objects(r, a));
+        CHECK(si_distinct_objects(l, r));
         expect_str(s, l, BIG_A);
         expect_str(s, r, BIG_A);
     }
@@ -1110,10 +1161,10 @@ static void test_shift_zero_and_huge_counts(void) {
         JValue out = j_value_float(1.5);
         CHECK(j_bigint_shl(s, zero, n, &out) == JR_OK);
         expect_str(s, out, "0");
-        CHECK(out.as.ptr != zero.as.ptr && out.as.ptr != n.as.ptr);
+        CHECK(si_distinct_objects(out, zero) && si_distinct_objects(out, n));
         CHECK(j_bigint_shr(s, zero, n, &out) == JR_OK);
         expect_str(s, out, "0");
-        CHECK(out.as.ptr != zero.as.ptr && out.as.ptr != n.as.ptr);
+        CHECK(si_distinct_objects(out, zero) && si_distinct_objects(out, n));
     }
     /* Negative a: shr by >= bitlen is -1 for arbitrarily large counts. */
     JValue pos7 = i64v(s, 7);
@@ -1149,8 +1200,8 @@ static void test_shift_properties(void) {
         JValue shr_a = j_value_float(1.5);
         CHECK(j_bigint_shl(s, a, nv, &shl_a) == JR_OK);
         CHECK(j_bigint_shr(s, a, nv, &shr_a) == JR_OK);
-        check_canonical(shl_a);
-        check_canonical(shr_a);
+        check_canonical(s, shl_a);
+        check_canonical(s, shr_a);
 
         /* (a << n) >> n == a */
         JValue back = j_value_float(1.5);
@@ -1205,8 +1256,8 @@ static void test_shift_errors_and_limit(void) {
             JValue out = j_value_float(3.25);
             Snapshot sa;
             Snapshot sn;
-            snap_take(a, &sa);
-            snap_take(negs[i], &sn);
+            snap_take(s, a, &sa);
+            snap_take(s, negs[i], &sn);
             CHECK(j_bigint_shl(s, a, negs[i], &out) == JR_ERR_BAD_VALUE);
             CHECK(out.tag == JV_FLOAT && out.as.f == 3.25);
             CHECK(j_bigint_shr(s, a, negs[i], &out) == JR_ERR_BAD_VALUE);
@@ -1216,8 +1267,8 @@ static void test_shift_errors_and_limit(void) {
             CHECK(j_bigint_shr(s, zero, negs[i], &out) == JR_ERR_BAD_VALUE);
             CHECK(out.tag == JV_FLOAT && out.as.f == 3.25);
             CHECK(j_gc_object_count(s) == before);
-            snap_expect(a, &sa);
-            snap_expect(negs[i], &sn);
+            snap_expect(s, a, &sa);
+            snap_expect(s, negs[i], &sn);
             snap_free(&sa);
             snap_free(&sn);
         }
@@ -1249,14 +1300,14 @@ static void test_shift_errors_and_limit(void) {
         JValue out = j_value_float(3.25);
         CHECK(j_bigint_shl(s, one, n_ok, &out) == JR_OK);
         CHECK(j_gc_object_count(s) == before + 1);
-        check_canonical(out);
+        check_canonical(s, out);
         const JBigInt* r = (const JBigInt*)out.as.ptr;
         CHECK(r->sign == 0);
         CHECK(r->nlimbs == (size_t)16777215);
         CHECK(r->limbs[0] == 0);
         CHECK(r->limbs[16777213] == 0);
         CHECK(r->limbs[16777214] == 0x80000000u);
-        CHECK(out.as.ptr != one.as.ptr && out.as.ptr != n_ok.as.ptr);
+        CHECK(si_distinct_objects(out, one) && si_distinct_objects(out, n_ok));
         /* Shifting back recovers 1 and must be cheap. */
         JValue back = j_value_float(3.25);
         CHECK(j_bigint_shr(s, out, n_ok, &back) == JR_OK);
@@ -1404,10 +1455,10 @@ static void run_error_matrix(JState* s) {
     Snapshot sbase;
     Snapshot snbig;
     Snapshot seneg;
-    snap_take(a, &sa);
-    snap_take(base, &sbase);
-    snap_take(nbig, &snbig);
-    snap_take(eneg_big, &seneg);
+    snap_take(s, a, &sa);
+    snap_take(s, base, &sbase);
+    snap_take(s, nbig, &snbig);
+    snap_take(s, eneg_big, &seneg);
 
     /* DIV_ZERO: div, mod, divmod with b == 0. */
     {
@@ -1482,10 +1533,10 @@ static void run_error_matrix(JState* s) {
         CHECK(j_gc_object_count(s) == before);
     }
 
-    snap_expect(a, &sa);
-    snap_expect(base, &sbase);
-    snap_expect(nbig, &snbig);
-    snap_expect(eneg_big, &seneg);
+    snap_expect(s, a, &sa);
+    snap_expect(s, base, &sbase);
+    snap_expect(s, nbig, &snbig);
+    snap_expect(s, eneg_big, &seneg);
     snap_free(&sa);
     snap_free(&sbase);
     snap_free(&snbig);
@@ -1518,66 +1569,66 @@ static void test_alias_fresh_and_immutability(void) {
     JValue minus_one = i64v(s, -1);
     Snapshot sa;
     Snapshot sb;
-    snap_take(a, &sa);
-    snap_take(b, &sb);
+    snap_take(s, a, &sa);
+    snap_take(s, b, &sb);
 
     JValue q = j_value_float(1.5);
     JValue r = j_value_float(1.5);
     CHECK(j_bigint_div(s, a, b, &q) == JR_OK);
-    CHECK(q.as.ptr != a.as.ptr && q.as.ptr != b.as.ptr);
+    CHECK(si_distinct_objects(q, a) && si_distinct_objects(q, b));
     CHECK(j_bigint_mod(s, a, b, &r) == JR_OK);
-    CHECK(r.as.ptr != a.as.ptr && r.as.ptr != b.as.ptr);
+    CHECK(si_distinct_objects(r, a) && si_distinct_objects(r, b));
     JValue q2 = j_value_float(1.5);
     JValue r2 = j_value_float(1.5);
     CHECK(j_bigint_divmod(s, a, b, &q2, &r2) == JR_OK);
-    CHECK(q2.as.ptr != a.as.ptr && q2.as.ptr != b.as.ptr);
-    CHECK(r2.as.ptr != a.as.ptr && r2.as.ptr != b.as.ptr);
-    CHECK(q2.as.ptr != r2.as.ptr);
+    CHECK(si_distinct_objects(q2, a) && si_distinct_objects(q2, b));
+    CHECK(si_distinct_objects(r2, a) && si_distinct_objects(r2, b));
+    CHECK(si_distinct_objects(q2, r2));
 
     JValue out = j_value_float(1.5);
     CHECK(j_bigint_pow(s, a, three, &out) == JR_OK);
-    CHECK(out.as.ptr != a.as.ptr && out.as.ptr != three.as.ptr);
+    CHECK(si_distinct_objects(out, a) && si_distinct_objects(out, three));
     CHECK(j_bigint_shl(s, a, three, &out) == JR_OK);
-    CHECK(out.as.ptr != a.as.ptr && out.as.ptr != three.as.ptr);
+    CHECK(si_distinct_objects(out, a) && si_distinct_objects(out, three));
     CHECK(j_bigint_shr(s, a, three, &out) == JR_OK);
-    CHECK(out.as.ptr != a.as.ptr && out.as.ptr != three.as.ptr);
+    CHECK(si_distinct_objects(out, a) && si_distinct_objects(out, three));
 
     JValue av = j_bigint_and(s, a, b);
     JValue ov = j_bigint_or(s, a, b);
     JValue xv = j_bigint_xor(s, a, b);
     JValue iv = j_bigint_inv(s, a);
-    CHECK(av.as.ptr != a.as.ptr && av.as.ptr != b.as.ptr);
-    CHECK(ov.as.ptr != a.as.ptr && ov.as.ptr != b.as.ptr);
-    CHECK(xv.as.ptr != a.as.ptr && xv.as.ptr != b.as.ptr);
-    CHECK(iv.as.ptr != a.as.ptr);
+    CHECK(si_distinct_objects(av, a) && si_distinct_objects(av, b));
+    CHECK(si_distinct_objects(ov, a) && si_distinct_objects(ov, b));
+    CHECK(si_distinct_objects(xv, a) && si_distinct_objects(xv, b));
+    CHECK(si_distinct_objects(iv, a));
 
     /* Same-value results are still fresh objects. */
     CHECK(j_bigint_div(s, a, one, &out) == JR_OK);
-    CHECK(out.as.ptr != a.as.ptr && out.as.ptr != one.as.ptr);
+    CHECK(si_distinct_objects(out, a) && si_distinct_objects(out, one));
     check_eq(s, out, a);
     CHECK(j_bigint_shl(s, a, zero, &out) == JR_OK);
-    CHECK(out.as.ptr != a.as.ptr && out.as.ptr != zero.as.ptr);
+    CHECK(si_distinct_objects(out, a) && si_distinct_objects(out, zero));
     check_eq(s, out, a);
     CHECK(j_bigint_shr(s, a, zero, &out) == JR_OK);
-    CHECK(out.as.ptr != a.as.ptr && out.as.ptr != zero.as.ptr);
+    CHECK(si_distinct_objects(out, a) && si_distinct_objects(out, zero));
     check_eq(s, out, a);
-    CHECK(j_bigint_and(s, a, minus_one).as.ptr != a.as.ptr);
+    CHECK(si_distinct_objects(j_bigint_and(s, a, minus_one), a));
     check_eq(s, j_bigint_and(s, a, minus_one), a);
-    CHECK(j_bigint_or(s, a, zero).as.ptr != a.as.ptr);
+    CHECK(si_distinct_objects(j_bigint_or(s, a, zero), a));
     CHECK(j_bigint_pow(s, a, one, &out) == JR_OK);
-    CHECK(out.as.ptr != a.as.ptr && out.as.ptr != one.as.ptr);
+    CHECK(si_distinct_objects(out, a) && si_distinct_objects(out, one));
     check_eq(s, out, a);
     CHECK(j_bigint_pow(s, three, one, &out) == JR_OK);
     JValue three_again = j_value_float(1.5);
     CHECK(j_bigint_pow(s, three, one, &three_again) == JR_OK);
-    CHECK(out.as.ptr != three_again.as.ptr);
+    CHECK(si_distinct_objects(out, three_again));
     check_eq(s, out, three_again);
 
     /* Same handle passed for several parameters. */
     CHECK(j_bigint_divmod(s, a, a, &q, &r) == JR_OK);
     expect_str(s, q, "1");
     CHECK(value_is_zero(r));
-    CHECK(q.as.ptr != a.as.ptr && r.as.ptr != a.as.ptr && q.as.ptr != r.as.ptr);
+    CHECK(si_distinct_objects(q, a) && si_distinct_objects(r, a) && si_distinct_objects(q, r));
     CHECK(j_bigint_div(s, a, a, &q) == JR_OK);
     expect_str(s, q, "1");
     CHECK(j_bigint_mod(s, a, a, &r) == JR_OK);
@@ -1585,17 +1636,17 @@ static void test_alias_fresh_and_immutability(void) {
     expect_str(s, out, "27");
     CHECK(j_bigint_shl(s, three, three, &out) == JR_OK);
     expect_str(s, out, "24");
-    CHECK(j_bigint_and(s, a, a).as.ptr != a.as.ptr);
+    CHECK(si_distinct_objects(j_bigint_and(s, a, a), a));
     check_eq(s, j_bigint_and(s, a, a), a);
     check_eq(s, j_bigint_or(s, a, a), a);
     JValue same_xor = j_bigint_xor(s, a, a);
     CHECK(value_is_zero(same_xor));
-    check_canonical(same_xor);
-    CHECK(same_xor.as.ptr != a.as.ptr);
+    check_canonical(s, same_xor);
+    CHECK(si_distinct_objects(same_xor, a));
 
     /* Operands are immutable. */
-    snap_expect(a, &sa);
-    snap_expect(b, &sb);
+    snap_expect(s, a, &sa);
+    snap_expect(s, b, &sb);
     snap_free(&sa);
     snap_free(&sb);
     j_rt_free(s);
@@ -1628,15 +1679,15 @@ static void test_gc_stress(void) {
     CHECK(j_bigint_divmod(s, a, b, &q, &r) == JR_OK);
     expect_str(s, q, "-124999999");
     expect_str(s, r, "137345679013734567901250000001");
-    check_canonical(q);
-    check_canonical(r);
+    check_canonical(s, q);
+    check_canonical(s, r);
 
     /* pow(2, 33) uses many squarings; 2^33 = 8589934592. */
     x = j_bigint_from_i64(s, 2);
     e = j_bigint_from_i64(s, 33);
     CHECK(j_bigint_pow(s, x, e, &q) == JR_OK);
     expect_str(s, q, "8589934592");
-    check_canonical(q);
+    check_canonical(s, q);
 
     /* Bit operations and inv under stress. */
     q = j_bigint_and(s, a, b);
@@ -1749,7 +1800,7 @@ static void churn_round(JState* s, int i) {
     JValue p = j_value_float(1.5);
     CHECK(j_bigint_pow(s, a, m, &p) == JR_OK);
     j_root_push(s, &p);
-    check_canonical(p);
+    check_canonical(s, p);
 
     JValue andv = j_bigint_and(s, a, b);
     j_root_push(s, &andv);

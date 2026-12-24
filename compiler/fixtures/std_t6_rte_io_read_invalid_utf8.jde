@@ -1,0 +1,5 @@
+# t6: stdin line with invalid UTF-8 (script feeds FF FE 0A) -> HostInvalidUtf8.
+from std.io import read_line
+func main() -> void:
+    var l: String? = read_line()
+    print(l)

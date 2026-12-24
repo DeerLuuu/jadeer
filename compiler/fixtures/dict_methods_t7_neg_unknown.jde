@@ -1,0 +1,6 @@
+# t7 DICT-N: methods outside the frozen Dictionary surface stay unknown to the
+# emitter (baseline Dictionary unknown-method channel, not a new Sema error).
+func main() -> void:
+    var d: Dictionary[String, int] = {"a": 1}
+    d.merged({"b": 2})
+    print("done")

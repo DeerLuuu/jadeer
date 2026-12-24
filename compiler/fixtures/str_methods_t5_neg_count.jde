@@ -1,0 +1,18 @@
+# t5 STR-N: argument count diagnostics (CallArgumentCount, existing template;
+# defaults allow only trailing omission).
+func main() -> void:
+    print("a".split())
+    print("a".split("x", "y"))
+    print("a".trim_chars())
+    print("a".trim("x"))
+    print("a".replace("a"))
+    print("a".replace("a", "b", "c"))
+    print("a".left())
+    print("a".left(1, 2))
+    print("a".join())
+    print("a".join([], []))
+    print("a".strip_edges(true, true, true))
+    print("a".repeat())
+    print("a".contains())
+    print("a".find("a", 1))
+    print("done")

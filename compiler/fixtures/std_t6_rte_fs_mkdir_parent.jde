@@ -1,0 +1,4 @@
+# t6: non-recursive mkdir with a missing parent -> HostNotFound (exit 1).
+from std.fs import mkdir
+func main() -> void:
+    mkdir("t6_missing_parent/child")

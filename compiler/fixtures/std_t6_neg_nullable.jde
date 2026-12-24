@@ -1,0 +1,9 @@
+# t6: nullable String? results need narrowing before String methods / len.
+from std.env import get
+from std.io import read_line
+func main() -> void:
+    var s: String? = get("JADEER_T6_NOPE")
+    print(s.trim())
+    print(len(s))
+    var t: String? = read_line()
+    print(t.trim())

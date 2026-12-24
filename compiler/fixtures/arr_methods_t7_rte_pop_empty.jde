@@ -1,0 +1,5 @@
+# t7 ARR-RTE regression: the existing Array.pop() on an empty array keeps its
+# old failure channel (HostRange via str.at("", 0)); bytecode is unchanged.
+func main() -> void:
+    var a: Array[int] = []
+    print(a.pop())

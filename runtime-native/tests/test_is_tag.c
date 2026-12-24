@@ -135,7 +135,13 @@ static void test_exec(void) {
     CHECK(s != NULL);
     g_keep_n = 0;
 
-    JValue item = j_bigint_from_i64(s, 9);
+    /* A BigInt object value (i64-range values would be JV_INT immediates;
+     * sel 3 matching is separately covered by the immediate case below). */
+    JValue item = j_value_null();
+    CHECK(j_bigint_parse(s, "999999999999999999999999999999",
+                         strlen("999999999999999999999999999999"),
+                         &item) == JR_OK);
+    CHECK(item.tag == JV_BIGINT);
     JValue arr = keep(s, j_array_new(s));
     j_array_push(s, arr, item);
     JValue tup = keep(s, j_tuple_new(s, &item, 1));
@@ -156,12 +162,13 @@ static void test_exec(void) {
     struct {
         const char* name;
         JValue v;
-    } cases[12];
+    } cases[13];
     size_t n = 0;
     cases[n].name = "null"; cases[n++].v = j_value_null();
     cases[n].name = "bool"; cases[n++].v = j_value_bool(true);
     cases[n].name = "float"; cases[n++].v = j_value_float(1.5);
     cases[n].name = "bigint"; cases[n++].v = item;
+    cases[n].name = "int-immediate"; cases[n++].v = j_value_int(9);
     cases[n].name = "string"; cases[n++].v = mkstr(s, "x");
     cases[n].name = "array"; cases[n++].v = arr;
     cases[n].name = "tuple"; cases[n++].v = tup;
@@ -187,7 +194,13 @@ static void test_exec(void) {
             if (sel == 5) want = JV_BOOL;
             if (sel == 6) want = JV_STRING;
             JValue out = run_is_tag(s, cases[i].v, sel);
-            CHECK(out.as.b == (tag == want));
+            if (sel == 3) {
+                /* int selects the whole language int family. */
+                bool is_int = (tag == JV_INT || tag == JV_BIGINT);
+                CHECK(out.as.b == is_int);
+            } else {
+                CHECK(out.as.b == (tag == want));
+            }
             /* The tested value is untouched. */
             CHECK(cases[i].v.tag == tag);
         }

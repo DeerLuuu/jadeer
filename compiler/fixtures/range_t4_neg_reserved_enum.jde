@@ -1,0 +1,5 @@
+# t4: Range is a reserved built-in type name (enum declaration).
+enum Range { A, B }
+
+func main() -> void:
+    print(1)

@@ -1,0 +1,4 @@
+# t6: empty env name -> HostBadArg (name validation).
+from std.env import get
+func main() -> void:
+    print(get(""))

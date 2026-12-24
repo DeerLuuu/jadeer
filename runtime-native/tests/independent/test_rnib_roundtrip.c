@@ -409,7 +409,10 @@ static void test_p05_scalars(void) {
     for (size_t i = 0; i < nc; ++i) {
         JValue orig = j_vm_function_const_at(s, fn, i);
         JValue got = j_vm_function_const_at(s2, fn2, i);
-        CHECK_C(orig.tag == got.tag);
+        /* The int family may load as the JV_INT immediate while the source
+         * constant was a BigInt object (or vice versa): same language type. */
+        CHECK_C(orig.tag == got.tag ||
+                (j_value_is_int(orig) && j_value_is_int(got)));
         switch (orig.tag) {
         case JV_NULL:
             CHECK_C(j_value_is_null(got));
@@ -425,7 +428,10 @@ static void test_p05_scalars(void) {
             CHECK_C(bo == bg);     /* bit-exact incl. NaN payload and -0 */
             break;
         }
+        case JV_INT:
         case JV_BIGINT: {
+            /* Language int: equal numeric value in either representation. */
+            CHECK_C(j_bigint_cmp(s, orig, got) == 0);
             char bo[160];
             char bg[160];
             CHECK_C(j_bigint_to_str_size(s, orig) < sizeof bo);

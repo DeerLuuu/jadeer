@@ -1,0 +1,112 @@
+# t4 FOR-P-03 (for Range control flow + laziness): negative steps, empty
+# intervals, cross-i64 promotion, break after 3 rounds of a 10^30 Range,
+# per-iteration closure captures, target assignment, iterable evaluated once.
+
+func early_return(r: Range) -> int:
+    for x in r:
+        if x == -3:
+            return x * 100
+    return 0
+
+func raise_in_range(r: Range) -> int:
+    try:
+        for x in r:
+            if x == 4:
+                raise ValueError.new("at four")
+    except ValueError as e:
+        print("caught " + e.message)
+        return 9
+    finally:
+        print("finally range")
+    return 0
+
+func echo_range(tag: String) -> Range:
+    print("iterable evaluated " + tag)
+    return Range(1, 3)
+
+func main() -> void:
+    var buf: String = ""
+    var n: int = 0
+    var huge: int = 1000000000000000000000000000000
+    for x in Range(0, huge):
+        if n > 0:
+            buf = buf + ","
+        buf = buf + String(x)
+        n = n + 1
+        if n == 3:
+            break
+    print(buf)
+    print(early_return(Range(0, 10)))
+    print(early_return(Range(10, 0, -1)))
+    print(raise_in_range(Range(0, 10)))
+    # continue on a negative-step Range
+    var t: int = 0
+    for x in Range(10, 0, -3):
+        if x == 4:
+            continue
+        t = t + x
+    print(t)
+    # cross-i64 iteration collects exact values (no wrap)
+    var vals: String = ""
+    for x in Range(9223372036854775806, 9223372036854775809):
+        vals = vals + String(x) + ";"
+    print(vals)
+    # negative step crossing i64 lower bound
+    var low: String = ""
+    for x in Range(-9223372036854775807, -9223372036854775810, -1):
+        low = low + String(x) + ";"
+    print(low)
+    # empty ranges execute zero rounds
+    var ecount: int = 0
+    for x in Range(5, 5):
+        ecount = ecount + 1
+    for x in Range(5, 0, 1):
+        ecount = ecount + 1
+    for x in Range(0, 5, -1):
+        ecount = ecount + 1
+    print(ecount)
+    # per-iteration closure capture
+    var fs: Array[Callable] = []
+    for x in Range(0, 4):
+        var v: int = x
+        fs.append(func() -> int: v)
+    var total: int = 0
+    for f in fs:
+        total = total + f()
+    print(total)
+    # capturing the target itself: fresh cell per round
+    var gs: Array[Callable] = []
+    for x in Range(1, 4):
+        gs.append(func() -> int: x)
+    var total2: int = 0
+    for g in gs:
+        total2 = total2 + g()
+    print(total2)
+    # writable target: assignment does not affect the next value
+    var obuf: String = ""
+    for x in Range(0, 3):
+        x = x + 50
+        obuf = obuf + String(x) + ","
+    print(obuf)
+    # iterable evaluated once
+    for x in echo_range("k"):
+        print(x)
+    # try/finally in the body
+    var m: int = 0
+    for x in Range(0, 2):
+        try:
+            m = m + 1
+        finally:
+            m = m + 10
+    print(m)
+    # nested Range loops
+    var s: int = 0
+    for i in Range(0, 3):
+        for j in Range(0, 3):
+            if j == 1:
+                continue
+            if j == 2:
+                break
+            s = s + i * 10 + j
+    print(s)
+    print("done")

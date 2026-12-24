@@ -1,0 +1,12 @@
+# t7 ARR-N: positional-only — keyword/spread/out rejected with the existing
+# codes (UnknownKeywordArgument / InvalidSpreadArgument / InvalidOutArgument).
+func main() -> void:
+    var a: Array[int] = [1, 2, 3]
+    var v: int = 0
+    a.insert(position=0, value=1)
+    a.has(value=1)
+    a.slice(begin=0, end=1)
+    a.erase(*a)
+    a.pop_at(*a)
+    a.find(out v)
+    print("done")

@@ -1,4 +1,4 @@
-﻿/* Independent verification: JDict (RN-B matrix P-10..P-15, N-02).
+/* Independent verification: JDict (RN-B matrix P-10..P-15, N-02).
  * White-box assertions use the frozen JDict layout (contract 4.1). */
 #include <math.h>
 #include "rnb_check.h"
@@ -115,14 +115,15 @@ static void test_put_get_update(void) {
     CHECK_C(j_dict_get(s, d, k1, &got, &found) == JR_OK && found);
     CHECK_C(got.as.ptr == val_a.as.ptr);
 
-    /* Two numerically equal BigInt objects are one key. */
+    /* Two numerically equal BigInt objects are one key (007 canonicalizes
+     * to 7; small values are JV_INT immediates -- equal by value). */
     JValue dbi = j_dict_new(s);
     j_root_push(s, &dbi);
-    JValue ba = rnb_bigint(s, "007");                /* canonical 7 */
+    JValue ba = rnb_bigint(s, "007");                /* canonical 7 (immediate) */
     JValue bb = rnb_bigint(s, "7");
     j_root_push(s, &ba);
     j_root_push(s, &bb);
-    CHECK_C(ba.as.ptr != bb.as.ptr);
+    CHECK_C(j_value_equal(s, ba, bb));
     put_ok(s, dbi, ba, v1, true);
     put_ok(s, dbi, bb, v3, false);
     CHECK_C(j_dict_len(s, dbi) == 1);
@@ -310,10 +311,10 @@ static void test_collisions(void) {
 
     /* White-box: both entries occupy the index, linear probing used. */
     const JDict* dd = (const JDict*)d.as.ptr;
-    CHECK_C(dd->index_cap == 8);
+    CHECK_C(dd->index_cap == 4);
     CHECK_C(dd->len == 3);
     CHECK_C(j_value_hash(s, c1, &h));
-    size_t bucket = (size_t)(h % 8);
+    size_t bucket = (size_t)(h % 4);
     CHECK_C(dd->index[bucket] != (size_t)-1);
     size_t occupied = 0;
     for (size_t i = 0; i < dd->index_cap; i++) {
@@ -368,13 +369,14 @@ static void test_unhashable_keys(void) {
     JValue one[1] = {j_value_null()};
     JValue tp = j_tuple_new(s, one, 1);
     JValue nan_v = j_value_float(NAN);
-    JValue iv = {JV_INT, {0}};
-    JValue bad[] = {arr, tp, d, set, nan_v, iv};
+    /* JV_INT is hashable since the SI contract (positive check below);
+     * the unhashable family is containers + NaN. */
+    JValue bad[] = {arr, tp, d, set, nan_v};
     size_t base_count = j_gc_object_count(s);        /* after bad objects exist */
-    const char* why[] = {"array", "tuple", "dict", "set", "NaN", "JV_INT"};
+    const char* why[] = {"array", "tuple", "dict", "set", "NaN"};
     (void)why;
 
-    for (size_t i = 0; i < 6; i++) {
+    for (size_t i = 0; i < 5; i++) {
         bool removed;                            /* declared per iteration */
         /* put */
         bool inserted = true;
@@ -405,6 +407,20 @@ static void test_unhashable_keys(void) {
     JValue got;
     CHECK_C(j_dict_get(s, d, k_ok, &got, &found) == JR_OK && found);
     CHECK_C(got.as.ptr == v_ok.as.ptr);
+
+    /* JV_INT keys are hashable and cross-representation equal. */
+    {
+        bool inserted = true;
+        JValue iv = j_value_int(5);
+        CHECK_C(j_dict_put(s, d, iv, v_ok, &inserted) == JR_OK);
+        CHECK_C(inserted == true);
+        bool found_i = false;
+        JValue out_i;
+        JValue bv = rnb_bigint(s, "5");
+        CHECK_C(j_dict_get(s, d, bv, &out_i, &found_i) == JR_OK);
+        CHECK_C(found_i == true);
+        CHECK_C(out_i.as.ptr == v_ok.as.ptr);
+    }
 
     j_root_restore(s, mark);
     j_rt_free(s);

@@ -1,0 +1,14 @@
+# t7 DICT-N: argument count diagnostics (CallArgumentCount, existing template).
+func main() -> void:
+    var d: Dictionary[String, int] = {"a": 1}
+    d.size(1)
+    d.is_empty(1)
+    d.has()
+    d.has("a", 1)
+    d.erase()
+    d.erase("a", 1)
+    d.clear(1)
+    d.merge()
+    d.merge({"b": 2}, true, 1)
+    d.duplicate(1)
+    print("done")

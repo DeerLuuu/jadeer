@@ -1,0 +1,13 @@
+# t6 std.env compile-time diagnostics.
+from std.env import get, has, get_or, args
+func main() -> void:
+    print(get())
+    print(get(1))
+    print(get("a", "b"))
+    print(has())
+    print(has(1))
+    print(get_or("a"))
+    print(get_or(1, "x"))
+    print(get_or("a", 1))
+    print(get_or("a", "b", "c"))
+    print(args(1))

@@ -25,15 +25,24 @@ static uint64_t fnv1a_u64_le(uint64_t h, uint64_t value) {
 
 /* RN-B value equality is the tag-sensitive key/identity channel: cross-tag
  * pairs are always unequal so it stays consistent with j_value_hash and the
- * oracle's key_eq. Language equality (`==` on containers, Array/Tuple
- * membership) uses j_lang_value_eq in lang_ops.c, which additionally compares
- * BIGINT/FLOAT across tags numerically. Do not add numeric coercion here
- * without also reworking j_value_hash (the oracle keys are tag-sensitive). */
+ * oracle's key_eq -- with exactly one frozen exception: the language type
+ * int has two representations (JV_INT immediate and JV_BIGINT), and they
+ * are the same key/value in every respect.  Language equality (`==` on
+ * containers, Array/Tuple membership) uses j_lang_value_eq in lang_ops.c,
+ * which additionally compares int/FLOAT across tags numerically.  Do not
+ * add further numeric coercion here without also reworking j_value_hash
+ * (the oracle keys stay tag-sensitive beyond the int-family rule). */
 bool j_value_equal(JState* s, JValue a, JValue b) {
     if (s == NULL) {
         abort();
     }
     if (a.tag != b.tag) {
+        /* The two int representations are one language type: compare by
+         * numeric value.  Every other cross-tag pair stays unequal. */
+        if ((a.tag == JV_INT && b.tag == JV_BIGINT) ||
+            (a.tag == JV_BIGINT && b.tag == JV_INT)) {
+            return j_bigint_cmp(s, a, b) == 0;
+        }
         return false;
     }
 
@@ -44,6 +53,8 @@ bool j_value_equal(JState* s, JValue a, JValue b) {
         return a.as.b == b.as.b;
     case JV_FLOAT:
         return a.as.f == b.as.f;
+    case JV_INT:
+        return a.as.i == b.as.i;
     case JV_BIGINT: {
         if (a.as.ptr == b.as.ptr) {
             return true;
@@ -73,7 +84,24 @@ bool j_value_equal(JState* s, JValue a, JValue b) {
         }
         return x->byte_len == 0 || memcmp(x->data, y->data, x->byte_len) == 0;
     }
-    case JV_INT:
+    case JV_RANGE: {
+        /* t4: Range is an immutable value with structural equality:
+         * start/stop/step all equal (integers compare across the JV_INT /
+         * JV_BIGINT representations).  Different object identities with the
+         * same three components are equal; a Range is never equal to any
+         * other tag (the a.tag != b.tag prelude above already returned). */
+        if (a.as.ptr == b.as.ptr) {
+            return true;
+        }
+        if (a.as.ptr == NULL || b.as.ptr == NULL) {
+            return false;
+        }
+        const JRange* x = (const JRange*)a.as.ptr;
+        const JRange* y = (const JRange*)b.as.ptr;
+        return j_value_equal(s, x->start, y->start) &&
+               j_value_equal(s, x->stop, y->stop) &&
+               j_value_equal(s, x->step, y->step);
+    }
     case JV_ARRAY:
     case JV_TUPLE:
     case JV_DICT:
@@ -117,6 +145,27 @@ bool j_value_hash(JState* s, JValue v, uint64_t* out) {
         h = fnv1a_u64_le(h, bits);
         break;
     }
+    case JV_INT: {
+        /* Same frozen formula as the canonical BigInt of the same value:
+         * FNV-1a over the sign byte, then every 32-bit magnitude limb in
+         * little-endian byte order.  The canonical form of an int64 value
+         * has at most two limbs; they are built on the stack. */
+        int64_t x = v.as.i;
+        int32_t sign = (x < 0) ? 1 : 0;
+        uint64_t mag = j_int_i64_magnitude(x);
+        uint32_t limbs[2];
+        limbs[0] = (uint32_t)mag;
+        limbs[1] = (uint32_t)(mag >> 32);
+        size_t nl = limbs[1] ? 2 : 1;
+        h = fnv1a_byte(h, (unsigned char)sign);
+        for (size_t i = 0; i < nl; ++i) {
+            h = fnv1a_byte(h, (unsigned char)(limbs[i] & 0xFFu));
+            h = fnv1a_byte(h, (unsigned char)((limbs[i] >> 8) & 0xFFu));
+            h = fnv1a_byte(h, (unsigned char)((limbs[i] >> 16) & 0xFFu));
+            h = fnv1a_byte(h, (unsigned char)((limbs[i] >> 24) & 0xFFu));
+        }
+        break;
+    }
     case JV_BIGINT: {
         const JBigInt* b = (const JBigInt*)v.as.ptr;
         if (b == NULL) {
@@ -144,7 +193,13 @@ bool j_value_hash(JState* s, JValue v, uint64_t* out) {
         break;
     }
     /* NaNs were handled above; containers and the remaining tags are not
-     * hashable. *out is only written on success. */
+     * hashable (JV_INT now hashes via its BigInt-equal formula above).
+     * *out is only written on success. */
+    case JV_RANGE:
+        /* t4: Range is unhashable (compile-time UnhashableDictionaryKey /
+         * UnhashableSetElement; a dynamic/erased path gets the normal
+         * unhashable error, never a crash). */
+        return false;
     default:
         return false;
     }

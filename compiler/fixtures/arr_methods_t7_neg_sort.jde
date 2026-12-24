@@ -1,0 +1,22 @@
+# t7 ARR-N: Array.sort accepts only exact int/float/String/bool element
+# types -> CallArgumentType with the frozen message.
+class Box:
+    var v: int = 0
+
+func sorter[T](a: Array[T]) -> void:
+    a.sort()
+
+func main() -> void:
+    var aa: Array[Array[int]] = [[1], [2]]
+    aa.sort()
+    var an: Array[int?] = [1, null]
+    an.sort()
+    var ay: Array[any] = [1, "x"]
+    ay.sort()
+    var ab: Array[bool?] = [true, null]
+    ab.sort()
+    var at: Array[Tuple[int, int]] = [(1, 2)]
+    at.sort()
+    var ao: Array[Box] = [Box.new(), Box.new()]
+    ao.sort()
+    print("done")

@@ -1,4 +1,4 @@
-﻿/* Independent verification: GC integration for RN-A value types
+/* Independent verification: GC integration for RN-A value types
  * (contract section 4): destruction of limbs/data, root survival for
  * JV_BIGINT, repeated collects, mass churn, j_rt_free with live objects. */
 #include <stdio.h>
@@ -76,10 +76,11 @@ static void test_repeated_collect(void) {
         (void)d2;                                     /* deliberately unrooted */
     }
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 3);               /* ks, sa, sb survive */
+    /* ks is now the JV_INT immediate: only the two strings are objects. */
+    CHECK_C(j_gc_object_count(s) == 2);               /* sa, sb survive */
     j_gc_collect(s);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 3);               /* idempotent */
+    CHECK_C(j_gc_object_count(s) == 2);               /* idempotent */
 
     CHECK_C(j_bigint_cmp(s, ks, j_bigint_from_i64(s, -42)) == 0);
     CHECK_C(j_string_cmp(s, sa, sb) == -1);
@@ -107,7 +108,7 @@ static void test_mass_churn(void) {
     for (int i = 0; i < 3000; i++) {
         JValue bi = j_bigint_mul(s, seed_bi, seed_bi);
         j_root_push(s, &bi);
-        CHECK_C(j_value_is_bigint(bi));
+        CHECK_C(j_value_is_int(bi));
         JValue st = j_string_concat(s, seed_st, seed_st);
         j_root_push(s, &st);
         CHECK_C(j_string_len(s, st) == 2);
@@ -116,7 +117,8 @@ static void test_mass_churn(void) {
         j_root_push(s, &seed_st);
     }
     j_gc_collect(s);                                 /* sweep last iteration's garbage */
-    CHECK_C(j_gc_object_count(s) == 2);               /* exactly the two seeds */
+    /* seed_bi is the JV_INT immediate: only the string seed is an object. */
+    CHECK_C(j_gc_object_count(s) == 1);
     j_root_restore(s, mark);
     j_gc_collect(s);
     CHECK_C(j_gc_object_count(s) == 0);
@@ -155,7 +157,7 @@ static void test_arrays_and_rt_free(void) {
     CHECK(s2 != NULL);
     JValue v;
     CHECK_C(j_bigint_parse(s2, "1", 1, &v) == JR_OK);
-    CHECK_C(j_value_is_bigint(v));
+    CHECK_C(j_value_is_int(v));
     j_gc_collect(s2);
     CHECK_C(j_gc_object_count(s2) == 0);
     j_rt_free(s2);

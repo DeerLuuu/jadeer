@@ -1,0 +1,5 @@
+# t6 std.time compile-time diagnostics.
+from std.time import unix_ms, monotonic_ms
+func main() -> void:
+    print(unix_ms(1))
+    print(monotonic_ms(1))

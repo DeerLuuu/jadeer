@@ -113,9 +113,14 @@ static inline int rnh_report(const char* name) {
 
 /* Rules 1-3 of contract 2.1: top limb nonzero; unique zero representation;
  * sign in {0,1} with limbs != NULL; capacity exactly nlimbs is observable
- * only via allocation behavior, so it is not asserted here. */
+ * only via allocation behavior, so it is not asserted here.
+ * SI normal form (t3): an i64-range value is the JV_INT immediate, so a
+ * BigInt result must NOT fit int64. */
 static inline void rnh_canonical(JValue v) {
     const JBigInt* x;
+    if (v.tag == JV_INT) {
+        return;
+    }
     CHECK_C(j_value_is_bigint(v));
     CHECK_C(v.as.ptr != NULL);
     x = (const JBigInt*)v.as.ptr;
@@ -135,29 +140,65 @@ static inline void rnh_canonical(JValue v) {
 }
 
 static inline bool rnh_is_zero(JValue v) {
-    const JBigInt* x = (const JBigInt*)v.as.ptr;
-    return x->nlimbs == 1 && x->limbs[0] == 0;
+    if (v.tag == JV_INT) {
+        return v.as.i == 0;
+    }
+    {
+        const JBigInt* x = (const JBigInt*)v.as.ptr;
+        return x->nlimbs == 1 && x->limbs[0] == 0;
+    }
 }
 
 /* sign_of(x) (contract 2.2): 0 for zero, -1 negative, +1 positive. */
 static inline int rnh_sign_of(JValue v) {
-    const JBigInt* x = (const JBigInt*)v.as.ptr;
-    if (x->nlimbs == 1 && x->limbs[0] == 0) return 0;
-    return x->sign == 1 ? -1 : 1;
+    if (v.tag == JV_INT) {
+        return (v.as.i < 0) ? -1 : ((v.as.i == 0) ? 0 : 1);
+    }
+    {
+        const JBigInt* x = (const JBigInt*)v.as.ptr;
+        if (x->nlimbs == 1 && x->limbs[0] == 0) return 0;
+        return x->sign == 1 ? -1 : 1;
+    }
 }
 
-/* Magnitude comparison |a| vs |b|: -1, 0, +1. */
+/* Magnitude comparison |a| vs |b|: -1, 0, +1 (any int representation;
+ * pure, never allocates). */
 static inline int rnh_mag_cmp(JValue va, JValue vb) {
-    const JBigInt* x = (const JBigInt*)va.as.ptr;
-    const JBigInt* y = (const JBigInt*)vb.as.ptr;
-    size_t i;
-    if (x->nlimbs != y->nlimbs) return x->nlimbs < y->nlimbs ? -1 : 1;
-    for (i = x->nlimbs; i-- > 0;) {
-        if (x->limbs[i] != y->limbs[i]) {
-            return x->limbs[i] < y->limbs[i] ? -1 : 1;
-        }
+    if (va.tag == JV_INT && vb.tag == JV_INT) {
+        uint64_t ma = j_int_i64_magnitude(va.as.i);
+        uint64_t mb = j_int_i64_magnitude(vb.as.i);
+        return (ma < mb) ? -1 : ((ma > mb) ? 1 : 0);
     }
-    return 0;
+    if (va.tag == JV_BIGINT && vb.tag == JV_BIGINT) {
+        const JBigInt* x = (const JBigInt*)va.as.ptr;
+        const JBigInt* y = (const JBigInt*)vb.as.ptr;
+        size_t i;
+        if (x->nlimbs != y->nlimbs) return x->nlimbs < y->nlimbs ? -1 : 1;
+        for (i = x->nlimbs; i-- > 0;) {
+            if (x->limbs[i] != y->limbs[i]) {
+                return x->limbs[i] < y->limbs[i] ? -1 : 1;
+            }
+        }
+        return 0;
+    }
+    /* Mixed: the immediate contributes at most two limbs. */
+    {
+        JValue imv = (va.tag == JV_INT) ? va : vb;
+        JValue objv = (va.tag == JV_INT) ? vb : va;
+        const JBigInt* obj = (const JBigInt*)objv.as.ptr;
+        uint64_t im = j_int_i64_magnitude(imv.as.i);
+        uint64_t om;
+        int wide;
+        if (obj->nlimbs > 2) {
+            wide = 1;
+        } else {
+            om = (uint64_t)obj->limbs[0];
+            if (obj->nlimbs > 1) om |= (uint64_t)obj->limbs[1] << 32;
+            wide = 0;
+        }
+        if (wide) return (va.tag == JV_INT) ? -1 : 1;
+        return (im < om) ? -1 : ((im > om) ? 1 : 0);
+    }
 }
 
 /* ---- Parse / format / fresh-object helpers ---- */
@@ -204,11 +245,14 @@ static inline void rnh_check_value_str(JState* s, JValue v,
     j_root_restore(s, mark);
 }
 
-/* Results are always freshly allocated objects (contract 9.4): never an
- * alias of either operand handle, even when the value equals an operand. */
+/* BigInt results are always freshly allocated objects (contract 9.4):
+ * never an alias of either operand handle.  An i64-range result is the
+ * JV_INT immediate and carries no object identity at all. */
 static inline void rnh_check_fresh(JValue r, JValue a, JValue b) {
-    CHECK_C(r.as.ptr != a.as.ptr);
-    CHECK_C(r.as.ptr != b.as.ptr);
+    if (r.tag == JV_BIGINT) {
+        CHECK_C(r.as.ptr != a.as.ptr);
+        CHECK_C(r.as.ptr != b.as.ptr);
+    }
 }
 
 /* ---- Immutability snapshots (contract 9.4) ---- */
@@ -220,18 +264,43 @@ typedef struct RnhSnap {
 } RnhSnap;
 
 static inline void rnh_snap(JValue v, RnhSnap* out) {
-    const JBigInt* x = (const JBigInt*)v.as.ptr;
-    out->sign = x->sign;
-    out->nlimbs = x->nlimbs;
-    out->limbs = (uint32_t*)malloc(x->nlimbs * sizeof(uint32_t));
-    CHECK(out->limbs != NULL);
-    memcpy(out->limbs, x->limbs, x->nlimbs * sizeof(uint32_t));
+    if (v.tag == JV_INT) {
+        /* Immediate: capture the value as a canonical 1-2 limb magnitude. */
+        uint64_t mag = j_int_i64_magnitude(v.as.i);
+        out->sign = (v.as.i < 0) ? 1 : 0;
+        out->nlimbs = (mag >> 32) ? 2u : 1u;
+        if (out->nlimbs == 1 && mag == 0) out->nlimbs = 1u;
+        out->limbs = (uint32_t*)malloc(out->nlimbs * sizeof(uint32_t));
+        CHECK(out->limbs != NULL);
+        out->limbs[0] = (uint32_t)mag;
+        if (out->nlimbs > 1) out->limbs[1] = (uint32_t)(mag >> 32);
+        return;
+    }
+    {
+        const JBigInt* x = (const JBigInt*)v.as.ptr;
+        out->sign = x->sign;
+        out->nlimbs = x->nlimbs;
+        out->limbs = (uint32_t*)malloc(x->nlimbs * sizeof(uint32_t));
+        CHECK(out->limbs != NULL);
+        memcpy(out->limbs, x->limbs, x->nlimbs * sizeof(uint32_t));
+    }
 }
 
 static inline bool rnh_snap_eq(const RnhSnap* t, JValue v) {
-    const JBigInt* x = (const JBigInt*)v.as.ptr;
-    if (x->sign != t->sign || x->nlimbs != t->nlimbs) return false;
-    return memcmp(x->limbs, t->limbs, t->nlimbs * sizeof(uint32_t)) == 0;
+    if (v.tag == JV_INT) {
+        uint64_t mag = j_int_i64_magnitude(v.as.i);
+        int32_t sign = (v.as.i < 0) ? 1 : 0;
+        size_t nl = (mag >> 32) ? 2u : 1u;
+        if (sign != t->sign || nl != t->nlimbs) return false;
+        if (t->limbs[0] != (uint32_t)mag) return false;
+        if (nl > 1 && t->limbs[1] != (uint32_t)(mag >> 32)) return false;
+        return true;
+    }
+    {
+        const JBigInt* x = (const JBigInt*)v.as.ptr;
+        if (x->sign != t->sign || x->nlimbs != t->nlimbs) return false;
+        return memcmp(x->limbs, t->limbs, t->nlimbs * sizeof(uint32_t)) == 0;
+    }
 }
 
 static inline void rnh_snap_free(RnhSnap* t) {

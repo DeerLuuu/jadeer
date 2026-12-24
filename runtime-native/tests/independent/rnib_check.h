@@ -1,4 +1,4 @@
-/* Shared helpers for the independent RN-I-B verification tests (.jbc image
+﻿/* Shared helpers for the independent RN-I-B verification tests (.jbc image
  * save / load / validation / file / GC).
  *
  * Contract: docs/RUNTIME_NATIVE_BYTECODE_FORMAT_CONTRACT.md (frozen round 1).
@@ -132,7 +132,7 @@ static inline void rnib_expect_null(JValue v) {
 }
 
 static inline void rnib_expect_big_i64(JState* s, JValue v, int64_t iv) {
-    CHECK_C(j_value_is_bigint(v));
+    CHECK_C(j_value_is_int(v));
     CHECK_C(j_bigint_fits_i64(s, v));
     int64_t got = 0;
     CHECK_C(j_bigint_to_i64(s, v, &got) == JR_OK);

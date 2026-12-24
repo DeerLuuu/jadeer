@@ -1,0 +1,5 @@
+# t7 DICT-RTE: a NaN key (float family is statically hashable) is unhashable
+# at runtime -> native JR_ERR_UNHASHABLE, also through dict.erase.
+func main() -> void:
+    var d: Dictionary[float, int] = {1.0: 10}
+    print(d.has(float("nan")))

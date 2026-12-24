@@ -1,0 +1,54 @@
+# t5 STR-P: repeat / join — frozen contract sections 5.13/5.14.
+# count <= 0 or empty receiver -> ""; results above the 16 MiB cap raise the
+# uncatchable HostRange (see str_methods_t5_rte_*).  join uses the receiver
+# as the separator over Array[String] in index order; [] -> "".
+
+func main() -> void:
+    # repeat
+    print("ab".repeat(3))
+    print("x".repeat(0))
+    print("x".repeat(-1))
+    print("".repeat(5))
+    print("😀".repeat(2))
+    print(String(len("ab".repeat(3))))
+    print(String(len("😀".repeat(2))))
+    print("ab".repeat(1) == "ab")
+    print("ab".repeat(2))
+    print("a".repeat(5))
+    # repeat with a non-literal int (arithmetic on the result)
+    var n: int = 4
+    print("z".repeat(n - 2) + "!")
+    # join
+    print(",".join(["a", "b", "c"]))
+    print("".join(["a", "b"]))
+    print("-".join([]))
+    print("-".join([""]))
+    print("-".join(["a"]))
+    print("::".join(["x", "y", "z"]))
+    print(",".join(["", "", ""]))
+    print(String(len("".join([]))))
+    print(String(len("-".join(["", "a", ""]))))
+    # join over a variable / built array
+    var parts: Array[String] = ["p", "q"]
+    parts.append("r")
+    print("+".join(parts))
+    var built: Array[String] = []
+    var i: int = 0
+    while i < 3:
+        built.append(String(i))
+        i = i + 1
+    print("|".join(built))
+    # split -> join round trip; split("") -> join("") rebuilds the string
+    var src: String = "a,b,c"
+    print(",".join(src.split(",")) == src)
+    print("".join("hé😀\0!".split("")) == "hé😀\0!")
+    # replace section 5.7 (identity / deletion / overlap)
+    print("a-b-c".replace("-", "::"))
+    print("aaa".replace("aa", "b"))
+    print("abc".replace("", "x") == "abc")
+    print("abc".replace("b", ""))
+    print("aaa".replace("z", "q") == "aaa")
+    print("a\0b".replace("\0", "-"))
+    print("banana".replace("na", "NA"))
+    print("".replace("a", "b") == "")
+    print("done")

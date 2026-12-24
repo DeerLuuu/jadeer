@@ -1,0 +1,12 @@
+# t7 DICT-N: nullable Dictionary receivers keep the existing NullableAccess.
+func main() -> void:
+    var d: Dictionary[String, int]? = null
+    print(d.size())
+    var e: Dictionary[String, int]? = {"a": 1}
+    print(e.is_empty())
+    print(e.has("a"))
+    print(e.erase("a"))
+    print(e.clear())
+    print(e.merge({"b": 2}))
+    print(e.duplicate())
+    print("done")

@@ -1,0 +1,5 @@
+# t6: non-recursive mkdir on an existing directory -> HostIO (exit 1).
+from std.fs import mkdir
+func main() -> void:
+    mkdir("t6e")
+    mkdir("t6e")

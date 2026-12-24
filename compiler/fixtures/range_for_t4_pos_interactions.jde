@@ -1,0 +1,90 @@
+# t4 interactions: generics with Range/String bounds, unbounded generic ==,
+# nullable narrowing (Range?/String?), Range in containers/objects/closures
+# and Callable-returned Range (dynamic any).
+
+class Box:
+    var r: Range = Range(9)
+    var s: String = "hi"
+
+
+func total[T: Range](r: T) -> int:
+    var t: int = 0
+    for x in r:
+        t = t + x
+    return t
+
+func count_chars[T: String](s: T) -> int:
+    var n: int = 0
+    for c in s:
+        n = n + 1
+    return n
+
+func same[T](a: T, b: T) -> bool:
+    return a == b
+
+func make_range(a: int, b: int) -> Range:
+    return Range(a, b, 2)
+
+
+func main() -> void:
+    print(total[Range](Range(1, 5)))
+    print(total[Range](Range(10, 0, -2)))
+    print(count_chars[String]("hé😀"))
+    print(same[Range](Range(1, 5), Range(1, 5)))
+    print(same[Range](Range(1, 5), Range(1, 6)))
+    var r: Range? = null
+    print(r == null)
+    r = Range(0, 3)
+    if r != null:
+        print(r.start)
+        print(len(r))
+        print(r.size())
+        print(r.has(2))
+        for x in r:
+            print(x)
+    var s: String? = null
+    print(s == null)
+    s = "ab"
+    if s != null:
+        for c in s:
+            print(c)
+    # containers holding Range
+    var rs: Array[Range] = [Range(1), Range(2, 4, 2)]
+    print(rs)
+    for rr in rs:
+        print(len(rr))
+    var tup: Tuple[Range, String] = (Range(0, 2, 1), "ok")
+    print(tup[0])
+    print(tup[1])
+    var d: Dictionary[String, Range] = {"a": Range(0, 5)}
+    print(d["a"])
+    print(d["a"].size())
+    # object fields with Range
+    var b: Box = Box.new()
+    print(b.r)
+    b.r = Range(0, 2)
+    print(b.r)
+    # closure capturing a Range / returning a Range into an `any` slot
+    var captured: Range = Range(5, 7)
+    var f: Callable = func() -> Range: captured
+    var got: any = f()
+    print(got)
+    print(got == Range(5, 7))
+    var g2: Callable = func() -> Range: Range(1, 5, 2)
+    var got2: any = g2()
+    print(got2)
+    print(got2 == Range(1, 5, 2))
+    # a Range returned from a helper call is a fresh value
+    var tr: Range = make_range(0, 7)
+    print(tr)
+    print(total[Range](tr))
+    # String iteration over a generic (bound T: String) inside a container
+    var ss: Array[String] = ["xy", "你好"]
+    for one in ss:
+        print(count_chars[String](one))
+    # nullable Range print: null or range(...), via print.render
+    var rn: Range? = null
+    print(rn)
+    rn = Range(1, 3)
+    print(rn)
+    print("done")

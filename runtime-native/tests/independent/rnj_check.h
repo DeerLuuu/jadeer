@@ -66,13 +66,14 @@ _Static_assert(J_HOST_CAP_FS == (1u << 0) && J_HOST_CAP_IO == (1u << 1) &&
                "capability bits frozen in descriptor order");
 _Static_assert((int)JV_FUNCTION == 10 && (int)JV_BIGINT == 13,
                "JTag values used by the bridge are frozen");
-_Static_assert(J_HOST_BUILTIN_COUNT == 38u && J_HOST_CLASS_COUNT == 9u &&
-                   J_HOST_REGISTRY_SLOTS == 47u,
+_Static_assert(J_HOST_BUILTIN_COUNT == 96u && J_HOST_CLASS_COUNT == 9u &&
+                   J_HOST_REGISTRY_SLOTS == 105u,
                "core registry sizes: 14 frozen RN-J rows + 2 appended "
                "raw-byte FS builtins + 6 appended string/format builtins + "
                "2 appended UTF-8-bytes / float-bits builtins + 2 appended "
                "byte-sequence builtins + 9 batch-1 builtins + 3 Exceptions v1 "
-               "builtins, 9 classes, 47 slots");
+               "builtins + 7 t4 Range builtins + 19 t5 String methods, "
+               "9 classes, 73 slots");
 _Static_assert((int)JO_CALL == 0x13,
                "RN-J introduces no new opcode (JO_CALL channel reused)");
 

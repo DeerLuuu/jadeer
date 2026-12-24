@@ -1,0 +1,5 @@
+# t5 STR-N: repeat above the 16 MiB output cap -> uncatchable HostRange
+# (exit 1, "Uncaught HostRange: str.repeat: range"), zero partial results.
+func main() -> void:
+    var s: String = "x".repeat(20000000)
+    print("unreachable")

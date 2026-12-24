@@ -46,7 +46,8 @@ static void expect_byte_array(JState* s, JValue arr,
     for (i = 0; i < n; ++i) {
         JValue el = j_array_get(s, arr, i);
         int64_t v = -1;
-        CHECK_C(el.tag == JV_BIGINT);
+        /* Byte elements are the JV_INT immediate normal form. */
+        CHECK_C(el.tag == JV_INT);
         CHECK_C(j_bigint_to_i64(s, el, &v) == JR_OK);
         CHECK_C(v == (int64_t)want[i]);
     }
@@ -190,45 +191,103 @@ static void test_core_table_anchors(void) {
         size_t arity;
         bool variadic;
         uint32_t caps;
-    } want[38] = {
-        {"fs.read_text", 1u, 1u, false, J_HOST_CAP_FS},
-        {"fs.write_text", 2u, 2u, false, J_HOST_CAP_FS},
-        {"fs.list_dir", 3u, 1u, false, J_HOST_CAP_FS},
-        {"fs.exists", 4u, 1u, false, J_HOST_CAP_FS},
-        {"fs.is_dir", 5u, 1u, false, J_HOST_CAP_FS},
-        {"stdout.write", 6u, 1u, false, J_HOST_CAP_IO},
-        {"stdout.flush", 7u, 0u, false, J_HOST_CAP_IO},
-        {"stderr.write", 8u, 1u, false, J_HOST_CAP_IO},
-        {"stderr.flush", 9u, 0u, false, J_HOST_CAP_IO},
-        {"proc.args", 10u, 0u, false, J_HOST_CAP_PROC},
-        {"proc.env", 11u, 1u, false, J_HOST_CAP_PROC},
-        {"time.monotonic_ms", 12u, 0u, false, J_HOST_CAP_TIME},
-        {"time.unix_ms", 13u, 0u, false, J_HOST_CAP_TIME},
-        {"bc.save_file", 14u, 1u, false, J_HOST_CAP_BC},
-        {"fs.write_bytes", 15u, 2u, false, J_HOST_CAP_FS},
-        {"fs.read_bytes", 16u, 1u, false, J_HOST_CAP_FS},
-        {"str.len", 17u, 1u, false, J_HOST_CAP_STR},
-        {"str.at", 18u, 2u, false, J_HOST_CAP_STR},
-        {"str.starts_with", 19u, 2u, false, J_HOST_CAP_STR},
-        {"str.ends_with", 20u, 2u, false, J_HOST_CAP_STR},
-        {"str.from_int", 21u, 1u, false, J_HOST_CAP_STR},
-        {"str.from_bool", 22u, 1u, false, J_HOST_CAP_STR},
-        {"str.utf8_bytes", 23u, 1u, false, J_HOST_CAP_STR},
-        {"num.float_bits", 24u, 1u, false, J_HOST_CAP_NUM},
-        {"bytes.concat", 25u, 1u, false, J_HOST_CAP_BYTES},
-        {"bytes.fnv1a64", 26u, 1u, false, J_HOST_CAP_BYTES},
-        {"conv.int", 27u, 1u, false, J_HOST_CAP_STR},
-        {"conv.float", 28u, 1u, false, J_HOST_CAP_STR},
-        {"conv.bool", 29u, 1u, false, J_HOST_CAP_STR},
-        {"conv.string", 30u, 1u, false, J_HOST_CAP_STR},
-        {"num.abs", 31u, 1u, false, J_HOST_CAP_NUM},
-        {"num.min", 32u, 2u, true, J_HOST_CAP_NUM},
-        {"num.max", 33u, 2u, true, J_HOST_CAP_NUM},
-        {"print.render", 34u, 1u, false, J_HOST_CAP_STR},
-        {"assert.fail", 35u, 1u, false, J_HOST_CAP_STR},
-        {"exception.new", 36u, 2u, false, J_HOST_CAP_STR},
-        {"exception.message", 37u, 1u, false, J_HOST_CAP_STR},
-        {"exception.with_cause", 38u, 2u, false, J_HOST_CAP_STR}
+    } want[96] = {
+        {"fs.read_text", 1u, 1, false, J_HOST_CAP_FS},
+        {"fs.write_text", 2u, 2, false, J_HOST_CAP_FS},
+        {"fs.list_dir", 3u, 1, false, J_HOST_CAP_FS},
+        {"fs.exists", 4u, 1, false, J_HOST_CAP_FS},
+        {"fs.is_dir", 5u, 1, false, J_HOST_CAP_FS},
+        {"stdout.write", 6u, 1, false, J_HOST_CAP_IO},
+        {"stdout.flush", 7u, 0, false, J_HOST_CAP_IO},
+        {"stderr.write", 8u, 1, false, J_HOST_CAP_IO},
+        {"stderr.flush", 9u, 0, false, J_HOST_CAP_IO},
+        {"proc.args", 10u, 0, false, J_HOST_CAP_PROC},
+        {"proc.env", 11u, 1, false, J_HOST_CAP_PROC},
+        {"time.monotonic_ms", 12u, 0, false, J_HOST_CAP_TIME},
+        {"time.unix_ms", 13u, 0, false, J_HOST_CAP_TIME},
+        {"bc.save_file", 14u, 1, false, J_HOST_CAP_BC},
+        {"fs.write_bytes", 15u, 2, false, J_HOST_CAP_FS},
+        {"fs.read_bytes", 16u, 1, false, J_HOST_CAP_FS},
+        {"str.len", 17u, 1, false, J_HOST_CAP_STR},
+        {"str.at", 18u, 2, false, J_HOST_CAP_STR},
+        {"str.starts_with", 19u, 2, false, J_HOST_CAP_STR},
+        {"str.ends_with", 20u, 2, false, J_HOST_CAP_STR},
+        {"str.from_int", 21u, 1, false, J_HOST_CAP_STR},
+        {"str.from_bool", 22u, 1, false, J_HOST_CAP_STR},
+        {"str.utf8_bytes", 23u, 1, false, J_HOST_CAP_STR},
+        {"num.float_bits", 24u, 1, false, J_HOST_CAP_NUM},
+        {"bytes.concat", 25u, 1, false, J_HOST_CAP_BYTES},
+        {"bytes.fnv1a64", 26u, 1, false, J_HOST_CAP_BYTES},
+        {"conv.int", 27u, 1, false, J_HOST_CAP_STR},
+        {"conv.float", 28u, 1, false, J_HOST_CAP_STR},
+        {"conv.bool", 29u, 1, false, J_HOST_CAP_STR},
+        {"conv.string", 30u, 1, false, J_HOST_CAP_STR},
+        {"num.abs", 31u, 1, false, J_HOST_CAP_NUM},
+        {"num.min", 32u, 2, true, J_HOST_CAP_NUM},
+        {"num.max", 33u, 2, true, J_HOST_CAP_NUM},
+        {"print.render", 34u, 1, false, J_HOST_CAP_STR},
+        {"assert.fail", 35u, 1, false, J_HOST_CAP_STR},
+        {"exception.new", 36u, 2, false, J_HOST_CAP_STR},
+        {"exception.message", 37u, 1, false, J_HOST_CAP_STR},
+        {"exception.with_cause", 38u, 2, false, J_HOST_CAP_STR},
+        {"fs.is_file", 39u, 1, false, J_HOST_CAP_FS},
+        {"fs.mkdir", 40u, 2, false, J_HOST_CAP_FS},
+        {"fs.remove", 41u, 1, false, J_HOST_CAP_FS},
+        {"fs.rename", 42u, 2, false, J_HOST_CAP_FS},
+        {"proc.env_has", 43u, 1, false, J_HOST_CAP_PROC},
+        {"proc.env_or", 44u, 2, false, J_HOST_CAP_PROC},
+        {"str.split", 45u, 2, false, J_HOST_CAP_STR},
+        {"str.trim", 46u, 1, false, J_HOST_CAP_STR},
+        {"str.trim_start", 47u, 1, false, J_HOST_CAP_STR},
+        {"str.trim_end", 48u, 1, false, J_HOST_CAP_STR},
+        {"str.trim_chars", 49u, 2, false, J_HOST_CAP_STR},
+        {"str.trim_start_chars", 50u, 2, false, J_HOST_CAP_STR},
+        {"str.trim_end_chars", 51u, 2, false, J_HOST_CAP_STR},
+        {"str.strip_edges", 52u, 3, false, J_HOST_CAP_STR},
+        {"str.contains", 53u, 2, false, J_HOST_CAP_STR},
+        {"str.find", 54u, 2, false, J_HOST_CAP_STR},
+        {"str.rfind", 55u, 2, false, J_HOST_CAP_STR},
+        {"str.replace", 56u, 3, false, J_HOST_CAP_STR},
+        {"str.to_upper", 57u, 1, false, J_HOST_CAP_STR},
+        {"str.to_lower", 58u, 1, false, J_HOST_CAP_STR},
+        {"str.substr", 59u, 3, false, J_HOST_CAP_STR},
+        {"str.left", 60u, 2, false, J_HOST_CAP_STR},
+        {"str.right", 61u, 2, false, J_HOST_CAP_STR},
+        {"str.repeat", 62u, 2, false, J_HOST_CAP_STR},
+        {"str.join", 63u, 2, false, J_HOST_CAP_STR},
+        {"range.new", 64u, 3, false, J_HOST_CAP_NUM},
+        {"range.start", 65u, 1, false, J_HOST_CAP_NUM},
+        {"range.stop", 66u, 1, false, J_HOST_CAP_NUM},
+        {"range.step", 67u, 1, false, J_HOST_CAP_NUM},
+        {"range.size", 68u, 1, false, J_HOST_CAP_NUM},
+        {"range.is_empty", 69u, 1, false, J_HOST_CAP_NUM},
+        {"range.has", 70u, 2, false, J_HOST_CAP_NUM},
+        {"arr.size", 71u, 1, false, J_HOST_CAP_NUM},
+        {"arr.is_empty", 72u, 1, false, J_HOST_CAP_NUM},
+        {"arr.insert", 73u, 3, false, J_HOST_CAP_NUM},
+        {"arr.erase", 74u, 2, false, J_HOST_CAP_NUM},
+        {"arr.pop_at", 75u, 2, false, J_HOST_CAP_NUM},
+        {"arr.clear", 76u, 1, false, J_HOST_CAP_NUM},
+        {"arr.has", 77u, 2, false, J_HOST_CAP_NUM},
+        {"arr.find", 78u, 2, false, J_HOST_CAP_NUM},
+        {"arr.slice", 79u, 3, false, J_HOST_CAP_NUM},
+        {"arr.reverse", 80u, 1, false, J_HOST_CAP_NUM},
+        {"arr.sort", 81u, 1, false, J_HOST_CAP_NUM},
+        {"arr.duplicate", 82u, 1, false, J_HOST_CAP_NUM},
+        {"dict.size", 83u, 1, false, J_HOST_CAP_NUM},
+        {"dict.is_empty", 84u, 1, false, J_HOST_CAP_NUM},
+        {"dict.has", 85u, 2, false, J_HOST_CAP_NUM},
+        {"dict.erase", 86u, 2, false, J_HOST_CAP_NUM},
+        {"dict.clear", 87u, 1, false, J_HOST_CAP_NUM},
+        {"dict.merge", 88u, 3, false, J_HOST_CAP_NUM},
+        {"dict.duplicate", 89u, 1, false, J_HOST_CAP_NUM},
+        {"io.write_line", 90u, 1, false, J_HOST_CAP_IO},
+        {"io.write_err_line", 91u, 1, false, J_HOST_CAP_IO},
+        {"io.write_bytes", 92u, 1, false, J_HOST_CAP_IO},
+        {"io.write_err_bytes", 93u, 1, false, J_HOST_CAP_IO},
+        {"io.read_line", 94u, 0, false, J_HOST_CAP_IO},
+        {"io.read_all", 95u, 0, false, J_HOST_CAP_IO},
+        {"io.read_all_bytes", 96u, 0, false, J_HOST_CAP_IO}
     };
     static const char* const want_classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg",
@@ -236,10 +295,10 @@ static void test_core_table_anchors(void) {
         "AssertionError"
     };
     size_t i;
-    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 38);
+    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 96);
     CHECK_C((size_t)J_HOST_CLASS_COUNT == 9);
-    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 47);
-    for (i = 0; i < 38; ++i) {
+    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 105);
+    for (i = 0; i < 96; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK_C(d->name != NULL);
         CHECK_C(strlen(d->name) == strlen(want[i].name));
@@ -258,17 +317,31 @@ static void test_core_table_anchors(void) {
 /* ---- RN-J-P-01: registry semantics ------------------------------------------ */
 
 static void test_registry(void) {
-    static const char* const names[38] = {
+    static const char* const names[96] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
         "time.unix_ms", "bc.save_file", "fs.write_bytes", "fs.read_bytes",
         "str.len", "str.at", "str.starts_with", "str.ends_with",
         "str.from_int", "str.from_bool", "str.utf8_bytes", "num.float_bits",
-        "bytes.concat", "bytes.fnv1a64",
-        "conv.int", "conv.float", "conv.bool", "conv.string", "num.abs",
-        "num.min", "num.max", "print.render", "assert.fail",
-        "exception.new", "exception.message", "exception.with_cause"
+        "bytes.concat", "bytes.fnv1a64", "conv.int", "conv.float",
+        "conv.bool", "conv.string", "num.abs", "num.min",
+        "num.max", "print.render", "assert.fail", "exception.new",
+        "exception.message", "exception.with_cause", "fs.is_file", "fs.mkdir",
+        "fs.remove", "fs.rename", "proc.env_has", "proc.env_or",
+        "str.split", "str.trim", "str.trim_start", "str.trim_end",
+        "str.trim_chars", "str.trim_start_chars", "str.trim_end_chars", "str.strip_edges",
+        "str.contains", "str.find", "str.rfind", "str.replace",
+        "str.to_upper", "str.to_lower", "str.substr", "str.left",
+        "str.right", "str.repeat", "str.join", "range.new",
+        "range.start", "range.stop", "range.step", "range.size",
+        "range.is_empty", "range.has", "arr.size", "arr.is_empty",
+        "arr.insert", "arr.erase", "arr.pop_at", "arr.clear",
+        "arr.has", "arr.find", "arr.slice", "arr.reverse",
+        "arr.sort", "arr.duplicate", "dict.size", "dict.is_empty",
+        "dict.has", "dict.erase", "dict.clear", "dict.merge",
+        "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
+        "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes"
     };
     JState* s;
     size_t i;
@@ -284,7 +357,7 @@ static void test_registry(void) {
 
     s = j_rt_new();
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 38; ++i) {
+    for (i = 0; i < 96; ++i) {
         JValue h1 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue h2 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue nm;
@@ -1166,7 +1239,7 @@ static void test_clocks_exact(void) {
 
     for (i = 0; i < 8; ++i) {
         JValue big = j_host_u64_to_bigint(s, cases[i].v);
-        CHECK_C(big.tag == JV_BIGINT);
+        CHECK_C(j_value_is_int(big));
         bigint_expect_str(s, big, cases[i].dec);
     }
 
@@ -1174,7 +1247,7 @@ static void test_clocks_exact(void) {
     for (i = 0; i < 10; ++i) {
         JValue out = call0(s, "time.monotonic_ms", &rc);
         int64_t now;
-        CHECK_C(rc == JR_OK && out.tag == JV_BIGINT);
+        CHECK_C(rc == JR_OK && j_value_is_int(out));
         CHECK_C(j_bigint_fits_i64(s, out));
         CHECK_C(j_bigint_to_i64(s, out, &now) == JR_OK);
         CHECK_C(now >= prev);
@@ -1183,7 +1256,7 @@ static void test_clocks_exact(void) {
     /* unix_ms inside the frozen sanity window */
     {
         JValue out = call0(s, "time.unix_ms", &rc);
-        CHECK_C(rc == JR_OK && out.tag == JV_BIGINT);
+        CHECK_C(rc == JR_OK && j_value_is_int(out));
         CHECK_C(j_bigint_to_i64(s, out, &u) == JR_OK);
         CHECK_C(u >= (int64_t)1767225600000);
         CHECK_C(u <= (int64_t)4102444800000);
@@ -1286,7 +1359,7 @@ static void test_gc1_stress(void) {
     CHECK(j_bc_save_file(s, mod, t1, strlen(t1)) == JR_OK);
     hbi_read_file_bytes(t1, &base, &base_len);
 
-    /* §20 byte-sequence fixtures, built and rooted before stress turns on. */
+    /* 搂20 byte-sequence fixtures, built and rooted before stress turns on. */
     {
         static const unsigned char raw0[2] = {0x00u, 0xFFu};
         static const unsigned char raw1[2] = {0x80u, 0x01u};
@@ -1384,9 +1457,9 @@ static void test_gc1_stress(void) {
     out = call1(s, "proc.env", hbi_str(s, "PATH"), &rc);
     CHECK_C(rc == JR_OK); /* PATH exists on Windows and POSIX */
     out = call0(s, "time.monotonic_ms", &rc);
-    CHECK_C(rc == JR_OK && out.tag == JV_BIGINT);
+        CHECK_C(rc == JR_OK && j_value_is_int(out));
     out = call0(s, "time.unix_ms", &rc);
-    CHECK_C(rc == JR_OK && out.tag == JV_BIGINT);
+        CHECK_C(rc == JR_OK && j_value_is_int(out));
     /* failure paths under stress */
     expect_thrown(s, "fs.read_text", hbi_str(s, "hbi_g1_missing"),
                   "HostNotFound", "fs.read_text: not-found");
@@ -1444,7 +1517,7 @@ static void test_gc1_stress(void) {
             CHECK_C(o2.tag == JV_FLOAT && o2.as.f == 777.25);
         }
     }
-    /* Appended §20 builtins under stress: bytes.concat grows a fresh
+    /* Appended 搂20 builtins under stress: bytes.concat grows a fresh
      * Array[int] (one BigInt per flattened byte) while every allocation
      * triggers a collection; bytes.fnv1a64 allocates only its unsigned
      * BigInt result.  Thrown HostBadArg/HostRange and internal tag/arity
@@ -1529,30 +1602,44 @@ static void test_gc1_stress(void) {
 
 static void test_gc2_registry_root(void) {
     JState* s = j_rt_new();
-    static const char* const names[38] = {
+    static const char* const names[96] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
         "time.unix_ms", "bc.save_file", "fs.write_bytes", "fs.read_bytes",
         "str.len", "str.at", "str.starts_with", "str.ends_with",
         "str.from_int", "str.from_bool", "str.utf8_bytes", "num.float_bits",
-        "bytes.concat", "bytes.fnv1a64",
-        "conv.int", "conv.float", "conv.bool", "conv.string", "num.abs",
-        "num.min", "num.max", "print.render", "assert.fail",
-        "exception.new", "exception.message", "exception.with_cause"
+        "bytes.concat", "bytes.fnv1a64", "conv.int", "conv.float",
+        "conv.bool", "conv.string", "num.abs", "num.min",
+        "num.max", "print.render", "assert.fail", "exception.new",
+        "exception.message", "exception.with_cause", "fs.is_file", "fs.mkdir",
+        "fs.remove", "fs.rename", "proc.env_has", "proc.env_or",
+        "str.split", "str.trim", "str.trim_start", "str.trim_end",
+        "str.trim_chars", "str.trim_start_chars", "str.trim_end_chars", "str.strip_edges",
+        "str.contains", "str.find", "str.rfind", "str.replace",
+        "str.to_upper", "str.to_lower", "str.substr", "str.left",
+        "str.right", "str.repeat", "str.join", "range.new",
+        "range.start", "range.stop", "range.step", "range.size",
+        "range.is_empty", "range.has", "arr.size", "arr.is_empty",
+        "arr.insert", "arr.erase", "arr.pop_at", "arr.clear",
+        "arr.has", "arr.find", "arr.slice", "arr.reverse",
+        "arr.sort", "arr.duplicate", "dict.size", "dict.is_empty",
+        "dict.has", "dict.erase", "dict.clear", "dict.merge",
+        "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
+        "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes"
     };
     static const char* const classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
         "HostInvalidUtf8", "HostBadState", "HostUnserializable",
         "AssertionError"
     };
-    JValue handles[38];
+    JValue handles[96];
     JValue cls[9];
     size_t count_before;
     size_t count_after;
     size_t i;
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 38; ++i) {
+    for (i = 0; i < 96; ++i) {
         handles[i] = j_host_builtin(s, names[i], strlen(names[i]));
     }
     for (i = 0; i < 9; ++i) {
@@ -1573,7 +1660,7 @@ static void test_gc2_registry_root(void) {
     j_gc_collect(s);
     count_after = j_gc_object_count(s);
     CHECK_C(count_before == count_after); /* only registry objects remain */
-    for (i = 0; i < 38; ++i) {
+    for (i = 0; i < 96; ++i) {
         CHECK_C(j_host_builtin(s, names[i], strlen(names[i])).as.ptr ==
                 handles[i].as.ptr);
     }

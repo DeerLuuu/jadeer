@@ -1,0 +1,40 @@
+# t4 cross-module fixture library: Range values returned across modules,
+# Range fields/methods/for inside an imported class, for String helpers.
+
+class Span:
+    var r: Range = Range(0, 1)
+    func _init(a: int, b: int) -> void:
+        self.r = Range(a, b, 2)
+    func size() -> int:
+        return len(self.r)
+    func total() -> int:
+        var t: int = 0
+        for x in self.r:
+            t = t + x
+        return t
+
+func make_range(a: int, b: int) -> Range:
+    return Range(a, b)
+
+func steps(r: Range) -> String:
+    var buf: String = ""
+    for x in r:
+        if len(buf) > 0:
+            buf = buf + ","
+        buf = buf + String(x)
+    return buf
+
+func chars(s: String) -> String:
+    var buf: String = ""
+    for c in s:
+        buf = buf + "[" + c + "]"
+    return buf
+
+func count_for(s: String) -> int:
+    var n: int = 0
+    for c in s:
+        n = n + 1
+    return n
+
+func first_scalar(s: String) -> String:
+    return s[0]

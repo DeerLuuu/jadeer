@@ -1,0 +1,32 @@
+# t7 ARR-P-04: Array.duplicate is a new Array with the same elements in the
+# same order (shallow: nested Array/Dictionary elements are shared).
+# Native extension.
+
+func main() -> void:
+    var empty: Array[int] = []
+    var edup: Array[int] = empty.duplicate()
+    edup.append(1)
+    print(empty, edup)
+    var a: Array[int] = [3, 1, 2, 1]
+    var b: Array[int] = a.duplicate()
+    b.append(9)
+    b[0] = 7
+    b.erase(1)
+    print(a, b)
+    b.sort()
+    print(a, b)
+    b.clear()
+    print(a, b)
+    var inner: Array[int] = [1]
+    var outer: Array[Array[int]] = [inner, [2, 3]]
+    var dup: Array[Array[int]] = outer.duplicate()
+    dup[0].append(5)
+    dup.append([9])
+    print(inner)
+    print(outer)
+    print(dup)
+    var ss: Array[String] = ["a", "", "é"]
+    var sd: Array[String] = ss.duplicate()
+    sd[0] = "z"
+    print(ss, sd)
+    print("done")

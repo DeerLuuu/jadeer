@@ -202,7 +202,10 @@ static void gc_work_push(JState* s, JValue v) {
 
 static bool j_value_is_gc_object(const JValue* v) {
     switch (v->tag) {
-    case JV_INT:
+    /* JV_INT is the unboxed i64 immediate: it is NOT a GC object.  Its
+     * payload must never be dereferenced or traced; gc_push_value drops
+     * it (the immediate survives by value in whatever JValue slot holds
+     * it). */
     case JV_STRING:
     case JV_BIGINT:
     case JV_ARRAY:
@@ -214,10 +217,12 @@ static bool j_value_is_gc_object(const JValue* v) {
     case JV_CALLABLE:
     case JV_TASK:
     case JV_BYTECODE_FN:
+    case JV_RANGE:
         return true;
     case JV_NULL:
     case JV_BOOL:
     case JV_FLOAT:
+    case JV_INT:
     default:
         return false;
     }
@@ -451,6 +456,15 @@ static void gc_push_children(JState* s, JGcObject* obj) {
         gc_push_value(s, cl->captures);
         break;
     }
+    case OBJ_RANGE: {
+        /* t4: the three arbitrary-precision integer components (each a
+         * JV_INT immediate or a canonical JV_BIGINT) are the only children. */
+        JRange* rg = (JRange*)obj;
+        gc_push_value(s, rg->start);
+        gc_push_value(s, rg->stop);
+        gc_push_value(s, rg->step);
+        break;
+    }
     default:
         break;
     }
@@ -628,6 +642,7 @@ static size_t gc_payload_estimate(const JGcObject* obj) {
     case OBJ_THROWABLE:
     case OBJ_METHOD:
     case OBJ_CLOSURE:
+    case OBJ_RANGE:
     default:
         return 0;
     }
@@ -696,6 +711,7 @@ static void gc_destroy_payload(JState* s, JGcObject* obj) {
     case OBJ_THROWABLE:
     case OBJ_METHOD:
     case OBJ_CLOSURE:
+    case OBJ_RANGE:
         /* No additional buffers; all children are GC-managed objects that
          * are destroyed through their own list entries. */
         break;

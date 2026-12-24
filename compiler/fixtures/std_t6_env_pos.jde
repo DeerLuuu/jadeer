@@ -1,0 +1,25 @@
+# t6 std.env positive: get/has/get_or (missing vs empty vs value); args() regression.
+# The check script sets JADEER_T6_ALPHA=hello, JADEER_T6_SPACE="a b c",
+# JADEER_T6_UNI="hé😀", and (POSIX) JADEER_T6_EMPTY="" before running.
+from std.env import args, get, has, get_or
+
+func main() -> void:
+    print("has alpha=" + String(has("JADEER_T6_ALPHA")))
+    print("has missing=" + String(has("JADEER_T6_MISSING")))
+    print("or alpha=" + get_or("JADEER_T6_ALPHA", "fallback"))
+    print("or missing=" + get_or("JADEER_T6_MISSING", "fallback"))
+    var v: String? = get("JADEER_T6_ALPHA")
+    if v == null:
+        print("alpha null")
+    else:
+        print("alpha=" + (v as String) + " len=" + String(len(v as String)))
+    var m: String? = get("JADEER_T6_MISSING")
+    print("missing is null=" + String(m == null))
+    print("space=" + get_or("JADEER_T6_SPACE", "x"))
+    print("uni len=" + String(len(get_or("JADEER_T6_UNI", "x"))))
+    var u: String? = get("JADEER_T6_UNI")
+    print("uni eq=" + String(u == "hé😀"))
+    # args() keeps its existing shape (Array[String]); not otherwise asserted here
+    var a: Array[String] = args()
+    print("args is array=" + String(len(a) >= 0))
+    print("done")

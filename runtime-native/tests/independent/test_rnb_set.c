@@ -1,4 +1,4 @@
-﻿/* Independent verification: JSet (RN-B matrix P-16/P-17; shares Dict rules).
+/* Independent verification: JSet (RN-B matrix P-16/P-17; shares Dict rules).
  * White-box assertions use the frozen JSet layout (contract 5.1). */
 #include <math.h>
 #include "rnb_check.h"
@@ -90,15 +90,15 @@ static void test_set_shared_rules(void) {
     JValue set = j_set_new(s);
     j_root_push(s, &set);
 
-    /* Unhashable keys: containers, NaN, JV_INT -> UNHASHABLE, no effects. */
+    /* Unhashable keys: containers and NaN -> UNHASHABLE, no effects.
+     * (JV_INT is hashable since the SI contract; positive check below.) */
     JValue arr = j_array_new(s);
     JValue one[1] = {j_value_null()};
     JValue tp = j_tuple_new(s, one, 1);
     JValue d = j_dict_new(s);
     JValue nan_v = j_value_float(NAN);
-    JValue iv = {JV_INT, {0}};
-    JValue bad[] = {arr, tp, d, set, nan_v, iv};
-    for (size_t i = 0; i < 6; i++) {
+    JValue bad[] = {arr, tp, d, set, nan_v};
+    for (size_t i = 0; i < 5; i++) {
         bool inserted = true;
         bool found = true;
         CHECK_C(j_set_add(s, set, bad[i], &inserted) == JR_ERR_UNHASHABLE);
@@ -108,6 +108,20 @@ static void test_set_shared_rules(void) {
         CHECK_C(j_set_remove(s, set, bad[i], &found) == JR_ERR_UNHASHABLE);
         CHECK_C(found == true);
         CHECK_C(j_set_len(s, set) == 0);
+    }
+
+    /* JV_INT keys are hashable and cross-representation identical (own set,
+     * so the rehash-threshold count below stays exactly 10). */
+    {
+        size_t imark = j_root_mark(s);
+        JValue iset = j_set_new(s);
+        j_root_push(s, &iset);
+        JValue iv = j_value_int(11);
+        add_ok(s, iset, iv, true);
+        bool found = false;
+        CHECK_C(j_set_contains(s, iset, rnb_bigint(s, "11"), &found) == JR_OK);
+        CHECK_C(found == true);
+        j_root_restore(s, imark);
     }
 
     /* Rehash threshold: 6 entries at index_cap 8, 7th -> 16 (white-box). */

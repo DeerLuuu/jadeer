@@ -1,0 +1,12 @@
+# t4 RNG-N-01: Range(...) is positional-only: keyword/spread/out rejected.
+func main() -> void:
+    var v: int = 0
+    var xs: Array[int] = [1]
+    var a: Range = Range(stop = 1)
+    var b: Range = Range(1, 2, step = 3)
+    var c: Range = Range(*xs)
+    var d: Range = Range(1, 2, out v)
+    print(a)
+    print(b)
+    print(c)
+    print(d)

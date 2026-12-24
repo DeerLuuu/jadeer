@@ -61,6 +61,9 @@ docs-site/preview/
 docs-site/.run/
 docs-site/qa-shots/
 
+# t10: stray t6 std.io scratch file (fixtures normally clean in TEMP)
+/jadeer_t6_*.bin
+
 # OS artifacts
 .DS_Store
 Thumbs.db

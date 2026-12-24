@@ -1,0 +1,10 @@
+# t4: Range is unhashable -> Dictionary key / Set element diagnostics.
+func main() -> void:
+    var d: Dictionary[Range, int] = {}
+    var s: Set[Range] = {}
+    var d2: Dictionary[Range, int] = {Range(1): 1}
+    var s2: Set[Range] = {Range(1)}
+    print(len(d))
+    print(len(s))
+    print(len(d2))
+    print(len(s2))

@@ -1,0 +1,16 @@
+# t5 STR-N: argument type diagnostics (CallArgumentType, existing template).
+func main() -> void:
+    print("a".split(1))
+    print("a".left("1"))
+    print("a".replace(1, "b"))
+    print("a".trim_chars(1))
+    print("a".find(true))
+    print("a".substr(1.0))
+    print("a".contains(2))
+    print("a".begins_with(3))
+    print("a".repeat(1.5))
+    print("a".right(null))
+    var xs: Array[int] = [1, 2]
+    print("a".join(xs))
+    print("a".trim_chars("a", "b"))
+    print("done")

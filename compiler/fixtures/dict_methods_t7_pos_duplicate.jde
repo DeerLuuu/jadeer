@@ -1,0 +1,33 @@
+# t7 DICT-P-03: Dictionary.duplicate is a new Dictionary with the same
+# entries in insertion order (shallow values).  Native extension.
+
+func main() -> void:
+    var empty: Dictionary[String, int] = {}
+    var ed: Dictionary[String, int] = empty.duplicate()
+    ed["a"] = 1
+    print(empty.size(), ed.size(), ed.get("a", -1))
+    var d: Dictionary[String, int] = {"b": 2, "a": 1, "c": 3}
+    var c: Dictionary[String, int] = d.duplicate()
+    c["d"] = 4
+    c.erase("a")
+    print(d.keys(), d.values())
+    print(c.keys(), c.values())
+    c.clear()
+    print(d.size(), c.size(), d.keys())
+    d.clear()
+    print(d.size(), c.size())
+    var inner: Array[int] = [1]
+    var holder: Dictionary[String, Array[int]] = {"k": inner}
+    var dup: Dictionary[String, Array[int]] = holder.duplicate()
+    dup["k"].append(2)
+    dup["n"] = [9]
+    print(inner)
+    print(holder.keys(), holder["k"])
+    print(dup.keys(), dup["k"])
+    var s: Dictionary[String, String] = {"z": "last", "a": "first", "m": "mid"}
+    var sd: Dictionary[String, String] = s.duplicate()
+    print(sd.keys(), sd.values())
+    sd.merge({"a": "changed"})
+    print(s.keys(), s.values(), s.get("a", "?"))
+    print(sd.get("a", "?"))
+    print("done")

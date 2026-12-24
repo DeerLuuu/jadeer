@@ -1,0 +1,11 @@
+# t6 std functions are positional-only (keyword/spread/out diagnostics).
+from std.fs import mkdir
+from std.env import get_or
+from std.io import write_line
+func main() -> void:
+    var b: bool = false
+    var xs: Array[String] = ["a"]
+    mkdir("a", recursive = true)
+    print(get_or(name = "X", default = "y"))
+    write_line(*xs)
+    mkdir("a", out b)

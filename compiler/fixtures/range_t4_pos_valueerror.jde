@@ -1,0 +1,50 @@
+# t4 RNG-N-02 positive half (native extension): Range step == 0 raises the
+# catchable builtin ValueError AFTER all given arguments were evaluated
+# left-to-right exactly once.  Caught by ValueError / Exception / BaseException.
+
+func effect(tag: String, value: int) -> int:
+    print("eval " + tag)
+    return value
+
+func make_zero(x: int) -> int:
+    return x - x
+
+func main() -> void:
+    var caught: int = 0
+    try:
+        var r1: Range = Range(0, 10, 0)
+        print("unreachable r1")
+    except ValueError:
+        caught = caught + 1
+        print("caught ValueError")
+    print(caught)
+    try:
+        var z: int = 3
+        z = z - 3
+        var r2: Range = Range(0, 10, z)
+        print("unreachable r2")
+    except Exception:
+        caught = caught + 1
+        print("caught Exception")
+    print(caught)
+    try:
+        var r3: Range = Range(0, 10, make_zero(7))
+        print("unreachable r3")
+    except BaseException:
+        caught = caught + 1
+        print("caught BaseException")
+    print(caught)
+    # argument evaluation order and side effects: all three run before the throw
+    try:
+        var r4: Range = Range(effect("a", 1), effect("b", 2), effect("c", 0))
+        print("unreachable r4")
+    except ValueError:
+        print("caught after effects")
+    # one-arg / two-arg forms never throw
+    print(Range(3))
+    print(Range(1, 4))
+    # a caught zero-step failure does not corrupt a later valid Range
+    var ok: Range = Range(0, 4, 1)
+    for x in ok:
+        print(x)
+    print("done")

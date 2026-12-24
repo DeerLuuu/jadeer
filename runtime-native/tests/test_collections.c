@@ -44,7 +44,8 @@ static JValue make_bigint(JState* s, const char* text) {
     out.tag = JV_NULL;
     out.as.ptr = NULL;
     CHECK(j_bigint_parse(s, text, strlen(text), &out) == JR_OK);
-    CHECK(out.tag == JV_BIGINT);
+    /* Normal form: i64-range parse results are JV_INT immediates. */
+    CHECK(j_value_is_int(out));
     return out;
 }
 
@@ -68,7 +69,7 @@ static void check_string_text(JState* s, JValue v, const char* expected) {
 }
 
 static void check_bigint_text(JState* s, JValue v, const char* expected) {
-    CHECK(v.tag == JV_BIGINT);
+    CHECK(j_value_is_int(v));
     size_t len = strlen(expected);
     CHECK(j_bigint_to_str_size(s, v) == len + 1);
     char buf[128];
@@ -241,16 +242,20 @@ static void test_value_equal_matrix(void) {
     CHECK(!j_value_equal(s, set1, d1));
     CHECK(!j_value_equal(s, t1, a1));
 
-    /* JV_INT and the opaque tags use the identity (pointer) path. */
-    JValue i1;
-    i1.tag = JV_INT;
-    i1.as.ptr = (void*)(uintptr_t)0x100;
-    JValue i2 = i1;
-    JValue i3 = i1;
-    i3.as.ptr = (void*)(uintptr_t)0x200;
+    /* JV_INT is a language int: two immediates compare by VALUE (and a
+     * JV_INT equals the JV_BIGINT of the same value). */
+    JValue i1 = j_value_int((int64_t)(uintptr_t)0x100);
+    JValue i2 = j_value_int((int64_t)(uintptr_t)0x100);
+    JValue i3 = j_value_int((int64_t)(uintptr_t)0x200);
     CHECK(j_value_equal(s, i1, i2));
     CHECK(!j_value_equal(s, i1, i3));
-    CHECK(!j_value_equal(s, i1, j_value_float(0.0)));
+    CHECK(!j_value_equal(s, i1, j_value_float(256.0)));
+    {
+        /* Same value in the other representation is the same key/value. */
+        JValue bi = make_bigint(s, "512"); /* 0x200 == i3 */
+        CHECK(j_value_equal(s, i3, bi));
+        CHECK(j_bigint_cmp(s, i3, bi) == 0);
+    }
 
     JValue o1;
     o1.tag = JV_OBJECT;
@@ -343,8 +348,11 @@ static void test_value_hash_contract(void) {
         JValue bv = j_bigint_from_i64(s, big_cases[i].value);
         CHECK(j_value_hash(s, bv, &h));
         CHECK(h == ref_fnv1a(big_cases[i].bytes, big_cases[i].nbytes));
-        const JBigInt* bb = (const JBigInt*)bv.as.ptr;
-        CHECK(ref_bigint_hash(bb) == h);
+        if (bv.tag == JV_BIGINT) {
+            /* Object-level reference only exists for BigInt results. */
+            const JBigInt* bb = (const JBigInt*)bv.as.ptr;
+            CHECK(ref_bigint_hash(bb) == h);
+        }
     }
     /* Root every value that is held across later allocations: the
      * automatic policy may collect at any allocation safe point once the
@@ -414,10 +422,11 @@ static void test_value_hash_contract(void) {
         j_root_restore(s, mark);
     }
 
-    /* Unhashable: NaN, every container tag, JV_INT, and opaque tags. The out
-     * parameter must not be written on failure. */
+    /* Unhashable: NaN, every container tag, and the opaque tags. The out
+     * parameter must not be written on failure.  (JV_INT is hashable since
+     * the SI contract: it hashes exactly like the equal BigInt value.) */
     const uint64_t sentinel = UINT64_C(0xDEADBEEFCAFEBABE);
-    JValue unhashable[10];
+    JValue unhashable[9];
     size_t nunhashable = 0;
     unhashable[nunhashable++] = make_nan();
     {
@@ -437,8 +446,8 @@ static void test_value_hash_contract(void) {
         conts[3] = j_set_new(s);
         unhashable[nunhashable++] = conts[3];
     }
-    JTag opaque_tags[5] = { JV_INT, JV_OBJECT, JV_FUNCTION, JV_CALLABLE, JV_TASK };
-    for (size_t i = 0; i < 5; ++i) {
+    JTag opaque_tags[4] = { JV_OBJECT, JV_FUNCTION, JV_CALLABLE, JV_TASK };
+    for (size_t i = 0; i < 4; ++i) {
         JValue fake;
         fake.tag = opaque_tags[i];
         fake.as.ptr = (void*)(uintptr_t)0x1234;
@@ -448,6 +457,18 @@ static void test_value_hash_contract(void) {
         uint64_t out = sentinel;
         CHECK(!j_value_hash(s, unhashable[i], &out));
         CHECK(out == sentinel);
+    }
+    /* JV_INT hashes with the frozen BigInt formula and equals the hash of
+     * the equal BigInt value. */
+    {
+        JValue im = j_value_int((int64_t)0x1234);
+        uint64_t hi = sentinel;
+        CHECK(j_value_hash(s, im, &hi));
+        JValue big = make_bigint(s, "4660"); /* 0x1234 */
+        uint64_t hb = sentinel;
+        CHECK(j_value_hash(s, big, &hb));
+        CHECK(hi == hb);
+        CHECK(j_value_equal(s, im, big));
     }
     /* A NaN carrying a different payload/sign is unhashable too. */
     uint64_t out = sentinel;
@@ -483,6 +504,9 @@ static void test_array_basics(void) {
         CHECK(j_array_len(s, a) == (size_t)i + 1);
         CHECK(j_array_get(s, a, (size_t)i).tag == JV_FLOAT);
         CHECK(j_array_get(s, a, (size_t)i).as.f == (double)i);
+        if (i == 0) CHECK(arr->cap == 1);
+        if (i == 1) CHECK(arr->cap == 2);
+        if (i == 2) CHECK(arr->cap == 4);
         if (i == 3) CHECK(arr->cap == 4);
         if (i == 4) CHECK(arr->cap == 8);
         if (i == 8) CHECK(arr->cap == 16);
@@ -641,23 +665,25 @@ static void test_array_stress(void) {
         int wrote = snprintf(expected, sizeof expected, "%d", i);
         CHECK(wrote > 0);
         check_bigint_text(s, got, expected);
-        CHECK(j_array_get(s, a, 0).tag == JV_BIGINT);
+        /* from_i64 results are the JV_INT immediate normal form. */
+        CHECK(j_array_get(s, a, 0).tag == JV_INT);
     }
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 201); /* array + 200 bigints */
+    CHECK(j_gc_object_count(s) == 1); /* array only: int children are immediates */
 
     /* Cloning a rooted array under stress keeps every child alive, and the
      * clone shares the child handles with the source. */
     JValue c = j_array_clone(s, a);
     j_root_push(s, &c);
-    CHECK(j_gc_object_count(s) == 202);
+    CHECK(j_gc_object_count(s) == 2);
     CHECK(j_array_len(s, c) == 200);
     for (int i = 0; i < 200; ++i) {
-        CHECK(j_array_get(s, c, (size_t)i).as.ptr ==
-              j_array_get(s, a, (size_t)i).as.ptr);
+        /* Children are immediates: compare by value, not identity. */
+        CHECK(j_bigint_cmp(s, j_array_get(s, c, (size_t)i),
+                           j_array_get(s, a, (size_t)i)) == 0);
     }
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 202);
+    CHECK(j_gc_object_count(s) == 2);
 
     j_root_restore(s, mark);
     j_gc_collect(s);
@@ -770,7 +796,7 @@ static void test_tuple_gc_stress(void) {
         JValue next = j_tuple_new(s, one, 1); /* internal rooting protects child */
         t = next; /* the root slot now points at the new tuple */
         CHECK(j_tuple_len(s, t) == 1);
-        CHECK(j_tuple_get(s, t, 0).tag == JV_BIGINT);
+        CHECK(j_tuple_get(s, t, 0).tag == JV_INT);
         JValue got = j_tuple_get(s, t, 0);
         char expected[32];
         int wrote = snprintf(expected, sizeof expected, "%d", i);
@@ -778,7 +804,7 @@ static void test_tuple_gc_stress(void) {
         check_bigint_text(s, got, expected);
     }
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 2); /* the last tuple and its one child */
+    CHECK(j_gc_object_count(s) == 1); /* the last tuple; the child is immediate */
     j_root_restore(s, mark);
     j_gc_collect(s);
     CHECK(j_gc_object_count(s) == 0);
@@ -799,7 +825,7 @@ static void test_dict_put_get_order(void) {
     JDict* dd = (JDict*)d.as.ptr;
     CHECK(dd->header.kind == OBJ_DICT);
     CHECK(dd->len == 0 && dd->cap == 0 && dd->entries == NULL);
-    CHECK(dd->index_cap == 8 && dd->index != NULL);
+    CHECK(dd->index_cap == 4 && dd->index != NULL);
     for (size_t i = 0; i < dd->index_cap; ++i) {
         CHECK(dd->index[i] == SIZE_MAX);
     }
@@ -1024,13 +1050,13 @@ static void test_dict_remove_order(void) {
 static size_t expected_entries_cap(size_t n) {
     size_t cap = 0;
     while (cap < n) {
-        cap = (cap == 0) ? 4 : cap * 2;
+        cap = (cap == 0) ? 1 : cap * 2;
     }
     return cap;
 }
 
 static size_t expected_index_cap(size_t n) {
-    size_t cap = 8;
+    size_t cap = 4;
     while (n > (cap / 4) * 3) {
         cap *= 2;
     }
@@ -1044,7 +1070,7 @@ static void test_dict_growth_threshold(void) {
     JValue d = j_dict_new(s);
     j_root_push(s, &d);
     JDict* dd = (JDict*)d.as.ptr;
-    CHECK(dd->len == 0 && dd->cap == 0 && dd->index_cap == 8);
+    CHECK(dd->len == 0 && dd->cap == 0 && dd->index_cap == 4);
 
     enum { N = 30 };
     JValue keys[N];
@@ -1061,14 +1087,16 @@ static void test_dict_growth_threshold(void) {
         CHECK(dd->len == n);
         CHECK(dd->cap == expected_entries_cap(n));
         CHECK(dd->index_cap == expected_index_cap(n));
-        if (n == 6) {
-            CHECK(dd->index_cap == 8); /* 6 items still fit in the cap-8 table */
-            CHECK(dd->cap == 8);
+        if (n == 3) {
+            CHECK(dd->index_cap == 4); /* 3 items still fit in the cap-4 table */
+            CHECK(dd->cap == 4);
         }
-        if (n == 7) {
-            CHECK(dd->index_cap == 16); /* the 7th grows 8 -> 16 */
-            CHECK(dd->cap == 8);
+        if (n == 4) {
+            CHECK(dd->index_cap == 8); /* the 4th grows 4 -> 8 */
+            CHECK(dd->cap == 4);
         }
+        if (n == 5) CHECK(dd->cap == 8);
+        if (n == 7) CHECK(dd->index_cap == 16);
         if (n == 9) CHECK(dd->cap == 16);
         if (n == 13) CHECK(dd->index_cap == 32);
         if (n == 17) CHECK(dd->cap == 32);
@@ -1129,18 +1157,18 @@ static void test_dict_collision_probe(void) {
     uint64_t hb = 0;
     CHECK(j_value_hash(s, vka, &ha));
     CHECK(j_value_hash(s, vkb, &hb));
-    CHECK((ha & 7u) == (hb & 7u));
-    size_t slot = (size_t)(ha & 7u);
+    CHECK((ha & 3u) == (hb & 3u));
+    size_t slot = (size_t)(ha & 3u);
 
     bool inserted = false;
     CHECK(j_dict_put(s, d, vka, j_value_float(10.0), &inserted) == JR_OK && inserted);
-    CHECK(dd->len == 1 && dd->index_cap == 8);
+    CHECK(dd->len == 1 && dd->index_cap == 4);
     CHECK(dd->index[slot] == 0);
     CHECK(j_dict_put(s, d, vkb, j_value_float(20.0), &inserted) == JR_OK && inserted);
-    CHECK(dd->len == 2 && dd->index_cap == 8);
+    CHECK(dd->len == 2 && dd->index_cap == 4);
     /* White-box: the colliding second key sits in the adjacent probed slot. */
     CHECK(dd->index[slot] == 0);
-    CHECK(dd->index[(slot + 1) & 7u] == 1);
+    CHECK(dd->index[(slot + 1) & 3u] == 1);
 
     JValue out = j_value_float(-1.0);
     bool found = false;
@@ -1187,7 +1215,7 @@ static void test_dict_collision_probe(void) {
     CHECK(!found);
     CHECK(j_dict_remove(s, d, vka, &removed) == JR_OK && removed);
     CHECK(dd->len == 0);
-    for (int i = 0; i < 8; ++i) {
+    for (size_t i = 0; i < dd->index_cap; ++i) {
         CHECK(dd->index[i] == SIZE_MAX);
     }
 
@@ -1317,23 +1345,24 @@ static void test_dict_unhashable(void) {
     JValue other_set = j_set_new(s);
     j_root_push(s, &other_set);
     JValue nan = make_nan();
-    JValue reserved_int;
-    reserved_int.tag = JV_INT;
-    reserved_int.as.ptr = NULL;
+    /* JV_INT is a hashable scalar now; keep the unhashable family covered
+     * with a NaN and the opaque/opaque-pointer tags. */
     JValue opaque;
     opaque.tag = JV_OBJECT;
     opaque.as.ptr = NULL;
+    JValue opaque_fn;
+    opaque_fn.tag = JV_FUNCTION;
+    opaque_fn.as.ptr = NULL;
 
-    JValue unhashable[7];
+    JValue unhashable[6];
     unhashable[0] = arr;
     unhashable[1] = tup;
     unhashable[2] = other_dict;
     unhashable[3] = other_set;
     unhashable[4] = nan;
-    unhashable[5] = reserved_int;
-    unhashable[6] = opaque;
+    unhashable[5] = opaque_fn;
 
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < 6; ++i) {
         JValue key = unhashable[i];
         size_t len_before = j_dict_len(s, d);
         size_t objects_before = j_gc_object_count(s);
@@ -1590,6 +1619,26 @@ static void test_set_basic(void) {
     j_rt_free(s);
 }
 
+/* Set entries growth keeps the original first-growth capacity of 4
+ * (t11 shrank only the dict/array initial caps). */
+static size_t expected_set_entries_cap(size_t n) {
+    size_t cap = 0;
+    while (cap < n) {
+        cap = (cap == 0) ? 4 : cap * 2;
+    }
+    return cap;
+}
+
+/* Set index growth keeps the original initial cap of 8 buckets (t11
+ * shrank only the dict index / dict+array initial payloads). */
+static size_t expected_set_index_cap(size_t n) {
+    size_t cap = 8;
+    while (n > (cap / 4) * 3) {
+        cap *= 2;
+    }
+    return cap;
+}
+
 static void test_set_growth_threshold(void) {
     JState* s = new_test_state();
     CHECK(s != NULL);
@@ -1605,8 +1654,8 @@ static void test_set_growth_threshold(void) {
         size_t n = (size_t)i + 1;
         CHECK(j_set_len(s, set) == n);
         CHECK(ss->len == n);
-        CHECK(ss->cap == expected_entries_cap(n));
-        CHECK(ss->index_cap == expected_index_cap(n));
+        CHECK(ss->cap == expected_set_entries_cap(n));
+        CHECK(ss->index_cap == expected_set_index_cap(n));
         if (n == 6) {
             CHECK(ss->index_cap == 8);
             CHECK(ss->cap == 8);
@@ -1777,24 +1826,22 @@ static void test_set_unhashable(void) {
     j_root_push(s, &other_dict);
     JValue other_set = j_set_new(s);
     j_root_push(s, &other_set);
-    JValue reserved_int;
-    reserved_int.tag = JV_INT;
-    reserved_int.as.ptr = NULL;
+    JValue nan = make_nan();
+    /* JV_INT is hashable now; the loop below keeps NaN, containers and the
+     * opaque tag family as the unhashable coverage. */
     JValue opaque;
     opaque.tag = JV_OBJECT;
     opaque.as.ptr = NULL;
 
-    JValue unhashable[6];
+    JValue unhashable[5];
     unhashable[0] = arr;
     unhashable[1] = tup;
     unhashable[2] = other_dict;
     unhashable[3] = other_set;
-    unhashable[4] = make_nan();
-    unhashable[5] = reserved_int;
-    /* opaque is used below as an extra unhashable tag */
+    unhashable[4] = nan;
 
-    for (int i = 0; i < 7; ++i) {
-        JValue key = (i < 6) ? unhashable[i] : opaque;
+    for (int i = 0; i < 6; ++i) {
+        JValue key = (i < 5) ? unhashable[i] : opaque;
         size_t len_before = j_set_len(s, set);
         size_t objects_before = j_gc_object_count(s);
 
@@ -1931,7 +1978,7 @@ static void test_gc_family_survives_stress(void) {
 
     for (int i = 0; i < 100; ++i) {
         JValue tmp = j_bigint_from_i64(s, i); /* unrooted churn */
-        CHECK(tmp.tag == JV_BIGINT);
+        CHECK(tmp.tag == JV_INT); /* immediates never enter the GC list */
         JValue tmp2 = make_string(s, "churn", 5);
         CHECK(j_string_len(s, tmp2) == 5);
     }
@@ -2181,4 +2228,3 @@ int main(void) {
     printf("all JValue hash / JArray / JTuple / JDict / JSet tests passed\n");
     return 0;
 }
-

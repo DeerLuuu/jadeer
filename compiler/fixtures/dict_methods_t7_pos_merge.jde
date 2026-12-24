@@ -1,0 +1,41 @@
+# t7 DICT-P-02: Dictionary.merge(other, overwrite=false) in place:
+# order, overwrite positions, empty other, self merge, shallow values.
+# Native extension.
+
+func main() -> void:
+    var d: Dictionary[String, int] = {"a": 1, "b": 2}
+    var other: Dictionary[String, int] = {"b": 20, "c": 3, "d": 4}
+    d.merge(other)
+    print(d.keys(), d.values())
+    print(other.keys(), other.values())
+    var d2: Dictionary[String, int] = {"x": 1, "y": 2, "a": 3}
+    var o2: Dictionary[String, int] = {"a": 30, "y": 99, "b": 31, "c": 32}
+    d2.merge(o2, true)
+    print(d2.keys(), d2.values())
+    var d3: Dictionary[String, int] = {"a": 1}
+    d3.merge({"a": 100, "b": 2}, false)
+    print(d3.keys(), d3.values())
+    var empty: Dictionary[String, int] = {}
+    d3.merge(empty)
+    d3.merge(empty, true)
+    print(d3.keys(), d3.values())
+    var e: Dictionary[String, int] = {}
+    e.merge(other)
+    print(e.keys(), e.values())
+    var s: Dictionary[String, int] = {"a": 1, "b": 2, "c": 3}
+    s.merge(s)
+    print(s.keys(), s.values())
+    s.merge(s, true)
+    print(s.keys(), s.values(), s.size())
+    var inner: Array[int] = [1]
+    var holder: Dictionary[String, Array[int]] = {"k": inner}
+    var target: Dictionary[String, Array[int]] = {}
+    target.merge(holder)
+    target["k"].append(2)
+    print(inner)
+    print(holder["k"])
+    print(target["k"])
+    var pos: Dictionary[String, int] = {"p": 1, "q": 2, "r": 3}
+    pos.merge({"r": 30, "p": 10})
+    print(pos.keys(), pos.values())
+    print("done")

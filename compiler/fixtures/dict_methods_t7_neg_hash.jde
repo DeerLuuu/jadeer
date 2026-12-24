@@ -1,0 +1,8 @@
+# t7 DICT-N: unhashable keys (container / Range / nullable) stay compile-time
+# UnhashableDictionaryKey (existing diagnostic).
+func main() -> void:
+    var a: Array[int] = [1, 2]
+    var d: Dictionary[Array[int], int] = {a: 1}
+    var d2: Dictionary[Range, int] = {Range(1): 1}
+    var d3: Dictionary[Tuple[int, Array[int]], int] = {}
+    print(d.size(), d2.size(), d3.size())

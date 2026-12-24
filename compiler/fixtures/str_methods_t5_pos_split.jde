@@ -1,0 +1,66 @@
+# t5 STR-P: String.split(delimiter) — frozen contract section 5.3.
+# Empty delimiter -> one single-scalar String per Unicode scalar ("" -> []).
+# Non-empty delimiter -> non-overlapping left-to-right matches, empty segments
+# kept; no match -> [s].  Delimiters may be multi-scalar / contain NUL.
+
+func esc(s: String) -> String:
+    var escout: String = ""
+    var i: int = 0
+    while i < len(s):
+        var c: String = s[i]
+        if c == "\0":
+            escout = escout + "<NUL>"
+        elif c == "\n":
+            escout = escout + "<LF>"
+        elif c == "\r":
+            escout = escout + "<CR>"
+        elif c == "\t":
+            escout = escout + "<TAB>"
+        elif c == " ":
+            escout = escout + "<SP>"
+        else:
+            escout = escout + c
+        i = i + 1
+    return escout
+
+func dump(parts: Array[String]) -> void:
+    var escparts: Array[String] = []
+    var i: int = 0
+    while i < len(parts):
+        escparts.append(esc(parts[i]))
+        i = i + 1
+    print(escparts)
+
+func main() -> void:
+    # empty delimiter: per scalar
+    dump("ab".split(""))
+    dump("a😀".split(""))
+    dump("".split(""))
+    dump("é中😀".split(""))
+    dump("e\u0301".split(""))
+    dump("x\0y".split(""))
+    dump("\r\n".split(""))
+    # non-empty delimiter: empty segments kept
+    dump("a,,b".split(","))
+    dump(",a,".split(","))
+    dump(",,".split(","))
+    dump("a,".split(","))
+    dump(",a".split(","))
+    dump(",".split(","))
+    # overlapping matches are not reused
+    dump("aaa".split("aa"))
+    dump("aaaa".split("aa"))
+    # no match -> [s] (including s == "")
+    dump("abc".split("zz"))
+    dump("".split(","))
+    # delimiter longer than the string
+    dump("a".split("abc"))
+    # multi-scalar delimiter / NUL delimiter / non-ASCII delimiter
+    dump("a<->b<->c".split("<->"))
+    dump("x\0y".split("\0"))
+    dump("a→b→c".split("→"))
+    dump("a\r\nb\r\nc".split("\r\n"))
+    # result is a fresh Array[String], order left to right
+    var parts: Array[String] = "p,q,r".split(",")
+    print(String(len(parts)) + " " + parts[0] + " " + parts[1] + " " + parts[2])
+    print("done")

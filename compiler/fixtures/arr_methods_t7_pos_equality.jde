@@ -1,0 +1,43 @@
+# t7 ARR-P-05: has/find/erase use language equality (j_lang_value_eq), not
+# the tag-sensitive key channel: int<->float numeric equality, NaN never
+# equal, int-family representations, deep containers and tuples.
+# Native extension.
+
+func main() -> void:
+    var x: Array[any] = [1, 2.0, "a", true, null]
+    print(x.size())
+    print(x.has(1.0), x.find(1.0))
+    print(x.has(2), x.find(2))
+    print(x.has("a"), x.has("b"), x.has(true), x.has(false), x.has(null))
+    var nan: float = float("nan")
+    var n: Array[float] = [nan, 1.0, nan, -0.0, 0.0]
+    print(n.has(nan), n.find(nan))
+    print(n.has(0.0), n.find(0.0), n.find(-0.0))
+    print(n.has(1.0), n.find(1.0))
+    n.erase(nan)
+    print(n.size())
+    n.erase(0.0)
+    print(n)
+    var mixed: Array[any] = [1, 1000000000000000000000000000000, "z"]
+    print(mixed.has(1.0), mixed.find(1.0))
+    print(mixed.has(1000000000000000000000000000000), mixed.find(1000000000000000000000000000000))
+    mixed.erase(1.0)
+    print(mixed)
+    var inner: Array[int] = [1, 2]
+    var outer: Array[any] = [inner, [3, 4], "tail"]
+    print(outer.has([1, 2]), outer.find([1, 2]))
+    print(outer.has([3, 4]), outer.find([3, 4]))
+    print(outer.has([2, 1]))
+    outer.erase([1, 2])
+    print(outer)
+    var pairs: Array[any] = [(1, "a"), (2, "b")]
+    print(pairs.has((2, "b")), pairs.find((2, "b")))
+    print(pairs.has((2, "c")))
+    pairs.erase((1, "a"))
+    print(pairs)
+    var big: Array[int] = [1000000000000000000000000000000, 7, 1000000000000000000000000000000]
+    print(big.has(1000000000000000000000000000000), big.find(1000000000000000000000000000000))
+    big.erase(1000000000000000000000000000000)
+    print(big)
+    print(big.size())
+    print("done")

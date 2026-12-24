@@ -1,0 +1,16 @@
+# t6 std.io positive (stdin): read_all_bytes returns every raw byte 0..255
+# as JV_INT elements in order (no UTF-8 validation, no newline translation).
+from std.io import read_all_bytes, read_all
+
+func main() -> void:
+    var b: Array[int] = read_all_bytes()
+    print("len=" + String(len(b)))
+    print("b0=" + String(b[0]) + " b10=" + String(b[10]) + " b13=" + String(b[13]) + " b128=" + String(b[128]) + " b255=" + String(b[255]))
+    var sum: int = 0
+    var i: int = 0
+    while i < len(b):
+        sum = sum + b[i]
+        i = i + 1
+    print("sum=" + String(sum))
+    print("all empty=" + String(len(read_all()) == 0))
+    print("done")

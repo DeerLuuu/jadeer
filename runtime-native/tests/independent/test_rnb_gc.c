@@ -1,4 +1,4 @@
-﻿/* Independent verification: GC integration for RN-B containers
+/* Independent verification: GC integration for RN-B containers
  * (contract section 7, matrix RN-B-P-GC1/GC2/GC3).
  * White-box assertions use frozen layouts (contract 4.1/5.1). */
 #include "rnb_check.h"
@@ -85,6 +85,7 @@ static void test_churn(void) {
     JValue seed_bi = rnb_bigint(s, "1000003");
     j_root_push(s, &seed_bi);
     size_t mark_seeds = j_root_mark(s);
+    /* seed_bi is the JV_INT immediate; only seed_k is a live object. */
 
     for (int i = 0; i < 5000; i++) {
         /* array with a child */
@@ -112,7 +113,7 @@ static void test_churn(void) {
         j_root_push(s, &seed_bi);
     }
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 2);              /* only the two seeds */
+    CHECK_C(j_gc_object_count(s) == 1);              /* only the string seed */
 
     /* Live rooted containers freed by j_rt_free. */
     JValue d = j_dict_new(s);
@@ -197,7 +198,8 @@ static void test_cyclic_nesting(void) {
 }
 
 /* RN-B-P-GC2 supplement: DICT/SET buffers freed on destroy (white-box: fresh
- * objects start with the frozen initial index_cap 8 after reuse pattern). */
+ * objects start with the initial index caps after reuse pattern — dict 4
+ * since the t11 peak-WS repair, set 8 unchanged). */
 static void test_dict_set_destroy(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
@@ -209,7 +211,7 @@ static void test_dict_set_destroy(void) {
         JValue set = j_set_new(s);
         j_root_push(s, &set);
         const JDict* dd = (const JDict*)d.as.ptr;
-        CHECK_C(dd->index_cap == 8);
+        CHECK_C(dd->index_cap == 4);
         const JSet* ss = (const JSet*)set.as.ptr;
         CHECK_C(ss->index_cap == 8);
         static const char* names[8] = {"d0","d1","d2","d3","d4","d5","d6","d7"};

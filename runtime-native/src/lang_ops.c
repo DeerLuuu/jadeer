@@ -430,12 +430,15 @@ JValue j_lang_bound_method_new(JState* s, JValue fn, JValue receiver) {
 
 /* ---- Deep structural value equality (JO_VALUE_EQ) ---- */
 
-/* Language equality for a BIGINT/FLOAT pair (oracle value_equal arms
+/* Language equality for an int/FLOAT pair in either int representation
+ * (oracle value_equal arms
  * `Int(a), Float(b)` and `Float(a), Int(b)`): promote the integer to binary64
  * exactly like the oracle's bigint_to_f64 (round-to-nearest-even, overflow to
  * +/-infinity) and compare with IEEE ==. This makes 1 == 1.0, +0.0 == -0.0
  * and `9007199254740993 == 9007199254740992.0` true, and any comparison with
- * NaN false. The helper is only reached for a BIGINT/FLOAT tag mix.
+ * NaN false.  JV_INT(x) promotes through the same shared magnitude routine
+ * as the old BigInt path, so both int representations behave identically.
+ * The helper is only reached for an int/FLOAT tag mix.
  *
  * This is intentionally NOT part of j_value_equal: that function is the
  * tag-sensitive key/hash channel shared with JDict/JSet lookup and must stay
@@ -446,16 +449,26 @@ static bool lang_value_eq_bigint_float(JState* s, JValue bigint,
     return promoted == flt.as.f;
 }
 
+/* True iff the value is a language int in either representation. */
+static bool lang_is_int(JValue v) {
+    return v.tag == JV_INT || v.tag == JV_BIGINT;
+}
+
 JResult j_lang_value_eq(JState* s, JValue a, JValue b, size_t depth,
                         bool* out) {
     if (depth > (size_t)J_VALUE_EQ_MAX_DEPTH) return JR_ERR_RANGE;
     if (a.tag != b.tag) {
-        if (a.tag == JV_BIGINT && b.tag == JV_FLOAT) {
+        if (lang_is_int(a) && b.tag == JV_FLOAT) {
             *out = lang_value_eq_bigint_float(s, a, b);
             return JR_OK;
         }
-        if (a.tag == JV_FLOAT && b.tag == JV_BIGINT) {
+        if (a.tag == JV_FLOAT && lang_is_int(b)) {
             *out = lang_value_eq_bigint_float(s, b, a);
+            return JR_OK;
+        }
+        /* Two ints in different representations compare numerically. */
+        if (lang_is_int(a) && lang_is_int(b)) {
+            *out = (j_bigint_cmp(s, a, b) == 0);
             return JR_OK;
         }
         *out = false;
@@ -472,8 +485,19 @@ JResult j_lang_value_eq(JState* s, JValue a, JValue b, size_t depth,
         /* Numeric == gives NaN != anything (including itself) and +0 == -0. */
         *out = (a.as.f == b.as.f);
         return JR_OK;
+    case JV_INT:
+        /* Same-tag immediates.  The mixed-representation pair was handled
+         * by the cross-tag prelude above; same-tag BigInts go through
+         * j_value_equal below. */
+        *out = (a.as.i == b.as.i);
+        return JR_OK;
     case JV_BIGINT:
     case JV_STRING:
+        *out = j_value_equal(s, a, b);
+        return JR_OK;
+    case JV_RANGE:
+        /* t4: Range is a value with structural equality on start/stop/step
+         * (native extension; integers compare across representations). */
         *out = j_value_equal(s, a, b);
         return JR_OK;
     case JV_ARRAY: {
@@ -620,9 +644,181 @@ JResult j_lang_value_eq(JState* s, JValue a, JValue b, size_t depth,
         return JR_OK;
     }
     default:
-        /* Everything else (functions, callables, tasks, bytecode functions,
-         * JV_INT): pointer identity. */
+        /* Everything else (functions, callables, tasks, bytecode functions):
+         * pointer identity. */
         *out = (a.as.ptr == b.as.ptr);
         return JR_OK;
     }
+}
+
+/* ====================================================================== */
+/* t4: Range helpers (JV_RANGE / OBJ_RANGE)                               */
+/* ====================================================================== */
+
+JValue j_range_new(JState* s, JValue start, JValue stop, JValue step) {
+    JValue out;
+    JRange* rg;
+    size_t mark;
+    if (s == NULL) {
+        abort();
+    }
+    if (!j_value_is_int(start) || !j_value_is_int(stop) ||
+        !j_value_is_int(step)) {
+        abort();
+    }
+    /* Normal form: a small BigInt collapses to a JV_INT immediate; a small
+     * immediate stays untouched (no boxing). */
+    start = j_value_normalize_int(s, start);
+    stop = j_value_normalize_int(s, stop);
+    step = j_value_normalize_int(s, step);
+    /* step == 0 is rejected by the language-level Range(...) lowering with a
+     * catchable ValueError before range.new is called; reaching here with a
+     * zero step is a programming error. */
+    if (j_bigint_cmp(s, step, j_value_int(0)) == 0) {
+        abort();
+    }
+    mark = j_root_mark(s);
+    j_root_push(s, &start);
+    j_root_push(s, &stop);
+    j_root_push(s, &step);
+    rg = (JRange*)gc_alloc_object(s, OBJ_RANGE, sizeof(JRange));
+    rg->start = start;
+    rg->stop = stop;
+    rg->step = step;
+    j_root_restore(s, mark);
+    out.tag = JV_RANGE;
+    out.as.ptr = rg;
+    return out;
+}
+
+JValue j_range_len(JState* s, JValue range) {
+    const JRange* rg;
+    JValue zero = j_value_int(0);
+    JValue one = j_value_int(1);
+    JValue diff;
+    JValue dec;
+    JValue q;
+    JValue rem;
+    JValue res;
+    size_t mark;
+    if (s == NULL) {
+        abort();
+    }
+    if (range.tag != JV_RANGE || range.as.ptr == NULL) {
+        abort();
+    }
+    mark = j_root_mark(s);
+    j_root_push(s, &range);
+    rg = (const JRange*)range.as.ptr;
+    if (j_bigint_cmp(s, rg->step, zero) > 0) {
+        if (j_bigint_cmp(s, rg->start, rg->stop) >= 0) {
+            j_root_restore(s, mark);
+            return zero; /* empty: len = 0 (JV_INT 0) */
+        }
+        diff = j_bigint_sub(s, rg->stop, rg->start);
+        j_root_push(s, &diff);
+        dec = j_bigint_sub(s, diff, one);
+        j_root_push(s, &dec);
+        if (j_bigint_divmod(s, dec, rg->step, &q, &rem) != JR_OK) {
+            abort();
+        }
+        j_root_push(s, &q);
+        res = j_bigint_add(s, q, one);
+    } else {
+        JValue den;
+        if (j_bigint_cmp(s, rg->start, rg->stop) <= 0) {
+            j_root_restore(s, mark);
+            return zero; /* empty: len = 0 (JV_INT 0) */
+        }
+        diff = j_bigint_sub(s, rg->start, rg->stop);
+        j_root_push(s, &diff);
+        dec = j_bigint_sub(s, diff, one);
+        j_root_push(s, &dec);
+        den = j_bigint_sub(s, zero, rg->step); /* -step > 0 */
+        j_root_push(s, &den);
+        if (j_bigint_divmod(s, dec, den, &q, &rem) != JR_OK) {
+            abort();
+        }
+        j_root_push(s, &q);
+        res = j_bigint_add(s, q, one);
+    }
+    j_root_restore(s, mark);
+    return res;
+}
+
+bool j_range_contains(JState* s, JValue range, JValue value) {
+    const JRange* rg;
+    JValue zero = j_value_int(0);
+    JValue diff;
+    JValue rem;
+    size_t mark;
+    if (s == NULL) {
+        abort();
+    }
+    if (range.tag != JV_RANGE || range.as.ptr == NULL) {
+        abort();
+    }
+    if (!j_value_is_int(value)) {
+        return false;
+    }
+    rg = (const JRange*)range.as.ptr;
+    if (j_bigint_cmp(s, rg->step, zero) > 0) {
+        if (j_bigint_cmp(s, value, rg->start) < 0) return false;
+        if (j_bigint_cmp(s, value, rg->stop) >= 0) return false;
+    } else {
+        if (j_bigint_cmp(s, value, rg->start) > 0) return false;
+        if (j_bigint_cmp(s, value, rg->stop) <= 0) return false;
+    }
+    /* (value - start) % step == 0 (floor modulo; exact zero test). */
+    mark = j_root_mark(s);
+    j_root_push(s, &range);
+    j_root_push(s, &value);
+    diff = j_bigint_sub(s, value, rg->start);
+    j_root_push(s, &diff);
+    if (j_bigint_mod(s, diff, rg->step, &rem) != JR_OK) {
+        j_root_restore(s, mark);
+        return false;
+    }
+    j_root_restore(s, mark);
+    return j_bigint_cmp(s, rem, zero) == 0;
+}
+
+JResult j_range_index(JState* s, JValue range, JValue idx, JValue* out) {
+    const JRange* rg;
+    JValue zero = j_value_int(0);
+    JValue len;
+    JValue prod;
+    JValue res;
+    size_t mark;
+    if (s == NULL || out == NULL) {
+        abort();
+    }
+    if (range.tag != JV_RANGE || range.as.ptr == NULL) {
+        abort();
+    }
+    /* Frozen order: tag -> negative -> out of range (same channel as the
+     * array index opcode).  Positive indices are arbitrary precision: any
+     * language int below len(r) succeeds (RNG-P-03 §15.1 ruling). */
+    if (!j_value_is_int(idx)) {
+        return JR_ERR_BAD_TAG;
+    }
+    if (j_bigint_cmp(s, idx, zero) < 0) {
+        return JR_ERR_BAD_VALUE;
+    }
+    mark = j_root_mark(s);
+    j_root_push(s, &range);
+    j_root_push(s, &idx);
+    len = j_range_len(s, range);
+    j_root_push(s, &len);
+    if (j_bigint_cmp(s, idx, len) >= 0) {
+        j_root_restore(s, mark);
+        return JR_ERR_RANGE;
+    }
+    rg = (const JRange*)range.as.ptr;
+    prod = j_bigint_mul(s, idx, rg->step);
+    j_root_push(s, &prod);
+    res = j_bigint_add(s, rg->start, prod);
+    j_root_restore(s, mark);
+    *out = res;
+    return JR_OK;
 }

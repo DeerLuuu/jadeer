@@ -54,7 +54,9 @@ static JResult run_call1(JState* s, JValue closure, JValue arg, JValue* out) {
 
 static void check_int(JState* s, JValue v, int64_t want) {
     int64_t got = 0;
-    CHECK(v.tag == JV_BIGINT);
+    /* Closure results are language ints in normal form (JV_INT immediate
+     * when inside int64). */
+    CHECK(j_value_is_int(v));
     CHECK(j_bigint_to_i64(s, v, &got) == JR_OK);
     if (got != want) {
         fprintf(stderr, "int mismatch: got %lld want %lld\n",

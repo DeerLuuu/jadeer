@@ -1,0 +1,4 @@
+# t6: rename with a missing source -> HostNotFound.
+from std.fs import rename
+func main() -> void:
+    rename("t6_no_src", "t6_no_dst")

@@ -1,0 +1,8 @@
+# t4: Range does not support ordering, membership, 'as'/'is' targets or arithmetic.
+func main() -> void:
+    var x: any = Range(1)
+    print(Range(1) < Range(2))
+    print(1 in Range(3))
+    print(Range(1) as Range)
+    print(x is Range)
+    print(Range(1) + Range(2))

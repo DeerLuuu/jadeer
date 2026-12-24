@@ -52,7 +52,7 @@ benchmark_YYYYMMDD-HHMMSS.json / .csv
 latest.json / latest.csv
 ```
 
-当前报告的数据来自：
+当前报告的数据来自 `benchmark_20261224-221744.{json,csv}`（2026-12-24 t10 集成复跑；`latest.*` 指向它；快速路径之前的基线为 `benchmark_20261224-132948.{json,csv}`）：
 
 ```text
 n = 500000
@@ -101,8 +101,9 @@ cmake --build runtime-native\out\build\x64-Release --config Release --target jad
 
 ## Workloads
 
-所有循环使用 `while`/计数循环，**不使用 `range(N)` 物化**，避免 Jadeer 的
-`range(N)` 物化 N 个 BigInts 造成存活集与其它语言不同。
+所有循环使用 `while`/计数循环，**不使用 `range(N)` 物化**，避免 legacy
+`range(N)` 物化 `Array[int]` 造成存活集与其它语言不同（2026-12-24 之后
+`range(N)` 仍是物化数组；懒迭代请用本批新增的 `Range(...)` 值类型）。
 
 | 名称 | 行为 |
 |---|---|
@@ -148,12 +149,15 @@ godot --headless --no-header --path benchmark\gdscript --script res://bench.gd -
 - runner 不加 `--quiet`（它会吞掉 stdout 的 JSON）；只取 stdout 最后一个 JSON
   对象行，Godot 启动日志不影响解析。
 
-### 重要注意：`cpu_loop` 在 Jadeer 侧也不是“零分配”
+### 重要注意：`cpu_loop` 现在是 Jadeer 的零 per-iteration 分配基线
 
-当前 Jadeer 的整数算术在运行期会走 BigInt/整数值分配路径（实测 500K 次循环
-约分配 2.5M 个对象，disabled GC 下峰值约 196 MiB）。因此 `cpu_loop` 应理解为
-**算术/解释执行基线**，而不是严格意义的三语言零分配基准；它不能单独用来把
-Jadeer 的性能差异全部归因于 GC。
+2026-12-24 小整数 fast path（`JV_INT` unboxed i64 immediate，溢出才提升
+BigInt）之后，`cpu_loop` 的整数算术不再每轮分配：500K 次循环实测只有 13 个
+对象 / 2,791 B / 0 次 collection（此前约 2.5M 个对象、disabled GC 下峰值约
+196 MiB）。因此 `cpu_loop` 现在是**真正接近零分配的算术/解释执行基线**；
+**超过 int64 的 BigInt 路径**仍是对象分配路径，但不在本表的 6 个 workload 中。
+`Range`/`for String`/std.*/新容器方法也不在既有 6 个 workload 中（见
+docs/JADEER_RANGE_STDLIB_CONTRACT.md 与 t8/t14 报告）。
 
 ## 测量与统计口径
 
@@ -224,9 +228,10 @@ Jadeer 的性能差异全部归因于 GC。
 
 ## 当前状态 / 限制
 
-- 当前数据来自 Windows 11 x64、i9-13900HX、32 logical CPU、.NET 8.0.30、
-  CPython 3.11.9、Godot 4.8.beta GDScript、Jadeer 自动 GC Release 构建；见 [REPORT.md](REPORT.md) 与
-  `results/latest.json` 的 metadata。
+- 当前数据（20261224-221744）来自 Windows 11 x64、i9-13900HX、32 logical CPU、.NET 8.0.30、
+  CPython 3.11.9、Godot 4.8.beta GDScript、Jadeer 自动 GC Release fresh 构建
+  （`jadeer.exe` 7c0e2552…、`jadeer-vm.exe` 8b385231…、`stage1.jbc` 510117eb…，
+  新固定点 1,310,181 B）；见 [REPORT.md](REPORT.md) 与 `results/latest.json` 的 metadata。
 - 目前是单线程、单进程、cold run 的 Level-1 对比；未覆盖：
   - .NET Server GC / ReadyToRun / composite R2R
   - Python `gc.disable()` / `gc.freeze()` / PyPy
@@ -236,7 +241,9 @@ Jadeer 的性能差异全部归因于 GC。
   - 线程/并发 GC
   - 大量存活对象（>100K）与 10M 长跑（Jadeer 内部已有 `w_*`/longrun 证明，
     可扩展本 runner）
-- Jadeer `cpu_loop` 的 BigInt 分配限制见上。
+- Jadeer `cpu_loop` 的整数 fast path 结果见上（现在为 immediate、无每轮分配）；
+  全 BigInt 路径与新增 stdlib 的限制见 docs/JADEER_SMALL_INT_FASTPATH_CONTRACT.md /
+  docs/JADEER_RANGE_STDLIB_CONTRACT.md 与集成报告。
 
 ## 复现/扩展
 

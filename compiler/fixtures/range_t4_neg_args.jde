@@ -1,0 +1,19 @@
+# t4 RNG-N-01: Range(...) argument count/type diagnostics (compile-time).
+func main() -> void:
+    var any_value: any = 1
+    var r0: Range = Range()
+    var r4: Range = Range(1, 2, 3, 4)
+    var r5: Range = Range(1.0)
+    var r6: Range = Range(true)
+    var r7: Range = Range("1")
+    var r8: Range = Range(1, 2, 3.0)
+    var r9: Range = Range(1, 2, null)
+    var r10: Range = Range(any_value)
+    print(r0)
+    print(r4)
+    print(r5)
+    print(r6)
+    print(r7)
+    print(r8)
+    print(r9)
+    print(r10)

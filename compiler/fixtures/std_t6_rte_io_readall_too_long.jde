@@ -1,0 +1,4 @@
+# t6: more than 16 MiB of stdin for read_all -> HostRange.
+from std.io import read_all
+func main() -> void:
+    print(len(read_all()))

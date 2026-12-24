@@ -1,0 +1,21 @@
+# t7 cross-module helper module: Array/Dictionary methods work on imported
+# definitions and through erased generic functions.
+
+func make_array() -> Array[int]:
+    return [3, 1, 2]
+
+func bump(a: Array[int]) -> void:
+    a.insert(0, 9)
+
+func bump_at(a: Array[int], i: int, v: int) -> void:
+    a.insert(i, v)
+
+func first_size[T](a: Array[T]) -> int:
+    return a.size()
+
+func make_dict() -> Dictionary[String, int]:
+    return {"a": 1, "b": 2}
+
+func extend(d: Dictionary[String, int], other: Dictionary[String, int]) -> bool:
+    d.merge(other, true)
+    return d.has("c")

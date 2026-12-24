@@ -1,4 +1,4 @@
-﻿/* Independent verification: JTuple (RN-B matrix P-08/P-09, N-01 documented). */
+/* Independent verification: JTuple (RN-B matrix P-08/P-09, N-01 documented). */
 #include "rnb_check.h"
 #include "runtime_internal.h"
 
@@ -113,13 +113,14 @@ static void test_tuple_churn(void) {
         JValue t = j_tuple_new(s, items, 2);
         j_root_push(s, &t);
         CHECK_C(j_tuple_len(s, t) == 2);
-        CHECK_C(j_tuple_get(s, t, 1).as.ptr == bi.as.ptr);
+        /* The int child is the JV_INT immediate: equal by value. */
+        CHECK_C(j_tuple_get(s, t, 1).as.i == bi.as.i);
         j_root_restore(s, mark_seeds);
         j_root_push(s, &seed);
         j_root_push(s, &bi);
     }
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 2);              /* only the seeds remain */
+    CHECK_C(j_gc_object_count(s) == 1);              /* only the string seed */
     j_root_restore(s, mark);
     j_gc_collect(s);
     CHECK_C(j_gc_object_count(s) == 0);

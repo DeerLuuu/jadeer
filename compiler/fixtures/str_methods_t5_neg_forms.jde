@@ -1,0 +1,14 @@
+# t5 STR-N: positional-only — keyword/spread/out rejected with the three
+# frozen codes (UnknownKeywordArgument / InvalidSpreadArgument /
+# InvalidOutArgument).
+func main() -> void:
+    var v: int = 0
+    var xs: Array[String] = [",", "-"]
+    print("a".split(d = ","))
+    print("a".strip_edges(right = false))
+    print("a".substr(at = 1))
+    print("a".trim_chars(*xs))
+    print("a".split(*xs))
+    print("a".left(out v))
+    print("a".contains(what = "a"))
+    print("done")

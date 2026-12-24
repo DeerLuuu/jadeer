@@ -66,7 +66,7 @@ lower + link 整个 import 图并写一个合并后的 `.jbc`。脚本在运行�
 因为直接经 VM 运行编译器镜像时编译失败仍以 0 退出（只打印 `JBC: errors` / `JBC: skipped`）。
 
 > 日常重建固定点也可以用统一 native `jadeer build compiler/src/main.jde --sema-root compiler/src -o <out> --diagnostics-json <doc>`；
-> 它会校验诊断文档并返回明确退出码（成功 0 / 编译失败 4），不再依赖文本。**当前固定点镜像为 1,235,294 字节 / SHA-256 `52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9`**（stage1==stage2==stage3；t8 于 2026-12-23 在项目命令 + Unicode 自包含最终稳定树用 fresh Release 以三件套 iso 重建：73.34 / 67.85 / 70.02 s；`compiler/src` 未变，种子字节与 with 批次相同；previous_seed 同哈希）。旧固定点 1,206,895 B / `4fdd979a…ca8a`、834,366 B / `27e8dd81…779a`、761,509 B / `742a8c21…985f`、678,869 B / `0113a618…eade` 已被取代。统一 CLI 契约见
+> 它会校验诊断文档并返回明确退出码（成功 0 / 编译失败 4），不再依赖文本。**当前固定点镜像为 1,310,181 字节 / SHA-256 `510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3`**（stage1==stage2==stage3；t10 于 2026-12-24 在性能/标准库批次最终稳定树 `build/t10-integration/release` 重建：previous seed 1,279,731 B → stage1 45.58 s → stage2 44.41 s → stage3 42.61 s；旧固定点 1,235,294 B / `52d22269…ed1d9` 是项目命令批次，前次 1,279,731 B / `596a433d…7073c` 是闭包+自动 GC 批次；旧描述：t8 于 2026-12-23 重建：73.34 / 67.85 / 70.02 s；`compiler/src` 未变，种子字节与 with 批次相同；previous_seed 同哈希）。旧固定点 1,206,895 B / `4fdd979a…ca8a`、834,366 B / `27e8dd81…779a`、761,509 B / `742a8c21…985f`、678,869 B / `0113a618…eade` 已被取代。统一 CLI 契约见
 > `docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md`；本轮集成报告见 `docs/JADEER_PROJECT_UX_INTEGRATION_REPORT_2026-12-23.md`。结构化诊断回归测试见 `tests/diagnostics_json/README.md`。
 
 ## 未确认的假设（脚本没有替用户运行/验证这些步骤）
@@ -132,3 +132,10 @@ ctest --test-dir runtime-native\out\build\x64-Debug --output-on-failure
 - 项目命令脚本的候选 `jadeer.exe` 需能按默认规则找到 `stage1.jbc` 与 `jadeer-vm.exe`；用仓库外的 fresh build 目录作为候选时，请把 `build/selfhost/stage1.jbc` 复制到候选旁（仅测试夹具需要；交付最小集合仍是三件套）。
 - 旧 `test-jadeer-cli.ps1` 的 A 组会扫描 `%TEMP%\jadeer-*` 快照；请独占/串行运行，避免与其它创建 `jadeer-*` 临时目录的进程并发。
 - `.gitignore`：`tests/test_jadeer_project_commands.c` 此前被 `/tests/*` 忽略但被 `runtime-native/CMakeLists.txt` 引用；t8 已追加 `!/tests/test_jadeer_project_commands.c`（以及 `!scripts/jadeer-t5-evidence/**`、`!scripts/jadeer-t8-integration-evidence/**` 使 `*.log` 证据不被忽略）。正常 `git add` 即可跟踪，无需 `-f`。
+
+## 2026-12-24 t10 性能/标准库批次集成补充
+
+- 工作树新增 t4–t7 fixture 校验脚本（位于 `compiler/fixtures/`，不属于 `scripts/`）：`range_for_t4_check.ps1`、`str_methods_t5_check.ps1`、`std_t6_check.ps1`、`collections_t7_check.ps1`（用法见各自 README；均接受 `-Jadeer <jadeer.exe>` 与 `-Stage1 <candidate.jbc>`；t10 fresh 运行全部 PASS）。
+- t10 证据目录：`build/t10-integration/`（fresh Release/Debug/ASan 构建与 ctest 日志；stage1/2/3 构建日志；fixture/CLI/project-commands/benchmark 日志；`logs/benchmark-aggregate.csv`）。集成报告：`docs/JADEER_PERF_STDLIB_INTEGRATION_REPORT_2026-12-24.md`。
+- 复现：`build/t10-integration/release/Release/jadeer-vm.exe build/t10-integration/previous_seed_stage1.jbc --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- compiler/src/main.jde --emit-jbc build/t10-integration/stages/stage1.jbc --sema-root compiler/src`（stage2/3 把输入换成上一 stage 输出；`JADEER_*` 清空）。
+- `test-jadeer-cli.ps1` 846 assertions、`test-jadeer-project-commands.ps1` 690 passed/0 failed/1 skipped（t10 fresh 工具链）；ctest Release/Debug/ASan 各 37/37。

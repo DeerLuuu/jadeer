@@ -1,0 +1,4 @@
+# t4: Range is a builtin constructor, not a value/function reference.
+func main() -> void:
+    var f: any = Range
+    print(f)

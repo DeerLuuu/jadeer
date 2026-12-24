@@ -1,0 +1,6 @@
+# t6: rename a directory onto an existing file -> HostIO.
+from std.fs import mkdir, write_text, rename
+func main() -> void:
+    mkdir("t6sd")
+    write_text("t6tf.txt", "x")
+    rename("t6sd", "t6tf.txt")

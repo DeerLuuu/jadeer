@@ -1,0 +1,6 @@
+# t4: Range is a reserved built-in type name (interface declaration).
+interface Range:
+    func m() -> int
+
+func main() -> void:
+    print(1)

@@ -1,0 +1,5 @@
+# t6: unknown names in the synthetic std.io / std.time modules are rejected.
+from std.io import no_such_io
+from std.time import no_such_time
+func main() -> void:
+    print(1)

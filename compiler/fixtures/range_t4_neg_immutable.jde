@@ -1,0 +1,9 @@
+# t4: Range is immutable: fields and indexed elements are read-only.
+func main() -> void:
+    var r: Range = Range(0, 5)
+    r.start = 1
+    r.stop = 2
+    r.step = 3
+    r[0] = 1
+    r[0] += 1
+    print(r)

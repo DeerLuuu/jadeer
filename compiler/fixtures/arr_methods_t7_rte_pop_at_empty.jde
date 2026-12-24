@@ -1,0 +1,4 @@
+# t7 ARR-RTE: pop_at on an empty array -> HostRange.
+func main() -> void:
+    var a: Array[int] = []
+    print(a.pop_at(0))

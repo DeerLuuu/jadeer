@@ -1,0 +1,4 @@
+# t6: remove on a missing path -> HostNotFound.
+from std.fs import remove
+func main() -> void:
+    remove("t6_no_such_entry")

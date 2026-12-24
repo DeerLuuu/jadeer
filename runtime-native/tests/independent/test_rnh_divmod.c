@@ -65,9 +65,8 @@ static void test_frozen_sign_table(void) {
         CHECK_C(j_bigint_cmp(s, r, r2) == 0);
         rnh_check_divmod_props(s, a, b, q, r);
         if (strcmp(t[i].r, "0") == 0) {
-            const JBigInt* ri = (const JBigInt*)r.as.ptr;
-            CHECK_C(ri->sign == 0 && ri->nlimbs == 1 &&
-                    ri->limbs[0] == 0);       /* zero remainder is +0 */
+            /* NF: a zero remainder is the JV_INT immediate +0. */
+            CHECK_C(r.tag == JV_INT && r.as.i == 0);
         }
         j_root_restore(s, mark);
     }

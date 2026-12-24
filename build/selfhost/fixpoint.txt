@@ -1,21 +1,25 @@
-# Jadeer bootstrap fixed point - rebuilt 2026-12-24 by t7 (architect) on the final automatic-GC integration tree
-# (batch 7: t1 contract+probes; t2 GC core; t3 VM/allocation-path integration; t4 independent verification (conditional) -> t8 perf repair + t9 test-side rooting repair -> t10 re-verification PASS; t5/t6 GLM 5.4 review PASS)
-# toolchain: unified native jadeer 1.0.0 + jadeer-vm 0.2.0 (automatic garbage collection ON by default: T_min=65536 objects / B_min=256 MiB / GF=2.0, epoch mark-sweep with node reuse) + stage1.jbc; fresh out-of-tree CMake/Ninja Release build (VS 2022 x64)
-# compile invocation: three-file minimal iso (jadeer.exe + jadeer-vm.exe + previous stage1.jbc); cwd=iso outside repo; no compiler/src, no unicode_scalars.txt; all JADEER_* cleared (automatic GC at its default, no JADEER_GC_* set)
-# source tree: HEAD 52c8dc1 + automatic-GC batch working-tree changes (runtime-native GC core + allocation-path accounting + tests; docs/probes/auto_gc); compiler/src and compiler/fixtures unchanged by this batch
-# fresh release hashes: jadeer.exe 74752 B sha256 a05747a7501e6f498716fafcf0fe0f5b3332865ee34de7a3bc5a987f60f2132e
-#                       jadeer-vm.exe 170496 B sha256 dc042045c41d71433dc2e4a7c4cb50cea8420ea591c8038689062238ce215449
-#                       jadeer-jbc.exe 169984 B sha256 6badbeca701af8e63cdd0bbf1dee8549c3fe6dd79ed8652cc8675a5e2b048ea0
-stage1.jbc bytes: 1279731
-stage1.jbc sha256: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
-stage2.jbc bytes: 1279731
-stage2.jbc sha256: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
-stage3.jbc bytes: 1279731
-stage3.jbc sha256: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+﻿# Jadeer bootstrap fixed point - rebuilt 2026-12-24 by t10 (architect) on the final perf/stdlib batch tree.
+# (batch: t1/t2 contracts -> t3 small-int immediate fast path -> t4 Range/for String/Range -> t5 String methods -> t6 std.fs/env/io/time -> t7 Array/Dictionary methods -> t8 independent verification (attempt 2, PASS) -> t9/t14 GLM 5.4 final review/repair rounds (PASS, t13 repairs) -> t10 integration.)
+# fresh out-of-tree Release build dir: S:/jadeer/build/t10-integration/release (cmake 3.31.6-msvc6; VS 2022; Windows 10.0.26300 x64; Intel64 Family 6 Model 183)
+# toolchain: unified native jadeer + jadeer-vm + jadeer-jbc; automatic GC ON by default (T_min=53000 objects / B_min=256 MiB / GF=2.0; t8 perf repair t11; see docs/JADEER_AUTO_GC_CONTRACT.md errata)
+# compile invocation: jadeer-vm <previous-stage.jbc> --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- compiler/src/main.jde --emit-jbc <out.jbc> --sema-root compiler/src ; all JADEER_* env cleared (JADEER_STAGE1/JADEER_GC_DEBUG unset)
+# previous seed: HEAD 189962a build/selfhost/stage1.jbc (previous batch fixed point; closures/Callable batch 6)
+# fresh release hashes:
+#   jadeer.exe     74752 B sha256 7c0e25521d8bab0b1053e26acd7ad1d1d129596391c7409724390ee697bfa2c3
+#   jadeer-vm.exe 212480 B sha256 8b38523199b0ed9a7b77f4bc7857bb6627c5a0bf6a82fb95948a7ba82c71def9
+#   jadeer-jbc.exe 212480 B sha256 13e531a4fc9d8d96d465510eed1e7c241dc7e17c55b8fcda2826a9bbd226339c
+previous_seed bytes: 1279731
+previous_seed sha256: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+stage1.jbc bytes: 1310181
+stage1.jbc sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
+stage2.jbc bytes: 1310181
+stage2.jbc sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
+stage3.jbc bytes: 1310181
+stage3.jbc sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
 fixed_point: True
-validate: stage1=valid stage2=valid stage3=valid (exit 0)
-build_seconds: stage1(previous-seed->stage1)=78.04 stage1->stage2=75.84 stage2->stage3=76.85
-previous_seed: 1279731 bytes sha256 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c (closures/Callable batch 6 fixed point, 2026-12-24; identical bytes: this batch changes the runtime, not the compiler source)
-same_as_previous_seed: True (automatic GC does not change compiler output; GC-P-11)
-self_contained_build: True (three-file iso; no compiler/src/unicode_scalars.txt; cwd outside repo)
-gc: automatic collection active during all three stages (JADEER_GC_DEBUG not set; see docs/JADEER_AUTO_GC_INTEGRATION_REPORT_2026-12-24.md for the measured collection/pause statistics of the same workload)
+validate: stage1=valid stage2=valid stage3=valid previous_seed=valid (exit 0)
+build_seconds: stage1(previous-seed->stage1)=45.58 stage1->stage2=44.41 stage2->stage3=42.61
+same_as_previous_seed: False
+self_contained_build: True (jadeer-vm + previous/stage jbc; cwd=repo root; no JADEER_* env)
+runtime_changes_in_batch: JV_INT i64 immediate + BigInt promotion; Range value type; for String/Range; String methods; std.fs/env/io/time; Array/Dictionary methods; GC default threshold 65536->53000; Array/Dictionary initial capacity slimming (array cap 1, dict entries 1/index 4)
+compiler_changes_in_batch: Range type + for String/Range + new methods/std modules lowering (compiler/src 3 files)

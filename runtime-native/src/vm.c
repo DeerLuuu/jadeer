@@ -1448,11 +1448,17 @@ static bool vm_operands_at_least(const JVm* vm, size_t op_base, size_t n) {
     return vm->stack_len >= op_base && vm->stack_len - op_base >= n;
 }
 
-/* Validate a stack index value (JV_BIGINT) against a sequence length.
- * Frozen order: tag -> negative -> out of range.  No side effects on
- * failure. */
+/* Validate a stack index value (int family: JV_INT or JV_BIGINT) against a
+ * sequence length.  Frozen order: tag -> negative -> out of range.  No
+ * side effects on failure. */
 static JResult vm_stack_index(JState* s, JValue idx, size_t len,
                               size_t* out) {
+    if (idx.tag == JV_INT) {
+        if (idx.as.i < 0) return JR_ERR_BAD_VALUE;
+        if ((uint64_t)idx.as.i >= (uint64_t)len) return JR_ERR_RANGE;
+        *out = (size_t)idx.as.i;
+        return JR_OK;
+    }
     if (idx.tag != JV_BIGINT || idx.as.ptr == NULL) return JR_ERR_BAD_TAG;
     const JBigInt* b = (const JBigInt*)idx.as.ptr;
     if (b->sign != 0) return JR_ERR_BAD_VALUE;
@@ -1465,10 +1471,12 @@ static JResult vm_stack_index(JState* s, JValue idx, size_t len,
 }
 
 static bool vm_numeric_value(JValue v) {
-    return v.tag == JV_BIGINT || v.tag == JV_FLOAT;
+    return v.tag == JV_INT || v.tag == JV_BIGINT || v.tag == JV_FLOAT;
 }
 
 static double vm_to_double(JState* s, JValue v) {
+    /* j_bigint_to_double accepts the whole int family and returns exactly
+     * the old BigInt-path bit pattern for JV_INT payloads. */
     return (v.tag == JV_FLOAT) ? v.as.f : j_bigint_to_double(s, v);
 }
 
@@ -1781,6 +1789,16 @@ static JResult vm_exec(JState* s, JValue* out) {
 
         case JO_LOAD_CONST: {
             JValue k = cur->constants[arg];
+            /* SI rule N1/R6: the constant slot itself is never rewritten,
+             * but a small BigInt constant is pushed as its JV_INT
+             * immediate normal form.  A malformed (NULL) BigInt constant
+             * keeps the old pass-through behavior. */
+            if (k.tag == JV_BIGINT && k.as.ptr != NULL &&
+                j_bigint_fits_i64(s, k)) {
+                int64_t iv = 0;
+                (void)j_bigint_to_i64(s, k, &iv);
+                k = j_value_int(iv);
+            }
             if (!vm_push(s, vm, k)) {
                 return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
             }
@@ -1854,7 +1872,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             JValue lhs = vm->stack[vm->stack_len - 2];
             JValue rhs = vm->stack[vm->stack_len - 1];
             JValue result;
-            if (lhs.tag == JV_BIGINT && rhs.tag == JV_BIGINT) {
+            if (j_value_is_int(lhs) && j_value_is_int(rhs)) {
                 if (op == JO_ADD) {
                     result = j_bigint_add(s, lhs, rhs);
                 } else if (op == JO_SUB) {
@@ -1898,7 +1916,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             JValue lhs = vm->stack[vm->stack_len - 2];
             JValue rhs = vm->stack[vm->stack_len - 1];
             bool less = false;
-            if (lhs.tag == JV_BIGINT && rhs.tag == JV_BIGINT) {
+            if (j_value_is_int(lhs) && j_value_is_int(rhs)) {
                 int c = j_bigint_cmp(s, lhs, rhs);
                 less = (op == JO_CMP_LT) ? (c < 0) : (c > 0);
             } else if (lhs.tag == JV_FLOAT && rhs.tag == JV_FLOAT) {
@@ -1989,6 +2007,24 @@ static JResult vm_exec(JState* s, JValue* out) {
                 return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
             }
             JValue arr = vm->stack[vm->stack_len - need];
+            if (arr.tag == JV_RANGE) {
+                /* t4 append-only extension: reading through a Range receiver
+                 * computes start + i*step with arbitrary-precision index i
+                 * (same VM error channel/order as an array index).  Ranges are
+                 * immutable: JO_ARRAY_SET on a Range stays JR_ERR_BAD_TAG. */
+                if (op == JO_ARRAY_GET) {
+                    JValue rres;
+                    JResult rir = j_range_index(
+                        s, arr, vm->stack[vm->stack_len - need + 1], &rres);
+                    if (rir != JR_OK) {
+                        return vm_error(s, cur_val, ip, rir);
+                    }
+                    vm->stack[vm->stack_len - 2] = rres;
+                    vm->stack_len--;
+                    vm_sync_stack_root(s, vm);
+                    break;
+                }
+            }
             if (arr.tag != JV_ARRAY || arr.as.ptr == NULL) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
             }
@@ -2235,30 +2271,60 @@ static JResult vm_exec(JState* s, JValue* out) {
                 return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
             }
             JValue x = vm->stack[vm->stack_len - 1];
-            if (x.as.ptr == NULL) {
-                return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+            if (x.tag == JV_RANGE) {
+                /* t4 append-only extension: exact arbitrary-precision Range
+                 * length (JV_INT inside i64, canonical JV_BIGINT beyond).
+                 * The String case below keeps its byte-length meaning; the
+                 * language-level len(String) uses the str.len builtin. */
+                if (x.as.ptr == NULL) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                }
+                vm->stack[vm->stack_len - 1] = j_range_len(s, x);
+                vm_sync_stack_root(s, vm);
+                break;
             }
+            /* SI rule: dispatch on the tag first.  Non-pointer tags
+             * (JV_INT / float / bool / null / ...) must never have their
+             * payload read through as.ptr; a NULL pointer in one of the
+             * five measurable tags stays a BAD_TAG error. */
             size_t len = 0;
             switch (x.tag) {
             case JV_ARRAY:
+                if (x.as.ptr == NULL) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                }
                 len = ((JArray*)x.as.ptr)->len;
                 break;
             case JV_TUPLE:
+                if (x.as.ptr == NULL) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                }
                 len = ((JTuple*)x.as.ptr)->len;
                 break;
             case JV_DICT:
+                if (x.as.ptr == NULL) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                }
                 len = ((JDict*)x.as.ptr)->len;
                 break;
             case JV_SET:
+                if (x.as.ptr == NULL) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                }
                 len = ((JSet*)x.as.ptr)->len;
                 break;
             case JV_STRING:
+                if (x.as.ptr == NULL) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                }
                 len = ((JString*)x.as.ptr)->byte_len;
                 break;
             default:
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
             }
-            JValue n = j_bigint_from_i64(s, (int64_t)len);
+            /* Lengths are structural counts: always the JV_INT immediate
+             * (no allocation, no GC interaction). */
+            JValue n = j_value_int((int64_t)len);
             vm->stack[vm->stack_len - 1] = n;
             break;
         }
@@ -2271,15 +2337,21 @@ static JResult vm_exec(JState* s, JValue* out) {
             JValue x = vm->stack[vm->stack_len - 1];
             const JValue* items = NULL;
             size_t n = 0;
-            if (seq.as.ptr == NULL) {
-                return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
-            }
+            /* Dispatch on the tag first: only pointer-bearing tags may have
+             * as.ptr read (non-pointer operands must not touch the inactive
+             * union member). */
             if (seq.tag == JV_ARRAY) {
                 JArray* a = (JArray*)seq.as.ptr;
+                if (a == NULL) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                }
                 items = a->items;
                 n = a->len;
             } else if (seq.tag == JV_TUPLE) {
                 JTuple* tp = (JTuple*)seq.as.ptr;
+                if (tp == NULL) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                }
                 items = tp->items;
                 n = tp->len;
             } else {
@@ -2348,8 +2420,13 @@ static JResult vm_exec(JState* s, JValue* out) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
             }
             JValue res;
-            if (a.tag == JV_BIGINT && b.tag == JV_BIGINT) {
+            if (j_value_is_int(a) && j_value_is_int(b)) {
                 if (op == JO_DIV) {
+                    /* int / int is true division on the frozen nearest-even
+                     * doubles; the zero check happens before the division
+                     * (mathematical zero -> DIV_ZERO in both
+                     * representations; a nonzero integer never converts to
+                     * 0.0). */
                     double y = j_bigint_to_double(s, b);
                     if (y == 0.0) {
                         return vm_error(s, cur_val, ip, JR_ERR_DIV_ZERO);
@@ -2398,7 +2475,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             JValue a = vm->stack[vm->stack_len - 2];
             JValue b = vm->stack[vm->stack_len - 1];
-            if (a.tag != JV_BIGINT || b.tag != JV_BIGINT) {
+            if (!j_value_is_int(a) || !j_value_is_int(b)) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
             }
             JValue res;
@@ -2420,7 +2497,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                 return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
             }
             JValue a = vm->stack[vm->stack_len - 1];
-            if (a.tag != JV_BIGINT) {
+            if (!j_value_is_int(a)) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
             }
             vm->stack[vm->stack_len - 1] = j_bigint_inv(s, a);
@@ -2434,7 +2511,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             JValue a = vm->stack[vm->stack_len - 2];
             JValue b = vm->stack[vm->stack_len - 1];
-            if (a.tag != JV_BIGINT || b.tag != JV_BIGINT) {
+            if (!j_value_is_int(a) || !j_value_is_int(b)) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
             }
             JValue res;
@@ -2922,7 +2999,8 @@ static JResult vm_exec(JState* s, JValue* out) {
             /* Match/case batch 4: pure run-time tag predicate. Never fails
              * on any value tag; allocates nothing and cannot throw.
              * Closures batch 6 appends the scalar selectors 3 = int
-             * (JV_BIGINT), 4 = float (JV_FLOAT), 5 = bool (JV_BOOL),
+             * (either int representation: JV_INT or JV_BIGINT),
+             * 4 = float (JV_FLOAT), 5 = bool (JV_BOOL),
              * 6 = String (JV_STRING); 0..2 keep their original meaning. */
             if (!vm_operands_at_least(vm, op_base, 1)) {
                 return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
@@ -2934,7 +3012,9 @@ static JResult vm_exec(JState* s, JValue* out) {
             if (arg > 6) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_ENCODING);
             }
-            vm->stack[vm->stack_len - 1] = j_value_bool(v.tag == tags[arg]);
+            bool yes = (arg == 3) ? (v.tag == JV_INT || v.tag == JV_BIGINT)
+                                  : (v.tag == tags[arg]);
+            vm->stack[vm->stack_len - 1] = j_value_bool(yes);
             break;
         }
 
@@ -3063,8 +3143,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             if (!ok || expected > (size_t)INT64_MAX) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
             }
-            /* j_bigint_from_i64 may allocate (GC stress): the tested value
-             * stays rooted in its stack slot meanwhile. */
+            /* Structural count: the JV_INT immediate, no allocation. */
             JValue cnt = j_bigint_from_i64(s, (int64_t)expected);
             vm->stack[vm->stack_len - 1] = cnt;
             break;

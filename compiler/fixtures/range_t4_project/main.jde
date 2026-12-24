@@ -1,0 +1,32 @@
+# t4 cross-module fixture entry (run with --sema-root compiler/fixtures/range_t4_project).
+from lib import make_range, steps, chars, count_for, first_scalar, Span
+
+func main() -> void:
+    var r: Range = make_range(1, 7)
+    print(r)
+    print(r.start)
+    print(r.stop)
+    print(r.step)
+    print(len(r))
+    print(r.has(3))
+    print(steps(Range(0, 10, 2)))
+    print(chars("a😀b"))
+    print(len(make_range(0, 100)))
+    print(make_range(1, 7).has(3))
+    print(first_scalar("你好"))
+    var sp: Span = Span.new(0, 8)
+    print(sp.r)
+    print(sp.size())
+    print(sp.total())
+    var total: int = 0
+    for x in make_range(0, 5):
+        total = total + x
+    print(total)
+    print(count_for("hé😀"))
+    print(Range(0, 5) == make_range(0, 5))
+    print(Range(0, 5) == make_range(0, 6))
+    var buf: String = ""
+    for c in "ab":
+        buf = buf + c + "-"
+    print(buf)
+    print("done")

@@ -1,0 +1,6 @@
+# t4 RNG-N-03: big out-of-range Range indices -> VM runtime error range
+# (positive arbitrary-precision index validated before lookup; exit code 5).
+func main() -> void:
+    var r: Range = Range(0, 3)
+    var big: int = 100000000000000000000
+    print(r[big])

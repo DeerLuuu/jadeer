@@ -1,4 +1,4 @@
-﻿/* Independent verification: JBigInt (contract RN-A-P-03..10, RN-A-N-02,
+/* Independent verification: JBigInt (contract RN-A-P-03..10, RN-A-N-02,
  * RN-A-P-GC1). Public API plus the frozen internal layout (contract 2.1)
  * for canonical-form white-box assertions. */
 #include <stdio.h>
@@ -21,9 +21,15 @@
 static int g_checks = 0;
 #define CHECK_C(cond) do { CHECK(cond); g_checks++; } while (0)
 
-/* White-box: the frozen ABI of contract 2.1 鈥?header first, then
- * sign/nlimbs/limbs, nothing else (no extra buffer fields). */
-static void check_canonical(JValue v) {
+/* White-box: the frozen ABI of contract 2.1 闁?header first, then
+ * sign/nlimbs/limbs, nothing else (no extra buffer fields).  SI normal
+ * form: an i64-range value is the JV_INT immediate; a BigInt result never
+ * fits int64. */
+static void check_canonical(JState* s, JValue v) {
+    if (v.tag == JV_INT) {
+        g_checks++;
+        return;
+    }
     CHECK_C(j_value_is_bigint(v));
     const JBigInt* x = (const JBigInt*)v.as.ptr;
     CHECK_C(x->header.kind == (uint32_t)OBJ_BIGINT);
@@ -39,11 +45,12 @@ static void check_canonical(JValue v) {
     } else {
         CHECK_C(x->sign == 0 || x->sign == 1);
     }
+    CHECK_C(!j_bigint_fits_i64(s, v));
     g_checks++;
 }
 
 static void check_str(JState* s, JValue v, const char* expected, int line) {
-    check_canonical(v);
+    check_canonical(s, v);
     size_t need = j_bigint_to_str_size(s, v);
     char buf[512];
     CHECK(need < sizeof buf);
@@ -61,8 +68,13 @@ static JValue parse_ok(JState* s, const char* text) {
     JValue v;
     size_t before = j_gc_object_count(s);
     CHECK(j_bigint_parse(s, text, strlen(text), &v) == JR_OK);
-    CHECK(j_gc_object_count(s) == before + 1);
-    check_canonical(v);
+    /* NF: an i64-range parse result is the immediate (no object). */
+    if (v.tag == JV_BIGINT) {
+        CHECK(j_gc_object_count(s) == before + 1);
+    } else {
+        CHECK(j_gc_object_count(s) == before);
+    }
+    check_canonical(s, v);
     return v;
 }
 
@@ -75,8 +87,8 @@ static void test_from_i64(void) {
     JValue z = j_bigint_from_i64(s, 0);
     j_root_push(s, &z);
     CHECK_STR(s, z, "0");
-    const JBigInt* zi = (const JBigInt*)z.as.ptr;
-    CHECK_C(zi->sign == 0 && zi->nlimbs == 1 && zi->limbs[0] == 0);
+    /* NF: zero from_i64 is the JV_INT immediate. */
+    CHECK_C(z.tag == JV_INT && z.as.i == 0);
 
     JValue p1 = j_bigint_from_i64(s, 1);
     JValue m1 = j_bigint_from_i64(s, -1);
@@ -224,8 +236,8 @@ static void test_sign_combinations(void) {
     JValue z = j_bigint_add(s, a, na);
     j_root_push(s, &z);
     CHECK_STR(s, z, "0");
-    const JBigInt* zi = (const JBigInt*)z.as.ptr;
-    CHECK_C(zi->sign == 0 && zi->nlimbs == 1 && zi->limbs[0] == 0);
+
+    CHECK_C(z.tag == JV_INT && z.as.i == 0);  /* NF: zero is the immediate */
 
     /* Operands unchanged by arithmetic. */
     CHECK_STR(s, a, "123456789012345678901234567890");
@@ -286,8 +298,8 @@ static void test_mul(void) {
     j_root_push(s, &z1);
     CHECK_STR(s, z0, "0");
     CHECK_STR(s, z1, "0");
-    const JBigInt* z0i = (const JBigInt*)z0.as.ptr;
-    CHECK_C(z0i->sign == 0 && z0i->nlimbs == 1 && z0i->limbs[0] == 0);
+
+    CHECK_C(z0.tag == JV_INT && z0.as.i == 0);  /* NF: zero is the immediate */
     CHECK_STR(s, e128, "340282366920938463463374607431768211456");
 
     j_root_restore(s, mark);
@@ -338,10 +350,16 @@ static void test_cmp(void) {
     j_root_push(s, &zz);
     CHECK_STR(s, zz, "0");
     CHECK_C(j_bigint_cmp(s, zz, zero) == 0);
-    CHECK_C(((const JBigInt*)zz.as.ptr)->sign == 0);
+    CHECK_C(rnh_abs_nonneg(zz));
 
     j_root_restore(s, mark);
     j_rt_free(s);
+}
+
+/* True iff the language int value is non-negative (either representation). */
+static int rnh_abs_nonneg(JValue v) {
+    if (v.tag == JV_INT) return v.as.i >= 0;
+    return ((const JBigInt*)v.as.ptr)->sign == 0;
 }
 
 /* RN-A-P-10: to_str sizing; RN-A-N-02 documented abort path (comment only). */
@@ -405,8 +423,8 @@ static void test_bigint_gc_rooted(void) {
     j_root_push(s, &sum);
     JValue prod = j_bigint_mul(s, a, b);
     j_root_push(s, &prod);
-    check_canonical(sum);
-    check_canonical(prod);
+    check_canonical(s, sum);
+    check_canonical(s, prod);
 
     /* a + (-|b|) = a - |b| = 24691356902469135690246913569 (computed above). */
     CHECK_STR(s, sum, "24691356902469135690246913569");
@@ -421,7 +439,7 @@ static void test_bigint_gc_rooted(void) {
     CHECK_STR(s, a, "123456789012345678901234567890");
     CHECK_STR(s, b, "-98765432109876543210987654321");
     CHECK_STR(s, sum, "24691356902469135690246913569");
-    check_canonical(prod);
+    check_canonical(s, prod);
 
     j_root_restore(s, mark);
     j_rt_free(s);                                    /* live objects destroyed */
@@ -434,12 +452,16 @@ static void test_unrooted_swept(void) {
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
-    JValue kept = parse_ok(s, "42");
+    JValue kept = parse_ok(s, "42424242424242424242424242424242");
     j_root_push(s, &kept);
 
     JValue doomed[8];
     for (int i = 0; i < 8; i++) {
-        doomed[i] = j_bigint_mul(s, kept, j_bigint_from_i64(s, i + 1));
+        /* Large operands keep every product a BigInt GC object. */
+        char mul_text[40];
+        snprintf(mul_text, sizeof mul_text, "%d000000000000000000000", i + 1);
+        JValue f = parse_ok(s, mul_text);
+        doomed[i] = j_bigint_mul(s, kept, f);
         /* deliberately not rooted */
     }
     CHECK_C(j_gc_object_count(s) > 1);
@@ -447,7 +469,7 @@ static void test_unrooted_swept(void) {
     CHECK_C(j_gc_object_count(s) == 1);              /* only `kept` survives */
     j_gc_collect(s);                                 /* repeated collect: no-op */
     CHECK_C(j_gc_object_count(s) == 1);
-    CHECK_STR(s, kept, "42");
+    CHECK_STR(s, kept, "42424242424242424242424242424242");
 
     /* Stack-buffer copy contract: the parse text is long gone by now. */
     JValue later;
@@ -473,12 +495,12 @@ static void test_mass_churn(void) {
     size_t mark = j_root_mark(s);
     j_gc_set_stress(s, true);
 
-    JValue seed = j_bigint_from_i64(s, 1000000007);
+    JValue seed = parse_ok(s, "123456789012345678901234567890");
     j_root_push(s, &seed);
     for (int i = 0; i < 5000; i++) {
         JValue t = j_bigint_mul(s, seed, seed);
         j_root_push(s, &t);
-        check_canonical(t);
+        check_canonical(s, t);
         CHECK_C(j_bigint_cmp(s, t, seed) == 1);
         j_root_restore(s, mark);                     /* drop t; next alloc sweeps */
         j_root_push(s, &seed);                       /* re-root seed */

@@ -1,0 +1,62 @@
+# t7 ARR-P-06: Array methods interacting with int fast path / BigInt, Range
+# for, closures capturing Array handles, String.join, Dictionary iteration.
+
+func sum(a: Array[int]) -> int:
+    var total: int = 0
+    for x in a:
+        total = total + x
+    return total
+
+func insert_twice(a: Array[int], v: int) -> void:
+    a.insert(0, v)
+    a.insert(a.size(), v)
+
+func main() -> void:
+    var a: Array[int] = [5, 3, 8, 1]
+    a.sort()
+    print(sum(a), a)
+    var b: Array[int] = []
+    for i in Range(0, 6):
+        b.insert(0, i)
+    print(b)
+    b.sort()
+    print(b)
+    b.reverse()
+    print(b)
+    insert_twice(b, 99)
+    print(b)
+    var captured: Array[int] = [4, 2, 3]
+    var fix: Callable = func() -> int:
+        captured.sort()
+        captured.insert(0, 0)
+        return captured.pop_at(captured.size() - 1)
+    print(fix())
+    print(captured)
+    print(fix())
+    print(captured)
+    var big: Array[int] = []
+    big.insert(0, 9223372036854775807)
+    big.insert(1, 9223372036854775807 + 1)
+    big.insert(2, -9223372036854775807 - 1)
+    big.insert(3, 0)
+    print(big)
+    print(big.find(9223372036854775807), big.find(9223372036854775807 + 1))
+    print(big.pop_at(1))
+    print(big.slice(0, 2))
+    var huge: int = 1000000000000000000000000000000
+    print(big.find(huge))
+    big.insert(0, huge)
+    print(big)
+    print(big.pop_at(0) == huge)
+    var words: Array[String] = ["pear", "apple", "app", "", "z"]
+    words.sort()
+    print("-".join(words))
+    var d: Dictionary[String, int] = {"a": 1, "b": 2, "c": 3}
+    d.erase("b")
+    for k in d:
+        print(k, d.get(k, -1))
+    d.merge({"d": 4, "a": 10}, true)
+    for k in d:
+        print(k, d.get(k, -1))
+    print(d.keys(), d.values())
+    print("done")

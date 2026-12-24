@@ -38,6 +38,8 @@
 #endif
 #include <windows.h>
 #include <wchar.h>
+#include <io.h>
+#include <fcntl.h>
 #else
 #include <dirent.h>
 #include <errno.h>
@@ -1028,10 +1030,12 @@ JResult j_fs_read_bytes(JState* s, const char* path, size_t path_len,
     if (result != JR_OK) {
         return result;
     }
-    /* Build a fresh Array[int] with one exact BigInt per raw byte.  No UTF-8
-     * validation: every 0x00..0xFF byte is a legal element.  The growing
-     * array is rooted so stress collections during the BigInt allocations
-     * cannot reclaim it. */
+    /* Build a fresh Array[int] with one exact language int per raw byte.
+     * Every element is the JV_INT immediate (j_bigint_from_i64 returns
+     * immediates for all int64 values), so byte arrays no longer allocate
+     * BigInt objects.  No UTF-8 validation: every 0x00..0xFF byte is a
+     * legal element.  The growing array is rooted so stress collections
+     * during the element pushes cannot reclaim it. */
     mark = j_root_mark(s);
     array = j_array_new(s);
     j_root_push(s, &array);
@@ -1335,4 +1339,769 @@ uint64_t j_time_monotonic_ms(void) {
 
 int64_t j_time_unix_ms(void) {
     return jpl_unix_ms();
+}
+
+/* ======================================================================== */
+/* t6: std.fs mutations, std.env existence, std.io stdin / binary streams    */
+/* ======================================================================== */
+
+JResult j_fs_is_file(JState* s, const char* path, size_t path_len, bool* out) {
+    bool exists = false;
+    bool is_dir = false;
+    JResult rc;
+    if (s == NULL || out == NULL) {
+        abort();
+    }
+    if (!jpl_text_key_valid(path, path_len, false)) {
+        return JR_ERR_BAD_ARG;
+    }
+    rc = jpl_stat(path, path_len, &exists, &is_dir);
+    if (rc != JR_OK) {
+        return rc;
+    }
+    *out = exists && !is_dir;
+    return JR_OK;
+}
+
+#if JPL_PLATFORM_FAMILY == JPL_PLATFORM_WINDOWS
+
+/* CreateDirectoryW for every missing prefix of wpath (in place split at
+ * separators).  Existing directories are a no-op; an existing file at any
+ * level is JR_ERR_IO; a missing parent of a non-recursive call is
+ * JR_ERR_NOT_FOUND. */
+static JResult jpl_t6_win_mkdir_rec(wchar_t* wpath) {
+    DWORD err;
+    bool exists = false;
+    bool is_dir = false;
+    if (CreateDirectoryW(wpath, NULL)) {
+        return JR_OK;
+    }
+    err = GetLastError();
+    if (err == ERROR_ALREADY_EXISTS) {
+        JResult sr = jpl_win_stat_wide(wpath, &exists, &is_dir);
+        if (sr != JR_OK) {
+            return sr;
+        }
+        return (exists && is_dir) ? JR_OK : JR_ERR_IO;
+    }
+    if (err == ERROR_PATH_NOT_FOUND || err == ERROR_FILE_NOT_FOUND) {
+        size_t p = wcslen(wpath);
+        while (p > 0 && (wpath[p - 1] == L'\\' || wpath[p - 1] == L'/')) {
+            p--;
+        }
+        while (p > 0) {
+            wchar_t saved;
+            JResult pr;
+            p--;
+            if (wpath[p] != L'\\' && wpath[p] != L'/') {
+                continue;
+            }
+            if (p == 0) {
+                return JR_ERR_NOT_FOUND; /* root: no parent to create */
+            }
+            if (p == 2 && wpath[1] == L':') {
+                return JR_ERR_NOT_FOUND; /* drive root exists already */
+            }
+            saved = wpath[p];
+            wpath[p] = L'\0';
+            pr = jpl_t6_win_mkdir_rec(wpath);
+            wpath[p] = saved;
+            if (pr != JR_OK) {
+                return pr;
+            }
+            if (CreateDirectoryW(wpath, NULL)) {
+                return JR_OK;
+            }
+            err = GetLastError();
+            if (err == ERROR_ALREADY_EXISTS) {
+                JResult sr = jpl_win_stat_wide(wpath, &exists, &is_dir);
+                if (sr != JR_OK) {
+                    return sr;
+                }
+                return (exists && is_dir) ? JR_OK : JR_ERR_IO;
+            }
+            if (err == ERROR_PATH_NOT_FOUND) {
+                return JR_ERR_NOT_FOUND;
+            }
+            return JR_ERR_IO;
+        }
+        return JR_ERR_NOT_FOUND;
+    }
+    return JR_ERR_IO;
+}
+
+static JResult jpl_t6_win_remove(const wchar_t* wpath) {
+    DWORD attrs = GetFileAttributesW(wpath);
+    if (attrs != INVALID_FILE_ATTRIBUTES) {
+        if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+            if (RemoveDirectoryW(wpath)) {
+                return JR_OK;
+            }
+        } else {
+            if (DeleteFileW(wpath)) {
+                return JR_OK;
+            }
+        }
+        {
+            DWORD e = GetLastError();
+            if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) {
+                return JR_ERR_NOT_FOUND;
+            }
+            return JR_ERR_IO;
+        }
+    }
+    {
+        DWORD e = GetLastError();
+        if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) {
+            /* A dangling reparse point can fail GetFileAttributesW; remove
+             * the link itself (never follow it). */
+            if (DeleteFileW(wpath) || RemoveDirectoryW(wpath)) {
+                return JR_OK;
+            }
+            e = GetLastError();
+            if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) {
+                return JR_ERR_NOT_FOUND;
+            }
+            return JR_ERR_IO;
+        }
+        return JR_ERR_IO;
+    }
+}
+
+/* True when both paths currently refer to the same file/directory (volume
+ * serial + file index).  Used for the frozen "same item -> no-op" rule. */
+static bool jpl_t6_win_same_file(const wchar_t* a, const wchar_t* b) {
+    HANDLE ha;
+    HANDLE hb;
+    BY_HANDLE_FILE_INFORMATION ia;
+    BY_HANDLE_FILE_INFORMATION ib;
+    bool same = false;
+    ha = CreateFileW(a, FILE_READ_ATTRIBUTES,
+                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                     NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (ha == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+    hb = CreateFileW(b, FILE_READ_ATTRIBUTES,
+                     FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                     NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (hb == INVALID_HANDLE_VALUE) {
+        (void)CloseHandle(ha);
+        return false;
+    }
+    if (GetFileInformationByHandle(ha, &ia) &&
+        GetFileInformationByHandle(hb, &ib)) {
+        same = (ia.dwVolumeSerialNumber == ib.dwVolumeSerialNumber &&
+                ia.nFileIndexHigh == ib.nFileIndexHigh &&
+                ia.nFileIndexLow == ib.nFileIndexLow);
+    }
+    (void)CloseHandle(ha);
+    (void)CloseHandle(hb);
+    return same;
+}
+
+static JResult jpl_t6_rename_impl(const char* from, size_t from_len,
+                                  const char* to, size_t to_len) {
+    wchar_t* wf = jpl_win_utf8_to_wide(from, from_len);
+    wchar_t* wt = jpl_win_utf8_to_wide(to, to_len);
+    bool fexists = false;
+    bool fisdir = false;
+    bool texists = false;
+    bool tisdir = false;
+    JResult rc;
+    if (jpl_t6_win_same_file(wf, wt)) {
+        free(wf);
+        free(wt);
+        return JR_OK;
+    }
+    rc = jpl_win_stat_wide(wf, &fexists, &fisdir);
+    if (rc == JR_OK && !fexists) {
+        rc = JR_ERR_NOT_FOUND;
+    }
+    if (rc == JR_OK) {
+        rc = jpl_win_stat_wide(wt, &texists, &tisdir);
+    }
+    if (rc == JR_OK && texists && (tisdir || fisdir)) {
+        /* never overwrite an existing directory (following links), and a
+         * directory source never overwrites an existing file */
+        rc = JR_ERR_IO;
+    }
+    if (rc == JR_OK) {
+        if (MoveFileExW(wf, wt, MOVEFILE_REPLACE_EXISTING)) {
+            rc = JR_OK;
+        } else {
+            DWORD e = GetLastError();
+            if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) {
+                rc = JR_ERR_NOT_FOUND;
+            } else {
+                rc = JR_ERR_IO; /* including cross-volume */
+            }
+        }
+    }
+    free(wf);
+    free(wt);
+    return rc;
+}
+
+#else /* POSIX */
+
+static JResult jpl_t6_posix_mkdir_rec(char* cpath) {
+    struct stat st;
+    if (mkdir(cpath, 0777) == 0) {
+        return JR_OK;
+    }
+    {
+        int e = errno;
+        if (e == EEXIST) {
+            if (stat(cpath, &st) == 0 && S_ISDIR(st.st_mode)) {
+                return JR_OK;
+            }
+            return JR_ERR_IO;
+        }
+        if (e == ENOENT) {
+            size_t p = strlen(cpath);
+            while (p > 0 && cpath[p - 1] == '/') {
+                p--;
+            }
+            while (p > 0) {
+                p--;
+                if (cpath[p] == '/') {
+                    char saved;
+                    JResult pr;
+                    if (p == 0) {
+                        return JR_ERR_NOT_FOUND;
+                    }
+                    saved = cpath[p];
+                    cpath[p] = '\0';
+                    pr = jpl_t6_posix_mkdir_rec(cpath);
+                    cpath[p] = saved;
+                    if (pr != JR_OK) {
+                        return pr;
+                    }
+                    if (mkdir(cpath, 0777) == 0) {
+                        return JR_OK;
+                    }
+                    e = errno;
+                    if (e == EEXIST) {
+                        if (stat(cpath, &st) == 0 && S_ISDIR(st.st_mode)) {
+                            return JR_OK;
+                        }
+                        return JR_ERR_IO;
+                    }
+                    if (e == ENOENT) {
+                        return JR_ERR_NOT_FOUND;
+                    }
+                    return JR_ERR_IO;
+                }
+            }
+            return JR_ERR_NOT_FOUND;
+        }
+        return JR_ERR_IO;
+    }
+}
+
+static JResult jpl_t6_posix_remove(const char* cpath) {
+    struct stat st;
+    if (lstat(cpath, &st) != 0) {
+        int e = errno;
+        if (e == ENOENT || e == ENOTDIR) {
+            return JR_ERR_NOT_FOUND;
+        }
+        return JR_ERR_IO;
+    }
+    if (S_ISDIR(st.st_mode)) {
+        if (rmdir(cpath) == 0) {
+            return JR_OK;
+        }
+    } else {
+        if (unlink(cpath) == 0) {
+            return JR_OK;
+        }
+    }
+    {
+        int e = errno;
+        if (e == ENOENT || e == ENOTDIR) {
+            return JR_ERR_NOT_FOUND;
+        }
+        return JR_ERR_IO;
+    }
+}
+
+static JResult jpl_t6_rename_impl(const char* from, size_t from_len,
+                                  const char* to, size_t to_len) {
+    char* cf = jpl_posix_cstr(from, from_len);
+    char* ct = jpl_posix_cstr(to, to_len);
+    struct stat sf;
+    struct stat st;
+    JResult rc = JR_OK;
+    bool ok = true;
+    if (lstat(cf, &sf) != 0) {
+        int e = errno;
+        rc = (e == ENOENT || e == ENOTDIR) ? JR_ERR_NOT_FOUND : JR_ERR_IO;
+        ok = false;
+    }
+    if (ok) {
+        if (stat(ct, &st) == 0) {
+            if (S_ISDIR(st.st_mode) || S_ISDIR(sf.st_mode)) {
+                /* never overwrite an existing directory; a directory source
+                 * never overwrites an existing file */
+                rc = JR_ERR_IO;
+                ok = false;
+            }
+        } else {
+            int e = errno;
+            if (e != ENOENT && e != ENOTDIR) {
+                rc = JR_ERR_IO;
+                ok = false;
+            }
+        }
+    }
+    if (ok) {
+        if (rename(cf, ct) != 0) {
+            int e = errno;
+            rc = (e == ENOENT || e == ENOTDIR) ? JR_ERR_NOT_FOUND : JR_ERR_IO;
+        }
+    }
+    free(cf);
+    free(ct);
+    return rc;
+}
+
+#endif /* JPL_PLATFORM_FAMILY */
+
+JResult j_fs_mkdir(JState* s, const char* path, size_t path_len, bool recursive) {
+    if (s == NULL) {
+        abort();
+    }
+    if (!jpl_text_key_valid(path, path_len, false)) {
+        return JR_ERR_BAD_ARG;
+    }
+#if JPL_PLATFORM_FAMILY == JPL_PLATFORM_WINDOWS
+    {
+        wchar_t* wpath = jpl_win_utf8_to_wide(path, path_len);
+        JResult rc;
+        if (recursive) {
+            rc = jpl_t6_win_mkdir_rec(wpath);
+        } else {
+            if (CreateDirectoryW(wpath, NULL)) {
+                rc = JR_OK;
+            } else {
+                DWORD e = GetLastError();
+                if (e == ERROR_ALREADY_EXISTS) {
+                    rc = JR_ERR_IO;
+                } else if (e == ERROR_FILE_NOT_FOUND ||
+                           e == ERROR_PATH_NOT_FOUND) {
+                    rc = JR_ERR_NOT_FOUND;
+                } else {
+                    rc = JR_ERR_IO;
+                }
+            }
+        }
+        free(wpath);
+        return rc;
+    }
+#else
+    {
+        char* cpath = jpl_posix_cstr(path, path_len);
+        JResult rc;
+        if (recursive) {
+            rc = jpl_t6_posix_mkdir_rec(cpath);
+        } else {
+            if (mkdir(cpath, 0777) == 0) {
+                rc = JR_OK;
+            } else {
+                int e = errno;
+                rc = (e == ENOENT) ? JR_ERR_NOT_FOUND : JR_ERR_IO;
+            }
+        }
+        free(cpath);
+        return rc;
+    }
+#endif
+}
+
+JResult j_fs_remove(JState* s, const char* path, size_t path_len) {
+    if (s == NULL) {
+        abort();
+    }
+    if (!jpl_text_key_valid(path, path_len, false)) {
+        return JR_ERR_BAD_ARG;
+    }
+#if JPL_PLATFORM_FAMILY == JPL_PLATFORM_WINDOWS
+    {
+        wchar_t* wpath = jpl_win_utf8_to_wide(path, path_len);
+        JResult rc = jpl_t6_win_remove(wpath);
+        free(wpath);
+        return rc;
+    }
+#else
+    {
+        char* cpath = jpl_posix_cstr(path, path_len);
+        JResult rc = jpl_t6_posix_remove(cpath);
+        free(cpath);
+        return rc;
+    }
+#endif
+}
+
+JResult j_fs_rename(JState* s, const char* from, size_t from_len,
+                    const char* to, size_t to_len) {
+    if (s == NULL) {
+        abort();
+    }
+    /* Both path texts are validated before any OS call performs work. */
+    if (!jpl_text_key_valid(from, from_len, false) ||
+        !jpl_text_key_valid(to, to_len, false)) {
+        return JR_ERR_BAD_ARG;
+    }
+    if (from_len == to_len && memcmp(from, to, from_len) == 0) {
+        /* Same textual path: a successful no-op when the item exists (and
+         * NOT_FOUND when it does not). */
+        bool exists = false;
+        bool is_dir = false;
+        JResult rc = jpl_stat(from, from_len, &exists, &is_dir);
+        if (rc != JR_OK) {
+            return rc;
+        }
+        return exists ? JR_OK : JR_ERR_NOT_FOUND;
+    }
+    return jpl_t6_rename_impl(from, from_len, to, to_len);
+}
+
+JResult j_process_env_has(JState* s, const char* name, size_t name_len,
+                          bool* out) {
+    if (s == NULL || out == NULL) {
+        abort();
+    }
+    if (!jpl_text_key_valid(name, name_len, true)) {
+        return JR_ERR_BAD_ARG;
+    }
+#if JPL_PLATFORM_FAMILY == JPL_PLATFORM_WINDOWS
+    {
+        wchar_t* wname = jpl_win_utf8_to_wide(name, name_len);
+        DWORD got;
+        DWORD err;
+        SetLastError(ERROR_SUCCESS);
+        got = GetEnvironmentVariableW(wname, NULL, 0);
+        err = GetLastError();
+        free(wname);
+        if (got != 0) {
+            *out = true;
+            return JR_OK;
+        }
+        if (err == ERROR_SUCCESS) {
+            *out = true; /* exists with an empty value */
+            return JR_OK;
+        }
+        if (err == ERROR_ENVVAR_NOT_FOUND) {
+            *out = false;
+            return JR_OK;
+        }
+        return JR_ERR_IO;
+    }
+#else
+    {
+        char* cname = jpl_posix_cstr(name, name_len);
+        const char* value = getenv(cname);
+        free(cname);
+        *out = (value != NULL);
+        return JR_OK;
+    }
+#endif
+}
+
+JResult j_process_env_or(JState* s, const char* name, size_t name_len,
+                         const char* def, size_t def_len, JValue* out) {
+    JValue value;
+    JResult rc;
+    if (s == NULL || out == NULL) {
+        abort();
+    }
+    rc = j_process_env(s, name, name_len, &value);
+    if (rc != JR_OK) {
+        return rc;
+    }
+    if (value.tag != JV_NULL) {
+        *out = value;
+        return JR_OK;
+    }
+    return j_string_new(s, def, def_len, out);
+}
+
+/* ---- std.io stdin ------------------------------------------------------ */
+
+#if JPL_PLATFORM_FAMILY == JPL_PLATFORM_WINDOWS
+static bool g_jpl_t6_stdin_binary = false;
+static bool g_jpl_t6_stdout_binary = false;
+static bool g_jpl_t6_stderr_binary = false;
+
+static void jpl_t6_stdin_binary_mode(void) {
+    if (!g_jpl_t6_stdin_binary) {
+        (void)_setmode(_fileno(stdin), _O_BINARY);
+        g_jpl_t6_stdin_binary = true;
+    }
+}
+
+static JResult jpl_t6_stdout_binary_mode(void) {
+    if (!g_jpl_t6_stdout_binary) {
+        if (fflush(stdout) != 0) {
+            return JR_ERR_IO;
+        }
+        if (_setmode(_fileno(stdout), _O_BINARY) == -1) {
+            return JR_ERR_IO;
+        }
+        g_jpl_t6_stdout_binary = true;
+    }
+    return JR_OK;
+}
+
+static JResult jpl_t6_stderr_binary_mode(void) {
+    if (!g_jpl_t6_stderr_binary) {
+        if (fflush(stderr) != 0) {
+            return JR_ERR_IO;
+        }
+        if (_setmode(_fileno(stderr), _O_BINARY) == -1) {
+            return JR_ERR_IO;
+        }
+        g_jpl_t6_stderr_binary = true;
+    }
+    return JR_OK;
+}
+#else
+static void jpl_t6_stdin_binary_mode(void) {
+}
+
+static JResult jpl_t6_stdout_binary_mode(void) {
+    return JR_OK;
+}
+
+static JResult jpl_t6_stderr_binary_mode(void) {
+    return JR_OK;
+}
+#endif
+
+JResult j_io_read_line(JState* s, JValue* out) {
+    char* buf;
+    size_t cap = 256;
+    size_t len = 0;
+    bool saw_newline = false;
+    JResult rc = JR_OK;
+
+    if (s == NULL || out == NULL) {
+        abort();
+    }
+    buf = (char*)malloc(cap);
+    if (buf == NULL) {
+        j_rt_oom();
+    }
+    jpl_t6_stdin_binary_mode();
+    for (;;) {
+        int ch = fgetc(stdin);
+        if (ch == EOF) {
+            if (ferror(stdin)) {
+                rc = JR_ERR_IO;
+            }
+            break;
+        }
+        if (ch == '\n') {
+            saw_newline = true;
+            break;
+        }
+        if (len == cap) {
+            size_t new_cap = cap * 2;
+            char* grown;
+            if (new_cap > J_STDIO_MAX_LINE_BYTES + 2) {
+                new_cap = J_STDIO_MAX_LINE_BYTES + 2;
+            }
+            grown = (char*)realloc(buf, new_cap);
+            if (grown == NULL) {
+                free(buf);
+                j_rt_oom();
+            }
+            buf = grown;
+            cap = new_cap;
+        }
+        buf[len++] = (char)ch;
+        if (len > J_STDIO_MAX_LINE_BYTES + 1) {
+            /* Even after stripping a CRLF pair the line content is over the
+             * 16 MiB cap: stop consuming (the already-read prefix is spent). */
+            rc = JR_ERR_RANGE;
+            break;
+        }
+    }
+    if (rc == JR_OK && len == 0 && !saw_newline) {
+        /* immediate EOF: no bytes at all -> null */
+        free(buf);
+        *out = j_value_null();
+        return JR_OK;
+    }
+    if (rc == JR_OK) {
+        if (saw_newline && len > 0 && buf[len - 1] == '\r') {
+            len--; /* CRLF: strip the CR together with the consumed LF */
+        }
+        if (len > J_STDIO_MAX_LINE_BYTES) {
+            rc = JR_ERR_RANGE;
+        }
+    }
+    if (rc == JR_OK && len > 0 && !jpl_utf8_valid(buf, len)) {
+        rc = JR_ERR_INVALID_UTF8;
+    }
+    if (rc == JR_OK) {
+        rc = j_string_new(s, buf, len, out);
+    }
+    free(buf);
+    return rc;
+}
+
+/* Read all remaining stdin bytes into a malloc buffer (shared by read_all and
+ * read_all_bytes).  Cap J_STDIO_MAX_READ_BYTES; returns RANGE/IO; *out_len is
+ * only written on JR_OK and the caller frees *out_buf. */
+static JResult jpl_t6_read_rest(char** out_buf, size_t* out_len) {
+    size_t cap = 8192;
+    size_t len = 0;
+    char* buf;
+    JResult rc = JR_OK;
+    jpl_t6_stdin_binary_mode();
+    if (cap > J_STDIO_MAX_READ_BYTES + 1) {
+        cap = J_STDIO_MAX_READ_BYTES + 1;
+    }
+    buf = (char*)malloc(cap);
+    if (buf == NULL) {
+        j_rt_oom();
+    }
+    for (;;) {
+        size_t got;
+        if (len == cap) {
+            size_t new_cap;
+            char* grown;
+            if (cap > J_STDIO_MAX_READ_BYTES) {
+                rc = JR_ERR_RANGE;
+                break;
+            }
+            new_cap = cap * 2;
+            if (new_cap > J_STDIO_MAX_READ_BYTES + 1) {
+                new_cap = J_STDIO_MAX_READ_BYTES + 1;
+            }
+            grown = (char*)realloc(buf, new_cap);
+            if (grown == NULL) {
+                free(buf);
+                j_rt_oom();
+            }
+            buf = grown;
+            cap = new_cap;
+        }
+        got = fread(buf + len, 1, cap - len, stdin);
+        len += got;
+        if (len > J_STDIO_MAX_READ_BYTES) {
+            rc = JR_ERR_RANGE;
+            break;
+        }
+        if (got == 0) {
+            if (ferror(stdin)) {
+                rc = JR_ERR_IO;
+            }
+            break;
+        }
+    }
+    if (rc != JR_OK) {
+        free(buf);
+        return rc;
+    }
+    *out_buf = buf;
+    *out_len = len;
+    return JR_OK;
+}
+
+JResult j_io_read_all(JState* s, JValue* out) {
+    char* buf = NULL;
+    size_t len = 0;
+    JResult rc;
+    if (s == NULL || out == NULL) {
+        abort();
+    }
+    rc = jpl_t6_read_rest(&buf, &len);
+    if (rc != JR_OK) {
+        return rc;
+    }
+    if (len > 0 && !jpl_utf8_valid(buf, len)) {
+        free(buf);
+        return JR_ERR_INVALID_UTF8;
+    }
+    rc = j_string_new(s, buf, len, out);
+    free(buf);
+    return rc;
+}
+
+JResult j_io_read_all_bytes(JState* s, JValue* out) {
+    char* buf = NULL;
+    size_t len = 0;
+    size_t mark;
+    size_t i;
+    JValue array;
+    JResult rc;
+    if (s == NULL || out == NULL) {
+        abort();
+    }
+    rc = jpl_t6_read_rest(&buf, &len);
+    if (rc != JR_OK) {
+        return rc;
+    }
+    mark = j_root_mark(s);
+    array = j_array_new(s);
+    j_root_push(s, &array);
+    for (i = 0; i < len; ++i) {
+        j_array_push(s, array, j_value_int((int64_t)(unsigned char)buf[i]));
+    }
+    j_root_restore(s, mark);
+    free(buf);
+    *out = array;
+    return JR_OK;
+}
+
+JResult j_io_write_stdout_bytes(JState* s, const char* bytes, size_t len) {
+    JResult rc;
+    if (s == NULL) {
+        abort();
+    }
+    if (len > 0 && bytes == NULL) {
+        abort();
+    }
+    if (s->platform.stdout_fn != NULL) {
+        if (len == 0) {
+            return JR_OK;
+        }
+        return s->platform.stdout_fn(s->platform.stdout_ctx, bytes, len);
+    }
+    if (len == 0) {
+        return JR_OK;
+    }
+    rc = jpl_t6_stdout_binary_mode();
+    if (rc != JR_OK) {
+        return rc;
+    }
+    return jpl_default_write_stdout(NULL, bytes, len);
+}
+
+JResult j_io_write_stderr_bytes(JState* s, const char* bytes, size_t len) {
+    JResult rc;
+    if (s == NULL) {
+        abort();
+    }
+    if (len > 0 && bytes == NULL) {
+        abort();
+    }
+    if (s->platform.stderr_fn != NULL) {
+        if (len == 0) {
+            return JR_OK;
+        }
+        return s->platform.stderr_fn(s->platform.stderr_ctx, bytes, len);
+    }
+    if (len == 0) {
+        return JR_OK;
+    }
+    rc = jpl_t6_stderr_binary_mode();
+    if (rc != JR_OK) {
+        return rc;
+    }
+    return jpl_default_write_stderr(NULL, bytes, len);
 }

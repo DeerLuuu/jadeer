@@ -1,4 +1,4 @@
-/* Independent RN-J verification: call bridge unit layer — every core
+/* Independent RN-J verification: call bridge unit layer 鈥?every core
  * builtin through its binding handle and through builder bytecode
  * (constant pool JO_CALL), the frozen exception bridge, ex-table and
  * finally dispatch on Host throws, receiver consumption on method-table
@@ -15,7 +15,8 @@ static void rnj_expect_byte_array(JState* s, JValue arr,
     for (i = 0; i < n; ++i) {
         JValue el = j_array_get(s, arr, i);
         int64_t v = -1;
-        CHECK_C(el.tag == JV_BIGINT);
+        /* Fresh byte arrays hold the JV_INT immediate elements. */
+        CHECK_C(el.tag == JV_INT);
         CHECK_C(j_bigint_to_i64(s, el, &v) == JR_OK);
         CHECK_C(v == (int64_t)want[i]);
     }
@@ -36,7 +37,8 @@ static JValue rnj_byte_arr(JState* s, const unsigned char* data, size_t n) {
 static void rnj_expect_bigint_dec(JState* s, JValue v, const char* dec) {
     size_t need;
     char* buf;
-    CHECK_C(v.tag == JV_BIGINT);
+    /* Language int result: either representation renders identically. */
+    CHECK_C(j_value_is_int(v));
     need = j_bigint_to_str_size(s, v);
     CHECK_C(need == strlen(dec) + 1u);
     buf = (char*)malloc(need);
@@ -149,7 +151,7 @@ int main(int argc, char** argv) {
             JValue big = j_host_u64_to_bigint(s, cases[k].v);
             size_t need = j_bigint_to_str_size(s, big);
             char* buf = (char*)malloc(need);
-            CHECK(big.tag == JV_BIGINT && buf != NULL);
+            CHECK(j_value_is_int(big) && buf != NULL);
             CHECK_C(j_bigint_to_str(s, big, buf, need) == JR_OK);
             CHECK_C(memcmp(buf, cases[k].dec, strlen(cases[k].dec)) == 0);
             free(buf);
@@ -157,14 +159,14 @@ int main(int argc, char** argv) {
         for (k = 0; k < 8; ++k) {
             int64_t now;
             out = rnj_call0(s, "time.monotonic_ms", &rc);
-            CHECK_C(rc == JR_OK && out.tag == JV_BIGINT);
+            CHECK_C(rc == JR_OK && j_value_is_int(out));
             CHECK_C(j_bigint_fits_i64(s, out));
             CHECK_C(j_bigint_to_i64(s, out, &now) == JR_OK);
             CHECK_C(now >= prev);
             prev = now;
         }
         out = rnj_call0(s, "time.unix_ms", &rc);
-        CHECK_C(rc == JR_OK && out.tag == JV_BIGINT);
+        CHECK_C(rc == JR_OK && j_value_is_int(out));
         {
             int64_t u = 0;
             CHECK_C(j_bigint_to_i64(s, out, &u) == JR_OK);

@@ -1,0 +1,13 @@
+# t7 DICT-N: positional-only — overwrite/other are not keyword names; spread
+# and out keep the frozen InvalidSpreadArgument / InvalidOutArgument codes.
+func main() -> void:
+    var d: Dictionary[String, int] = {"a": 1}
+    var v: Array[String] = []
+    d.has(key="a")
+    d.erase(key="a")
+    d.merge(other={"b": 2})
+    d.merge({"b": 2}, overwrite=true)
+    d.has(*v)
+    d.merge(*v)
+    d.duplicate(out v)
+    print("done")

@@ -1,0 +1,6 @@
+# t7 DICT-RTE: an Array key reaching Dictionary[any, int].has through the
+# erased/any key channel -> native JR_ERR_UNHASHABLE runtime error.
+func main() -> void:
+    var d: Dictionary[any, int] = {1: 10, "a": 20}
+    var k: any = [1, 2]
+    print(d.has(k))

@@ -29,11 +29,12 @@ typedef enum JObjKind {
     OBJ_MODULE = 13,
     OBJ_THROWABLE = 14,
     OBJ_METHOD = 15,         /* RN-I-A: JBoundMethod */
-    OBJ_CLOSURE = 16         /* Closures batch 6: JClosure (append-only) */
+    OBJ_CLOSURE = 16,        /* Closures batch 6: JClosure (append-only) */
+    OBJ_RANGE = 17           /* t4: JRange (append-only, immutable value) */
 } JObjKind;
 
 /* One past the largest JObjKind value; bounds the per-kind GC arrays. */
-#define J_GC_KIND_MAX 17
+#define J_GC_KIND_MAX 18
 
 /* Common header at the beginning of every GC-managed object. */
 typedef struct JGcObject {
@@ -249,6 +250,18 @@ typedef struct JClosure {
     JValue    captures;      /* JV_ARRAY of capture cells */
 } JClosure;
 
+/* Range type (t4, append-only kind == OBJ_RANGE, value tag JV_RANGE).  An
+ * immutable value carrying three arbitrary-precision integers in normal form
+ * (JV_INT immediate inside int64, canonical JV_BIGINT outside).  step is never
+ * zero: the language-level Range(...) constructor raises ValueError before
+ * range.new is called.  All three fields are GC-traced by gc.c. */
+typedef struct JRange {
+    JGcObject header;        /* must be first; kind == OBJ_RANGE */
+    JValue    start;         /* int (normal form) */
+    JValue    stop;          /* int (normal form) */
+    JValue    step;          /* int (normal form), != 0 */
+} JRange;
+
 /* ---- RN-F suspending tasks: snapshot and resume context ---- */
 
 typedef struct JVmFrame JVmFrame;
@@ -400,21 +413,36 @@ typedef struct JPlatform {
 
 /* ---- RN-J: per-JState host builtin registry (internal layout) ----
  * Zero-initialization by calloc is the valid "never configured" state.
- * slots[0..25] hold the lazily created JV_FUNCTION bindings of the core
- * builtin table (rows 1..14 are the frozen RN-J set; rows 15 and 16 are the
- * appended raw-byte FS builtins; rows 17..22 are the appended pure
- * string/format builtins; rows 23..24 are the appended pure UTF-8-bytes /
- * float-bits builtins; rows 25 and 26 are the appended pure byte-sequence
- * builtins; rows 27..35 are the appended batch-1 conv.int, conv.float,
- * conv.bool, conv.string, num.abs, num.min, num.max, print.render and
- * assert.fail builtins; rows 36..38 are the Exceptions v1 exception.new,
- * exception.message and exception.with_cause builtins); slots[38..46] hold
- * the lazily created Host class handles.  slots is rooted through the
- * buffer-root registry
- * (base == &slots). */
-#define J_HOST_BUILTIN_COUNT 38u
+ * slots[0..J_HOST_BUILTIN_COUNT-1] hold the lazily created JV_FUNCTION
+ * bindings of the core builtin table in the final Appendix A id order
+ * (J_HOST_BUILTIN_COUNT == 96):
+ *   rows  1..38  the frozen RN-J rows plus the appended builtins of the
+ *                earlier batches (raw-byte FS 15..16, string/format 17..22,
+ *                UTF-8-bytes/float-bits 23..24, byte-sequence 25..26,
+ *                batch-1 conv/num/print/assert 27..35, Exceptions v1 36..38);
+ *   rows 39..44  std.fs / std.env: fs.is_file, fs.mkdir, fs.remove,
+ *                fs.rename, proc.env_has, proc.env_or;
+ *   rows 45..63  t5 String methods: str.split .. str.join;
+ *   rows 64..70  t4 Range builtins: range.new/start/stop/step/size/
+ *                is_empty/has;
+ *   rows 71..89  t7 Array/Dictionary methods: arr.size .. arr.duplicate,
+ *                dict.size .. dict.duplicate;
+ *   rows 90..96  t6 std.io: io.write_line, io.write_err_line, io.write_bytes,
+ *                io.write_err_bytes, io.read_line, io.read_all,
+ *                io.read_all_bytes.
+ * The slots after the builtins hold the lazily created Host class handles.
+ * slots is rooted through the buffer-root registry (base == &slots). */
+#define J_HOST_BUILTIN_COUNT 96u
 #define J_HOST_CLASS_COUNT 9u
 #define J_HOST_REGISTRY_SLOTS (J_HOST_BUILTIN_COUNT + J_HOST_CLASS_COUNT)
+
+/* t5 (contract section 2.5 / 5): output-size cap for the amplifying String
+ * methods repeat / join / replace (16 MiB, aligned with
+ * J_BC_MAX_STRING_BYTES / J_FS_MAX_FILE_BYTES).  Exceeding it maps to
+ * JR_ERR_RANGE -> HostRange without producing a partial result. */
+#ifndef J_STD_STRING_MAX_BYTES
+#define J_STD_STRING_MAX_BYTES ((size_t)1 << 24)
+#endif
 
 typedef struct JHostRegistry {
     bool    configured;                     /* j_host_builtins_set ran */
@@ -516,5 +544,106 @@ JResult j_lang_value_eq(JState* s, JValue a, JValue b, size_t depth,
  * cp_count when non-NULL. The table lives in the (immutable) JString until the
  * string is freed. Implemented in string.c. */
 const uint32_t* j_string_scalar_offsets(JState* s, JValue v, size_t* out_count);
+
+/* ---- SI shared helpers: JV_INT immediate + BigInt promotion ----
+ * Implemented in bigint.c.  All helpers are allocation-free unless the
+ * result itself must be a BigInt object (contract rule R1/R2: operands
+ * are never GC-boxed; only a result outside int64 allocates). */
+
+/* |v| as a uint64 without any signed-overflow UB (INT64_MIN -> 2^63). */
+uint64_t j_int_i64_magnitude(int64_t v);
+
+/* Rebuild the two's-complement int64 of a magnitude that the caller has
+ * proven to fit (INT64_MIN included, via the -(mag-1)-1 discipline). */
+int64_t j_int_i64_from_magnitude(int32_t sign, uint64_t mag);
+
+/* True iff the sign/magnitude pair lies in [INT64_MIN, INT64_MAX]:
+ * sign 0 -> mag <= INT64_MAX, sign 1 -> mag <= 2^63. */
+bool j_int_magnitude_fits_i64(int32_t sign, uint64_t mag);
+
+/* Normal-form value of the integer with the given canonical magnitude
+ * (little-endian base-2^32 limbs): fits int64 -> JV_INT immediate,
+ * otherwise a canonical JV_BIGINT object (allocation only then).  High
+ * zero limbs are stripped and a zero magnitude normalizes to sign 0.
+ * This is the single construction point for every runtime-produced int
+ * result (loader, arithmetic slow paths, host builtins). */
+JValue j_int_from_magnitude(JState* s, int32_t sign, const uint32_t* mag,
+                            size_t n);
+
+/* ---- t4: Range helpers (implemented in lang_ops.c) ----
+ * All helpers take/return JValue handles; a Range's three components are
+ * always canonical ints (JV_INT inside i64, canonical JV_BIGINT outside),
+ * so the int operands/results below stay in normal form and never box a
+ * small immediate. */
+
+/* Allocate one OBJ_RANGE.  start/stop/step must be language ints (either
+ * representation) and step must be non-zero (the language constructor raises
+ * the catchable ValueError before calling range.new).  The inputs are rooted
+ * across the allocation, so callers may pass freshly computed temporaries. */
+JValue j_range_new(JState* s, JValue start, JValue stop, JValue step);
+
+/* Exact length of a Range as a normal-form int (JV_INT in i64 range, else a
+ * canonical JV_BIGINT).  Uses arbitrary-precision floor division; never
+ * wraps.  `range` must be a JV_RANGE (programming error otherwise: abort). */
+JValue j_range_len(JState* s, JValue range);
+
+/* True iff value is a member of the sequence (value must be a language int;
+ * otherwise false is returned - the host builtin validates the tag first). */
+bool j_range_contains(JState* s, JValue range, JValue value);
+
+/* r[i] = start + i*step with arbitrary-precision i.  Frozen error order:
+ * non-int index -> JR_ERR_BAD_TAG; i < 0 -> JR_ERR_BAD_VALUE;
+ * i >= len(r) -> JR_ERR_RANGE.  On success *out receives the normal-form
+ * int result (only written on JR_OK). */
+JResult j_range_index(JState* s, JValue range, JValue idx, JValue* out);
+
+/* ---- t7: Array / Dictionary method helpers ----
+ * Append-only internal API used by the arr.* / dict.* host builtins
+ * (contract section 10).  The public API and the JArray/JDict layouts are
+ * unchanged.  Languages ints are accepted in either representation through
+ * the t1 helpers (never by testing for JV_BIGINT directly). */
+
+/* Insert value before index position.  Legal 0 <= position <= len;
+ * non-int -> JR_ERR_BAD_TAG, outside int64 or out of [0,len] -> JR_ERR_RANGE
+ * with the array unchanged.  On success len grows by one (in place). */
+JResult j_array_insert(JState* s, JValue array, JValue position, JValue value);
+
+/* Erase the first language-equal (j_lang_value_eq) element in place.  A
+ * missing value is a no-op.  *removed (when non-NULL) reports actual
+ * removal; an equality depth error is propagated before any change. */
+JResult j_array_erase(JState* s, JValue array, JValue value, bool* removed);
+
+/* Remove and return the element at position (legal 0 <= position < len);
+ * invalid positions -> JR_ERR_RANGE and the array is unchanged.  *out is
+ * written only on JR_OK. */
+JResult j_array_pop_at(JState* s, JValue array, JValue position, JValue* out);
+
+/* First language-equal index as a normal-form int, or -1. */
+JResult j_array_find(JState* s, JValue array, JValue value, JValue* out);
+
+/* Fresh shallow array of a[clamp(begin,0,len) .. clamp(end,0,len)); empty
+ * when the clamped begin >= end.  The source array is unchanged. */
+JResult j_array_slice(JState* s, JValue array, JValue begin, JValue end,
+                      JValue* out);
+
+/* Reverse the elements in place. */
+JResult j_array_reverse(JState* s, JValue array);
+
+/* In-place ascending sort.  The element family is taken from the first
+ * element (all int-family, all float, all String or all bool); an empty
+ * array is a no-op, anything else (mixed families, non-sortable elements)
+ * is JR_ERR_BAD_TAG with the array unchanged.  Not stable. */
+JResult j_array_sort(JState* s, JValue array);
+
+/* In-place merge of other into dict in other's insertion order.  Missing
+ * keys are appended, existing keys are overwritten only when overwrite; an
+ * existing key keeps its position.  other == dict is safe.  A key that is
+ * not hashable at runtime yields JR_ERR_UNHASHABLE. */
+JResult j_dict_merge(JState* s, JValue dict, JValue other, bool overwrite);
+
+/* Fresh shallow Dictionary copy (same keys/values references, same
+ * insertion order).  `dict` must be a JV_DICT (abort otherwise, like the
+ * other complete JDict helpers). */
+JValue j_dict_clone(JState* s, JValue dict);
 
 #endif /* JADEER_RUNTIME_INTERNAL_H */

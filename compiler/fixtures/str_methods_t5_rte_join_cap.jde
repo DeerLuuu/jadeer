@@ -1,0 +1,8 @@
+# t5 STR-N: join above the 16 MiB output cap -> uncatchable HostRange
+# (exit 1, "Uncaught HostRange: str.join: range"); each element itself stays
+# below the cap, only the joined result exceeds it.
+func main() -> void:
+    var big: String = "a".repeat(9000000)
+    var parts: Array[String] = [big, big]
+    print("".join(parts))
+    print("unreachable")

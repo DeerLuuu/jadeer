@@ -1,0 +1,50 @@
+# t4 RNG-P-01 / RNG-P-06 (native extension: Range is not in the Rust oracle).
+# Range(stop) / Range(start, stop) / Range(start, stop, step): components,
+# exact len/size/is_empty, negative steps, empty intervals, values, has().
+
+func values(r: Range) -> String:
+    var buf: String = ""
+    for x in r:
+        if len(buf) > 0:
+            buf = buf + ","
+        buf = buf + String(x)
+    return buf
+
+func show(r: Range) -> void:
+    print(values(r))
+    print(String(len(r)) + " " + String(r.size()) + " " + String(r.is_empty()))
+    print(String(r.start) + " " + String(r.stop) + " " + String(r.step))
+
+func main() -> void:
+    show(Range(5))
+    show(Range(2, 5))
+    show(Range(0, 10, 2))
+    show(Range(10, 0, -2))
+    show(Range(-5, 5, 3))
+    show(Range(5, 5))
+    show(Range(5, 0, 1))
+    show(Range(0, 5, -1))
+    print(Range(5).has(0))
+    print(Range(5).has(4))
+    print(Range(5).has(5))
+    print(Range(5).has(-1))
+    print(Range(10, 0, -2).has(10))
+    print(Range(10, 0, -2).has(2))
+    print(Range(10, 0, -2).has(0))
+    print(Range(10, 0, -2).has(9))
+    print(Range(10, 0, -2).has(-2))
+    print(Range(0, 10, 3).has(9))
+    print(Range(0, 10, 3).has(10))
+    print(Range(5, 5).has(5))
+    print(Range(5, 0, 1).has(0))
+    print(Range(0, 5, -1).has(0))
+    # default start / step values
+    print(Range(3).start)
+    print(Range(3).stop)
+    print(Range(3).step)
+    print(Range(2, 4).step)
+    print(Range(2, 4).start)
+    print(Range(2, 4, -1).step)
+    # empty-range members never match
+    print(Range(5, 5).has(5))
+    print(Range(-3, -3, -1).has(-3))

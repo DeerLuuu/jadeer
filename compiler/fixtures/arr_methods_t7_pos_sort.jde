@@ -1,0 +1,45 @@
+# t7 ARR-P-03: Array.sort for int / float / String / bool (in place, void).
+# NaN sorts after every non-NaN; -0.0 and +0.0 are equivalent.  Native
+# extension (sort rules are frozen by the contract, not Godot's comparator).
+
+func main() -> void:
+    var a: Array[int] = [3, -1, 2, 0, -7, 5, 5]
+    a.sort()
+    print(a)
+    var b: Array[int] = []
+    b.sort()
+    print(b, b.size(), b.is_empty())
+    var c: Array[int] = [42]
+    c.sort()
+    print(c)
+    var d: Array[int] = [8, 7, 6, 5, 4, 3, 2, 1]
+    d.sort()
+    print(d)
+    var big: Array[int] = [1000000000000000000000000000000, -1000000000000000000000000000000, 9223372036854775807, -9223372036854775807 - 1, 0, -1, 1]
+    big.sort()
+    print(big)
+    var f: Array[float] = [3.5, float("nan"), -2.0, 0.0, 1.25, float("nan"), -0.0, float("inf"), float("-inf")]
+    f.sort()
+    print(f)
+    var fn: Array[float] = [float("nan"), float("nan"), float("nan")]
+    fn.sort()
+    print(fn)
+    var fe: Array[float] = []
+    fe.sort()
+    print(fe)
+    var fs: Array[String] = ["pear", "", "apple", "app", "é", "z", "😀", "a"]
+    fs.sort()
+    print(fs)
+    var fd: Array[String] = ["a", "a", "", "b", "a"]
+    fd.sort()
+    print(fd)
+    var bo: Array[bool] = [true, false, true, false, false, true]
+    bo.sort()
+    print(bo)
+    var bs: Array[bool] = [true]
+    bs.sort()
+    print(bs)
+    var be: Array[bool] = []
+    be.sort()
+    print(be)
+    print("done")

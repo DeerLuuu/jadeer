@@ -1,0 +1,39 @@
+# t7 DICT-P-04: Dictionary methods with helpers/closures capturing the
+# dictionary handle, for-iteration and shallow Array values.  Native extension.
+
+func add_one(d: Dictionary[String, int], k: String) -> void:
+    if d.has(k):
+        d[k] = d[k] + 1
+    else:
+        d[k] = 1
+
+func main() -> void:
+    var d: Dictionary[String, int] = {"a": 1}
+    add_one(d, "a")
+    add_one(d, "b")
+    print(d.keys(), d.values())
+    var seen: Array[String] = []
+    for k in d:
+        seen.append(k + "=" + String(d.get(k, 0)))
+    print(seen)
+    var counter: Callable = func(k: String) -> bool:
+        d.merge({k: 100}, true)
+        return d.has(k)
+    print(counter("c"))
+    print(counter("a"))
+    print(d.keys(), d.values())
+    var alias: Dictionary[String, int] = d
+    alias.erase("a")
+    print(d.has("a"), d.size())
+    d.clear()
+    print(alias.size(), alias.is_empty())
+    var groups: Dictionary[String, Array[int]] = {"x": [1, 2]}
+    var more: Dictionary[String, Array[int]] = {"x": [9], "y": [3]}
+    groups.merge(more, true)
+    print(groups.keys(), groups["x"], groups["y"])
+    more["x"].append(8)
+    print(groups["x"])
+    var gd: Dictionary[String, Array[int]] = groups.duplicate()
+    gd["y"].append(4)
+    print(groups["y"], gd["y"])
+    print("done")

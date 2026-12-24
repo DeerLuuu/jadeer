@@ -1,0 +1,13 @@
+# t5 STR-N: more argument type / arity diagnostics (existing templates).
+func main() -> void:
+    print("a".strip_edges(1))
+    print("a".substr(1, "x"))
+    print("a".replace("a", 1))
+    print("a".to_upper(1))
+    print("a".trim_start(1))
+    print("a".repeat("2"))
+    print("a".contains(1))
+    print("a".right(true))
+    print("a".split(true))
+    print("a".join(["a", 1]))
+    print("done")

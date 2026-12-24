@@ -1,4 +1,4 @@
-/* Independent verification: VM-0 bytecode function construction, encoding,
+﻿/* Independent verification: VM-0 bytecode function construction, encoding,
  * constant pool, structural validation and module registry.
  *
  * Contract: docs/RUNTIME_NATIVE_VM_CORE_CONTRACT.md sections 2/3/8.2,
@@ -118,7 +118,7 @@ static void test_copy_semantics_and_accessors(void) {
 
     /* Accessor values survive (identity for handles, content for scalars). */
     JValue c0 = j_vm_function_const_at(s, fn, 0);
-    CHECK_C(j_value_is_bigint(c0));
+    CHECK_C(j_value_is_int(c0));
     CHECK_C(vm0_big_is(s, c0, "42"));
     JValue c1 = j_vm_function_const_at(s, fn, 1);
     CHECK_C(j_value_is_string(c1) && j_string_len(s, c1) == 4);

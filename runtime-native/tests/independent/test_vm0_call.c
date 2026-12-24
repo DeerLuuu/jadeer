@@ -64,7 +64,7 @@ static JValue vm0_native(JState* s, const char* name, size_t arity,
 }
 
 static void vm0_expect_big(JState* s, JValue out, const char* expected) {
-    CHECK_C(j_value_is_bigint(out));
+    CHECK_C(j_value_is_int(out));
     CHECK_C(vm0_big_is(s, out, expected));
 }
 
@@ -231,9 +231,9 @@ static void test_native_calls(void) {
         CHECK_C(j_vm_run(s, caller, NULL, 0, &out) == JR_OK);
         vm0_expect_big(s, out, "42");
         CHECK_C(g_seen_argc == 2);
-        CHECK_C(j_value_is_bigint(g_seen_arg0) &&
+        CHECK_C(j_value_is_int(g_seen_arg0) &&
                 vm0_big_is(s, g_seen_arg0, "7"));
-        CHECK_C(j_value_is_bigint(g_seen_arg1) &&
+        CHECK_C(j_value_is_int(g_seen_arg1) &&
                 vm0_big_is(s, g_seen_arg1, "35"));
     }
 

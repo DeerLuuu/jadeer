@@ -13,7 +13,7 @@ typedef enum JTag {
     JV_NULL = 0,
     JV_BOOL,
     JV_FLOAT,
-    JV_INT,
+    JV_INT,                    /* unboxed int64 immediate (JValue.as.i) */
     JV_STRING,
     JV_ARRAY,
     JV_TUPLE,
@@ -24,7 +24,8 @@ typedef enum JTag {
     JV_CALLABLE,
     JV_TASK,
     JV_BIGINT = 13,
-    JV_BYTECODE_FN = 14
+    JV_BYTECODE_FN = 14,
+    JV_RANGE = 15              /* t4: immutable Range value (OBJ_RANGE, append-only) */
 } JTag;
 
 typedef enum JResult {
@@ -57,7 +58,7 @@ typedef enum JResult {
     JR_ERR_BAD_VERSION = 20,      /* RN-I-B: image magic/version/flag bits rejected */
     JR_ERR_UNSERIALIZABLE = 21,   /* RN-I-B: save met a value/structure outside the
                                    * serializable set (native fn, callable, bound
-                                   * method, task, JV_INT, foreign-module fn, ...) */
+                                   * method, task, foreign-module fn, ...) */
     JR_ERR_MISSING_BUILTIN = 22   /* RN-J: image references a host builtin or
                                    * host class name not present in this
                                    * JState's registry (load-time binding) */
@@ -70,6 +71,7 @@ typedef struct JValue {
     union {
         bool b;
         double f;
+        int64_t i;    /* JV_INT payload: two's complement, all 64 bits valid */
         void* ptr;
     } as;
 } JValue;
@@ -103,8 +105,18 @@ size_t j_gc_object_count(const JState* s);
 /* Default object-threshold floor.  Errata (t8, measured): lowered from
  * 2^18 to 2^16 so the worst churn pause at live<=100K stays inside the
  * GC-P-6 hard gate of 20 ms with margin; the floor semantics (GC-B-6,
- * GC-C-2.2) and everything else are unchanged. */
-#define J_GC_DEFAULT_MIN_THRESHOLD ((size_t)1 << 16)   /* 65536 objects */
+ * GC-C-2.2) and everything else are unchanged.
+ * Errata (t11, measured): lowered again from 2^16 (65,536) to 53,000.
+ * After the small-int fast path (t3) a 65,536-object trigger window
+ * accumulates ~2.1x more container payload bytes per cycle (fewer, larger
+ * objects per iteration), which pushed the default peak working set past
+ * the t1 §8.3 hard gate (1.05x baseline) on 4/6 benchmark workloads.  The
+ * floor semantics (GC-B-6, GC-C-2.2) are unchanged: the adaptive rule
+ * stays T = max(floor, 2 * last-live).  53,000 keeps every t1 §8.3
+ * collection-count gate satisfiable (pure-BigInt reference <= 38 cycles,
+ * string <= 20) while cutting the per-cycle allocation window enough for
+ * the default peak WS gates. */
+#define J_GC_DEFAULT_MIN_THRESHOLD ((size_t)53000)
 #define J_GC_DEFAULT_MIN_BYTES     ((size_t)1 << 28)   /* 256 MiB */
 #define J_GC_GROWTH_FACTOR         2.0                 /* fixed in v1 */
 
@@ -148,9 +160,33 @@ JValue j_value_null(void);
 JValue j_value_bool(bool b);
 JValue j_value_float(double f);
 
+/* JV_INT: unboxed int64 immediate (two's complement, all 64 bits valid).
+ * Pure: never allocates, never touches the GC. */
+JValue j_value_int(int64_t v);
+
+/* True iff v is a language int in either representation (JV_INT or
+ * JV_BIGINT).  The language type int keeps arbitrary precision: values
+ * inside int64 are carried as JV_INT immediates and only results outside
+ * int64 are canonical JV_BIGINT objects. */
+bool j_value_is_int(JValue v);
+
+/* Checked int64 accessor.  Non-int -> JR_ERR_BAD_TAG.  JV_INT -> *out =
+ * as.i, JR_OK.  JV_BIGINT -> JR_OK iff it fits int64, else JR_ERR_RANGE
+ * (like j_bigint_to_i64).  out must be non-NULL (abort otherwise); *out is
+ * only written on JR_OK.  Never allocates for JV_INT. */
+JResult j_value_to_i64(JState* s, JValue v, int64_t* out);
+
+/* Canonicalise an int value (normal form): a JV_BIGINT that fits int64
+ * becomes JV_INT(value); JV_INT, out-of-range BigInt and every non-int are
+ * returned unchanged.  Pure: never allocates.  s may be NULL (unused). */
+JValue j_value_normalize_int(JState* s, JValue v);
+
 bool j_value_is_null(JValue v);
 bool j_value_is_bool(JValue v);
 bool j_value_is_float(JValue v);
+/* Representation predicate only: true iff v.tag == JV_BIGINT.  Use
+ * j_value_is_int to test the language type int (a JV_INT immediate is an
+ * equally valid int value). */
 bool j_value_is_bigint(JValue v);
 bool j_value_is_string(JValue v);
 JTag j_value_tag(JValue v);
@@ -160,8 +196,20 @@ JResult j_value_as_float(JValue v, double* out);
 
 /* ---- JBigInt (RN-A) ---- */
 
+/* Returns JV_INT(v) for every int64 v: immediate, no allocation, no GC
+ * accounting (every int64 value is already in normal form). */
 JValue j_bigint_from_i64(JState* s, int64_t v);
+
+/* Parses decimal text; text/error rules unchanged.  The result is in
+ * normal form: values inside int64 are JV_INT immediates, larger values
+ * are canonical JV_BIGINT objects. */
 JResult j_bigint_parse(JState* s, const char* text, size_t len, JValue* out);
+
+/* The remaining j_bigint_* arithmetic/shift/bit/comparison/conversion
+ * functions accept the whole int family (JV_INT or JV_BIGINT) in every
+ * argument and return normal-form results (int64-range results are JV_INT
+ * immediates).  Non-int arguments remain a programming error (abort).
+ * Semantics, error codes and their priorities are unchanged. */
 size_t j_bigint_to_str_size(JState* s, JValue v);
 JResult j_bigint_to_str(JState* s, JValue v, char* buf, size_t cap);
 int j_bigint_cmp(JState* s, JValue a, JValue b);
@@ -170,6 +218,11 @@ JValue j_bigint_sub(JState* s, JValue a, JValue b);
 JValue j_bigint_mul(JState* s, JValue a, JValue b);
 
 /* ---- JBigInt arithmetic (RN-H) ---- */
+
+/* Every RN-H function below accepts the whole int family (JV_INT immediate
+ * or JV_BIGINT) in each int argument and returns a normal-form result:
+ * an int64-range value is a JV_INT immediate, anything larger is a
+ * canonical JV_BIGINT object.  Error codes and priorities are unchanged. */
 
 /* Frozen result-magnitude ceiling: RN-H operations refuse results needing
  * more limbs. 2^24 limbs = 64 MiB magnitude buffer on all platforms
@@ -210,7 +263,7 @@ JResult j_bigint_shr(JState* s, JValue a, JValue n, JValue* out);
 
 /* Bitwise AND over the infinite two's-complement representations
  * (contract 5.1): negative iff both operands negative. Always succeeds
- * (OOM aborts); returns a fresh canonical object. */
+ * (OOM aborts); returns the normal form (i64*64 results are immediates). */
 JValue j_bigint_and(JState* s, JValue a, JValue b);
 
 /* Bitwise OR: negative iff either operand negative. Always succeeds. */
@@ -222,12 +275,14 @@ JValue j_bigint_xor(JState* s, JValue a, JValue b);
 /* Bitwise invert (SPEC unary `~`): inv(x) == -x - 1. Always succeeds. */
 JValue j_bigint_inv(JState* s, JValue a);
 
-/* True iff v's value lies in [INT64_MIN, INT64_MAX]. No allocation. */
+/* True iff v's value lies in [INT64_MIN, INT64_MAX].  JV_INT is always
+ * true.  No allocation. */
 bool j_bigint_fits_i64(JState* s, JValue v);
 
 /* Exact conversion: JR_OK and *out set iff fits_i64(v); otherwise
- * JR_ERR_RANGE with *out untouched. The INT64_MIN path must not go
- * through int64 negation (same discipline as j_bigint_from_i64). */
+ * JR_ERR_RANGE with *out untouched.  JV_INT writes as.i directly.  The
+ * INT64_MIN path must not go through int64 negation (same discipline as
+ * j_bigint_from_i64). */
 JResult j_bigint_to_i64(JState* s, JValue v, int64_t* out);
 
 /* ---- JString (RN-A) ---- */
@@ -242,7 +297,13 @@ JValue j_string_concat(JState* s, JValue a, JValue b);
 
 /* ---- Value equality and hashing (RN-B) ---- */
 
+/* Tag-sensitive key/identity channel.  The int family is one key family:
+ * JV_INT(x) and JV_BIGINT(x) are equal and hash identically; int vs float
+ * (and every other cross-tag pair) stays unequal. */
 bool j_value_equal(JState* s, JValue a, JValue b);
+
+/* JV_INT is hashable: hash(JV_INT x) == hash(JV_BIGINT x) for every int64
+ * value (same frozen FNV-1a sign/limb formula). */
 bool j_value_hash(JState* s, JValue v, uint64_t* out);
 
 /* ---- Complete JArray (RN-B) ---- */
@@ -417,6 +478,10 @@ typedef enum JOp {
     JO_NEW_ARRAY = 0x19,
     JO_ARRAY_PUSH = 0x1A,
     JO_ARRAY_POP = 0x1B,
+    /* [array][int] -> [value]; t4 append-only extension: a JV_RANGE receiver
+     * is accepted for GET (r[i] = start + i*step, arbitrary-precision index
+     * < len; negative -> BAD_VALUE, >= len -> RANGE, non-int -> BAD_TAG).
+     * SET never accepts a Range receiver (BAD_TAG). */
     JO_ARRAY_GET = 0x1C,
     JO_ARRAY_SET = 0x1D,
     JO_NEW_TUPLE = 0x1E,
@@ -434,6 +499,10 @@ typedef enum JOp {
     JO_SET_REMOVE = 0x2A,
     JO_SET_CONTAINS = 0x2B,
     JO_SET_ITEMS = 0x2C,
+    /* [value] -> [int]; t4 append-only extension: JV_RANGE -> exact arbitrary
+     * precision length (JV_INT in i64 range, canonical JV_BIGINT otherwise).
+     * String stays the scalar count only on the str.len builtin path; JO_LEN
+     * on String is the unchanged byte length. */
     JO_LEN = 0x2D,
     JO_SEQ_CONTAINS = 0x2E,
     JO_STR_CONCAT = 0x2F,
@@ -469,7 +538,7 @@ typedef enum JOp {
     /* Match/case batch 4: [value] -> [bool], operand selects the runtime
      * tag: 0 = Array, 1 = Tuple, 2 = Dictionary.
      * Closures batch 6 (errata: selector range extended to 0..6):
-     * 3 = int (JV_BIGINT), 4 = float (JV_FLOAT), 5 = bool (JV_BOOL),
+     * 3 = int (JV_INT or JV_BIGINT), 4 = float (JV_FLOAT), 5 = bool (JV_BOOL),
      * 6 = String (JV_STRING). Never fails on any value tag; any other
      * operand is rejected by structural validation. */
     JO_IS_TAG = 0x49,
@@ -643,6 +712,54 @@ JResult j_process_env(JState* s, const char* name, size_t name_len,
 uint64_t j_time_monotonic_ms(void);  /* non-decreasing; arbitrary origin */
 int64_t  j_time_unix_ms(void);       /* wall clock, Unix epoch milliseconds */
 
+/* ---- t6: std.fs mutations / std.env existence / std.io (append-only) ----
+ * All functions follow the same path/name validation and JResult error
+ * mapping as the existing filesystem and environment wrappers. */
+
+/* Follow symlinks; true iff the target exists and is not a directory. */
+JResult j_fs_is_file(JState* s, const char* path, size_t path_len, bool* out);
+/* recursive=false: single-level mkdir (missing parent -> NOT_FOUND, existing
+ * target -> IO).  recursive=true: create missing parents; an existing
+ * directory is a no-op, an existing non-directory at any level -> IO. */
+JResult j_fs_mkdir(JState* s, const char* path, size_t path_len, bool recursive);
+/* Remove a file, an empty directory or a symlink/junction itself (never
+ * follows links).  Non-empty directory -> IO; missing -> NOT_FOUND. */
+JResult j_fs_remove(JState* s, const char* path, size_t path_len);
+/* Rename/move on the same volume.  Existing destination directories are
+ * never overwritten; an existing file is replaced only when the source is a
+ * file; same item (same text / OS identity) is a successful no-op.  Neither
+ * path is modified on JR_ERR_BAD_ARG. */
+JResult j_fs_rename(JState* s, const char* from, size_t from_len,
+                    const char* to, size_t to_len);
+
+/* Environment existence without materializing the value (empty values exist). */
+JResult j_process_env_has(JState* s, const char* name, size_t name_len,
+                          bool* out);
+/* Environment value or the default String when the variable is missing. */
+JResult j_process_env_or(JState* s, const char* name, size_t name_len,
+                         const char* def, size_t def_len, JValue* out);
+
+/* std.io limits (native extension constants; 16 MiB). */
+#define J_STDIO_MAX_LINE_BYTES ((size_t)1 << 24)
+#define J_STDIO_MAX_READ_BYTES ((size_t)1 << 24)
+
+/* stdin line: trailing LF consumed; a CR immediately before that LF is also
+ * stripped.  Immediate EOF with zero bytes -> JV_NULL; an unterminated final
+ * line is returned once and EOF null comes on the next call.  Exceeding
+ * J_STDIO_MAX_LINE_BYTES -> RANGE, invalid UTF-8 -> INVALID_UTF8, IO failure
+ * -> IO (already-consumed bytes stay consumed). */
+JResult j_io_read_line(JState* s, JValue* out);
+/* Everything left on stdin (no newline translation).  Empty -> "". */
+JResult j_io_read_all(JState* s, JValue* out);
+/* Everything left on stdin as raw bytes (Array[int], 0..255 JV_INT). */
+JResult j_io_read_all_bytes(JState* s, JValue* out);
+/* Raw byte writes: no CRLF translation.  On Windows the first non-empty raw
+ * write flushes the stream and switches it to _O_BINARY (the switch is
+ * sticky for the rest of the process on that stream); an injected JIT sink
+ * is called directly with no mode switch. */
+JResult j_io_write_stdout_bytes(JState* s, const char* bytes, size_t len);
+JResult j_io_write_stderr_bytes(JState* s, const char* bytes, size_t len);
+
 /* ---- RN-I-A language-level VM opcode API ---- */
 
 /* Deep value equality recursion limit for JO_VALUE_EQ (frozen constant). */
@@ -686,7 +803,9 @@ JValue j_vm_function_home(JState* s, JValue fn);
 bool j_vm_function_is_variadic(JState* s, JValue fn);
 JValue j_vm_function_super_target(JState* s, JValue fn);
 
-/* BigInt to IEEE 754 double (nearest-even; overflow -> +-Inf; no alloc). */
+/* Int family to IEEE 754 double (nearest-even; overflow -> +-Inf; no
+ * alloc).  JV_INT(x) yields exactly the same bit pattern as the old
+ * BigInt path of the same value. */
 double j_bigint_to_double(JState* s, JValue v);
 
 /* ---- RN-I-B bytecode image (.jbc) format ---- */

@@ -1,4 +1,4 @@
-/* Shared helpers for the independent RN-I-A verification tests (language
+﻿/* Shared helpers for the independent RN-I-A verification tests (language
  * level VM opcodes: containers, objects/classes/method dispatch/globals,
  * numeric RN-H pass-throughs, validation/limits/compat and GC integration).
  *
@@ -288,12 +288,12 @@ static inline void rnia_expect_float(JValue v, double expected) {
 
 static inline void rnia_expect_big(JState* s, JValue v,
                                    const char* expected) {
-    CHECK_C(j_value_is_bigint(v));
+    CHECK_C(j_value_is_int(v));
     CHECK_C(rnia_big_is(s, v, expected));
 }
 
 static inline void rnia_expect_big_i64(JState* s, JValue v, int64_t iv) {
-    CHECK_C(j_value_is_bigint(v));
+    CHECK_C(j_value_is_int(v));
     bool fits = j_bigint_fits_i64(s, v);
     CHECK_C(fits);
     int64_t got = 0;

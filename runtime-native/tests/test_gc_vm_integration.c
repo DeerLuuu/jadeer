@@ -176,7 +176,8 @@ static void test_vm_default_auto_loop(void) {
     /* Only automatic collections may run in this group. */
     out = j_value_null();
     CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
-    CHECK(out.tag == JV_BIGINT);
+    /* The loop result is the JV_INT immediate normal form. */
+    CHECK(out.tag == JV_INT);
     check_vm_idle(s);
 
     st = stats_of(s);
@@ -186,7 +187,9 @@ static void test_vm_default_auto_loop(void) {
     CHECK(st.collections == st.auto_collections);
     CHECK(st.explicit_collections == 0);
     CHECK(st.stress_collections == 0);
-    CHECK(st.objects_allocated >= 3 * (uint64_t)ITERATIONS);
+    /* 2 objects per iteration (array + dict; the i+1 counter is an
+     * immediate under the SI contract). */
+    CHECK(st.objects_allocated >= 2 * (uint64_t)ITERATIONS);
     /* The churn stayed inside the contract bound: at most one collection
      * window (the current threshold) of not-yet-collected garbage plus
      * the program constants may remain on the list. */
@@ -284,15 +287,17 @@ static void test_vm_aggressive_container_churn(void) {
 
     out = j_value_null();
     CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
-    CHECK(out.tag == JV_BIGINT);
+    /* Loop result: the JV_INT immediate normal form. */
+    CHECK(out.tag == JV_INT);
     check_vm_idle(s);
 
     st = stats_of(s);
-    /* 20,000 iterations at 5 objects each = 100k allocations across a 64
+    /* 20,000 iterations at 4 objects each (array/dict/set/concat string;
+     * the i+1 counter is an immediate) across a 64
      * object threshold: more than a thousand automatic collections. */
     CHECK(st.auto_collections > 500);
     CHECK(st.collections == st.auto_collections);
-    CHECK(st.objects_allocated >= 5 * (uint64_t)ITERATIONS);
+    CHECK(st.objects_allocated >= 4 * (uint64_t)ITERATIONS);
     /* One aggressive window (64) of tail garbage + constants. */
     CHECK(j_gc_object_count(s) <= 128);
     /* Statistics stay consistent (GC-C-2.3). */
@@ -400,15 +405,16 @@ static void test_vm_aggressive_closure_churn(void) {
         }
         CHECK(dbg_rc == JR_OK);
     }
-    CHECK(out.tag == JV_BIGINT);
+    CHECK(out.tag == JV_INT);
     check_vm_idle(s);
 
     st = stats_of(s);
     CHECK(st.auto_collections > 100);
-    /* 30,000 iterations at 3 objects each = 90k allocations; every
+    /* 30,000 iterations at 2 objects each (closure + capture cell; the
+     * i+1 counter is an immediate) = 60k allocations; every
      * self-referencing closure cycle was reclaimed (a leaked cycle would
      * keep the survivor count near allocations / 2). */
-    CHECK(st.objects_allocated >= 3 * (uint64_t)ITERATIONS);
+    CHECK(st.objects_allocated >= 2 * (uint64_t)ITERATIONS);
     /* One aggressive window (64) of tail garbage + constants. */
     CHECK(j_gc_object_count(s) <= 128);
 
@@ -507,7 +513,8 @@ static void test_vm_aggressive_task_churn(void) {
         int64_t v = -1;
         CHECK(j_task_state(s, tasks[i]) == JT_COMPLETED);
         CHECK(j_task_result(s, tasks[i], &r) == JR_OK);
-        CHECK(r.tag == JV_BIGINT);
+        /* Task results are language ints in normal form. */
+        CHECK(r.tag == JV_INT);
         CHECK(j_bigint_to_i64(s, r, &v) == JR_OK);
         CHECK(v == 42);
     }
@@ -624,10 +631,16 @@ static void test_vm_aggressive_exception_churn(void) {
             size_t gmark = j_root_mark(s);
             JValue g = j_array_new(s);
             JValue n;
+            JValue junk;
             j_root_push(s, &g);
             j_array_push(s, g, msg);
             n = j_bigint_from_i64(s, i);
             j_array_push(s, g, n);
+            /* n is an immediate now; keep a second real allocation per
+             * round so the automatic-GC pressure of this loop stays the
+             * same as before the SI change. */
+            junk = j_array_new(s);
+            j_array_push(s, junk, msg);
             j_root_restore(s, gmark);
         }
     }
@@ -696,7 +709,8 @@ static void test_vm_stress_auto_mix(void) {
         if (i % 40 == 5) j_gc_set_stress(s, false);
         if (i % 17 == 0) j_gc_collect(s);
         CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
-        CHECK(out.tag == JV_BIGINT);
+        /* 1 + 1 is the JV_INT immediate. */
+        CHECK(out.tag == JV_INT);
         CHECK(j_value_equal(s, out, expected) == true); /* 1 + 1 */
         check_vm_idle(s);
     }
@@ -859,7 +873,7 @@ static void test_vm_disabled_baseline(void) {
 
     out = j_value_null();
     CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
-    CHECK(out.tag == JV_BIGINT);
+    CHECK(out.tag == JV_INT);
     st = stats_of(s);
     /* Same result value, zero collections, linear object count: the
      * pre-auto-GC behavior (GC-T-E1 equivalence at API level). */
@@ -868,7 +882,8 @@ static void test_vm_disabled_baseline(void) {
      * allocated since j_rt_new is still on the list (GC-T-E1 equivalence
      * with the pre-auto-GC behavior). */
     CHECK(j_gc_object_count(s) == st.objects_allocated);
-    CHECK(j_gc_object_count(s) >= (uint64_t)ITERATIONS * 3);
+    /* 2 objects per iteration (array + dict; the counter is immediate). */
+    CHECK(j_gc_object_count(s) >= (uint64_t)ITERATIONS * 2);
 
     j_root_restore(s, mark);
     j_gc_collect(s);

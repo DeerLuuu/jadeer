@@ -1,0 +1,6 @@
+# t4 FOR-N: for target type mismatches for String and Range iterables.
+func main() -> void:
+    for c: int in "abc":
+        print(c)
+    for x: String in Range(3):
+        print(x)

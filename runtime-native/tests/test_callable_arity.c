@@ -36,7 +36,8 @@ static JResult run_arity(JState* s, JValue v, int64_t* got) {
     JResult rc = j_vm_run(s, probe, NULL, 0, &out);
     j_root_restore(s, mark);
     if (rc == JR_OK) {
-        CHECK(out.tag == JV_BIGINT);
+        /* The arity result is the JV_INT immediate normal form. */
+        CHECK(out.tag == JV_INT);
         CHECK(j_bigint_to_i64(s, out, got) == JR_OK);
     } else {
         CHECK(out.tag == JV_NULL);
@@ -251,7 +252,8 @@ static void test_exec(void) {
             k2[1] = keep(s, j_bigint_from_i64(s, 1));
             JValue fn = keep(s, cfn(s, "arity-arith", 0, 0, k2, 2, code, 5));
             CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
-            CHECK(out.tag == JV_BIGINT);
+            /* arity + 1 is an i64-range int result: the JV_INT immediate. */
+            CHECK(out.tag == JV_INT);
             CHECK(j_bigint_to_i64(s, out, &got) == JR_OK && got == 4);
         }
     }

@@ -1,0 +1,47 @@
+# t4 RNG-P-05 (native extension: Range ==/!= and nested Range equality are not
+# in the Rust oracle). Structural equality, rendering top-level/nested, int
+# normal form in printed components.
+
+func main() -> void:
+    print(Range(0, 5, 1) == Range(0, 5))
+    print(Range(0, 5) == Range(0, 5, 1))
+    print(Range(0, 5, 2) == Range(0, 6, 2))
+    print(Range(0, 5, 2) == Range(0, 5, 2))
+    print(Range(0, 5) != Range(0, 6))
+    print(Range(0, 5) != Range(0, 5))
+    print(Range(10, 0, -2) == Range(10, 0, -2))
+    print(Range(10, 0, -2) == Range(10, 0, 2))
+    print(Range(5, 5) == Range(0, 0))
+    print([Range(0, 3)] == [Range(0, 3)])
+    print([Range(0, 3)] == [Range(0, 3, 2)])
+    print((Range(0, 2), "a") == (Range(0, 2), "a"))
+    print({"k": Range(1, 4)} == {"k": Range(1, 4)})
+    var a: Array[Range] = [Range(0, 3), Range(3, 1, -1)]
+    var b: Array[Range] = [Range(0, 3), Range(3, 1, -1)]
+    print(a == b)
+    b[1] = Range(3, 1, 1)
+    print(a == b)
+    # print: step == 1 omits step; otherwise includes it; decimals are exact
+    print(Range(4))
+    print(Range(10, 0, -2))
+    print(Range(0, 3, 2))
+    print([Range(0, 3), Range(0, 3, 2)])
+    print((Range(-1, 1),))
+    print({"a": Range(0, 2), "b": Range(5, 5, 2)})
+    print(Range(0, 1000000000000000000000000000000))
+    print(Range(-100000000000000000000, 0, -7))
+    print(Range(9223372036854775806, 9223372036854775809))
+    var e: Range = Range(5, 5)
+    print(e)
+    print(e == Range(5, 5, 1))
+    # Range equality with non-Range via any is false (no throw)
+    var x: any = Range(0, 5)
+    var y: any = 5
+    print(x == y)
+    print(y == x)
+    print(x == Range(0, 5))
+    # Range as the needle of an ordinary Array membership test (== on Range)
+    print(Range(0, 3) in [Range(0, 3)])
+    print(Range(0, 3) in [Range(0, 4)])
+    print(Range(0, 3) not in [Range(0, 4)])
+

@@ -96,7 +96,7 @@ static void test_p01_array_lifo(void) {
         code[2] = rnia_u(JO_RET, 0);
         JValue fn = rnia_fn(s, "len0", 0, 0, NULL, 0, code, 3);
         JValue out = rnia_run0(s, fn);
-        CHECK_C(j_value_is_bigint(out));
+        CHECK_C(j_value_is_int(out));
         rnia_expect_big_i64(s, out, 0);
     }
 
@@ -1189,9 +1189,10 @@ static void test_n03_unhashable(void) {
         rnia_vm_idle(s);
     }
 
-    /* JV_INT is named in the contract but is reserved/unused and cannot be
-     * constructed through the public API; the container/NaN channels above
-     * cover the unhashable family observable from C. */
+    /* JV_INT is the enabled immediate int representation since the SI
+     * contract: it is hashable, equal to the same-value BigInt, and the
+     * container/NaN channels above cover the remaining unhashable family
+     * observable from C. */
 
     rnia_state_free(s, mark);
 }

@@ -68,9 +68,8 @@ static void test_frozen_anchors_and_differential(void) {
         check_bit_result(s, r, t[i].r);
         rnh_check_fresh(r, a, b);
         if (strcmp(t[i].r, "0") == 0) {
-            const JBigInt* ri = (const JBigInt*)r.as.ptr;
-            CHECK_C(ri->sign == 0 && ri->nlimbs == 1 &&
-                    ri->limbs[0] == 0);          /* canonical zero result */
+            /* NF: a zero result is the JV_INT immediate +0. */
+            CHECK_C(r.tag == JV_INT && r.as.i == 0);
         }
         /* sign rules (contract 5.1) on every anchor row */
         CHECK_C((rnh_sign_of(r) < 0) ==

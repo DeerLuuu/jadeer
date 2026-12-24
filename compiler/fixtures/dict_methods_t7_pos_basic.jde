@@ -1,0 +1,33 @@
+# t7 DICT-P-01: Dictionary.size/is_empty/has/erase/clear with get/keys/
+# values/for regression, insertion-order preservation and key families.
+# Native extension.
+
+func main() -> void:
+    var d: Dictionary[String, int] = {}
+    print(d.size(), d.is_empty())
+    print(d.has("a"), d.erase("a"))
+    print(d.size())
+    d["a"] = 1
+    d["b"] = 2
+    d["c"] = 3
+    print(d.size(), d.is_empty(), d.has("a"), d.has("z"))
+    print(d.erase("b"), d.erase("b"))
+    print(d.keys(), d.values(), d.size())
+    print(d.get("a", -1), d.get("b", -1), d.get("z", -1))
+    d["d"] = 4
+    print(d.keys(), d.values())
+    d.clear()
+    print(d.size(), d.is_empty(), d.keys(), d.values())
+    d["z"] = 9
+    d["a"] = 1
+    print(d.keys(), d.values())
+    var m: Dictionary[any, String] = {1: "int", 1.0: "float", true: "bool", "1": "str"}
+    print(m.size())
+    print(m.has(1), m.has(1.0), m.has(true), m.has("1"), m.has(2))
+    print(m.get(1, "?"), m.get(1.0, "?"), m.get(true, "?"), m.get("1", "?"))
+    print(m.erase(1), m.erase(1))
+    print(m.size(), m.has(1.0), m.has(true), m.has("1"))
+    var e: Dictionary[String, int] = {"": 5, "x": 6}
+    print(e.has(""), e.get("", -1), e.size())
+    print(e.erase(""), e.has(""), e.keys())
+    print("done")

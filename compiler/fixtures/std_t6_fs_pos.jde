@@ -1,0 +1,80 @@
+# t6 std.fs positive: new APIs list_dir/exists/is_dir/is_file/mkdir/remove/rename
+# plus the legacy read_text/write_text regression.  Run in a fresh cwd.
+from std.fs import read_text, write_text, read_bytes, write_bytes
+from std.fs import list_dir, exists, is_dir, is_file, mkdir, remove, rename
+
+func has_name(entries: Array[String], name: String) -> bool:
+    for e in entries:
+        if e == name:
+            return true
+    return false
+
+func main() -> void:
+    print("start=" + String(exists("t6f")))
+    mkdir("t6f")
+    print("dir=" + String(is_dir("t6f")) + " file=" + String(is_file("t6f")))
+    mkdir("t6f/sub")
+    print("sub=" + String(is_dir("t6f/sub")))
+    mkdir("t6f/a/b/c", true)
+    print("deep=" + String(is_dir("t6f/a/b/c")))
+    # existing directory: recursive=true no-op, recursive=false HostIO (see rte)
+    mkdir("t6f/a/b/c", true)
+    mkdir("t6f", true)
+    # files, including a Unicode name and a deep file
+    write_text("t6f/f.txt", "hello")
+    write_text("t6f/u😀.txt", "unicode")
+    write_text("t6f/a/b/c/deep.txt", "deep")
+    print("exists=" + String(exists("t6f/f.txt")))
+    print("file=" + String(is_file("t6f/f.txt")) + " dir=" + String(is_dir("t6f/f.txt")))
+    print("legacy=" + read_text("t6f/f.txt") + "," + read_text("t6f/u😀.txt"))
+    # list_dir: names only, includes hidden-like names, contents exact
+    var entries: Array[String] = list_dir("t6f")
+    print("entries=" + String(len(entries)))
+    print("has f=" + String(has_name(entries, "f.txt")))
+    print("has u=" + String(has_name(entries, "u😀.txt")))
+    print("has a=" + String(has_name(entries, "a")))
+    print("has sub=" + String(has_name(entries, "sub")))
+    print("has path=" + String(has_name(entries, "t6f/f.txt")))
+    print("has dot=" + String(has_name(entries, ".")) + " has dotdot=" + String(has_name(entries, "..")))
+    var deep: Array[String] = list_dir("t6f/a/b/c")
+    print("deep entries=" + String(len(deep)) + " has=" + String(has_name(deep, "deep.txt")))
+    mkdir("t6empty")
+    print("empty entries=" + String(len(list_dir("t6empty"))))
+    # missing queries are false, not errors
+    print("missing=" + String(exists("t6missing")) + " " + String(is_dir("t6missing")) + " " + String(is_file("t6missing")))
+    # rename file to a new name
+    rename("t6f/f.txt", "t6f/g.txt")
+    print("old=" + String(exists("t6f/f.txt")) + " new=" + String(exists("t6f/g.txt")) + " text=" + read_text("t6f/g.txt"))
+    # same textual path is a successful no-op
+    rename("t6f/g.txt", "t6f/g.txt")
+    print("same=" + read_text("t6f/g.txt"))
+    # existing file destination is overwritten when the source is a file
+    write_text("t6f/h.txt", "old")
+    rename("t6f/g.txt", "t6f/h.txt")
+    print("overold=" + String(exists("t6f/g.txt")) + " overnew=" + read_text("t6f/h.txt"))
+    # directory rename to a new name
+    rename("t6empty", "t6empty2")
+    print("dirold=" + String(is_dir("t6empty")) + " dirnew=" + String(is_dir("t6empty2")))
+    # move a file into a subdirectory
+    rename("t6f/h.txt", "t6f/sub/moved.txt")
+    print("moved=" + String(exists("t6f/h.txt")) + " read=" + read_text("t6f/sub/moved.txt"))
+    # remove a file and an empty directory
+    remove("t6f/sub/moved.txt")
+    print("removedfile=" + String(exists("t6f/sub/moved.txt")))
+    remove("t6empty2")
+    print("removeddir=" + String(exists("t6empty2")))
+    # legacy byte APIs still work on the same files
+    write_bytes("t6f/b.dat", [0, 1, 254, 255])
+    var back: Array[int] = read_bytes("t6f/b.dat")
+    print("bytes=" + String(len(back)) + " " + String(back[0]) + " " + String(back[3]))
+    remove("t6f/b.dat")
+    # clean up bottom-up
+    remove("t6f/a/b/c/deep.txt")
+    remove("t6f/a/b/c")
+    remove("t6f/a/b")
+    remove("t6f/a")
+    remove("t6f/u😀.txt")
+    remove("t6f/sub")
+    remove("t6f")
+    print("gone=" + String(exists("t6f")))
+    print("done")

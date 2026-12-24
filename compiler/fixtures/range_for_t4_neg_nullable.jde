@@ -1,0 +1,8 @@
+# t4 FOR-N: nullable String/Range are not iterable (InvalidForIterable).
+func main() -> void:
+    var s: String? = "ab"
+    var r: Range? = Range(2)
+    for c in s:
+        print(c)
+    for x in r:
+        print(x)

@@ -1,0 +1,6 @@
+# t4: Range is a reserved built-in type name (class declaration).
+class Range:
+    var a: int = 1
+
+func main() -> void:
+    print(1)

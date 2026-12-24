@@ -1,0 +1,21 @@
+# t7 ARR-N: argument count diagnostics (CallArgumentCount, existing template).
+func main() -> void:
+    var a: Array[int] = [1, 2, 3]
+    a.size(1)
+    a.is_empty(1)
+    a.insert(1)
+    a.insert(0, 1, 2)
+    a.erase()
+    a.erase(1, 2)
+    a.pop_at()
+    a.pop_at(0, 1)
+    a.clear(1)
+    a.has(1, 2)
+    a.find()
+    a.find(1, 2)
+    a.slice(0)
+    a.slice(0, 1, 2)
+    a.reverse(1)
+    a.sort(1)
+    a.duplicate(1)
+    print("done")

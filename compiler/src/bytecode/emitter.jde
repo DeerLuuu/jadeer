@@ -532,6 +532,9 @@ class BytecodeEmitter:
         var t: String = type_name
         if t == "int" or t == "float" or t == "bool" or t == "String" or t == "null":
             return true
+        # t4: Range prints via print.render ("range(start, stop[, step])").
+        if t == "Range":
+            return true
         # 闭包批次：Callable（与 Callable?，经下面的 "?" 递归）走动态 print.render。
         if t == "Callable":
             return true
@@ -615,7 +618,7 @@ class BytecodeEmitter:
     func is_container_operand_type(type_name: String) -> bool:
         if type_name.starts_with("Array[") or type_name.starts_with("Tuple[") or type_name.starts_with("Dictionary[") or type_name.starts_with("Set["):
             return true
-        return type_name == "Tuple" or type_name == "Array" or type_name == "Dictionary" or type_name == "Set"
+        return type_name == "Tuple" or type_name == "Array" or type_name == "Dictionary" or type_name == "Set" or type_name == "Range"
 
     # 闭包批次 §6.4(9)：Callable 值（含可空）的 ==/!= 走 JO_VALUE_EQ（0x30）。
     func is_callable_operand_type(type_name: String) -> bool:
@@ -2875,15 +2878,30 @@ class BytecodeEmitter:
                 iter_kind = "set"
             elif iter_expr.type_name.starts_with("Array["):
                 iter_kind = "array"
+            elif iter_expr.type_name == "String":
+                iter_kind = "string"
+            elif iter_expr.type_name == "Range":
+                iter_kind = "range"
+        var is_string_iter: bool = iter_kind == "string"
+        var is_range_iter: bool = iter_kind == "range"
         if iter_kind == "dictionary" or iter_kind == "set":
             if iter_expr.type_name.ends_with("?"):
                 self.errors.append("for loop over nullable container is not supported by minimal emitter: " + iter_expr.type_name)
+                return
+        elif is_range_iter:
+            if iter_expr.type_name != "Range":
+                self.errors.append("for loop over non-Range iterable is not supported by minimal emitter: " + iter_expr.type_name)
+                return
+        elif is_string_iter:
+            if iter_expr.type_name != "String":
+                self.errors.append("for loop over non-String iterable is not supported by minimal emitter: " + iter_expr.type_name)
                 return
         elif not iter_expr.type_name.starts_with("Array[") or iter_expr.type_name.ends_with("?"):
             self.errors.append("for loop over non-Array iterable is not supported by minimal emitter: " + iter_expr.type_name)
             return
         var temp_iter: int = self.alloc_temp_local()
         var temp_index: int = self.alloc_temp_local()
+        var temp_limit: int = -1
         if iter_kind == "dictionary":
             # oracle: for-in over Dictionary 迭代 KEYS（插入顺序快照）。
             # JO_DICT_KEYS 0x26 [dict] → [Array[K]]；后续与 Array 循环完全相同。
@@ -2896,20 +2914,60 @@ class BytecodeEmitter:
             self.emit_expr(iter_expr)
             self.emit_op(0x2C, 0)
             self.emit_op(0x08, temp_iter)
+        elif is_string_iter:
+            # t4: for c in s — iterate Unicode scalars lazily (no Array[String]
+            # materialization): limit = str.len(s) (scalar count, JV_INT),
+            # each round c = str.at(s, i) (a fresh single-scalar String).
+            self.emit_expr(iter_expr)
+            self.emit_op(0x08, temp_iter)
+            self.load_const_ref(self.intern_builtin("str.len"))
+            self.emit_op(0x07, temp_iter)
+            self.emit_op(0x13, 1)
+            temp_limit = self.alloc_temp_local()
+            self.emit_op(0x08, temp_limit)
+        elif is_range_iter:
+            # t4: for x in r — lazy iteration (no Array[int] materialization):
+            # limit = JO_LEN(r) precomputed once (exact, may be JV_BIGINT),
+            # each round x = r[i] via the Range extension of JO_ARRAY_GET.
+            self.emit_expr(iter_expr)
+            self.emit_op(0x08, temp_iter)
+            self.emit_op(0x07, temp_iter)
+            self.emit_op(0x2D, 0)
+            temp_limit = self.alloc_temp_local()
+            self.emit_op(0x08, temp_limit)
         else:
             self.emit_expr(iter_expr)
             self.emit_op(0x08, temp_iter)
         self.emit_int_value(0)
         self.emit_op(0x08, temp_index)
         var loop_start: int = len(self.code)
-        self.emit_op(0x07, temp_index)
-        self.emit_op(0x07, temp_iter)
-        self.emit_op(0x2D, 0)
-        self.emit_op(0x10, 0)
-        var jend: int = self.emit_jump(0x0A)
-        self.emit_op(0x07, temp_iter)
-        self.emit_op(0x07, temp_index)
-        self.emit_op(0x1C, 0)
+        var jend: int = -1
+        if is_string_iter or is_range_iter:
+            # i < limit
+            self.emit_op(0x07, temp_index)
+            self.emit_op(0x07, temp_limit)
+            self.emit_op(0x10, 0)
+            jend = self.emit_jump(0x0A)
+            if is_string_iter:
+                # c = str.at(s, i): a fresh single-scalar String per round
+                self.load_const_ref(self.intern_builtin("str.at"))
+                self.emit_op(0x07, temp_iter)
+                self.emit_op(0x07, temp_index)
+                self.emit_op(0x13, 2)
+            else:
+                # x = r[i]: Range extension of JO_ARRAY_GET (start + i*step)
+                self.emit_op(0x07, temp_iter)
+                self.emit_op(0x07, temp_index)
+                self.emit_op(0x1C, 0)
+        else:
+            self.emit_op(0x07, temp_index)
+            self.emit_op(0x07, temp_iter)
+            self.emit_op(0x2D, 0)
+            self.emit_op(0x10, 0)
+            jend = self.emit_jump(0x0A)
+            self.emit_op(0x07, temp_iter)
+            self.emit_op(0x07, temp_index)
+            self.emit_op(0x1C, 0)
         # 闭包批次 §6.4(2)：for 目标变量被捕获时每轮迭代新建 cell（旧值不共享）。
         # 非 boxed 目标准确退化为原来的单条 STORE_LOCAL。
         self.emit_bind_local_new_box(fs.target_index)
@@ -3116,6 +3174,8 @@ class BytecodeEmitter:
                         ikind = "dictionary"
                     elif io.type_name.starts_with("Tuple["):
                         ikind = "tuple"
+                    elif io.type_name == "Range":
+                        ikind = "range"
                 if ikind == "string" or io.type_name == "String":
                     # s[i] → HOST_BUILTIN str.at(s, i)（CALL 2）；Unicode 标量语义由 host 保证。
                     # 注意按接收者类型判定（Array[String] 的元素类型也是 String，不能误走 str.at）。
@@ -3144,6 +3204,13 @@ class BytecodeEmitter:
                         self.emit_expr(io)
                         self.emit_int_value(tix)
                         self.emit_op(0x1F, 0)
+                elif ikind == "range":
+                    # t4: r[i] -> the same JO_ARRAY_GET opcode; the VM Range
+                    # extension computes start + i*step and raises the usual
+                    # VM index errors (negative BAD_VALUE, >= len RANGE).
+                    self.emit_expr(io)
+                    self.emit_expr(ii)
+                    self.emit_op(0x1C, 0)
                 else:
                     self.emit_expr(io)
                     self.emit_expr(ii)
@@ -3500,10 +3567,43 @@ class BytecodeEmitter:
 
     # 阶段 2 HOST_BUILTIN 清单及冻结 arity（RN-J）。
     func host_builtin_arity(name: String) -> int:
+        # t4: Range builtins (final Appendix A ids 64..70; bound by name).
+        if name == "range.new":
+            return 3
+        if name == "range.has":
+            return 2
+        if name == "range.start" or name == "range.stop" or name == "range.step" or name == "range.size" or name == "range.is_empty":
+            return 1
+        # t5: String methods (current table tail 46..64; final Appendix A
+        # ids 45..63; bound by name; receiver included in the arity).
+        if name == "str.split":
+            return 2
+        if name == "str.trim" or name == "str.trim_start" or name == "str.trim_end" or name == "str.to_upper" or name == "str.to_lower":
+            return 1
+        if name == "str.trim_chars" or name == "str.trim_start_chars" or name == "str.trim_end_chars" or name == "str.contains" or name == "str.find" or name == "str.rfind" or name == "str.left" or name == "str.right" or name == "str.repeat" or name == "str.join":
+            return 2
+        if name == "str.strip_edges" or name == "str.replace" or name == "str.substr":
+            return 3
+        # t6: std.fs / std.env / std.io rows (current table tail 65..77; final
+        # Appendix A ids 39..44 + 90..96; bound by name; receiver included).
+        if name == "fs.list_dir" or name == "fs.exists" or name == "fs.is_dir" or name == "fs.is_file" or name == "fs.remove" or name == "proc.env" or name == "proc.env_has" or name == "stdout.write" or name == "stderr.write" or name == "io.write_line" or name == "io.write_err_line" or name == "io.write_bytes" or name == "io.write_err_bytes":
+            return 1
+        if name == "fs.mkdir" or name == "fs.rename" or name == "proc.env_or":
+            return 2
+        if name == "proc.args" or name == "time.unix_ms" or name == "time.monotonic_ms" or name == "stdout.flush" or name == "stderr.flush" or name == "io.read_line" or name == "io.read_all" or name == "io.read_all_bytes":
+            return 0
         if name == "fs.read_text" or name == "str.len" or name == "str.utf8_bytes" or name == "num.float_bits" or name == "bytes.concat" or name == "bytes.fnv1a64":
             return 1
         if name == "fs.write_text" or name == "str.at" or name == "str.starts_with" or name == "str.ends_with":
             return 2
+        # t7: Array / Dictionary method rows (current table tail 78..96; final
+        # Appendix A ids 71..89; bound by name; the receiver is argument 1).
+        if name == "arr.size" or name == "arr.is_empty" or name == "arr.clear" or name == "arr.reverse" or name == "arr.sort" or name == "arr.duplicate" or name == "dict.size" or name == "dict.is_empty" or name == "dict.clear" or name == "dict.duplicate":
+            return 1
+        if name == "arr.erase" or name == "arr.pop_at" or name == "arr.has" or name == "arr.find" or name == "dict.has" or name == "dict.erase":
+            return 2
+        if name == "arr.insert" or name == "arr.slice" or name == "dict.merge":
+            return 3
         if name == "proc.args":
             return 0
         return -1
@@ -3832,21 +3932,32 @@ class BytecodeEmitter:
             eci2 = eci2 + 1
         self.emit_builtin_exception_records()
 
-    # 栈顶是 String 消息：构造内置 TypeError 并 JO_THROW（可被 except TypeError 捕获）。
-    func emit_typeerror_from_stack() -> void:
+    # 栈顶是 String 消息：构造内置异常类 cls_name 并 JO_THROW（可被 except 捕获）。
+    # t4: generalized from the TypeError-only helper so Range's step==0 can
+    # raise the catchable builtin ValueError through the same path.
+    func emit_builtin_exception_from_stack(cls_name: String) -> void:
         var tmsg: int = self.alloc_temp_local()
         self.emit_op(0x08, tmsg)
         self.ensure_exception_class_table()
         self.load_const_ref(self.intern_builtin("exception.new"))
-        var tcls: int = self.builtin_exception_ref("TypeError")
+        var tcls: int = self.builtin_exception_ref(cls_name)
         self.load_const_ref(tcls)
         self.emit_op(0x07, tmsg)
         self.emit_op(0x13, 2)
         self.emit_op(0x15, 0)
 
+    # 栈顶是 String 消息：构造内置 TypeError 并 JO_THROW（可被 except TypeError 捕获）。
+    func emit_typeerror_from_stack() -> void:
+        self.emit_builtin_exception_from_stack("TypeError")
+
     func emit_throw_typeerror_literal(msg: String) -> void:
         self.load_const_ref(self.intern_string(msg))
         self.emit_typeerror_from_stack()
+
+    # t4: throw the catchable builtin ValueError with a literal message.
+    func emit_throw_valueerror_literal(msg: String) -> void:
+        self.load_const_ref(self.intern_string(msg))
+        self.emit_builtin_exception_from_stack("ValueError")
 
     # 动态消息：prefix + 临时局部里的 String + suffix → 拼出消息后抛 TypeError。
     func emit_throw_typeerror_wrapped(prefix: String, middle_temp: int, suffix: String) -> void:
@@ -5085,6 +5196,9 @@ class BytecodeEmitter:
             if call.callee_name == "range":
                 self.emit_range(call)
                 return
+            if call.callee_name == "Range":
+                self.emit_range_ctor(call)
+                return
             if call.callee_name == "len" and len(call.args) == 1:
                 var len_arg: HirExpr = call.args[0]
                 if len_arg.type_name == "String":
@@ -5163,6 +5277,57 @@ class BytecodeEmitter:
             self.emit_op(0x07, arg_temps[li])
             li = li + 1
         self.emit_op(0x13, n)
+
+    # t4: Range(stop) / Range(start, stop) / Range(start, stop, step) — the new
+    # built-in Range value type (distinct from the legacy materializing range()).
+    # Given arguments are evaluated left-to-right exactly once (defaults start=0,
+    # step=1 are compile-time constants); after all side effects, step == 0
+    # raises the catchable builtin ValueError; otherwise range.new(start, stop,
+    # step) (HOST_BUILTIN, arity 3) returns the immutable Range value.
+    func emit_range_ctor(call: HirCallExpr) -> void:
+        if len(call.args) < 1 or len(call.args) > 3:
+            self.errors.append("Range expects 1 to 3 arguments in minimal emitter, got " + bb_int_text(len(call.args)))
+            self.emit_op(0x01, 0)
+            return
+        var r_start: int = self.alloc_temp_local()
+        var r_stop: int = self.alloc_temp_local()
+        var r_step: int = self.alloc_temp_local()
+        if len(call.args) == 1:
+            self.emit_int_value(0)
+            self.emit_op(0x08, r_start)
+            self.emit_expr(call.args[0])
+            self.emit_op(0x08, r_stop)
+            self.emit_int_value(1)
+            self.emit_op(0x08, r_step)
+        elif len(call.args) == 2:
+            self.emit_expr(call.args[0])
+            self.emit_op(0x08, r_start)
+            self.emit_expr(call.args[1])
+            self.emit_op(0x08, r_stop)
+            self.emit_int_value(1)
+            self.emit_op(0x08, r_step)
+        else:
+            self.emit_expr(call.args[0])
+            self.emit_op(0x08, r_start)
+            self.emit_expr(call.args[1])
+            self.emit_op(0x08, r_stop)
+            self.emit_expr(call.args[2])
+            self.emit_op(0x08, r_step)
+        # step == 0 -> ValueError (only after every given argument was evaluated).
+        self.emit_op(0x07, r_step)
+        self.emit_int_value(0)
+        self.emit_op(0x0F, 0)
+        # if step == 0 is false -> jump over the throw to the range.new call.
+        var jstepok: int = self.emit_jump(0x0A)
+        if call.span.start_line > 0:
+            self.cur_line = call.span.start_line
+        self.emit_throw_valueerror_literal("range step must not be zero")
+        self.patch_jump(jstepok, len(self.code))
+        self.load_const_ref(self.intern_builtin("range.new"))
+        self.emit_op(0x07, r_start)
+        self.emit_op(0x07, r_stop)
+        self.emit_op(0x07, r_step)
+        self.emit_op(0x13, 3)
 
     # 内建 range(...)：自举前端把 range 建模为 Array[int]（不是 oracle 的惰性 Range），
     # 因此直接物化为数组，`for i in range(n)` 沿既有 Array for 发射路径工作，len()/下标也可用。

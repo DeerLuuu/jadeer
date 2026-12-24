@@ -198,7 +198,8 @@ static void test_exec(void) {
         JValue fn = mkfn(s, "source-kept", 0, 0, k, 1, code, c);
         JValue out = j_value_null();
         CHECK(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
-        CHECK(out.tag == JV_BIGINT);
+        /* JO_LEN returns the JV_INT immediate normal form. */
+        CHECK(out.tag == JV_INT);
         CHECK(j_value_equal(s, out, k[0]));
     }
 

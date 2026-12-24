@@ -1,0 +1,6 @@
+# t7 ARR-RTE: insert position -1 -> HostRange (uncatchable), array unchanged.
+func main() -> void:
+    var a: Array[int] = [1, 2]
+    print("before", a)
+    a.insert(-1, 5)
+    print("after", a)

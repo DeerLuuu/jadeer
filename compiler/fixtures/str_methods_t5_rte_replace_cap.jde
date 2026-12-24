@@ -1,0 +1,6 @@
+# t5 STR-N: replace above the 16 MiB output cap -> uncatchable HostRange
+# (exit 1, "Uncaught HostRange: str.replace: range"); the receiver (9 MB) and
+# the arguments are individually legal, only the amplified result is over cap.
+func main() -> void:
+    print("a".repeat(9000000).replace("a", "aa"))
+    print("unreachable")

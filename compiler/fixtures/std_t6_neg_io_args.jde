@@ -1,0 +1,16 @@
+# t6 std.io compile-time diagnostics.
+from std.io import read_line, read_all, read_all_bytes, write, write_line, write_err, write_err_line, write_bytes, write_err_bytes, flush, flush_err
+func main() -> void:
+    print(read_line(1))
+    print(read_all(1))
+    print(read_all_bytes(1))
+    print(write(1))
+    print(write())
+    print(write_line(1))
+    print(write_err(1))
+    print(write_err_line(1))
+    print(write_bytes("x"))
+    print(write_bytes())
+    print(write_err_bytes("x"))
+    print(flush(1))
+    print(flush_err(1))

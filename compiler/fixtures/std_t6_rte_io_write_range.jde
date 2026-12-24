@@ -1,0 +1,4 @@
+# t6: io.write_bytes element out of 0..255 -> HostRange, and nothing is written.
+from std.io import write_bytes
+func main() -> void:
+    write_bytes([1, 256])

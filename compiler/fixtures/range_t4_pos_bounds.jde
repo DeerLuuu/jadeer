@@ -1,0 +1,58 @@
+# t4 RNG-P-02 / RNG-P-03 (native extension: Range is not in the Rust oracle).
+# Arbitrary-precision boundaries: len beyond i64, cross-i64 iteration without
+# wrap, INT64_MIN/MAX neighbourhood, arbitrary-precision positive index.
+
+func total(r: Range) -> int:
+    var t: int = 0
+    for x in r:
+        t = t + x
+    return t
+
+func main() -> void:
+    var big: int = 1000000000000000000000000000000
+    print(len(Range(0, big)))
+    print(Range(0, big).size())
+    print(Range(0, big).is_empty())
+    print(len(Range(-100000000000000000000, 100000000000000000000, 7)))
+    print(len(Range(-100000000000000000000, 100000000000000000000, -7)))
+    print(Range(0, big).has(100000000000000000000))
+    print(Range(0, big).has(big - 1))
+    print(Range(0, big).has(big))
+    print(Range(0, big).has(-1))
+    print(Range(0, big)[100000000000000000000])
+    print(Range(0, big)[big - 1])
+    print(Range(0, big).stop)
+    print(Range(0, big).step)
+    print(Range(-big, big, 7).start)
+    print(Range(-big, big, 7).has(-100000000000000000000))
+    # cross-i64 ascending: INT64_MAX-1 .. INT64_MAX+1
+    var cross_start: int = 9223372036854775806
+    var cross_stop: int = 9223372036854775809
+    var cr: Range = Range(cross_start, cross_stop)
+    print(cr)
+    print(len(cr))
+    print(cr[0])
+    print(cr[1])
+    print(cr[2])
+    print(total(cr))
+    print(cr.has(9223372036854775808))
+    print(cr.has(9223372036854775809))
+    # cross-i64 descending: INT64_MIN+1 down past INT64_MIN and below
+    var lo: int = -9223372036854775807
+    var hi: int = -9223372036854775810
+    var dr: Range = Range(lo, hi, -1)
+    print(dr)
+    print(len(dr))
+    print(dr[0])
+    print(dr[1])
+    print(dr[2])
+    print(dr.has(-9223372036854775809))
+    print(dr.has(-9223372036854775810))
+    # exactly at -2^63 and +2^63 (both are BigInt results; -2^63 fits int64)
+    print(len(Range(-9223372036854775808, 9223372036854775808, 9223372036854775808)))
+    print(Range(-9223372036854775808, 9223372036854775808, 9223372036854775808)[1])
+    print(Range(-9223372036854775808, 9223372036854775808, 9223372036854775808))
+    # len stays exact when step is large
+    print(len(Range(-9223372036854775808, 9223372036854775808, 4611686018427387904)))
+    # index expression beyond i64 still selects when < len
+    print(Range(0, big)[1000000000000000000000000000000 - 1])

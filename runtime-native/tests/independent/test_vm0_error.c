@@ -441,7 +441,7 @@ static void test_step_limits(void) {
         CHECK_C(j_vm_run(s, fn, NULL, 0, &out) == JR_ERR_STEP_LIMIT);
         j_vm_set_limits(s, 10, SIZE_MAX, SIZE_MAX);
         CHECK_C(j_vm_run(s, fn, NULL, 0, &out) == JR_OK);
-        CHECK_C(j_value_is_bigint(out) && vm0_big_is(s, out, "5"));
+        CHECK_C(j_value_is_int(out) && vm0_big_is(s, out, "5"));
     }
 
     /* set_limits(0, ..) restores the (large) default: a 100-step program

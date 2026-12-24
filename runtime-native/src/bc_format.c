@@ -544,7 +544,10 @@ static bool bc_save_node_ok(const BcSaveCtx* c, const BcSaveNode* n) {
 }
 
 static JResult bc_save_discover(BcSaveCtx* c, JValue v) {
-    if (v.tag == JV_NULL || v.tag == JV_BOOL || v.tag == JV_FLOAT) {
+    /* JV_INT is a scalar: emitted per occurrence as a 0x03 record
+     * (immediates have no identity, so there is nothing to dedupe). */
+    if (v.tag == JV_NULL || v.tag == JV_BOOL || v.tag == JV_FLOAT ||
+        v.tag == JV_INT) {
         return JR_OK;
     }
     int kind;
@@ -605,7 +608,8 @@ static JResult bc_save_discover(BcSaveCtx* c, JValue v) {
         break;
     }
     default:
-        /* JV_CALLABLE / JV_TASK / JV_INT and unknown tags. */
+        /* JV_CALLABLE / JV_TASK, JV_RANGE (t4: Range values are not
+         * serializable into .jbc, like callables/tasks) and unknown tags. */
         return JR_ERR_UNSERIALIZABLE;
     }
     if (v.as.ptr == NULL) return JR_ERR_UNSERIALIZABLE;
@@ -650,7 +654,8 @@ static void bc_save_plan(BcSaveCtx* c, uint32_t id, size_t* next) {
     size_t cc = bc_save_child_count(n);
     for (size_t i = 0; i < cc; ++i) {
         JValue ch = bc_save_child(&c->nodes[id], i);
-        if (ch.tag == JV_NULL || ch.tag == JV_BOOL || ch.tag == JV_FLOAT) {
+        if (ch.tag == JV_NULL || ch.tag == JV_BOOL || ch.tag == JV_FLOAT ||
+            ch.tag == JV_INT) {
             (*next)++;
         } else {
             size_t cid = 0;
@@ -672,6 +677,24 @@ static uint32_t bc_emit_scalar(BcSaveCtx* c, BcBuf* out, JValue v) {
         bc_buf_u8(out, 0x01);
         bc_buf_u32(out, 1);
         bc_buf_u8(out, v.as.b ? 1u : 0u);
+    } else if (v.tag == JV_INT) {
+        /* Same byte encoding as the canonical BigInt of the same value
+         * (sign, nlimbs, little-endian u32 limbs).  The magnitude is
+         * computed without signed overflow (INT64_MIN -> 2^63). */
+        int64_t x = v.as.i;
+        unsigned neg = (x < 0) ? 1u : 0u;
+        uint64_t mag = j_int_i64_magnitude(x);
+        uint32_t l0 = (uint32_t)mag;
+        uint32_t l1 = (uint32_t)(mag >> 32);
+        uint32_t nl = (l1 != 0) ? 2u : 1u;
+        bc_buf_u8(out, 0x03);
+        bc_buf_u32(out, 5u + 4u * nl);
+        bc_buf_u8(out, neg);
+        bc_buf_u32(out, nl);
+        bc_buf_u32(out, l0);
+        if (nl == 2u) {
+            bc_buf_u32(out, l1);
+        }
     } else {
         uint64_t bits;
         memcpy(&bits, &v.as.f, sizeof bits);
@@ -898,7 +921,8 @@ static void bc_save_emit_node(BcSaveCtx* c, uint32_t id, BcBuf* out) {
     }
     for (size_t i = 0; i < cc; ++i) {
         JValue ch = bc_save_child(&c->nodes[id], i);
-        if (ch.tag == JV_NULL || ch.tag == JV_BOOL || ch.tag == JV_FLOAT) {
+        if (ch.tag == JV_NULL || ch.tag == JV_BOOL || ch.tag == JV_FLOAT ||
+            ch.tag == JV_INT) {
             refs[i] = bc_emit_scalar(c, out, ch);
         } else {
             size_t cid = 0;
@@ -2482,6 +2506,23 @@ static void bc_build(JState* s, const BcImage* im, JValue* out) {
             }
             while (nl > 1 && limbs[nl - 1] == 0) nl--;
             if (nl == 1 && limbs[0] == 0) sign = 0;
+            /* SI rule (load-time normalization): a constant whose value
+             * fits int64 becomes the JV_INT immediate -- no OBJ_BIGINT
+             * allocation, no j_gc_account, no objects_allocated/bytes
+             * delta.  The disk format stays the 0x03 BigInt record. */
+            if (nl <= 2) {
+                uint64_t mag = (uint64_t)limbs[0];
+                if (nl == 2) {
+                    mag |= (uint64_t)limbs[1] << 32;
+                }
+                if (j_int_magnitude_fits_i64((int32_t)sign, mag)) {
+                    bc_store(&b, i,
+                             j_value_int(j_int_i64_from_magnitude((int32_t)sign,
+                                                                  mag)));
+                    free(limbs);
+                    break;
+                }
+            }
             if (nl < orig_nl) {
                 /* Keep the exact-size limb-buffer invariant after stripping
                  * non-canonical high zero limbs. */

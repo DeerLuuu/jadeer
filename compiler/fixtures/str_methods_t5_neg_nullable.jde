@@ -1,0 +1,11 @@
+# t5 STR-N: nullable receivers keep the existing nullable diagnostics; the
+# literal negative `from` / huge scalar arguments are runtime rules, not
+# type errors.
+func main() -> void:
+    var s: String? = "ab"
+    print(s.trim())
+    print(s.begins_with("a"))
+    var n: String? = null
+    print(n.split(","))
+    print(n.left(1))
+    print("done")

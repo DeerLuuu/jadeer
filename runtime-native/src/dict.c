@@ -6,7 +6,12 @@
 /* JDict: insertion-ordered hash dictionary with a dense entry array and an
  * open-addressing index of power-of-two size (linear probing). */
 
-#define DICT_INITIAL_INDEX_CAP 8u
+/* t11: the initial index table starts at 4 buckets (32 B) instead of 8
+ * (64 B).  Small churn dictionaries (the hot allocation in
+ * container-heavy loops) grow 4 -> 8 -> ... on the 3/4 fill rule, so the
+ * per-GC-cycle allocation window shrinks accordingly (t1 §8.3 peak WS);
+ * larger dictionaries pay one extra doubling at most. */
+#define DICT_INITIAL_INDEX_CAP 4u
 
 static JDict* dict_check(JState* s, JValue v) {
     if (s == NULL || v.tag != JV_DICT || v.as.ptr == NULL) {
@@ -70,7 +75,10 @@ static void dict_grow_entries(JState* s, JDict* d) {
     size_t new_cap;
     size_t old_cap = d->cap;
     if (d->cap == 0) {
-        new_cap = 4;
+        /* t11: first entries growth allocates one slot (32 B) instead of
+         * four (128 B); larger capacities come from doubling (same
+         * rationale as the array first-growth policy in array.c). */
+        new_cap = 1;
     } else if (d->cap <= SIZE_MAX / 2) {
         new_cap = d->cap * 2;
     } else {
@@ -286,4 +294,57 @@ void j_dict_clear(JState* s, JValue dict) {
     for (size_t i = 0; i < d->index_cap; ++i) {
         d->index[i] = SIZE_MAX;
     }
+}
+
+/* ====================================================================== */
+/* t7: Dictionary method helpers (contract section 10.3)                  */
+/* Append-only; the existing public API, layout and semantics above are   */
+/* untouched.  Both helpers read the other dictionary in its insertion    */
+/* order and never allocate GC objects while iterating.                   */
+/* ====================================================================== */
+
+JResult j_dict_merge(JState* s, JValue dict, JValue other, bool overwrite) {
+    JDict* src;
+    size_t i;
+    if (s == NULL || dict.tag != JV_DICT || dict.as.ptr == NULL ||
+        other.tag != JV_DICT || other.as.ptr == NULL) {
+        return JR_ERR_BAD_TAG;
+    }
+    src = (JDict*)other.as.ptr;
+    for (i = 0; i < src->len; ++i) {
+        JValue key = src->entries[i].key;
+        JValue value = src->entries[i].value;
+        bool exists = false;
+        JResult rc = j_dict_contains(s, dict, key, &exists);
+        if (rc != JR_OK) return rc;
+        if (exists && !overwrite) continue;
+        /* An absent key is appended at the end of self; an existing key is
+         * overwritten in place (its position in self is unchanged).  With
+         * other == self every key exists, so neither call can reallocate or
+         * change the iteration bounds of src. */
+        rc = j_dict_put(s, dict, key, value, NULL);
+        if (rc != JR_OK) return rc;
+    }
+    return JR_OK;
+}
+
+JValue j_dict_clone(JState* s, JValue dict) {
+    JDict* src = dict_check(s, dict);
+    size_t mark = j_root_mark(s);
+    JValue result;
+    size_t i;
+    j_root_push(s, &dict);
+    result = j_dict_new(s);
+    j_root_push(s, &result);
+    for (i = 0; i < src->len; ++i) {
+        JResult rc = j_dict_put(s, result, src->entries[i].key,
+                                src->entries[i].value, NULL);
+        if (rc != JR_OK) {
+            /* Keys of a live dictionary are already hashable; this would be
+             * an internal invariant violation. */
+            abort();
+        }
+    }
+    j_root_restore(s, mark);
+    return result;
 }

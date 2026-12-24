@@ -1,0 +1,29 @@
+# t7 project-mode fixture: Array/Dictionary methods on types crossing modules
+# and through an erased generic function.
+from lib import make_array, bump, bump_at, first_size, make_dict, extend
+
+func main() -> void:
+    var a: Array[int] = make_array()
+    a.sort()
+    bump(a)
+    bump_at(a, 2, 7)
+    print(a, a.size(), a.has(1), a.find(9), a.find(7))
+    print(first_size[int](a))
+    var b: Array[String] = ["pear", "apple", "app"]
+    b.sort()
+    print(b)
+    var sl: Array[int] = a.slice(0, 3)
+    sl.clear()
+    print(a, sl)
+    print(a.pop_at(0))
+    a.reverse()
+    print(a)
+    var d: Dictionary[String, int] = make_dict()
+    print(d.size(), d.is_empty(), d.has("a"), d.has("z"))
+    print(extend(d, {"b": 20, "c": 30}))
+    print(d.keys(), d.values())
+    var copy: Dictionary[String, int] = d.duplicate()
+    print(copy.erase("a"), copy.erase("a"), d.size(), copy.size())
+    copy.merge(d)
+    print(copy.keys(), copy.values())
+    print("done")

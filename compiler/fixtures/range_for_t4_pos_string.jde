@@ -1,0 +1,60 @@
+# t4 FOR-P-01 (for String is oracle-aligned; Range absent from oracle):
+# for c in s iterates Unicode scalars, each c is a fresh single-scalar String
+# (len(c) == 1), scalar count == len(s).  ASCII/CJK/emoji/combining/empty,
+# CRLF/newline/tab/embedded NUL, explicit target type String.
+
+func escape_scalar(c: String) -> String:
+    if c == "\n":
+        return "<LF>"
+    if c == "\r":
+        return "<CR>"
+    if c == "\0":
+        return "<NUL>"
+    if c == "\t":
+        return "<TAB>"
+    if c == " ":
+        return "<SP>"
+    return c
+
+func dump(label: String, s: String) -> void:
+    var buf: String = label + ":"
+    var n: int = 0
+    var scalar_ok: bool = true
+    var type_ok: bool = true
+    for c: String in s:
+        if len(c) != 1:
+            scalar_ok = false
+        if c == "":
+            type_ok = false
+        buf = buf + "[" + escape_scalar(c) + "]"
+        n = n + 1
+    print(buf)
+    print(String(n) + " " + String(len(s)) + " " + String(scalar_ok) + " " + String(type_ok))
+
+func main() -> void:
+    dump("ascii", "abc")
+    dump("cjk", "你好")
+    dump("emoji", "a😀b")
+    dump("combining", "e\u0301")
+    dump("empty", "")
+    dump("lf", "a\nb")
+    dump("crlf", "\r\n")
+    dump("nul", "\0ab")
+    dump("space", "a b")
+    dump("mixed", "x\té中😀\0z")
+    # the target is a writable ordinary local: assigning it does not affect the
+    # next round's value (the iterator overwrites it at each bind)
+    var buf: String = ""
+    for c in "xyz":
+        c = c + "!"
+        buf = buf + c
+    print(buf)
+    # concatenating every scalar reproduces the source
+    var rebuilt: String = ""
+    var src: String = "hé😀\r\n\0!"
+    for c in src:
+        rebuilt = rebuilt + c
+    print(rebuilt == src)
+    print(len(rebuilt))
+    # the iterable expression is evaluated exactly once, before the first round
+    print("done")

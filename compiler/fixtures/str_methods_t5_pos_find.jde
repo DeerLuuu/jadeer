@@ -1,0 +1,61 @@
+# t5 STR-P: contains / begins_with / starts_with / ends_with / find / rfind
+# and consistency with `in` and s[i] — frozen contract sections 5.4/5.6/5.10.
+# Indices are Unicode scalars; empty needle: find -> 0, rfind -> len(s);
+# overlapping candidates allowed; -1 when not found.
+
+func main() -> void:
+    # contains
+    print("hello".contains("ell"))
+    print("hello".contains("hello"))
+    print("hello".contains("hello!"))
+    print("hello".contains(""))
+    print("".contains(""))
+    print("".contains("a"))
+    print("你好😀".contains("好"))
+    print("你好😀".contains("😀"))
+    print("a\0b".contains("\0b"))
+    print("aaa".contains("aa"))
+    # begins_with == starts_with, ends_with
+    print("hello".begins_with("he"))
+    print("hello".starts_with("he"))
+    print("hello".begins_with("hello"))
+    print("hello".begins_with("hellox"))
+    print("hello".begins_with(""))
+    print("".begins_with(""))
+    print("".begins_with("a"))
+    print("hello".ends_with("lo"))
+    print("hello".ends_with(""))
+    print("hello".ends_with("hellox"))
+    print("😀a".begins_with("😀"))
+    # find / rfind scalar indices
+    print(String("hello".find("l")))
+    print(String("hello".rfind("l")))
+    print(String("hello".find("z")))
+    print(String("hello".rfind("z")))
+    print(String("hello".find("")))
+    print(String("hello".rfind("")))
+    print(String("".find("")))
+    print(String("".rfind("")))
+    print(String("".find("a")))
+    print(String("aaa".find("aa")))
+    print(String("aaa".rfind("aa")))
+    print(String("aaaa".rfind("aa")))
+    print(String("a→b→c".find("→")))
+    print(String("a→b→c".rfind("→")))
+    print(String("x\0y".find("\0")))
+    print(String("你好😀好".find("好")))
+    print(String("你好😀好".rfind("好")))
+    print(String("ab".find("abc")))
+    # found index used with s[i] and substr
+    var s: String = "abcabc"
+    var i: int = s.find("b")
+    print(String(i) + " " + s[i])
+    print(s.substr(i, 3))
+    # `in` (existing scalar membership) agrees with contains
+    print(("ell" in "hello") == "hello".contains("ell"))
+    print(("z" in "hello") == "hello".contains("z"))
+    print(("" in "hello") == "hello".contains(""))
+    # methods do not modify the receiver (identity-free repeat calls)
+    var t: String = "  pad  "
+    print("[" + t.trim() + "] [" + t.trim() + "] [" + t + "]")
+    print("done")

@@ -1,4 +1,4 @@
-﻿/* Independent verification: VM-0 hand-written bytecode execution 閳? * arithmetic, locals/operand stack, branches/loops, comparisons/logic.
+/* Independent verification: VM-0 hand-written bytecode execution 閳? * arithmetic, locals/operand stack, branches/loops, comparisons/logic.
  *
  * Contract: docs/RUNTIME_NATIVE_VM_CORE_CONTRACT.md sections 4.2/4.4/5.3,
  * matrix rows VM-0-P-05..08. Built only on the public API. */
@@ -36,7 +36,7 @@ static JValue vm0_run0(JState* s, JValue fn) {
 }
 
 static void vm0_expect_big(JState* s, JValue out, const char* expected) {
-    CHECK_C(j_value_is_bigint(out));
+    CHECK_C(j_value_is_int(out));
     CHECK_C(vm0_big_is(s, out, expected));
 }
 
@@ -87,14 +87,19 @@ static void test_bigint_arithmetic(void) {
                                  vm0_big(s, "-5"), JO_SUB));
     vm0_expect_big(s, r, "-2");
 
-    /* Arithmetic results are fresh objects: equal by value, distinct
-     * identity (contract 2.3: BIGINT results are new GC objects). */
+    /* Arithmetic results are normal-form language ints: equal by value
+     * (2+3 == 5+0); a BigInt result would additionally be a fresh object,
+     * while an i64-range result is the JV_INT immediate (no identity). */
     JValue sum1 = vm0_run0(s, vm0_bin_prog(s, "s1", vm0_big(s, "2"),
                                            vm0_big(s, "3"), JO_ADD));
     JValue sum2 = vm0_run0(s, vm0_bin_prog(s, "s2", vm0_big(s, "5"),
                                            vm0_big(s, "0"), JO_ADD));
     CHECK_C(j_value_equal(s, sum1, sum2));
-    CHECK_C(sum1.as.ptr != sum2.as.ptr);
+    if (sum1.tag == JV_BIGINT) {
+        CHECK_C(sum1.as.ptr != sum2.as.ptr);
+    } else {
+        CHECK_C(sum1.as.i == sum2.as.i);
+    }
 
     j_root_restore(s, mark);
     j_gc_collect(s);

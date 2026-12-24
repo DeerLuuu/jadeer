@@ -1,0 +1,12 @@
+# t7 ARR-N: nullable receivers keep the existing NullableAccess diagnostic.
+func main() -> void:
+    var a: Array[int]? = null
+    print(a.size())
+    var b: Array[int]? = [1, 2]
+    print(b.is_empty())
+    print(b.insert(0, 1))
+    print(b.pop_at(0))
+    print(b.slice(0, 1))
+    print(b.has(1))
+    print(b.duplicate())
+    print("done")

@@ -1,0 +1,60 @@
+# t5 STR-P: interactions — int fast path, Range/for (t4), nested calls,
+# receiver evaluated exactly once, defaults with side-effectful arguments,
+# string cache (cp_offsets) reuse across repeated calls, null-tolerant flow.
+
+func once(label: String) -> String:
+    print("eval " + label)
+    return label
+
+func main() -> void:
+    # receiver evaluated exactly once per call
+    var v: String = once("recv").trim()
+    print("[" + v + "]")
+    # method call chains and nesting
+    print("  a,b , c ".trim().split(",")[1].trim())
+    print(",".join("x,y,z".split(",")))
+    print("hello world".find("world") + 6)
+    print("ab".repeat(2).to_upper())
+    print("MiXeD".to_lower().to_upper())
+    print("abcdef".substr(1, 2).left(1).right(1))
+    # defaults: substr without len, strip_edges with one positional bool
+    print("abcdef".substr(2))
+    print("  x  ".strip_edges(true))
+    # receiver type from a variable / call / index stays String
+    var arr: Array[String] = [" A ", " B "]
+    print("[" + arr[0].trim() + "][" + arr[1].trim() + "]")
+    # split result feeds for-in (t4 for String over each piece)
+    var acc: int = 0
+    for p: String in "aa bb cc dd".split(" "):
+        acc = acc + len(p)
+    print(String(acc))
+    # for-in over String agrees with split("") element count
+    var s: String = "a😀b"
+    var cnt: int = 0
+    for c in s:
+        cnt = cnt + 1
+    print(String(cnt) + " " + String(len(s.split(""))))
+    # Range iteration with String indexing finds every 'b'
+    var t: String = "a b c b"
+    var hits: int = 0
+    for i in Range(len(t)):
+        if t[i] == "b":
+            hits = hits + 1
+    print(String(hits))
+    # scalar indices compose: find + substr round trip
+    var idx: int = t.rfind("b")
+    print(String(idx) + " " + t.substr(idx, 1))
+    # int fast path: small int results stay immediate; arithmetic on them
+    print(String("hello".find("l") + "hello".rfind("l")))
+    print(String(len("xx".repeat(3)) * 2))
+    # cp_offsets cache: repeated calls give identical results (lazy cache is
+    # idempotent and never mutates the bytes)
+    var u: String = "你好😀ok"
+    print(u.substr(1, 2) == u.substr(1, 2))
+    print(u.find("😀") == u.rfind("😀"))
+    print(u.left(2) + u.right(2))
+    # nullable String stays nullable-strict (no new holes); narrowed use ok
+    var maybe: String? = "  n  "
+    if maybe != null:
+        print("[" + (maybe as String).trim() + "]")
+    print("done")

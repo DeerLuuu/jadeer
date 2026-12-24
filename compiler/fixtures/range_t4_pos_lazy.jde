@@ -1,0 +1,86 @@
+# t4 RNG-P-04 (native extension: Range is not in the Rust oracle).
+# Lazy iteration: a 10^30-length Range stops after 3 rounds in O(1) memory;
+# empty intervals run zero times; break/continue/return/raise/finally.
+
+func first_three(r: Range) -> String:
+    var buf: String = ""
+    var n: int = 0
+    for x in r:
+        if n > 0:
+            buf = buf + ","
+        buf = buf + String(x)
+        n = n + 1
+        if n == 3:
+            break
+    return buf
+
+func sum_until(r: Range, stop_at: int) -> int:
+    var t: int = 0
+    for x in r:
+        if x == stop_at:
+            break
+        t = t + x
+    return t
+
+func cont_sum(r: Range) -> int:
+    var t: int = 0
+    for x in r:
+        if x % 2 == 0:
+            continue
+        t = t + x
+    return t
+
+func early_return(r: Range) -> int:
+    for x in r:
+        if x == 4:
+            return x * 10
+    return -1
+
+func raise_and_finally(r: Range) -> int:
+    try:
+        for x in r:
+            if x == 3:
+                raise ValueError.new("stop")
+    except ValueError as e:
+        print("caught " + e.message)
+        return 77
+    finally:
+        print("finally")
+    return 0
+
+func main() -> void:
+    var big: int = 1000000000000000000000000000000
+    print(first_three(Range(0, big)))
+    print(first_three(Range(10, 0, -1)))
+    print(first_three(Range(big - 2, big)))
+    print(sum_until(Range(0, 1000000000), 4))
+    print(cont_sum(Range(0, 10)))
+    print(cont_sum(Range(9, 0, -1)))
+    print(early_return(Range(0, 100)))
+    print(early_return(Range(100, 0, -1)))
+    print(raise_and_finally(Range(0, 10)))
+    var cnt: int = 0
+    for x in Range(5, 5):
+        cnt = cnt + 1
+    for x in Range(5, 0, 1):
+        cnt = cnt + 1
+    for x in Range(0, 5, -1):
+        cnt = cnt + 1
+    print(cnt)
+    # nested Range loops with break only leaving the inner loop
+    var s: int = 0
+    for i in Range(0, 4):
+        for j in Range(0, 10):
+            if j == 2:
+                break
+            s = s + i * 10 + j
+    print(s)
+    # continue in nested loops
+    var t2: int = 0
+    for i in Range(0, 3):
+        for j in Range(0, 3):
+            if j == 1:
+                continue
+            t2 = t2 + 1
+    print(t2)
+    print("done")

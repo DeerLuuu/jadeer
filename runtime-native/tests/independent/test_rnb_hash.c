@@ -1,4 +1,4 @@
-﻿/* Independent verification: j_value_equal / j_value_hash (RN-B contract
+/* Independent verification: j_value_equal / j_value_hash (RN-B contract
  * sections 1 and 8, matrix RN-B-P-01/02/03). */
 #include <math.h>
 #include "rnb_check.h"
@@ -98,17 +98,17 @@ static void test_equal_matrix(void) {
     CHECK_C(j_value_equal(s, a1, bt) == false);
     CHECK_C(j_value_equal(s, d, n) == false);
 
-    /* JV_INT (reserved tag) compares by pointer path. */
-    static char dummy_a, dummy_b;
-    JValue iv1 = {JV_INT, {0}};
-    JValue iv2 = {JV_INT, {0}};
-    iv1.as.ptr = (void*)&dummy_a;
-    iv2.as.ptr = (void*)&dummy_b;
-    CHECK_C(j_value_equal(s, iv1, iv2) == false);    /* different pointers */
-    CHECK_C(j_value_equal(s, iv1, iv1));
-    JValue iv3 = {JV_INT, {0}};
-    iv3.as.ptr = (void*)&dummy_a;
-    CHECK_C(j_value_equal(s, iv1, iv3));             /* same pointer */
+    /* JV_INT is a language int: equality is by VALUE, across both
+     * representations (the old pointer-identity path is gone). */
+    JValue iv1 = j_value_int(7);
+    JValue iv2 = j_value_int(7);
+    JValue iv3 = j_value_int(8);
+    CHECK_C(j_value_equal(s, iv1, iv2));             /* equal values */
+    CHECK_C(j_value_equal(s, iv1, iv3) == false);
+    {
+        JValue b7 = rnb_bigint(s, "7");              /* same value, BigInt */
+        CHECK_C(j_value_equal(s, iv1, b7));          /* cross representation */
+    }
     CHECK_C(j_value_equal(s, iv1, n) == false);
 
     j_root_restore(s, mark);
@@ -151,10 +151,21 @@ static void test_hash_invariants(void) {
     tp = j_tuple_new(s, one, 1);
     JValue d = j_dict_new(s);
     JValue set = j_set_new(s);
-    JValue iv = {JV_INT, {0}};
-    JValue unhash_tags[] = {a, tp, d, set, iv};
-    for (size_t i = 0; i < 5; i++) {
+    /* JV_INT is hashable since the SI contract; the unhashable tag family
+     * is the containers (+ the NaN above). */
+    JValue unhash_tags[] = {a, tp, d, set};
+    for (size_t i = 0; i < 4; i++) {
         CHECK_C(j_value_hash(s, unhash_tags[i], &h1) == false);
+    }
+    /* JV_INT hashes with the frozen BigInt formula: identical to the equal
+     * BigInt value's hash. */
+    {
+        JValue im = j_value_int(-3);
+        uint64_t hi = 0;
+        JValue b3 = rnb_bigint(s, "-3");
+        CHECK_C(j_value_hash(s, im, &hi));
+        CHECK_C(j_value_hash(s, b3, &h1));
+        CHECK_C(hi == h1);
     }
 
     /* equal => equal hash, sampled pairs. */

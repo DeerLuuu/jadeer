@@ -1,0 +1,42 @@
+# t5 STR-UTF: UTF-8 length-class boundaries (U+007F/U+0080/U+07FF/U+0800/
+# U+FFFF, 4-byte emoji), combining sequence, embedded NUL; scalar units.
+# Also BigInt int-family arguments (substr/left/right/repeat) stay exact.
+func main() -> void:
+    var s: String = "\u007F\u0080\u07FF\u0800\uFFFF"
+    print(String(len(s)))
+    print(String(len(s.split(""))))
+    var parts: Array[String] = s.split("")
+    print(String(len(parts[0])) + " " + String(len(parts[1])) + " " + String(len(parts[2])) + " " + String(len(parts[3])) + " " + String(len(parts[4])))
+    print(String(s.find("\u0080")) + " " + String(s.find("\u0800")) + " " + String(s.rfind("\uFFFF")))
+    print(s.substr(2, 2) == "\u07FF\u0800")
+    print(s.left(4) == "\u007F\u0080\u07FF\u0800")
+    print(s.right(1) == "\uFFFF")
+    print(s.contains("\u0800"))
+    print(s.replace("\u0800", "X") == "\u007F\u0080\u07FFX\uFFFF")
+    print(s.to_upper() == s)
+    print(s.to_lower() == s)
+    print(s.trim_chars("\uFFFF").right(1) == "\u0800")
+    print("\uFFFF\uFFFFx\uFFFF".trim_chars("\uFFFF") == "x")
+    # 4-byte scalar + combining sequence + NUL
+    var t: String = "😀e\u0301\0"
+    print(String(len(t)) + " " + String(len(t.split(""))))
+    print(t.find("😀") == 0)
+    print(t.find("\u0301") == 2)
+    print(t.substr(1, 2) == "e\u0301")
+    print(t.right(2) == "\u0301\0")
+    print(t.repeat(2) == t + t)
+    # BigInt int-family arguments
+    var big: int = 100000000000000000000
+    var neg: int = -100000000000000000000
+    var abc: String = "abcdef"
+    print("[" + abc.substr(big) + "]")
+    print("[" + abc.substr(2, big) + "]")
+    print(abc.substr(2, neg) == "cdef")
+    print(abc.left(big) == "abcdef")
+    print(abc.right(big) == "abcdef")
+    print("[" + abc.left(neg) + "]")
+    print("[" + abc.right(neg) + "]")
+    print("ab".repeat(big - big + 2) == "abab")
+    print("x".repeat(big - big) == "")
+    # huge positive count on a non-empty receiver -> HostRange (done in rte fixtures)
+    print("done")

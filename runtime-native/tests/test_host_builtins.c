@@ -74,9 +74,10 @@ _Static_assert(J_HOST_CAP_NUM == (1u << 6), "J_HOST_CAP_NUM");
 _Static_assert(J_HOST_CAP_BYTES == (1u << 7), "J_HOST_CAP_BYTES");
 _Static_assert(J_BC_FORMAT_VERSION == 1u, "v1 format version unchanged");
 _Static_assert(J_BC_FORMAT_VERSION_2 == 2u, "v2 format version");
-_Static_assert(J_HOST_BUILTIN_COUNT == 38u, "core table size");
+_Static_assert(J_HOST_BUILTIN_COUNT == 96u,
+               "core table size (38 + 7 t4 Range + 19 t5 String + 13 t6 std + 19 t7 collections rows)");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "Host class count");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 47u, "registry slots (38 + 9)");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 105u, "registry slots (96 + 9)");
 
 /* ---- Process helper ---- */
 
@@ -170,7 +171,7 @@ static JState* new_core_state(void) {
     /* This file verifies host-builtin behavior across thousands of value
      * manipulations whose locals are intentionally not rooted (they predate
      * the automatic GC and hold handles across allocations by design).  The
-     * automatic policy is therefore disabled for its states — explicit
+     * automatic policy is therefore disabled for its states 鈥?explicit
      * collections and stress keep working (JADEER_AUTO_GC_CONTRACT
      * GC-T-E1 equivalence; GC-T-D3 test-revision allowance).  Automatic
      * triggering under an aggressive environment is covered by test_gc_auto
@@ -243,7 +244,8 @@ static void expect_string_n(JState* s, JValue v, const char* want, size_t n) {
 
 static void expect_int(JState* s, JValue v, int64_t want) {
     int64_t got = 0;
-    CHECK(v.tag == JV_BIGINT);
+    /* NF: i64-range int results are the JV_INT immediate. */
+    CHECK(v.tag == JV_INT);
     CHECK(j_bigint_to_i64(s, v, &got) == JR_OK);
     CHECK(got == want);
 }
@@ -458,42 +460,77 @@ static void make_host_image(TBuf* b, unsigned version, int is_class,
 /* RN-J-P-01: registry / frozen core table / lazy binding                    */
 /* ======================================================================== */
 
-static const char* const k_builtin_names[38] = {
+static const char* const k_builtin_names[96] = {
     "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
     "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
     "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
     "time.unix_ms", "bc.save_file", "fs.write_bytes", "fs.read_bytes",
     "str.len", "str.at", "str.starts_with", "str.ends_with",
     "str.from_int", "str.from_bool", "str.utf8_bytes", "num.float_bits",
-    "bytes.concat", "bytes.fnv1a64",
-    "conv.int", "conv.float", "conv.bool", "conv.string", "num.abs",
-    "num.min", "num.max", "print.render", "assert.fail",
-    "exception.new", "exception.message", "exception.with_cause"
+    "bytes.concat", "bytes.fnv1a64", "conv.int", "conv.float",
+    "conv.bool", "conv.string", "num.abs", "num.min",
+    "num.max", "print.render", "assert.fail", "exception.new",
+    "exception.message", "exception.with_cause", "fs.is_file", "fs.mkdir",
+    "fs.remove", "fs.rename", "proc.env_has", "proc.env_or",
+    "str.split", "str.trim", "str.trim_start", "str.trim_end",
+    "str.trim_chars", "str.trim_start_chars", "str.trim_end_chars", "str.strip_edges",
+    "str.contains", "str.find", "str.rfind", "str.replace",
+    "str.to_upper", "str.to_lower", "str.substr", "str.left",
+    "str.right", "str.repeat", "str.join", "range.new",
+    "range.start", "range.stop", "range.step", "range.size",
+    "range.is_empty", "range.has", "arr.size", "arr.is_empty",
+    "arr.insert", "arr.erase", "arr.pop_at", "arr.clear",
+    "arr.has", "arr.find", "arr.slice", "arr.reverse",
+    "arr.sort", "arr.duplicate", "dict.size", "dict.is_empty",
+    "dict.has", "dict.erase", "dict.clear", "dict.merge",
+    "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
+    "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes"
 };
-static const size_t k_builtin_arity[38] = {
-    1, 2, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 2, 1, 1, 2, 2, 2, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1,
-    2, 1, 2
+static const size_t k_builtin_arity[96] = {
+    1, 2, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 2, 1,
+    1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2,
+    2, 1, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 2, 1, 1, 1,
+    2, 2, 2, 3, 2, 2, 2, 3, 1, 1, 3, 2, 2, 2, 2, 3,
+    1, 1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 2, 2, 3, 1,
+    1, 1, 1, 1, 2, 2, 1, 3, 1, 1, 1, 1, 1, 0, 0, 0
 };
-static const uint32_t k_builtin_caps[38] = {
+static const uint32_t k_builtin_caps[96] = {
     J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS,
     J_HOST_CAP_FS, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
     J_HOST_CAP_IO, J_HOST_CAP_PROC, J_HOST_CAP_PROC, J_HOST_CAP_TIME,
     J_HOST_CAP_TIME, J_HOST_CAP_BC, J_HOST_CAP_FS, J_HOST_CAP_FS,
     J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR,
     J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_NUM,
-    J_HOST_CAP_BYTES, J_HOST_CAP_BYTES,
+    J_HOST_CAP_BYTES, J_HOST_CAP_BYTES, J_HOST_CAP_STR, J_HOST_CAP_STR,
+    J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
+    J_HOST_CAP_NUM, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR,
+    J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_FS, J_HOST_CAP_FS,
+    J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_PROC, J_HOST_CAP_PROC,
     J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR,
-    J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_STR,
-    J_HOST_CAP_STR,
-    J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR
+    J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR,
+    J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR,
+    J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR,
+    J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_STR, J_HOST_CAP_NUM,
+    J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
+    J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
+    J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
+    J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
+    J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
+    J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
+    J_HOST_CAP_NUM, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
+    J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO
 };
-static const bool k_builtin_variadic[38] = {
+static const bool k_builtin_variadic[96] = {
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
-    false, false, false, false, false, false,
-    false, false, false, false, false, true, true, false, false,
-    false, false, false
+    false, false, false, false, false, false, false, false, false, false,
+    false, true, true, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false
 };
 static const char* const k_class_names[9] = {
     "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
@@ -506,7 +543,7 @@ static void test_registry_table(void) {
     JValue sentinel;
 
     /* Frozen table rows: id/name/arity/variadic/caps. */
-    for (i = 0; i < 38; ++i) {
+    for (i = 0; i < 96; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK(d->id == (uint32_t)(i + 1u));
         CHECK(strcmp(d->name, k_builtin_names[i]) == 0);
@@ -530,9 +567,9 @@ static void test_registry_table(void) {
     CHECK(j_host_builtin(s, "proc.args", 9).tag == JV_NULL);
     j_rt_free(s);
 
-    /* CORE: 38 names hit, JV_FUNCTION, arity/variadic/name, identity stable. */
+    /* CORE: 96 names hit, JV_FUNCTION, arity/variadic/name, identity stable. */
     s = new_core_state();
-    for (i = 0; i < 38; ++i) {
+    for (i = 0; i < 96; ++i) {
         JValue h = j_host_builtin(s, k_builtin_names[i],
                                   strlen(k_builtin_names[i]));
         JValue h2;
@@ -1164,7 +1201,8 @@ static void test_fs_byte_builtins(void) {
     for (i = 0; i < 256u; ++i) {
         JValue el = j_array_get(s, out, i);
         int64_t value = -1;
-        CHECK(el.tag == JV_BIGINT);
+    /* NF: i64-range int results are the JV_INT immediate. */
+        CHECK(el.tag == JV_INT);
         CHECK(j_bigint_to_i64(s, el, &value) == JR_OK);
         CHECK(value == (int64_t)i);
     }
@@ -1184,7 +1222,8 @@ static void test_fs_byte_builtins(void) {
     for (i = 0; i < sizeof sample; ++i) {
         JValue el = j_array_get(s, out, i);
         int64_t value = -1;
-        CHECK(el.tag == JV_BIGINT);
+    /* NF: i64-range int results are the JV_INT immediate. */
+        CHECK(el.tag == JV_INT);
         CHECK(j_bigint_to_i64(s, el, &value) == JR_OK);
         CHECK(value == (int64_t)sample[i]);
     }
@@ -1405,7 +1444,8 @@ static void test_fs_byte_builtins(void) {
         for (i = 0; i < sizeof sample; ++i) {
             JValue el = j_array_get(s, outv, i);
             int64_t value = -1;
-            CHECK(el.tag == JV_BIGINT);
+    /* NF: i64-range int results are the JV_INT immediate. */
+            CHECK(el.tag == JV_INT);
             CHECK(j_bigint_to_i64(s, el, &value) == JR_OK);
             CHECK(value == (int64_t)sample[i]);
         }
@@ -1453,7 +1493,7 @@ static void test_fs_byte_builtins(void) {
 }
 
 /* ======================================================================== */
-/* RN-J §18: pure string / format builtins (ids 17..22)                      */
+/* RN-J 搂18: pure string / format builtins (ids 17..22)                      */
 /* ======================================================================== */
 
 #define TS_ZHONG "\xE4\xB8\xAD"
@@ -1936,7 +1976,7 @@ static void test_str_builtins(void) {
         CHECK(rc == JR_OK);
         expect_string_n(s, res, TS_ZHONG, 3);
 
-        /* catch_at: str.at("a中", 99) -> handler returns "caught". */
+        /* catch_at: str.at("a涓?, 99) -> handler returns "caught". */
         k[2] = j_bigint_from_i64(s, 99);
         code[0] = U(JO_LOAD_CONST, 0);
         code[1] = U(JO_LOAD_CONST, 1);
@@ -2005,7 +2045,7 @@ static void test_str_builtins(void) {
 }
 
 /* ======================================================================== */
-/* RN-J §19: appended str.utf8_bytes (id 23) / num.float_bits (id 24)       */
+/* RN-J 搂19: appended str.utf8_bytes (id 23) / num.float_bits (id 24)       */
 /* ======================================================================== */
 
 /* An Array[int] of exactly `len` BigInts equal to the bytes `want`. */
@@ -2017,7 +2057,8 @@ static void expect_byte_array(JState* s, JValue arr,
     for (i = 0; i < len; ++i) {
         JValue el = j_array_get(s, arr, i);
         int64_t v = -1;
-        CHECK(el.tag == JV_BIGINT);
+    /* NF: i64-range int results are the JV_INT immediate. */
+        CHECK(el.tag == JV_INT);
         CHECK(j_bigint_to_i64(s, el, &v) == JR_OK);
         CHECK(v == (int64_t)want[i]);
     }
@@ -2321,7 +2362,7 @@ static void test_stage2_byte_bit_builtins(void) {
 }
 
 /* ======================================================================== */
-/* RN-J §20: appended bytes.concat (id 25) / bytes.fnv1a64 (id 26)          */
+/* RN-J 搂20: appended bytes.concat (id 25) / bytes.fnv1a64 (id 26)          */
 /* ======================================================================== */
 
 /* Independent FNV-1a 64 reference: exactly the Jadeer-level fnv1a64 loop
@@ -2336,12 +2377,17 @@ static uint64_t ref_fnv1a64(const unsigned char* data, size_t len) {
     return h;
 }
 
-/* Exact unsigned 64-bit value as a non-negative BigInt (decimal bytes). */
+/* Exact unsigned 64-bit value as a non-negative language int (decimal
+ * bytes).  Inside int64 the value is the JV_INT immediate; above it a
+ * canonical BigInt object. */
 static void expect_bigint_u64(JState* s, JValue v, uint64_t want) {
     char dec[32];
     char* buf;
     size_t cap;
-    CHECK(v.tag == JV_BIGINT);
+    CHECK(j_value_is_int(v));
+    if (want <= (uint64_t)INT64_MAX) {
+        CHECK(v.tag == JV_INT);
+    }
     cap = j_bigint_to_str_size(s, v);
     CHECK(cap > 1u);
     buf = (char*)malloc(cap);
@@ -2413,10 +2459,9 @@ static void test_stage3_byte_sequence_builtins(void) {
         rc = call_b(s, "bytes.concat", a, 1, &out);
         CHECK(rc == JR_OK);
         expect_byte_array(s, out, want, 6u);
-        /* Fresh output array and fresh BigInt elements (never shared). */
+        /* Fresh output array; the byte elements are JV_INT immediates
+         * (fresh by value, no object identity at all). */
         CHECK(out.as.ptr != parts.as.ptr);
-        CHECK(j_array_get(s, out, 0u).as.ptr !=
-              j_array_get(s, inner, 0u).as.ptr);
         /* Inputs unchanged by the read-only operation. */
         CHECK(j_array_len(s, parts) == 8u);
         CHECK(j_array_len(s, inner) == 2u);
@@ -2665,7 +2710,13 @@ static void test_stage3_byte_sequence_builtins(void) {
             out = j_value_null();
             rc = call_b(s, "bytes.fnv1a64", a, 1, &out);
             CHECK(rc == JR_OK);
-            CHECK(out.as.ptr != first.as.ptr);
+            if (out.tag == JV_BIGINT) {
+                /* A BigInt result is a fresh object each call. */
+                CHECK(out.as.ptr != first.as.ptr);
+            } else {
+                /* An immediate result is fresh by value (no identity). */
+                CHECK(out.as.i == first.as.i);
+            }
             expect_bigint_u64(s, out, ref_fnv1a64(data, maxlen));
         }
         free(data);
@@ -2977,16 +3028,17 @@ static void test_time_builtins(void) {
     int i;
     JResult rc;
     rc = call_b(s, "time.monotonic_ms", NULL, 0, &prev);
-    CHECK(rc == JR_OK && prev.tag == JV_BIGINT);
+        /* time.* results are language ints in normal form. */
+    CHECK(rc == JR_OK && j_value_is_int(prev));
     for (i = 0; i < 8; ++i) {
         rc = call_b(s, "time.monotonic_ms", NULL, 0, &cur);
-        CHECK(rc == JR_OK && cur.tag == JV_BIGINT);
+        CHECK(rc == JR_OK && j_value_is_int(cur));
         CHECK(j_bigint_cmp(s, prev, cur) <= 0);
         prev = cur;
     }
 
     rc = call_b(s, "time.unix_ms", NULL, 0, &cur);
-    CHECK(rc == JR_OK && cur.tag == JV_BIGINT);
+    CHECK(rc == JR_OK && j_value_is_int(cur));
     hi = j_bigint_from_i64(s, INT64_C(4102444800000));
     lo = j_bigint_from_i64(s, INT64_C(1767225600000));
     CHECK(j_bigint_cmp(s, lo, cur) <= 0);
@@ -3013,7 +3065,13 @@ static void test_time_builtins(void) {
             JValue v = j_host_u64_to_bigint(s, cases[k].v);
             size_t n;
             char buf[64];
-            CHECK(v.tag == JV_BIGINT);
+            /* Values <= INT64_MAX are the JV_INT immediate normal form. */
+            CHECK(j_value_is_int(v));
+            if (cases[k].v <= (uint64_t)INT64_MAX) {
+                CHECK(v.tag == JV_INT);
+            } else {
+                CHECK(v.tag == JV_BIGINT);
+            }
             n = j_bigint_to_str_size(s, v);
             CHECK(n <= sizeof buf);
             CHECK(j_bigint_to_str(s, v, buf, sizeof buf) == JR_OK);
@@ -3144,9 +3202,9 @@ static void test_vm_all_builtins(void) {
     CHECK(rc == JR_OK && out.tag == JV_NULL);
     /* time.monotonic_ms / time.unix_ms */
     rc = vm_call(s, bind_name(s, "time.monotonic_ms"), NULL, 0, &out, &mod);
-    CHECK(rc == JR_OK && out.tag == JV_BIGINT);
+    CHECK(rc == JR_OK && j_value_is_int(out));
     rc = vm_call(s, bind_name(s, "time.unix_ms"), NULL, 0, &out, &mod);
-    CHECK(rc == JR_OK && out.tag == JV_BIGINT);
+    CHECK(rc == JR_OK && j_value_is_int(out));
 
     /* bc.save_file from a VM frame saves the calling module: here the
      * throwaway module built by vm_call.  The first argument must be a
@@ -4343,7 +4401,7 @@ static void test_gc_stress_all_builtins(void) {
     j_root_push(s, &stress_float);
     stress_negzero = j_value_float(-0.0);
     j_root_push(s, &stress_negzero);
-    /* §20 byte-sequence arguments, all built before stress is enabled:
+    /* 搂20 byte-sequence arguments, all built before stress is enabled:
      * parts = [[0,1,127,128,255], [], [7,8,9]]; plus invalid-input fixtures. */
     {
         JValue inner;
@@ -4404,9 +4462,11 @@ static void test_gc_stress_all_builtins(void) {
     CHECK(call_b(s, "proc.env", a, 1, &out) == JR_OK);
     CHECK(out.tag == JV_NULL);
     CHECK(call_b(s, "time.monotonic_ms", NULL, 0, &out) == JR_OK);
-    CHECK(out.tag == JV_BIGINT);
+    /* NF: i64-range int results are the JV_INT immediate. */
+    CHECK(out.tag == JV_INT);
     CHECK(call_b(s, "time.unix_ms", NULL, 0, &out) == JR_OK);
-    CHECK(out.tag == JV_BIGINT);
+    /* NF: i64-range int results are the JV_INT immediate. */
+    CHECK(out.tag == JV_INT);
     /* Appended raw-byte FS builtins under stress.  read_bytes allocates the
      * result Array and one BigInt per byte while every allocation triggers a
      * collection: the growing array must stay rooted. */
@@ -4421,7 +4481,8 @@ static void test_gc_stress_all_builtins(void) {
     for (bi = 0; bi < 5u; ++bi) {
         JValue el = j_array_get(s, out, bi);
         int64_t value = -1;
-        CHECK(el.tag == JV_BIGINT);
+    /* NF: i64-range int results are the JV_INT immediate. */
+        CHECK(el.tag == JV_INT);
         CHECK(j_bigint_to_i64(s, el, &value) == JR_OK);
         CHECK(value == (int64_t)stress_raw[bi]);
     }
@@ -4482,7 +4543,7 @@ static void test_gc_stress_all_builtins(void) {
     CHECK(call_b(s, "str.len", a, 1, &out) == JR_ERR_BAD_TAG);
     CHECK(out.tag == JV_BOOL && out.as.b == true);
 
-    /* Appended §19 builtins under stress: str.utf8_bytes grows a fresh
+    /* Appended 搂19 builtins under stress: str.utf8_bytes grows a fresh
      * Array[int] one BigInt per byte (every allocation triggers a full
      * collection, so the array must stay rooted); num.float_bits builds its
      * fixed 8-element Array[int] the same way. */
@@ -4527,7 +4588,7 @@ static void test_gc_stress_all_builtins(void) {
     CHECK(call_b(s, "num.float_bits", a, 0u, &out) == JR_ERR_ARITY);
     CHECK(out.tag == JV_BOOL && out.as.b == true);
 
-    /* Appended §20 builtins under stress: bytes.concat grows a fresh
+    /* Appended 搂20 builtins under stress: bytes.concat grows a fresh
      * Array[int] one BigInt per flattened byte (every allocation triggers a
      * full collection, so the growing result must stay rooted); its two-pass
      * validation runs before any allocation.  bytes.fnv1a64 scans read-only

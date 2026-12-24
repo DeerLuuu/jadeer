@@ -1,0 +1,22 @@
+# t6 std.io positive (stdout/stderr raw bytes): write / write_line /
+# write_err / write_err_line / write_bytes / write_err_bytes / flush /
+# flush_err.  The check script redirects both streams to files and compares
+# the exact bytes (expected: "AB\n" + [65 00 0A 0D 80 FF] + "C\n" on stdout,
+# "E1E2\n" + [66 00 0A] + "F\n" on stderr).
+from std.io import write, write_line, write_err, write_err_line, write_bytes, write_err_bytes, flush, flush_err
+
+func main() -> void:
+    write("A")
+    write_line("B")
+    write_err("E1")
+    write_err_line("E2")
+    flush()
+    flush_err()
+    write_bytes([65, 0, 10, 13, 128, 255])
+    write_bytes([])
+    write_err_bytes([66, 0, 10])
+    write_err_bytes([])
+    write_line("C")
+    write_err_line("F")
+    flush()
+    flush_err()

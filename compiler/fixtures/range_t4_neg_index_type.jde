@@ -1,0 +1,5 @@
+# t4 RNG-N-03: Range index must be int at compile time.
+func main() -> void:
+    print(Range(3)[1.0])
+    print(Range(3)["0"])
+    print(Range(3)[true])

@@ -1,0 +1,9 @@
+# t4: nullable Range needs narrowing; no implicit null; nullable access diagnostics.
+func main() -> void:
+    var bad: Range = null
+    var r: Range? = null
+    print(r.size())
+    print(len(r))
+    for x in r:
+        print(x)
+    print(bad)

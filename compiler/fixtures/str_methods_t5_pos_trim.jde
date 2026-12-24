@@ -1,0 +1,74 @@
+# t5 STR-P: trim() / trim_start() / trim_end() / trim_chars family /
+# strip_edges — frozen contract section 5.5.
+# Whitespace set = 6 ASCII bytes (space, \t, \n, \r, \v, \f); NBSP / fullwidth
+# space are ordinary scalars.  trim_chars takes a scalar set.
+
+func esc(s: String) -> String:
+    var escout: String = ""
+    var i: int = 0
+    while i < len(s):
+        var c: String = s[i]
+        if c == "\0":
+            escout = escout + "<NUL>"
+        elif c == "\n":
+            escout = escout + "<LF>"
+        elif c == "\r":
+            escout = escout + "<CR>"
+        elif c == "\t":
+            escout = escout + "<TAB>"
+        elif c == " ":
+            escout = escout + "<SP>"
+        elif c == "\x0B":
+            escout = escout + "<VT>"
+        elif c == "\x0C":
+            escout = escout + "<FF>"
+        else:
+            escout = escout + c
+        i = i + 1
+    return escout
+
+func main() -> void:
+    # trim(): both ends, ASCII whitespace only, middle untouched
+    print("[" + esc("\t x \n".trim()) + "]")
+    print("[" + esc("  a  b  ".trim()) + "]")
+    print("[" + esc("\r\n\t \x0B\x0C".trim()) + "]")
+    print("[" + esc("".trim()) + "]")
+    print("[" + esc("x".trim()) + "]")
+    print("[" + esc(" a ".trim_start()) + "]")
+    print("[" + esc(" a ".trim_end()) + "]")
+    print("[" + esc("  ".trim_start()) + "]")
+    print("[" + esc("  ".trim_end()) + "]")
+    # NBSP (U+00A0) and fullwidth space (U+3000) are NOT ASCII whitespace
+    print("\u00A0x\u00A0".trim() == "\u00A0x\u00A0")
+    print("\u3000x\u3000".trim() == "\u3000x\u3000")
+    var nb: String = " \u00A0x\u00A0 ".trim()
+    print(String(len(nb)) + " " + String(nb == " \u00A0x\u00A0 "))
+    print("[" + esc(" ".trim()) + "]")
+    # trim_chars: scalar set, both ends, middle untouched, empty set no-op
+    print("[" + esc("xyzaaxy".trim_chars("xy")) + "]")
+    print("[" + esc("xyzaaxy".trim_start_chars("xy")) + "]")
+    print("[" + esc("xyzaaxy".trim_end_chars("xy")) + "]")
+    print("[" + esc("abc".trim_chars("")) + "]")
+    print("[" + esc("".trim_chars("ab")) + "]")
+    print("[" + esc("aaa".trim_chars("a")) + "]")
+    print("[" + esc("ababa".trim_chars("ab")) + "]")
+    # duplicates and order in the set are irrelevant
+    print("[" + esc("zzaazz".trim_chars("zaz")) + "]")
+    # multi-byte scalars in the set
+    print("[" + esc("……abc……".trim_chars("…")) + "]")
+    print("[" + esc("……abc".trim_start_chars("…")) + "]")
+    print("[" + esc("abc……".trim_end_chars("…")) + "]")
+    print("[" + esc("😀a😀".trim_chars("😀")) + "]")
+    print("[" + esc("ab😀ba".trim_chars("😀")) + "]")
+    # set scalars not at the boundary do nothing
+    print("[" + esc("axa".trim_chars("x")) + "]")
+    # strip_edges: (left, right) flags; defaults both true
+    print("[" + esc("  x  ".strip_edges()) + "]")
+    print("[" + esc("  x  ".strip_edges(true, true)) + "]")
+    print("[" + esc("  x  ".strip_edges(false, false)) + "]")
+    print("[" + esc("  x  ".strip_edges(true, false)) + "]")
+    print("[" + esc("  x  ".strip_edges(false, true)) + "]")
+    print("[" + esc("\tx\t".strip_edges(true)) + "]")
+    print("[" + esc("\tx\t".strip_edges(false)) + "]")
+    print("[" + esc("".strip_edges()) + "]")
+    print("done")

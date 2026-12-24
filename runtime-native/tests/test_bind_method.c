@@ -128,8 +128,9 @@ static void test_exec_success(void) {
         JValue out2 = j_value_null();
         CHECK(run_bind(s, intv, fn, &out1) == JR_OK);
         CHECK(out1.tag == JV_OBJECT && ((JGcObject*)out1.as.ptr)->kind == OBJ_METHOD);
-        CHECK(((JBoundMethod*)out1.as.ptr)->receiver.tag == JV_BIGINT &&
-              ((JBoundMethod*)out1.as.ptr)->receiver.as.ptr == intv.as.ptr);
+        /* Storage fidelity (N3): an immediate receiver is stored verbatim. */
+        CHECK(((JBoundMethod*)out1.as.ptr)->receiver.tag == JV_INT &&
+              ((JBoundMethod*)out1.as.ptr)->receiver.as.i == intv.as.i);
         CHECK(run_bind(s, strv, fn, &out2) == JR_OK);
         CHECK(out2.tag == JV_OBJECT && ((JGcObject*)out2.as.ptr)->kind == OBJ_METHOD);
         CHECK(((JBoundMethod*)out2.as.ptr)->receiver.tag == JV_STRING &&

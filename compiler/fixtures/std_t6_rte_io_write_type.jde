@@ -1,0 +1,6 @@
+# t6: io.write_bytes dynamic non-int element -> HostBadArg (whole-array check
+# happens before any byte is written).
+from std.io import write_bytes
+func main() -> void:
+    var xs: any = [1, "x"]
+    write_bytes(xs)

@@ -1,0 +1,17 @@
+# t7 DICT-N: argument type diagnostics (CallArgumentType, existing template).
+# merge requires the receiver's exact Dictionary[K,V] type; overwrite is bool.
+func main() -> void:
+    var d: Dictionary[String, int] = {"a": 1}
+    var other: Dictionary[String, String] = {"b": "x"}
+    var oa: Dictionary[any, int] = {"b": 2}
+    d.merge(other)
+    d.merge(oa)
+    d.merge({"b": 2}, "yes")
+    d.merge({"b": 2}, 1)
+    d.merge(1)
+    d.merge(other, true)
+    d.has(1)
+    d.erase(1)
+    d.has(true)
+    d.has(1.0)
+    print("done")

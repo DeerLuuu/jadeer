@@ -209,8 +209,15 @@ static void test_anchors_and_differential(void) {
             if (rnh_is_zero(r)) {
                 CHECK_C(bs >= 0 || !rnh_is_zero(base)); /* 0**n == 0 */
             } else if (bs < 0) {
-                const JBigInt* ei = (const JBigInt*)e.as.ptr;
-                bool exp_odd = (ei->limbs[0] & 1u) != 0;
+                /* Exponent parity: canonical magnitude's low bit (either
+                 * representation; BigInt objects expose limbs directly). */
+                bool exp_odd;
+                if (e.tag == JV_INT) {
+                    exp_odd = (e.as.i & 1) != 0;
+                } else {
+                    const JBigInt* ei = (const JBigInt*)e.as.ptr;
+                    exp_odd = (ei->limbs[0] & 1u) != 0;
+                }
                 CHECK_C(exp_odd ? rs < 0 : rs > 0);
             } else {
                 CHECK_C(rs > 0);

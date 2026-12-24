@@ -1,0 +1,6 @@
+# t6: remove on a non-empty directory -> HostIO (no recursive delete).
+from std.fs import mkdir, write_text, remove
+func main() -> void:
+    mkdir("t6ne")
+    write_text("t6ne/f.txt", "x")
+    remove("t6ne")

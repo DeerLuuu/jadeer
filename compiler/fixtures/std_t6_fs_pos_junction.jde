@@ -1,0 +1,19 @@
+# t6 std.fs Windows junction semantics (Windows-only fixture; the check
+# script creates "junc" as a directory junction to "target" before running).
+# list_dir / exists / is_dir follow the link; remove and rename operate on
+# the link itself and never delete or move the target contents.
+from std.fs import list_dir, exists, is_dir, is_file, remove, rename, read_text
+
+func main() -> void:
+    print("exists=" + String(exists("junc")))
+    print("is_dir=" + String(is_dir("junc")))
+    print("is_file=" + String(is_file("junc")))
+    print("entries=" + String(len(list_dir("junc"))))
+    print("inside=" + read_text("junc/inside.txt"))
+    rename("junc", "junc_moved")
+    print("old=" + String(exists("junc")) + " new=" + String(is_dir("junc_moved")))
+    print("inside2=" + read_text("junc_moved/inside.txt"))
+    remove("junc_moved")
+    print("link gone=" + String(exists("junc_moved")))
+    print("target kept=" + String(is_dir("target")) + " " + String(exists("target/inside.txt")))
+    print("done")

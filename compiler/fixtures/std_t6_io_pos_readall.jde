@@ -1,0 +1,13 @@
+# t6 std.io positive (stdin): read_all returns the raw UTF-8 text unchanged
+# (CRLF not translated, embedded NUL kept) and consumes the stream; later
+# reads see EOF.  Input bytes: 61 0D 0A 62 00 63
+from std.io import read_line, read_all, read_all_bytes
+
+func main() -> void:
+    var s: String = read_all()
+    print("len=" + String(len(s)))
+    print("eq=" + String(s == "a\r\nb\0c"))
+    print("then line null? " + String(read_line() == null))
+    print("then all len=" + String(len(read_all())))
+    print("then bytes len=" + String(len(read_all_bytes())))
+    print("done")

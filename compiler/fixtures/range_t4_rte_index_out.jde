@@ -1,0 +1,4 @@
+# t4 RNG-N-03: Range index == len -> VM runtime error range (exit code 5).
+func main() -> void:
+    var r: Range = Range(0, 3)
+    print(r[3])

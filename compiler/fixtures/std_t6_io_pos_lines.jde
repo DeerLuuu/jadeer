@@ -1,0 +1,33 @@
+# t6 std.io positive (stdin): shared byte stream, read_line CRLF stripping,
+# empty line, unterminated final line keeps its CR, EOF -> null, then
+# read_all / read_all_bytes at EOF are empty.  Input bytes (13):
+# 0D 0A 61 0D 0A 62 0A 0A 6C 61 73 74 0D
+from std.io import read_line, read_all, read_all_bytes
+
+func main() -> void:
+    var l1: String? = read_line()
+    if l1 == null:
+        print("l1 null")
+    else:
+        print("l1 len=" + String(len(l1 as String)) + " empty=" + String(l1 == ""))
+    var l2: String? = read_line()
+    if l2 == null:
+        print("l2 null")
+    else:
+        print("l2=" + (l2 as String))
+    var l3: String? = read_line()
+    print("l3=b? " + String(l3 == "b"))
+    var l4: String? = read_line()
+    print("l4 empty? " + String(l4 == ""))
+    var l5: String? = read_line()
+    if l5 == null:
+        print("l5 null")
+    else:
+        print("l5 len=" + String(len(l5 as String)) + " eq_cr=" + String(l5 == "last\r"))
+    var l6: String? = read_line()
+    print("l6 null? " + String(l6 == null))
+    var rest: String = read_all()
+    print("rest len=" + String(len(rest)))
+    var restb: Array[int] = read_all_bytes()
+    print("restb len=" + String(len(restb)))
+    print("done")
