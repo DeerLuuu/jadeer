@@ -956,11 +956,11 @@ static void test_validation_v1_v2(void) {
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
-    /* Raw 0x4B is reserved (match/case batch 4 defines 0x00..0x49; the
-     * reserved negative sample migrated from 0x49 to 0x4B). */
+    /* Raw 0x4F is reserved (closures batch 6 defines 0x00..0x4E; the
+     * reserved negative sample migrated from 0x4B to 0x4F). */
     {
         uint32_t code[2];
-        code[0] = 0x4B000000u;
+        code[0] = 0x4F000000u;
         code[1] = rnd_u(JO_RET, 0);
         JValue fn = rnd_fn(s, "reserved47", 0, 0, NULL, 0, code, 2);
         uint32_t lines[2] = {31, 32};
@@ -1018,7 +1018,7 @@ static void test_validation_v1_v2(void) {
         k[0] = rnd_strz(s, "s");
         uint32_t code[3];
         code[0] = rnd_u(JO_NOP, 0);
-        code[1] = 0x4B000000u;
+        code[1] = 0x4F000000u;
         code[2] = rnd_u(JO_RET, 0);
         JValue fn = rnd_fn(s, "order", 0, 0, k, 1, code, 3);
         uint32_t lines[3] = {4, 5, 6};
@@ -1030,7 +1030,7 @@ static void test_validation_v1_v2(void) {
     /* A module refuses invalid functions and does not register them. */
     {
         uint32_t code[2];
-        code[0] = 0x4B000000u;
+        code[0] = 0x4F000000u;
         code[1] = rnd_u(JO_RET, 0);
         JValue fn = rnd_fn(s, "rejectme", 0, 0, NULL, 0, code, 2);
         JValue mod = j_vm_module_new(s, rnd_strz(s, "rejectmod"));

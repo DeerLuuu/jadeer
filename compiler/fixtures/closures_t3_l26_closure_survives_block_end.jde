@@ -1,0 +1,6 @@
+func main() -> void:
+    var f: Callable = func() -> int: 0
+    if true:
+        var inner: int = 41
+        f = func() -> int: inner + 1
+    print(f())

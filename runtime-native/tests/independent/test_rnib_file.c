@@ -1,4 +1,4 @@
-/* Independent verification: RN-I-B file channel (j_bc_save_file /
+﻿/* Independent verification: RN-I-B file channel (j_bc_save_file /
  * j_bc_load_file over the RN-G port layer, error mapping, path keys).
  *
  * Contract: docs/RUNTIME_NATIVE_BYTECODE_FORMAT_CONTRACT.md section 8 and
@@ -171,6 +171,11 @@ static void test_n15_file_errors(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("rnib file: p16_file_roundtrip\n"); test_p16_file_roundtrip();
     printf("rnib file: n15_file_errors\n"); test_n15_file_errors();

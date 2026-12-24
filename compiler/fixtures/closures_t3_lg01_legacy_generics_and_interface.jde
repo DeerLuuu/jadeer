@@ -1,0 +1,20 @@
+interface Named:
+    func name() -> String
+
+class Box[T]:
+    var value: T? = null
+    func _init(v: T) -> void:
+        self.value = v
+    func get() -> T?:
+        return self.value
+
+class Item:
+    implements Named
+    func name() -> String:
+        return "item"
+
+func main() -> void:
+    var b: Box[int] = Box[int].new(4)
+    print(b.get())
+    var n: Named = Item.new()
+    print(n.name())

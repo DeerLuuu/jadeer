@@ -1,0 +1,22 @@
+interface Runner:
+    func run(cb: Callable, x: int) -> int
+    func pick() -> Callable
+
+func double(x: int) -> int:
+    return x * 2
+
+class Impl:
+    implements Runner
+    func run(cb: Callable, x: int) -> int:
+        return cb(x) as int
+    func pick() -> Callable:
+        return double
+
+func main() -> void:
+    var r: Runner = Impl.new()
+    print(r.run(double, 3))
+    var f: Callable = r.pick()
+    print(f(4))
+    var i: Impl = Impl.new()
+    var g: Callable = i.run
+    print(g(double, 5))

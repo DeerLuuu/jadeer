@@ -1,0 +1,16 @@
+var total: int = 100
+const STEP: int = 3
+
+class S:
+    static var count: int = 0
+    static func bump(k: int) -> int:
+        S.count = S.count + k
+        return S.count
+
+func main() -> void:
+    var f: Callable = func(x: int) -> int: x + total + STEP
+    print(f(2))
+    total = 200
+    print(f(2))
+    var g: Callable = func() -> int: S.bump(5)
+    print(g(), g(), S.count)

@@ -45,9 +45,9 @@ static void test_frozen_sign_table(void) {
     mark = j_root_mark(s);
     for (i = 0; i < sizeof t / sizeof t[0]; i++) {
         JValue a = rnh_parse(s, t[i].a);
+        j_root_push(s, &a);
         JValue b = rnh_parse(s, t[i].b);
         JValue q, r, q2, r2;
-        j_root_push(s, &a);
         j_root_push(s, &b);
         CHECK_RESULT(j_bigint_div(s, a, b, &q), JR_OK);
         CHECK_RESULT(j_bigint_mod(s, a, b, &r), JR_OK);
@@ -99,20 +99,23 @@ static void test_identity_boundaries(void) {
     JState* s = j_rt_new();
     size_t mark;
     size_t i;
+    JValue zero;
     CHECK(s != NULL);
     mark = j_root_mark(s);
+    zero = rnh_from_i64(s, 0);
+    j_root_push(s, &zero);
 
     for (i = 0; i < sizeof zero_b / sizeof zero_b[0]; i++) {
         JValue b = rnh_parse(s, zero_b[i]);
         JValue q, r, q2, r2;
         j_root_push(s, &b);
-        CHECK_RESULT(j_bigint_div(s, j_bigint_from_i64(s, 0), b, &q), JR_OK);
-        CHECK_RESULT(j_bigint_mod(s, j_bigint_from_i64(s, 0), b, &r), JR_OK);
+        CHECK_RESULT(j_bigint_div(s, zero, b, &q), JR_OK);
+        CHECK_RESULT(j_bigint_mod(s, zero, b, &r), JR_OK);
         j_root_push(s, &q);
         j_root_push(s, &r);
         rnh_check_value_str(s, q, "0");
         rnh_check_value_str(s, r, "0");
-        CHECK_RESULT(j_bigint_divmod(s, j_bigint_from_i64(s, 0), b, &q2, &r2), JR_OK);
+        CHECK_RESULT(j_bigint_divmod(s, zero, b, &q2, &r2), JR_OK);
         j_root_push(s, &q2);
         j_root_push(s, &r2);
         CHECK_C(j_bigint_cmp(s, q2, q) == 0 && j_bigint_cmp(s, r2, r) == 0);
@@ -121,13 +124,13 @@ static void test_identity_boundaries(void) {
 
     for (i = 0; i < sizeof a_values / sizeof a_values[0]; i++) {
         JValue a = rnh_parse(s, a_values[i]);
+        j_root_push(s, &a);
         JValue one = rnh_from_i64(s, 1);
+        j_root_push(s, &one);
         JValue mone = rnh_from_i64(s, -1);
+        j_root_push(s, &mone);
         JValue zero = rnh_from_i64(s, 0);
         JValue q, r;
-        j_root_push(s, &a);
-        j_root_push(s, &one);
-        j_root_push(s, &mone);
         j_root_push(s, &zero);
         if (strcmp(a_values[i], "0") != 0) {
             /* div(a,a) == 1; mod(a,a) == 0 */
@@ -174,12 +177,13 @@ static void test_int64_min_trap(void) {
     CHECK(s != NULL);
     mark = j_root_mark(s);
     {
+        size_t bmark = j_root_mark(s);
         JValue ap = rnh_parse(s, "-9223372036854775808");
+        j_root_push(s, &ap);
         JValue af = rnh_from_i64(s, INT64_MIN);
+        j_root_push(s, &af);
         JValue mone = rnh_from_i64(s, -1);
         JValue qp, rp, qf, rf;
-        j_root_push(s, &ap);
-        j_root_push(s, &af);
         j_root_push(s, &mone);
         CHECK_RESULT(j_bigint_div(s, ap, mone, &qp), JR_OK);
         CHECK_RESULT(j_bigint_mod(s, ap, mone, &rp), JR_OK);
@@ -232,9 +236,9 @@ static void test_large_anchors(void) {
     mark = j_root_mark(s);
     {
         JValue a = rnh_parse(s, "18446744073709551615");       /* 2^64 - 1 */
+        j_root_push(s, &a);
         JValue b = rnh_parse(s, "4294967296");                 /* 2^32 */
         JValue q, r;
-        j_root_push(s, &a);
         j_root_push(s, &b);
         CHECK_RESULT(j_bigint_div(s, a, b, &q), JR_OK);
         CHECK_RESULT(j_bigint_mod(s, a, b, &r), JR_OK);
@@ -248,9 +252,9 @@ static void test_large_anchors(void) {
     }
     {
         JValue a = rnh_parse(s, "10000000000000000000000000000000000000000");
+        j_root_push(s, &a);
         JValue b = rnh_parse(s, "100000000000000000000");
         JValue q, r;
-        j_root_push(s, &a);
         j_root_push(s, &b);
         CHECK_RESULT(j_bigint_div(s, a, b, &q), JR_OK);
         CHECK_RESULT(j_bigint_mod(s, a, b, &r), JR_OK);
@@ -267,9 +271,9 @@ static void test_large_anchors(void) {
          * python: (2**130 + 12345) % (2**64 - 1) == 12349
          * (cross-checked with CPython 3.11.9) */
         JValue a = rnh_parse(s, "1361129467683753853853498429727072858169");
+        j_root_push(s, &a);
         JValue b = rnh_parse(s, "18446744073709551615");
         JValue q, r;
-        j_root_push(s, &a);
         j_root_push(s, &b);
         CHECK_RESULT(j_bigint_div(s, a, b, &q), JR_OK);
         CHECK_RESULT(j_bigint_mod(s, a, b, &r), JR_OK);
@@ -283,9 +287,9 @@ static void test_large_anchors(void) {
     {
         /* python: -(2**130 + 12345) // -(2**64 - 1) and remainder */
         JValue a = rnh_parse(s, "-1361129467683753853853498429727072858169");
+        j_root_push(s, &a);
         JValue b = rnh_parse(s, "-18446744073709551615");
         JValue q, r;
-        j_root_push(s, &a);
         j_root_push(s, &b);
         CHECK_RESULT(j_bigint_div(s, a, b, &q), JR_OK);
         CHECK_RESULT(j_bigint_mod(s, a, b, &r), JR_OK);
@@ -302,9 +306,9 @@ static void test_large_anchors(void) {
          * python: ... // 123456789 == 1000000000000000000000000000008
          * python: ... % 123456789 == 9 (cross-checked with CPython 3.11.9) */
         JValue a = rnh_parse(s, "123456789000000000000000000000987654321");
+        j_root_push(s, &a);
         JValue b = rnh_parse(s, "123456789");
         JValue q, r;
-        j_root_push(s, &a);
         j_root_push(s, &b);
         CHECK_RESULT(j_bigint_div(s, a, b, &q), JR_OK);
         CHECK_RESULT(j_bigint_mod(s, a, b, &r), JR_OK);
@@ -331,9 +335,9 @@ static void test_python_differential(void) {
     for (i = 0; i < RNH_PY_DIV_LEN; i++) {
         const RnhPyDiv* row = &RNH_PY_DIV[i];
         JValue a = rnh_parse(s, row->a);
+        j_root_push(s, &a);
         JValue b = rnh_parse(s, row->b);
         JValue q, r, q2, r2;
-        j_root_push(s, &a);
         j_root_push(s, &b);
         CHECK_RESULT(j_bigint_div(s, a, b, &q), JR_OK);
         CHECK_RESULT(j_bigint_mod(s, a, b, &r), JR_OK);
@@ -369,6 +373,17 @@ static void test_random_properties(void) {
     CHECK(s != NULL);
     mark = j_root_mark(s);
     for (iter = 0; iter < 1200; iter++) {
+        /* Iteration-scope slots: root-stack entries pushed inside the
+         * operand-family case blocks must stay valid until the loop-end
+         * restore (block-scoped addresses would dangle after the block). */
+        JValue a_one = j_value_null();
+        JValue a_kk = j_value_null();
+        JValue a_sh = j_value_null();
+        JValue a_d = j_value_null();
+        JValue b_one = j_value_null();
+        JValue b_kk = j_value_null();
+        JValue b_sh = j_value_null();
+        JValue b_d = j_value_null();
         JValue a, b, q, r, q2, r2;
         RnhSnap snap_a, snap_b;
         size_t imark;
@@ -385,20 +400,19 @@ static void test_random_properties(void) {
         } else if (family == 4) {
             /* 2^k for k in 32..96 (cross-limb) */
             int64_t k = 32 + (int64_t)rnh_prng_below(&st, 65);
-            JValue one = rnh_from_i64(s, 1);
-            JValue kk = rnh_from_i64(s, k);
-            JValue sh;
-            j_root_push(s, &one);
-            j_root_push(s, &kk);
-            CHECK_RESULT(j_bigint_shl(s, one, kk, &sh), JR_OK);
-            j_root_push(s, &sh);
+            a_one = rnh_from_i64(s, 1);
+            j_root_push(s, &a_one);
+            a_kk = rnh_from_i64(s, k);
+            j_root_push(s, &a_kk);
+            CHECK_RESULT(j_bigint_shl(s, a_one, a_kk, &a_sh), JR_OK);
+            j_root_push(s, &a_sh);
             if (rnh_prng_below(&st, 4) == 0) {
-                JValue d = rnh_from_i64(s, 1);
-                j_root_push(s, &d);
-                a = rnh_prng_below(&st, 2) ? j_bigint_add(s, sh, d)
-                                           : j_bigint_sub(s, sh, d);
+                a_d = rnh_from_i64(s, 1);
+                j_root_push(s, &a_d);
+                a = rnh_prng_below(&st, 2) ? j_bigint_add(s, a_sh, a_d)
+                                           : j_bigint_sub(s, a_sh, a_d);
             } else {
-                a = sh;
+                a = a_sh;
             }
         } else {
             rnh_rand_decimal(&st, abuf, 36, true);
@@ -413,19 +427,18 @@ static void test_random_properties(void) {
         case 3: b = rnh_from_i64(s, INT64_MIN); break;
         case 4: {
             int64_t k = 1 + (int64_t)rnh_prng_below(&st, 64);
-            JValue one = rnh_from_i64(s, 1);
-            JValue kk = rnh_from_i64(s, k);
-            JValue sh;
-            j_root_push(s, &one);
-            j_root_push(s, &kk);
-            CHECK_RESULT(j_bigint_shl(s, one, kk, &sh), JR_OK);
-            j_root_push(s, &sh);
+            b_one = rnh_from_i64(s, 1);
+            j_root_push(s, &b_one);
+            b_kk = rnh_from_i64(s, k);
+            j_root_push(s, &b_kk);
+            CHECK_RESULT(j_bigint_shl(s, b_one, b_kk, &b_sh), JR_OK);
+            j_root_push(s, &b_sh);
             if (rnh_prng_below(&st, 2)) {
-                JValue d = rnh_from_i64(s, 1);
-                j_root_push(s, &d);
-                b = j_bigint_sub(s, sh, d);      /* 2^k - 1 */
+                b_d = rnh_from_i64(s, 1);
+                j_root_push(s, &b_d);
+                b = j_bigint_sub(s, b_sh, b_d);  /* 2^k - 1 */
             } else {
-                b = sh;
+                b = b_sh;
             }
             break;
         }
@@ -477,8 +490,8 @@ static void test_div_by_zero_side_effects(void) {
     CHECK(s != NULL);
     mark = j_root_mark(s);
     a = rnh_parse(s, "123456789012345678901234567890123456789");
-    b = rnh_parse(s, "0");
     j_root_push(s, &a);
+    b = rnh_parse(s, "0");
     j_root_push(s, &b);
     rnh_snap(a, &sa);
     rnh_snap(b, &sb);

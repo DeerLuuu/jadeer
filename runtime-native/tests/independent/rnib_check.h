@@ -173,25 +173,55 @@ static inline JValue rnib_run_args(JState* s, JValue fn, const JValue* args,
 
 /* ---- Builders (the contract's "programmatic builder" channel) ---- */
 
-/* Bytecode function with home already bound to `home`. */
+/* Bytecode function with home already bound to `home`.
+ * Host rooting discipline (JADEER_AUTO_GC_CONTRACT GC-S-1/S-3): the
+ * helper roots the caller's home handle and constant slots, and its own
+ * fresh name, across every internal allocation safe point.  The caller
+ * must still root the returned handle before its next allocation. */
 static inline JValue rnib_fn_home(JState* s, const char* name, size_t arity,
                                   size_t local_count, const JValue* constants,
                                   size_t const_count, const uint32_t* code,
                                   size_t code_len, JValue home) {
-    JValue nm = rnib_strz(s, name);
+    size_t mark = j_root_mark(s);
+    size_t ci;
+    JValue nm;
     JValue fn;
+    if (!j_value_is_null(home)) {
+        j_root_push(s, &home);
+    }
+    for (ci = 0; ci < const_count; ++ci) {
+        j_root_push(s, (JValue*)&constants[ci]);
+    }
+    nm = rnib_strz(s, name);
+    j_root_push(s, &nm);
     CHECK(j_vm_function_new(s, nm, arity, local_count, constants, const_count,
                             code, code_len, &fn) == JR_OK);
     if (!j_value_is_null(home)) {
         j_vm_function_set_home(s, fn, home);
     }
+    j_root_restore(s, mark);
     return fn;
 }
 
+/* Class builder with the same internal rooting for the base handle, the
+ * caller's field-name slots and the fresh name. */
 static inline JValue rnib_class(JState* s, const char* name, JValue base,
                                 const JValue* fields, size_t n) {
-    JValue c = j_class_new(s, rnib_strz(s, name), base, fields, n);
+    size_t mark = j_root_mark(s);
+    size_t fi;
+    JValue nm;
+    JValue c;
+    if (!j_value_is_null(base)) {
+        j_root_push(s, &base);
+    }
+    for (fi = 0; fi < n; ++fi) {
+        j_root_push(s, (JValue*)&fields[fi]);
+    }
+    nm = rnib_strz(s, name);
+    j_root_push(s, &nm);
+    c = j_class_new(s, nm, base, fields, n);
     CHECK(c.tag == JV_OBJECT);
+    j_root_restore(s, mark);
     return c;
 }
 
@@ -245,10 +275,17 @@ static inline JValue rnib_load_ok(JState* s, const char* img, size_t len) {
     return module;
 }
 
-/* Look up a module function by name (must exist). */
+/* Look up a module function by name (must exist).  The module handle and
+ * the fresh name stay rooted across the lookup. */
 static inline JValue rnib_mod_fn(JState* s, JValue mod, const char* name) {
-    JValue f = j_vm_module_find_function(s, mod, rnib_strz(s, name));
+    size_t mark = j_root_mark(s);
+    JValue nm = rnib_strz(s, name);
+    JValue f;
+    j_root_push(s, &mod);
+    j_root_push(s, &nm);
+    f = j_vm_module_find_function(s, mod, nm);
     CHECK(f.tag == JV_BYTECODE_FN);
+    j_root_restore(s, mark);
     return f;
 }
 

@@ -1,0 +1,6 @@
+from lib import make_adder, lib_top
+
+func main() -> void:
+    var f: Callable = make_adder(1)
+    print(f)
+    print(lib_top)

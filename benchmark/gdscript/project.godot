@@ -1,0 +1,7 @@
+; Minimal Godot project used only for running the GDScript benchmark script.
+config_version=5
+
+[application]
+config/name="JadeerBenchmarkGDScript"
+run/main_scene=""
+config/features=PackedStringArray("4.8")

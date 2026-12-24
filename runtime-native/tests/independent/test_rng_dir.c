@@ -1,4 +1,4 @@
-/* Independent RN-G verification: directory traversal (j_fs_list_dir) --
+﻿/* Independent RN-G verification: directory traversal (j_fs_list_dir) --
  * contract matrix RN-G-P-07..RN-G-P-10 and RN-G-N-01 (POSIX-guard).
  *
  * Contract: docs/RUNTIME_NATIVE_PLATFORM_CONTRACT.md (frozen round 1).
@@ -208,6 +208,11 @@ static void n01_invalid_utf8_entry(JState* s) {
 #endif
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     JState* s;
     setvbuf(stdout, NULL, _IONBF, 0);
     rng_tmp_root_create();

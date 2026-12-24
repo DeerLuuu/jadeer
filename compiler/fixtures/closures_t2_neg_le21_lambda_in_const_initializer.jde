@@ -1,0 +1,4 @@
+const F: Callable = func() -> int: 1
+
+func main() -> void:
+    print(F())

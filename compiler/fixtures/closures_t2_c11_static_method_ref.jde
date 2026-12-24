@@ -1,0 +1,26 @@
+class C:
+    static func helper(x: int) -> int:
+        return x * 2
+    static func caller() -> Callable:
+        return helper
+    static func direct() -> Callable:
+        var f: Callable = C.helper
+        return f
+
+class Sub:
+    extends C
+
+class G[T]:
+    static func make(x: int) -> int:
+        return x
+
+func main() -> void:
+    var a: Callable = C.helper
+    print(a(3))
+    var b: Callable = Sub.helper
+    print(b(4), b)
+    var c: Callable = C.caller()
+    print(c(5))
+    var d: Callable = G[int].make
+    print(d(6), d)
+    print(C.helper == Sub.helper)

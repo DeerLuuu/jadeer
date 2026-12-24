@@ -32,6 +32,22 @@ target_include_directories(jadeer_rt
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
+# ---- JADEER_AUTO_GC_CONTRACT v1: swept-node free lists (R-PERF-1/R-PERF-2)
+# Release/RelWithDebInfo/MinSizeRel default to ON; Debug configurations
+# default to OFF so the Debug/ASan suites keep full per-node allocator
+# visibility.  -DJADEER_GC_REUSE=OFF forces it off in every configuration.
+option(JADEER_GC_REUSE
+    "GC core: recycle swept object nodes through per-kind free lists (R-PERF-1). Default ON except Debug configurations (R-PERF-2)."
+    ON)
+if(JADEER_GC_REUSE)
+    # Config-aware: Debug configurations compile with reuse disabled unless
+    # a multi-config generator builds a non-Debug configuration.
+    set(JADEER_GC_REUSE_DEF $<IF:$<CONFIG:Debug>,0,1>)
+else()
+    set(JADEER_GC_REUSE_DEF 0)
+endif()
+target_compile_definitions(jadeer_rt PRIVATE JADEER_GC_REUSE=${JADEER_GC_REUSE_DEF})
+
 if (MSVC)
     target_compile_options(jadeer_rt PRIVATE /W4 /permissive- /utf-8)
 else()
@@ -43,6 +59,23 @@ enable_testing()
 add_executable(test_gc tests/test_gc.c)
 target_link_libraries(test_gc PRIVATE jadeer_rt)
 add_test(NAME test_gc COMMAND test_gc)
+
+# ---- JADEER_AUTO_GC_CONTRACT v1: automatic GC core tests -------------------
+
+add_executable(test_gc_auto tests/test_gc_auto.c)
+target_link_libraries(test_gc_auto PRIVATE jadeer_rt)
+target_include_directories(test_gc_auto PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+# The test asserts free-list reuse behavior only when the library was built
+# with it, mirroring the library's effective switch.
+target_compile_definitions(test_gc_auto PRIVATE JADEER_TEST_GC_REUSE=${JADEER_GC_REUSE_DEF})
+add_test(NAME test_gc_auto COMMAND test_gc_auto)
+
+# ---- JADEER_AUTO_GC_CONTRACT v1: VM / allocation-path integration (t3) -----
+
+add_executable(test_gc_vm_integration tests/test_gc_vm_integration.c)
+target_link_libraries(test_gc_vm_integration PRIVATE jadeer_rt)
+target_include_directories(test_gc_vm_integration PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_gc_vm_integration COMMAND test_gc_vm_integration)
 
 add_executable(test_values tests/test_values.c)
 target_link_libraries(test_values PRIVATE jadeer_rt)
@@ -126,6 +159,33 @@ target_link_libraries(test_get_pending PRIVATE jadeer_rt)
 target_include_directories(test_get_pending PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_test(NAME test_get_pending COMMAND test_get_pending)
 
+# ---- Closures batch 6: closure object / call dispatch / callable ops --------
+
+add_executable(test_is_callable tests/test_is_callable.c)
+target_link_libraries(test_is_callable PRIVATE jadeer_rt)
+target_include_directories(test_is_callable PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_is_callable COMMAND test_is_callable)
+
+add_executable(test_make_closure tests/test_make_closure.c)
+target_link_libraries(test_make_closure PRIVATE jadeer_rt)
+target_include_directories(test_make_closure PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_make_closure COMMAND test_make_closure)
+
+add_executable(test_callable_arity tests/test_callable_arity.c)
+target_link_libraries(test_callable_arity PRIVATE jadeer_rt)
+target_include_directories(test_callable_arity PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_callable_arity COMMAND test_callable_arity)
+
+add_executable(test_bind_method tests/test_bind_method.c)
+target_link_libraries(test_bind_method PRIVATE jadeer_rt)
+target_include_directories(test_bind_method PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_bind_method COMMAND test_bind_method)
+
+add_executable(test_closure_call tests/test_closure_call.c)
+target_link_libraries(test_closure_call PRIVATE jadeer_rt)
+target_include_directories(test_closure_call PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_closure_call COMMAND test_closure_call)
+
 if (MSVC)
     target_compile_options(test_values PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_bigint PRIVATE /W4 /permissive- /utf-8)
@@ -134,6 +194,7 @@ if (MSVC)
     target_compile_options(test_objects PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_callable PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_vm PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_gc_vm_integration PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_exceptions PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_exceptions_v1 PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_tasks PRIVATE /W4 /permissive- /utf-8)
@@ -144,6 +205,11 @@ if (MSVC)
     target_compile_options(test_tuple_from_array PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_is_tag PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_get_pending PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_is_callable PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_make_closure PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_callable_arity PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_bind_method PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_closure_call PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(test_values PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_bigint PRIVATE -Wall -Wextra -Wpedantic)
@@ -152,6 +218,7 @@ else()
     target_compile_options(test_objects PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_callable PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_vm PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_gc_vm_integration PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_exceptions PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_exceptions_v1 PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_tasks PRIVATE -Wall -Wextra -Wpedantic)
@@ -162,6 +229,11 @@ else()
     target_compile_options(test_tuple_from_array PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_is_tag PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_get_pending PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_is_callable PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_make_closure PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_callable_arity PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_bind_method PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_closure_call PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # ---- A1: native .jbc runner (jadeer-vm) ------------------------------------
@@ -253,12 +325,19 @@ add_executable(test_jadeer_fake_vm tests/fake_vm_for_cli.c)
 add_executable(test_jadeer_cli_integration tests/test_jadeer_cli_integration.c)
 add_test(NAME test_jadeer_cli_integration COMMAND test_jadeer_cli_integration $<TARGET_FILE:jadeer> $<TARGET_FILE:test_jadeer_fake_vm>)
 
+# ---- project creation command white-box tests (rollback fault injection) -----
+# Separate from the existing CLI tests, which stay untouched.
+add_executable(test_jadeer_project_commands ${CMAKE_CURRENT_SOURCE_DIR}/../tests/test_jadeer_project_commands.c)
+add_test(NAME test_jadeer_project_commands COMMAND test_jadeer_project_commands)
+
 if (MSVC)
     target_compile_options(test_jadeer_cli PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_jadeer_fake_vm PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_jadeer_cli_integration PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_jadeer_project_commands PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(test_jadeer_cli PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_jadeer_fake_vm PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_jadeer_cli_integration PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_jadeer_project_commands PRIVATE -Wall -Wextra -Wpedantic)
 endif()

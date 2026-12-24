@@ -1,0 +1,66 @@
+# Only Jadeer core source and documentation are tracked.
+# Non-core local/extension/site/workspace directories stay out of the repository.
+/docs-site/
+# Local test scratch stays untracked; the structured-diagnostics regression
+# suite (tests/diagnostics_json/) is part of the deliverable (t7).
+/tests/*
+!/tests/diagnostics_json/
+# t8: t3's project-command white-box regression is referenced by
+# runtime-native/CMakeLists.txt (test_jadeer_project_commands); keep it tracked
+# so a clean clone can configure/build.
+!/tests/test_jadeer_project_commands.c
+/src/
+/examples/
+/snippets/
+/syntaxes/
+/.vscode/
+/package.json
+/package-lock.json
+/pnpm-lock.yaml
+/extension.js
+/language-configuration.json
+/.deers-agent-team/
+/.workbuddy/
+# Build outputs stay untracked, but the shipped bootstrap fixed-point seeds
+# (build/selfhost/stage{1,2,3}.jbc + fixpoint.txt) are deliverables (t9).
+/build/*
+!/build/selfhost/
+
+# Rust / C / native build artifacts
+runtime/target/
+runtime-native/out/
+runtime-native/.vs/
+*.obj
+*.pdb
+*.exe
+*.dll
+*.lib
+*.sqlite
+*.log
+# t5/t8 verification evidence logs are integration deliverables; re-include
+# them after the *.log rule (last matching pattern wins).
+!scripts/jadeer-t5-evidence/**
+!scripts/jadeer-t8-integration-evidence/**
+!scripts/jadeer-t9-integration-evidence/**
+# t7 (automatic GC batch, 2026-12-24): fixed-point/performance/gate evidence.
+!scripts/jadeer-autogc-integration-evidence/**
+# t7: the bootstrap fixed-point rebuild evidence lives next to the images.
+!/build/selfhost/logs/
+!/build/selfhost/logs/**
+
+# Local probe / generated artifacts
+*.zip
+rnib_big_probe.bin
+rnib_probe_file.jbc
+
+# Node / generated output
+node_modules/
+docs-site/node_modules/
+docs-site/dist/
+docs-site/preview/
+docs-site/.run/
+docs-site/qa-shots/
+
+# OS artifacts
+.DS_Store
+Thumbs.db

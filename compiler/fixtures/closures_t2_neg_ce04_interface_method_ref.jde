@@ -1,0 +1,10 @@
+interface I:
+    func m() -> int
+
+class C:
+    implements I
+    func m() -> int:
+        return 1
+
+func use(i: I) -> void:
+    var f: Callable = i.m

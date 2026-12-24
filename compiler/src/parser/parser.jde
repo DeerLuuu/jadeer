@@ -36,6 +36,11 @@ class Parser:
     # 批次 5：with 条目的顶层 manager 表达式禁用 `as` 类型转换；括号/中括号/花括号
     # 内部经 parse_expr() 恢复完整文法（与 oracle 的 parse_expr_no_as 对齐）。
     var allow_as: bool = true
+    # 闭包批次（native v1）：当前未闭合的 `(` / `[` / `{` 深度（lambda 自身的形参
+    # 括号不计入）。block lambda 只在深度 0 合法；深度 >0 只能写 expression body。
+    var delim_depth: int = 0
+    # 每个模块一个 lambda 字面量序号（按源文本中 `func` 记号出现顺序，从 0 起）。
+    var lambda_ordinal: int = 0
 
     func _init(tokens: Array[Token]) -> void:
         self.tokens = tokens
@@ -743,6 +748,10 @@ class Parser:
             var ps: PassStmt = PassStmt.new()
             ps.span = start_tok.span.merge(self.previous().span)
             return ps
+        if kind == TokenKind.Func and self.peek(1).kind == TokenKind.LParen:
+            # 语句开头的 `func(` 仍是 lambda 字面量语法，但不是合法语句（契约 §3.2）：
+            # 记录语法错误后按表达式语句继续解析以便恢复。
+            self.add_error("UnexpectedToken", "unexpected token where a statement was expected", start_tok)
         return self.parse_expr_stmt_or_assign(start_tok)
 
     func parse_if_after_keyword(start_tok: Token) -> IfStmt:
@@ -1539,18 +1548,21 @@ class Parser:
                 while len(self.errors) > err_save:
                     self.errors.pop()
                 self.advance()
+                self.delim_depth = self.delim_depth + 1
                 var index: Expr = self.parse_expr()
                 var close_index: Token = self.expect(TokenKind.RBracket)
                 var ix: IndexExpr = IndexExpr.new()
                 ix.object = expr
                 ix.index = index
                 ix.span = start_tok.span.merge(close_index.span)
+                self.delim_depth = self.delim_depth - 1
                 expr = ix
             else:
                 break
         return expr
 
     func parse_call_args() -> Array[CallArg]:
+        self.delim_depth = self.delim_depth + 1
         var args: Array[CallArg] = []
         var seen_keyword: bool = false
         while not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
@@ -1603,7 +1615,72 @@ class Parser:
             args.append(arg)
             if not self.accept(TokenKind.Comma):
                 break
+        self.delim_depth = self.delim_depth - 1
         return args
+
+    # ------------------------------------------------------------------ lambda 字面量（闭包批次）
+    # `func (params) -> T : block-suite`（仅 delim_depth==0）或
+    # `func (params) -> T : expr`（同一逻辑行上的单个表达式；归一化为
+    # Block([ReturnStmt(expr)])）。ordinal 按 `func` 记号源文本顺序分配给字面量。
+    func parse_lambda() -> Expr:
+        var start_tok: Token = self.advance()
+        var lam: LambdaExpr = LambdaExpr.new()
+        lam.ordinal = self.lambda_ordinal
+        self.lambda_ordinal = self.lambda_ordinal + 1
+        self.expect(TokenKind.LParen)
+        if not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+            var more: bool = true
+            while more and not self.check(TokenKind.Eof):
+                lam.params.append(self.parse_lambda_param())
+                if not self.accept(TokenKind.Comma):
+                    more = false
+        self.expect(TokenKind.RParen)
+        self.expect(TokenKind.Arrow)
+        lam.ret_ty = self.parse_type()
+        self.expect(TokenKind.Colon)
+        if self.check(TokenKind.Newline):
+            if self.delim_depth == 0:
+                lam.body = self.parse_suite()
+            else:
+                self.add_error("UnexpectedToken", "a block lambda body is only allowed outside parentheses or brackets", self.current())
+                lam.body = self.parse_suite()
+        else:
+            var colon_tok: Token = self.previous()
+            var body_first: Token = self.current()
+            if body_first.span.start_line > colon_tok.span.start_line:
+                self.add_error("UnexpectedToken", "a lambda expression body must be on the same line as ':'", body_first)
+            var expr_body: Expr = self.parse_expr()
+            var ret_stmt: ReturnStmt = ReturnStmt.new()
+            ret_stmt.value = expr_body
+            ret_stmt.span = expr_body.span
+            var blk: Block = Block.new()
+            blk.stmts.append(ret_stmt)
+            blk.span = expr_body.span
+            lam.body = blk
+            lam.is_expression_body = true
+        lam.span = start_tok.span.merge(self.previous().span)
+        return lam
+
+    # lambda 参数只能是 `name: Type`（普通必填位置参数）。默认/varargs/kwargs/out
+    # 等形态在此报语法错误并尽量恢复（契约 §3.5）。
+    func parse_lambda_param() -> Param:
+        var start_tok: Token = self.current()
+        var p: Param = Param.new()
+        p.kind = ParamKind.Normal
+        if self.check(TokenKind.Out) or self.check(TokenKind.Star) or self.check(TokenKind.StarStar):
+            self.add_error("UnexpectedToken", "lambda parameters must be plain required parameters", self.current())
+            self.advance()
+        p.name = self.parse_ident()
+        if self.accept(TokenKind.Colon):
+            p.ty = self.parse_type()
+        else:
+            self.add_error("ExpectedToken", "lambda parameters must have a type annotation", self.current())
+        if self.check(TokenKind.Assign):
+            self.add_error("UnexpectedToken", "lambda parameters cannot have default values", self.current())
+            self.advance()
+            p.default = self.parse_expr()
+        p.span = start_tok.span.merge(self.previous().span)
+        return p
 
     func parse_primary() -> Expr:
         var tok: Token = self.current()
@@ -1682,6 +1759,7 @@ class Parser:
 
         if kind == TokenKind.LBracket:
             self.advance()
+            self.delim_depth = self.delim_depth + 1
             var arr: ArrayExpr = ArrayExpr.new()
             while not self.check(TokenKind.RBracket) and not self.check(TokenKind.Eof):
                 arr.elements.append(self.parse_expr())
@@ -1689,7 +1767,11 @@ class Parser:
                     break
             var close_b: Token = self.expect(TokenKind.RBracket)
             arr.span = tok.span.merge(close_b.span)
+            self.delim_depth = self.delim_depth - 1
             return arr
+
+        if kind == TokenKind.Func and self.peek(1).kind == TokenKind.LParen:
+            return self.parse_lambda()
 
         # 错误恢复：不消费当前 token（由外层循环的 progress 保护推进）。
         self.add_error("ExpectedExpression", "expected expression", tok)
@@ -1703,14 +1785,17 @@ class Parser:
     # 单元素元组必须带逗号，尾逗号允许。
     func parse_paren_expr() -> Expr:
         var lp: Token = self.advance()
+        self.delim_depth = self.delim_depth + 1
         if self.check(TokenKind.RParen):
             var rp: Token = self.advance()
             var empty_tuple: TupleExpr = TupleExpr.new()
             empty_tuple.span = lp.span.merge(rp.span)
+            self.delim_depth = self.delim_depth - 1
             return empty_tuple
         var first: Expr = self.parse_expr()
         if self.check(TokenKind.RParen):
             self.advance()
+            self.delim_depth = self.delim_depth - 1
             return first
         if not self.accept(TokenKind.Comma):
             # oracle: ExpectedToken "expected ',' or ')'"，跳过列表直到 ')'；未见到逗号，
@@ -1720,6 +1805,7 @@ class Parser:
                 self.advance()
             if self.check(TokenKind.RParen):
                 self.advance()
+            self.delim_depth = self.delim_depth - 1
             return first
         var tuple_expr: TupleExpr = TupleExpr.new()
         tuple_expr.elements.append(first)
@@ -1729,6 +1815,7 @@ class Parser:
                 break
         var close_p: Token = self.expect(TokenKind.RParen)
         tuple_expr.span = lp.span.merge(close_p.span)
+        self.delim_depth = self.delim_depth - 1
         return tuple_expr
 
     # `{k: v, ...}` → BraceExpr（所有 entry 都是 KeyValue）；
@@ -1738,6 +1825,7 @@ class Parser:
     # 空 `{}` 产生无 entry 的 BraceExpr，类型由 Sema 的期望类型消歧。
     func parse_brace_literal() -> Expr:
         var lb: Token = self.advance()
+        self.delim_depth = self.delim_depth + 1
         var brace: BraceExpr = BraceExpr.new()
         # first_shape: -1 = 尚无 entry，1 = key-value，0 = bare value。
         var first_shape: int = -1
@@ -1768,6 +1856,7 @@ class Parser:
                 break
         var close_brace: Token = self.expect(TokenKind.RBrace)
         brace.span = lb.span.merge(close_brace.span)
+        self.delim_depth = self.delim_depth - 1
         return brace
 
     # ------------------------------------------------------------------ 运算符映射

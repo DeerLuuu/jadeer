@@ -1,0 +1,14 @@
+func describe(a: int, b: int = 7, *rest: int, **kw: int) -> int:
+    return a + b + len(rest) + len(kw)
+
+func compute(x: int, out y: int) -> int:
+    y = x + 1
+    return x * 2
+
+func main() -> void:
+    print(describe(1))
+    print(describe(1, 2, 3, 4, k = 9))
+    var w: int = 0
+    print(compute(4, out w), w)
+    var xs: Array[int] = [1, 2]
+    print(describe(*xs))

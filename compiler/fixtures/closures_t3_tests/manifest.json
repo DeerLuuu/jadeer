@@ -1,0 +1,1150 @@
+{
+ "generator": "compiler/fixtures/closures_t3_tests/gen_fixtures.py",
+ "source": "docs/probes/closures/cases.json",
+ "count": 127,
+ "cases": [
+  {
+   "id": "c01_function_ref_basic",
+   "fixture": "closures_t3_c01_function_ref_basic.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "6\n<function double>\n8\n7\ntrue true true\n"
+  },
+  {
+   "id": "c02_callable_type_positions",
+   "fixture": "closures_t3_c02_callable_type_positions.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "1 1 1 1 1 1\n1\ntrue\n1\ntrue\nfalse\n"
+  },
+  {
+   "id": "c03_callable_nullable_flow",
+   "fixture": "closures_t3_c03_callable_nullable_flow.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "6\n0\nnone\ntrue\n"
+  },
+  {
+   "id": "c04_callable_is_as",
+   "fixture": "closures_t3_c04_callable_is_as.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "true\nfalse\n10\n20\nfalse\nnull\ntrue\n<function double>\nfalse\n"
+  },
+  {
+   "id": "c05_callable_print_formats",
+   "fixture": "closures_t3_c05_callable_print_formats.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "<function double>\n<bound method Player.hit>\n<static method Player.make>\n<static method Player.make>\nnull\n<function double>\n"
+  },
+  {
+   "id": "c06_callable_print_containers",
+   "fixture": "closures_t3_c06_callable_print_containers.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "[<function inc>, <bound method C.m>, <static method C.s>]\n(<function inc>, <bound method C.m>)\n{'a': <function inc>, 'b': <bound method C.m>}\n"
+  },
+  {
+   "id": "c07_callable_equality",
+   "fixture": "closures_t3_c07_callable_equality.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "true false true\ntrue false true\ntrue false\ntrue false\nfalse true\n"
+  },
+  {
+   "id": "c08_callable_typed_field_and_static",
+   "fixture": "closures_t3_c08_callable_typed_field_and_static.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "8\n10\n12\n14\n16\n"
+  },
+  {
+   "id": "c09_container_callables_call",
+   "fixture": "closures_t3_c09_container_callables_call.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "10 15 11\n14 21\n16 24\n30\n"
+  },
+  {
+   "id": "c25_dynamic_call_args_evaluated_before_binding_error",
+   "fixture": "closures_t3_c25_dynamic_call_args_evaluated_before_binding_error.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "SIDE 2\ncaught\ncaught2\n3\n"
+  },
+  {
+   "id": "c26_is_callable_on_every_value_and_as_nullable",
+   "fixture": "closures_t3_c26_is_callable_on_every_value_and_as_nullable.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "false false false\ntrue\ntrue\ntrue\ntrue\n"
+  },
+  {
+   "id": "c10_instance_bound_method_ref",
+   "fixture": "closures_t3_c10_instance_bound_method_ref.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "8 8\n5 5\n5\n4 4\ntrue\n"
+  },
+  {
+   "id": "c11_static_method_ref",
+   "fixture": "closures_t3_c11_static_method_ref.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "6\n8 <static method C.helper>\n10\n6 <static method G.make>\ntrue\n"
+  },
+  {
+   "id": "c12_method_ref_static_resolution",
+   "fixture": "closures_t3_c12_method_ref_static_resolution.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "1\n2\n2\n1\n1\n"
+  },
+  {
+   "id": "c13_method_ref_inherited_and_generic_class",
+   "fixture": "closures_t3_c13_method_ref_inherited_and_generic_class.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "7\n9\n101\n"
+  },
+  {
+   "id": "c14_trait_method_ref",
+   "fixture": "closures_t3_c14_trait_method_ref.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "hi\nclass\nclass\n"
+  },
+  {
+   "id": "c15_generic_function_and_method_ref",
+   "fixture": "closures_t3_c15_generic_function_and_method_ref.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "1\ns\n7\n3\nt\n"
+  },
+  {
+   "id": "c16_bound_method_survives_scope",
+   "fixture": "closures_t3_c16_bound_method_survives_scope.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "9 1\nfalse true\n"
+  },
+  {
+   "id": "c17_dynamic_call_positional",
+   "fixture": "closures_t3_c17_dynamic_call_positional.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "6\n8\n42\n"
+  },
+  {
+   "id": "c18_dynamic_call_arity_too_many_caught",
+   "fixture": "closures_t3_c18_dynamic_call_arity_too_many_caught.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "too-many\n10\n"
+  },
+  {
+   "id": "c19_dynamic_call_arity_missing_caught",
+   "fixture": "closures_t3_c19_dynamic_call_arity_missing_caught.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "missing\n3\n"
+  },
+  {
+   "id": "c20_dynamic_call_no_body_side_effects",
+   "fixture": "closures_t3_c20_dynamic_call_no_body_side_effects.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "caught\ncaught2\nBODY\n3\n"
+  },
+  {
+   "id": "c21_dynamic_call_bound_method_arity",
+   "fixture": "closures_t3_c21_dynamic_call_bound_method_arity.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "12\nbound-arity\n2\nstatic-arity\n"
+  },
+  {
+   "id": "c22_dynamic_call_from_call_result",
+   "fixture": "closures_t3_c22_dynamic_call_from_call_result.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "5\n6\n7\n8\n"
+  },
+  {
+   "id": "c23_dynamic_call_forwarding",
+   "fixture": "closures_t3_c23_dynamic_call_forwarding.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "12\n14\n0\n"
+  },
+  {
+   "id": "c24_conditional_and_array_of_callables",
+   "fixture": "closures_t3_c24_conditional_and_array_of_callables.jde",
+   "kind": "single",
+   "group": "callable",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "8\n20\n30\n4\n6\n"
+  },
+  {
+   "id": "i01_generic_function_takes_callable",
+   "fixture": "closures_t3_i01_generic_function_takes_callable.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "10\n12\n14\n"
+  },
+  {
+   "id": "i02_bounded_type_param_callable",
+   "fixture": "closures_t3_i02_bounded_type_param_callable.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "2\n2\n"
+  },
+  {
+   "id": "i03_generic_class_with_callable_field",
+   "fixture": "closures_t3_i03_generic_class_with_callable_field.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "5\n6\n"
+  },
+  {
+   "id": "i04_abstract_override_bound_ref",
+   "fixture": "closures_t3_i04_abstract_override_bound_ref.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "2\nB\n2\n"
+  },
+  {
+   "id": "i05_interface_method_call_with_callables",
+   "fixture": "closures_t3_i05_interface_method_call_with_callables.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "6\n8\n10\n"
+  },
+  {
+   "id": "i06_trait_method_call_with_callable",
+   "fixture": "closures_t3_i06_trait_method_call_with_callable.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "6\n7\n8\n"
+  },
+  {
+   "id": "i07_callee_exception_propagates_through_callable",
+   "fixture": "closures_t3_i07_callee_exception_propagates_through_callable.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "caught bad\nafter\n"
+  },
+  {
+   "id": "i08_callable_call_in_try_finally",
+   "fixture": "closures_t3_i08_callable_call_in_try_finally.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "4\nfin\n6\n"
+  },
+  {
+   "id": "i09_dynamic_arity_error_caught_by_except_else",
+   "fixture": "closures_t3_i09_dynamic_arity_error_caught_by_except_else.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "arity\nend\n"
+  },
+  {
+   "id": "i10_callable_in_match_arms",
+   "fixture": "closures_t3_i10_callable_in_match_arms.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "15\n12\n"
+  },
+  {
+   "id": "i11_callable_with_body_and_with_manager",
+   "fixture": "closures_t3_i11_callable_with_body_and_with_manager.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "enter r\nr 8\nexit r\ndone\n"
+  },
+  {
+   "id": "i12_static_call_syntax_unchanged",
+   "fixture": "closures_t3_i12_static_call_syntax_unchanged.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "8\n6\n8 5\n3\n"
+  },
+  {
+   "id": "i13_callable_passed_through_varargs_function",
+   "fixture": "closures_t3_i13_callable_passed_through_varargs_function.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "0\n1\n2\n2\n"
+  },
+  {
+   "id": "i14_callable_in_tuple_and_dict_methods",
+   "fixture": "closures_t3_i14_callable_in_tuple_and_dict_methods.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "1\n10\n1\n12\nx 14\n"
+  },
+  {
+   "id": "i15_module_var_and_global_reads_from_callable",
+   "fixture": "closures_t3_i15_module_var_and_global_reads_from_callable.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "16\n26\n1 3 3\n"
+  },
+  {
+   "id": "i16_super_direct_call_still_works",
+   "fixture": "closures_t3_i16_super_direct_call_still_works.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "11 AB\n11\n"
+  },
+  {
+   "id": "cm01_from_import_function_ref",
+   "fixture": "closures_t3_cm01_from_import_function_ref/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "3\n<function add>\n"
+  },
+  {
+   "id": "cm02_module_qualified_and_alias_ref",
+   "fixture": "closures_t3_cm02_module_qualified_and_alias_ref/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "5\n8\n<function add>\n"
+  },
+  {
+   "id": "cm03_imported_class_methods_ref",
+   "fixture": "closures_t3_cm03_imported_class_methods_ref/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "8 8\n40 <static method Player.make>\n8\n"
+  },
+  {
+   "id": "cm04_imported_generic_function_ref",
+   "fixture": "closures_t3_cm04_imported_generic_function_ref/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "4\na\n"
+  },
+  {
+   "id": "cm05_lib_takes_and_returns_callables",
+   "fixture": "closures_t3_cm05_lib_takes_and_returns_callables/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "10\n12\n9\n11\n"
+  },
+  {
+   "id": "cm06_imported_module_var_callable",
+   "fixture": "closures_t3_cm06_imported_module_var_callable/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "13\n2\n"
+  },
+  {
+   "id": "cm07_lib_class_bound_method_outlives_call",
+   "fixture": "closures_t3_cm07_lib_class_bound_method_outlives_call/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "7\n9\n6\n"
+  },
+  {
+   "id": "lg01_legacy_generics_and_interface",
+   "fixture": "closures_t3_lg01_legacy_generics_and_interface.jde",
+   "kind": "single",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "4\nitem\n"
+  },
+  {
+   "id": "lg02_legacy_match_with",
+   "fixture": "closures_t3_lg02_legacy_match_with.jde",
+   "kind": "single",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "two\nenter\nbody 1\nexit\n"
+  },
+  {
+   "id": "lg03_legacy_call_syntax",
+   "fixture": "closures_t3_lg03_legacy_call_syntax.jde",
+   "kind": "single",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "6\n3\n7\n5\n15\n"
+  },
+  {
+   "id": "lg04_legacy_exceptions",
+   "fixture": "closures_t3_lg04_legacy_exceptions.jde",
+   "kind": "single",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "caught neg\nfin\n"
+  },
+  {
+   "id": "l01_expression_lambda_basic",
+   "fixture": "closures_t3_l01_expression_lambda_basic.jde",
+   "kind": "single",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "5\n1\n<closure main$lambda$0>\n"
+  },
+  {
+   "id": "l02_block_lambda_basic",
+   "fixture": "closures_t3_l02_block_lambda_basic.jde",
+   "kind": "single",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "11\n"
+  },
+  {
+   "id": "l03_zero_params_and_void",
+   "fixture": "closures_t3_l03_zero_params_and_void.jde",
+   "kind": "single",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "42\nhello\nworld\n5\n"
+  },
+  {
+   "id": "l04_immediately_invoked_lambda",
+   "fixture": "closures_t3_l04_immediately_invoked_lambda.jde",
+   "kind": "single",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "42\n304\n"
+  },
+  {
+   "id": "l05_lambda_as_call_argument",
+   "fixture": "closures_t3_l05_lambda_as_call_argument.jde",
+   "kind": "single",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "12\n11\n9\n101\n"
+  },
+  {
+   "id": "l06_lambda_stored_in_field_and_returned",
+   "fixture": "closures_t3_l06_lambda_stored_in_field_and_returned.jde",
+   "kind": "single",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "10\n12\n11\n"
+  },
+  {
+   "id": "l07_module_level_lambda",
+   "fixture": "closures_t3_l07_module_level_lambda.jde",
+   "kind": "single",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "6\n10\n<closure main$lambda$0>\n"
+  },
+  {
+   "id": "l08_lambda_return_inside_block",
+   "fixture": "closures_t3_l08_lambda_return_inside_block.jde",
+   "kind": "single",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "0 6\nafter\n"
+  },
+  {
+   "id": "l09_lambda_param_arity_type_errors",
+   "fixture": "closures_t3_l09_lambda_param_arity_type_errors.jde",
+   "kind": "single",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "x\nmissing\nextra\n"
+  },
+  {
+   "id": "l10_capture_local_by_reference_mutation",
+   "fixture": "closures_t3_l10_capture_local_by_reference_mutation.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "3\n"
+  },
+  {
+   "id": "l11_late_binding",
+   "fixture": "closures_t3_l11_late_binding.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "1\n7\n-3\n"
+  },
+  {
+   "id": "l12_shared_cell_two_closures",
+   "fixture": "closures_t3_l12_shared_cell_two_closures.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "5\n100\n105\n105\n"
+  },
+  {
+   "id": "l13_capture_parameter_via_counter",
+   "fixture": "closures_t3_l13_capture_parameter_via_counter.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "11 12 13\n101 14\n"
+  },
+  {
+   "id": "l14_capture_parameter_readonly_use",
+   "fixture": "closures_t3_l14_capture_parameter_readonly_use.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "11 22 13 24\n"
+  },
+  {
+   "id": "l15_mutate_captured_parameter",
+   "fixture": "closures_t3_l15_mutate_captured_parameter.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "6 7\n"
+  },
+  {
+   "id": "l16_closure_escapes_into_array",
+   "fixture": "closures_t3_l16_closure_escapes_into_array.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "60\n5 15\n"
+  },
+  {
+   "id": "l17_closure_escapes_into_object_field",
+   "fixture": "closures_t3_l17_closure_escapes_into_object_field.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "105\n106\n"
+  },
+  {
+   "id": "l18_nested_lambda_transitive_capture",
+   "fixture": "closures_t3_l18_nested_lambda_transitive_capture.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "16\n112 18\n"
+  },
+  {
+   "id": "l19_three_level_nesting_capture",
+   "fixture": "closures_t3_l19_three_level_nesting_capture.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "1111\n"
+  },
+  {
+   "id": "l20_lambda_param_shadows_outer_local",
+   "fixture": "closures_t3_l20_lambda_param_shadows_outer_local.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "15 1\n8 2\n"
+  },
+  {
+   "id": "l21_lambda_param_shadows_outer_param",
+   "fixture": "closures_t3_l21_lambda_param_shadows_outer_param.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "33\n"
+  },
+  {
+   "id": "l22_capture_for_loop_variable_per_iteration",
+   "fixture": "closures_t3_l22_capture_for_loop_variable_per_iteration.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "0\n1\n2\n"
+  },
+  {
+   "id": "l23_capture_loop_body_local_per_iteration",
+   "fixture": "closures_t3_l23_capture_loop_body_local_per_iteration.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "0\n10\n20\n"
+  },
+  {
+   "id": "l24_capture_while_body_local_per_iteration",
+   "fixture": "closures_t3_l24_capture_while_body_local_per_iteration.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "100\n101\n102\n"
+  },
+  {
+   "id": "l25_loop_variable_mutation_inside_closure",
+   "fixture": "closures_t3_l25_loop_variable_mutation_inside_closure.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "1\n2\n"
+  },
+  {
+   "id": "l26_closure_survives_block_end",
+   "fixture": "closures_t3_l26_closure_survives_block_end.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "42\n"
+  },
+  {
+   "id": "l27_two_closures_mutate_same_param",
+   "fixture": "closures_t3_l27_two_closures_mutate_same_param.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "0\n2\n"
+  },
+  {
+   "id": "l28_capture_self_in_method",
+   "fixture": "closures_t3_l28_capture_self_in_method.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "1 2 3\n3\n15\n"
+  },
+  {
+   "id": "l29_self_expression_lambda_in_method",
+   "fixture": "closures_t3_l29_self_expression_lambda_in_method.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "106\n5\n"
+  },
+  {
+   "id": "l30_two_receivers_closure_independence",
+   "fixture": "closures_t3_l30_two_receivers_closure_independence.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "1 101 2 102\n2 102\n"
+  },
+  {
+   "id": "l31_super_call_inside_lambda",
+   "fixture": "closures_t3_l31_super_call_inside_lambda.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "6\n10\nAB\n"
+  },
+  {
+   "id": "l32_module_global_const_static_from_lambda",
+   "fixture": "closures_t3_l32_module_global_const_static_from_lambda.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "105\n205\n5 10 10\n"
+  },
+  {
+   "id": "l33_module_level_lambda_reads_global",
+   "fixture": "closures_t3_l33_module_level_lambda_reads_global.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "10\n50\n"
+  },
+  {
+   "id": "l34_recursive_lambda_via_captured_nullable_cell",
+   "fixture": "closures_t3_l34_recursive_lambda_via_captured_nullable_cell.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "120 1 1\n"
+  },
+  {
+   "id": "l35_mutual_recursion_two_lambdas",
+   "fixture": "closures_t3_l35_mutual_recursion_two_lambdas.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "true false true false\n"
+  },
+  {
+   "id": "l36_closure_identity_and_equality",
+   "fixture": "closures_t3_l36_closure_identity_and_equality.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "true false true\n<closure main$lambda$0>\n<closure main$lambda$1>\nfalse true\n"
+  },
+  {
+   "id": "l37_closure_print_in_containers",
+   "fixture": "closures_t3_l37_closure_print_in_containers.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "<closure main$lambda$0>\n[<closure main$lambda$0>]\n{'a': <closure main$lambda$0>}\n(<closure main$lambda$0>, 1)\n"
+  },
+  {
+   "id": "l38_lambda_is_callable_as_callable",
+   "fixture": "closures_t3_l38_lambda_is_callable_as_callable.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "true\n8\ntrue\ntrue\n"
+  },
+  {
+   "id": "l39_lambda_with_try_finally_return",
+   "fixture": "closures_t3_l39_lambda_with_try_finally_return.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "fin\n6\n"
+  },
+  {
+   "id": "l40_lambda_raises_and_catches",
+   "fixture": "closures_t3_l40_lambda_raises_and_catches.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "caught neg\n3\n-100 6\n"
+  },
+  {
+   "id": "l41_lambda_callee_raises_to_outer_handler",
+   "fixture": "closures_t3_l41_lambda_callee_raises_to_outer_handler.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "outer boom\nafter\n"
+  },
+  {
+   "id": "l42_with_inside_lambda",
+   "fixture": "closures_t3_l42_with_inside_lambda.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "enter\nr 3\nexit\n6\nenter\nr 7\nexit\n"
+  },
+  {
+   "id": "l43_match_inside_lambda",
+   "fixture": "closures_t3_l43_match_inside_lambda.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "zero one other\n"
+  },
+  {
+   "id": "l44_lambda_inside_match_arm_and_loop",
+   "fixture": "closures_t3_l44_lambda_inside_match_arm_and_loop.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "100\n201\n202\n"
+  },
+  {
+   "id": "l45_lambda_captures_container_mutation",
+   "fixture": "closures_t3_l45_lambda_captures_container_mutation.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "6 3\n10\n"
+  },
+  {
+   "id": "l46_lambda_captures_string_and_uses_template",
+   "fixture": "closures_t3_l46_lambda_captures_string_and_uses_template.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "v=4\n"
+  },
+  {
+   "id": "l47_lambda_default_and_call_syntax_interactions",
+   "fixture": "closures_t3_l47_lambda_default_and_call_syntax_interactions.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "11\n21\n42\n"
+  },
+  {
+   "id": "l48_lambda_in_generic_context",
+   "fixture": "closures_t3_l48_lambda_in_generic_context.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "7\n10\n"
+  },
+  {
+   "id": "l49_lambda_in_conditional_expression",
+   "fixture": "closures_t3_l49_lambda_in_conditional_expression.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "6 0\n6\n"
+  },
+  {
+   "id": "l50_lambda_body_void_expression_mismatch_ok",
+   "fixture": "closures_t3_l50_lambda_body_void_expression_mismatch_ok.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "log 1\nlog 2\n"
+  },
+  {
+   "id": "l51_closure_cycle_with_array",
+   "fixture": "closures_t3_l51_closure_cycle_with_array.jde",
+   "kind": "single",
+   "group": "gc",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "cycles-ok\n"
+  },
+  {
+   "id": "l52_closure_self_reference_cycle",
+   "fixture": "closures_t3_l52_closure_self_reference_cycle.jde",
+   "kind": "single",
+   "group": "gc",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "self-ok\n"
+  },
+  {
+   "id": "l53_many_closures_stress",
+   "fixture": "closures_t3_l53_many_closures_stress.jde",
+   "kind": "single",
+   "group": "gc",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "124750\n"
+  },
+  {
+   "id": "l54_imported_lambda_returns_closure",
+   "fixture": "closures_t3_l54_imported_lambda_returns_closure/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "15\n25\n42\n1 2\n21\n"
+  },
+  {
+   "id": "l55_imported_closure_print_name",
+   "fixture": "closures_t3_l55_imported_closure_print_name/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "<closure lib$lambda$0>\n<closure lib$lambda$2>\n"
+  },
+  {
+   "id": "l56_closure_from_lib_mutates_its_cell",
+   "fixture": "closures_t3_l56_closure_from_lib_mutates_its_cell/main.jde",
+   "kind": "project",
+   "group": "cross_module",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "101\n102\n1 103\n"
+  },
+  {
+   "id": "l57_interface_method_returns_capturing_lambda",
+   "fixture": "closures_t3_l57_interface_method_returns_capturing_lambda.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "111\n"
+  },
+  {
+   "id": "l58_abstract_method_returns_lambda_capturing_self",
+   "fixture": "closures_t3_l58_abstract_method_returns_lambda_capturing_self.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "12 14\n4\n"
+  },
+  {
+   "id": "l59_any_value_holding_closure_prints_and_casts",
+   "fixture": "closures_t3_l59_any_value_holding_closure_prints_and_casts.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "<closure main$lambda$0>\ntrue\n2\n"
+  },
+  {
+   "id": "l60_trait_method_body_returns_lambda",
+   "fixture": "closures_t3_l60_trait_method_body_returns_lambda.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "12\ntrue\n"
+  },
+  {
+   "id": "l61_void_lambda_pass_only",
+   "fixture": "closures_t3_l61_void_lambda_pass_only.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "ok\n"
+  },
+  {
+   "id": "l62_lambda_calls_generic_function_with_explicit_type_args",
+   "fixture": "closures_t3_l62_lambda_calls_generic_function_with_explicit_type_args.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "3\nhi!\n"
+  },
+  {
+   "id": "l63_lambda_captures_many_variables",
+   "fixture": "closures_t3_l63_lambda_captures_many_variables.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "21\n120\n"
+  },
+  {
+   "id": "l64_two_lambdas_in_one_expression_capture_order",
+   "fixture": "closures_t3_l64_two_lambdas_in_one_expression_capture_order.jde",
+   "kind": "single",
+   "group": "capture",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "2\n20\n"
+  },
+  {
+   "id": "mx01_callable_deep_equality_and_membership",
+   "fixture": "closures_t3_mx01_callable_deep_equality_and_membership.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "true false false\ntrue true false\ntrue\n"
+  },
+  {
+   "id": "mx02_conditional_expression_call",
+   "fixture": "closures_t3_mx02_conditional_expression_call.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "6\n8\n"
+  },
+  {
+   "id": "mx04_callable_nullable_local_narrowed_by_early_return",
+   "fixture": "closures_t3_mx04_callable_nullable_local_narrowed_by_early_return.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "parity",
+   "exit": 0,
+   "stdout": "2 0\n"
+  },
+  {
+   "id": "mx05_capture_with_alias_read_only_escape",
+   "fixture": "closures_t3_mx05_capture_with_alias_read_only_escape.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "enter\nexit\nres\n"
+  },
+  {
+   "id": "mx06_capture_prefers_innermost_lexical_binding",
+   "fixture": "closures_t3_mx06_capture_prefers_innermost_lexical_binding.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "1\n2\n1\n"
+  },
+  {
+   "id": "mx07_capture_shadowed_after_lambda_uses_original",
+   "fixture": "closures_t3_mx07_capture_shadowed_after_lambda_uses_original.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "1 2\n1\n"
+  },
+  {
+   "id": "mx08_closure_via_with_and_match_bindings",
+   "fixture": "closures_t3_mx08_closure_via_with_and_match_bindings.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "0\n"
+  },
+  {
+   "id": "mx09_lambda_void_expression_body_call_result",
+   "fixture": "closures_t3_mx09_lambda_void_expression_body_call_result.jde",
+   "kind": "single",
+   "group": "interactions",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "[1, 2]\n10\n"
+  },
+  {
+   "id": "scalar_as_extra",
+   "fixture": "closures_t3_scalar_as_extra.jde",
+   "kind": "single",
+   "group": "extra_scalar_as",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "7\n2.5\ntrue\nhi\n7\nnull\nnull\nnull\nno\nnull\nnull\nnull\nnull\nnull\nnull\ncaught-int\ncaught-float\ncaught-bool\ncaught-string\ncaught-float-int\ncaught-int-float\ncaught-null-int\n"
+  },
+  {
+   "id": "binding_events_extra",
+   "fixture": "closures_t3_binding_events_extra.jde",
+   "kind": "single",
+   "group": "extra_binding_events",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "15 15\nin-handler boom!\nafter boom!\n99 99 99\n"
+  }
+ ]
+}

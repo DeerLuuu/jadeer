@@ -1,0 +1,9 @@
+trait T:
+    func m() -> int:
+        return 1
+
+class C:
+    uses T
+
+func main() -> void:
+    var f: Callable = T.m

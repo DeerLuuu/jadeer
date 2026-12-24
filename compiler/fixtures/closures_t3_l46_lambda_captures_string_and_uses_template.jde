@@ -1,0 +1,4 @@
+func main() -> void:
+    var prefix: String = "v="
+    var fmt: Callable = func(x: int) -> String: prefix + String(x)
+    print(fmt(4))

@@ -1,0 +1,11 @@
+func double(x: int) -> int:
+    return x * 2
+
+func main() -> void:
+    var f: Callable = double
+    try:
+        print(f(2))
+    finally:
+        print("fin")
+    var r: any = f(3)
+    print(r)

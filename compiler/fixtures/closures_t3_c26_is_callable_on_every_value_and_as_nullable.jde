@@ -1,0 +1,18 @@
+func top(x: int) -> int:
+    return x
+
+func main() -> void:
+    var n: int = 5
+    var s: String = "x"
+    var xs: Array[int] = [1]
+    print(n is Callable, s is Callable, xs is Callable)
+    print(top is Callable)
+    var a: any = 5
+    var b: Callable? = a as Callable?
+    print(b == null)
+    var c: any = top
+    var d: Callable? = c as Callable?
+    print(d != null)
+    var f: Callable? = top
+    var g: Callable = f as Callable
+    print(g is Callable)

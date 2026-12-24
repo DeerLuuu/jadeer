@@ -1,0 +1,17 @@
+func double(x: int) -> int:
+    return x * 2
+
+func triple(x: int) -> int:
+    return x * 3
+
+func add(a: int, b: int) -> int:
+    return a + b
+func main() -> void:
+    var f: Callable = double
+    var r: any = f(3)
+    print(r)
+    print(f(1, 2) if false else f(4))
+    var g: Callable = add
+    var h: any = g(20, 22)
+    print(h)
+    var s: String = "abc"

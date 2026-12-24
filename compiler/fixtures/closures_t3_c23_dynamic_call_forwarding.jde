@@ -1,0 +1,14 @@
+func double(x: int) -> int:
+    return x * 2
+
+func apply(f: Callable, x: int) -> int:
+    return f(x) as int
+
+func twice(f: Callable, x: int) -> int:
+    return apply(f, apply(f, x))
+
+func main() -> void:
+    var f: Callable = double
+    print(twice(f, 3))
+    print(apply(double, 7))
+    print(apply(f, 0))

@@ -1,0 +1,20 @@
+func side(x: int) -> int:
+    print("SIDE", x)
+    return x
+
+func one(a: int) -> int:
+    return a
+
+func main() -> void:
+    var g: Callable = one
+    try:
+        var r: any = g(1, side(2))
+        print(r)
+    except TypeError:
+        print("caught")
+    try:
+        var r2: any = g()
+        print(r2)
+    except TypeError:
+        print("caught2")
+    print(g(3))

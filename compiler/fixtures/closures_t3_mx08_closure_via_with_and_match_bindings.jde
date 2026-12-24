@@ -1,0 +1,6 @@
+func main() -> void:
+    var n: int = 0
+    match n:
+        case k:
+            var f: Callable = func() -> int: k
+            print(f())

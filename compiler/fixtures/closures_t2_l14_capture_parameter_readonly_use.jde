@@ -1,0 +1,7 @@
+func adder(base: int) -> Callable:
+    return func(x: int) -> int: base + x
+
+func main() -> void:
+    var a: Callable = adder(10)
+    var b: Callable = adder(20)
+    print(a(1), b(2), a(3), b(4))

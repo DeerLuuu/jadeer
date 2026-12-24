@@ -1,0 +1,22 @@
+class P:
+    func m(a: int, b: int) -> int:
+        return a * 10 + b
+    static func s(a: int) -> int:
+        return a + 1
+
+func main() -> void:
+    var p: P = P.new()
+    var g: Callable = p.m
+    print(g(1, 2))
+    try:
+        var x: any = g(1)
+        print(x)
+    except TypeError:
+        print("bound-arity")
+    var h: Callable = P.s
+    print(h(1))
+    try:
+        var y: any = h(1, 2)
+        print(y)
+    except TypeError:
+        print("static-arity")

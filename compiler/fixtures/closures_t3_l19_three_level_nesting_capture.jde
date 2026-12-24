@@ -1,0 +1,8 @@
+func main() -> void:
+    var a: int = 1
+    var f: Callable = func(b: int) -> Callable:
+        return func(c: int) -> Callable:
+            return func(d: int) -> int: a + b + c + d
+    var g: Callable = f(10) as Callable
+    var h: Callable = g(100) as Callable
+    print(h(1000))

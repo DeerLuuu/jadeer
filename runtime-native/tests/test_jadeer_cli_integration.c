@@ -1309,6 +1309,61 @@ int main(int argc, char** argv) {
         env_defaults();
     }
 
+    /* ---- J2: no source root anywhere -> compiler cwd = caller cwd (t4) ---- */
+    {
+        char nosrc_jadeer[1024];
+        snprintf(nosrc_jadeer, sizeof(nosrc_jadeer), "%s\\nosrc\\jadeer.exe", g_root);
+        ensure_dir(rp("nosrc"));
+        check_true(CopyFileA(g_jadeer, nosrc_jadeer, FALSE) != 0,
+                   "J2 copy jadeer to an executable directory with no source root ancestor");
+        set_env("JADEER_STAGE1", g_stage1);
+        set_env("JADEER_VM", g_fakevm);
+        set_env("JADEER_SOURCE_ROOT", NULL);
+
+        log_reset();
+        {
+            const char* args[] = {nosrc_jadeer, "check", g_entry, NULL};
+            cap = run_child(g_srcdir, args);
+        }
+        check_cap_rc(&cap, 0, "J2 compile succeeds without a compiler source root");
+        {
+            char want[1300];
+            snprintf(want, sizeof(want), "jadeer: check ok: %s\n", g_entry);
+            check_eq_str(cap.out, want, "J2 check stdout");
+        }
+        check_eq_str(cap.err, "", "J2 check stderr empty (no source-root error)");
+        free_cap(&cap);
+        log = log_read();
+        {
+            char want[1400];
+            snprintf(want, sizeof(want), "compile cwd=%s\n", g_srcdir);
+            check_contains(log, want,
+                           "J2 compiler cwd is the caller cwd when no source root is found");
+            snprintf(want, sizeof(want), "compile exe=%s\n", g_fakevm);
+            check_contains(log, want, "J2 JADEER_VM override still honoured");
+        }
+        free(log);
+
+        /* The same executable with an explicit valid JADEER_SOURCE_ROOT still
+         * compiles in that root (existing behaviour is preserved). */
+        set_env("JADEER_SOURCE_ROOT", g_srcroot);
+        log_reset();
+        {
+            const char* args[] = {nosrc_jadeer, "check", g_entry, NULL};
+            cap = run_child(g_srcdir, args);
+        }
+        check_cap_rc(&cap, 0, "J2 explicit valid JADEER_SOURCE_ROOT still succeeds");
+        free_cap(&cap);
+        log = log_read();
+        {
+            char want[1400];
+            snprintf(want, sizeof(want), "compile cwd=%s\n", g_srcroot);
+            check_contains(log, want, "J2 explicit JADEER_SOURCE_ROOT is still the compiler cwd");
+        }
+        free(log);
+        env_defaults();
+    }
+
     /* ---- K: collisions, preflight and environment errors ----------------- */
     {
         char same[1024];

@@ -1,0 +1,14 @@
+func make(x: int) -> Callable:
+    return func(k: int) -> int: x * k
+
+func main() -> void:
+    var arr: Array[Callable] = []
+    var i: int = 1
+    while i <= 3:
+        arr.append(make(i))
+        i = i + 1
+    var t: int = 0
+    for f in arr:
+        t = t + (f(10) as int)
+    print(t)
+    print(arr[0](5), arr[2](5))

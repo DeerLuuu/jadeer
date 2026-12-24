@@ -1,0 +1,15 @@
+# Cross-language benchmark: every 64th closure is retained.
+# __N__ is substituted by benchmark/runner.py.
+func main() -> void:
+    var keep: Array[Callable] = []
+    var acc: int = 0
+    var i: int = 0
+    while i < __N__:
+        var x: int = i
+        var f: Callable = func(y: int) -> int: x + y
+        acc = acc + (f(1) as int)
+        if i % 64 == 0:
+            keep.append(f)
+        i = i + 1
+    print(acc)
+    print(len(keep))

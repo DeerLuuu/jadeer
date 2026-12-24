@@ -1,0 +1,2305 @@
+{
+ "selected": 127,
+ "passed": 127,
+ "failed": [],
+ "aggregate_new_opcodes": {
+  "JO_IS_CALLABLE": 38,
+  "JO_MAKE_CLOSURE": 115,
+  "JO_CALLABLE_ARITY": 296,
+  "JO_BIND_METHOD": 49,
+  "selectors": {
+   "3": 36,
+   "4": 5,
+   "5": 6,
+   "6": 4
+  }
+ },
+ "cases": [
+  {
+   "id": "c01_function_ref_basic",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c02_callable_type_positions",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 2,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 8,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c03_callable_nullable_flow",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 1,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c04_callable_is_as",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 7,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c05_callable_print_formats",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 1
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c06_callable_print_containers",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 3
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c07_callable_equality",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 8
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c08_callable_typed_field_and_static",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 5,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 2,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c09_container_callables_call",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 8,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c25_dynamic_call_args_evaluated_before_binding_error",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c26_is_callable_on_every_value_and_as_nullable",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 8,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c10_instance_bound_method_ref",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 6
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c11_static_method_ref",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c12_method_ref_static_resolution",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 4
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c13_method_ref_inherited_and_generic_class",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 3
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c14_trait_method_ref",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 4
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c15_generic_function_and_method_ref",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 5,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c16_bound_method_survives_scope",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 1
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c17_dynamic_call_positional",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c18_dynamic_call_arity_too_many_caught",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c19_dynamic_call_arity_missing_caught",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c20_dynamic_call_no_body_side_effects",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c21_dynamic_call_bound_method_arity",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 1
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c22_dynamic_call_from_call_result",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c23_dynamic_call_forwarding",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "c24_conditional_and_array_of_callables",
+   "group": "callable",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i01_generic_function_takes_callable",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i02_bounded_type_param_callable",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i03_generic_class_with_callable_field",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 2,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i04_abstract_override_bound_ref",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 2
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i05_interface_method_call_with_callables",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 1
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i06_trait_method_call_with_callable",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 1
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i07_callee_exception_propagates_through_callable",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i08_callable_call_in_try_finally",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i09_dynamic_arity_error_caught_by_except_else",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i10_callable_in_match_arms",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i11_callable_with_body_and_with_manager",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i12_static_call_syntax_unchanged",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i13_callable_passed_through_varargs_function",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i14_callable_in_tuple_and_dict_methods",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i15_module_var_and_global_reads_from_callable",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "i16_super_direct_call_still_works",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 1
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "cm01_from_import_function_ref",
+   "group": "cross_module",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "cm02_module_qualified_and_alias_ref",
+   "group": "cross_module",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "cm03_imported_class_methods_ref",
+   "group": "cross_module",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 2
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "cm04_imported_generic_function_ref",
+   "group": "cross_module",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "cm05_lib_takes_and_returns_callables",
+   "group": "cross_module",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "cm06_imported_module_var_callable",
+   "group": "cross_module",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "cm07_lib_class_bound_method_outlives_call",
+   "group": "cross_module",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 1
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "lg01_legacy_generics_and_interface",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "lg02_legacy_match_with",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "lg03_legacy_call_syntax",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "lg04_legacy_exceptions",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l01_expression_lambda_basic",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l02_block_lambda_basic",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l03_zero_params_and_void",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 3,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l04_immediately_invoked_lambda",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l05_lambda_as_call_argument",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 4,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l06_lambda_stored_in_field_and_returned",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l07_module_level_lambda",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l08_lambda_return_inside_block",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l09_lambda_param_arity_type_errors",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l10_capture_local_by_reference_mutation",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l11_late_binding",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l12_shared_cell_two_closures",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 5,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l13_capture_parameter_via_counter",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 5,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l14_capture_parameter_readonly_use",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l15_mutate_captured_parameter",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l16_closure_escapes_into_array",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l17_closure_escapes_into_object_field",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l18_nested_lambda_transitive_capture",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 2,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 5,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l19_three_level_nesting_capture",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 2,
+    "JO_MAKE_CLOSURE": 3,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l20_lambda_param_shadows_outer_local",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l21_lambda_param_shadows_outer_param",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l22_capture_for_loop_variable_per_iteration",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l23_capture_loop_body_local_per_iteration",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l24_capture_while_body_local_per_iteration",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l25_loop_variable_mutation_inside_closure",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l26_closure_survives_block_end",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l27_two_closures_mutate_same_param",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l28_capture_self_in_method",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l29_self_expression_lambda_in_method",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 1,
+    "JO_MAKE_CLOSURE": 3,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l30_two_receivers_closure_independence",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l31_super_call_inside_lambda",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l32_module_global_const_static_from_lambda",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l33_module_level_lambda_reads_global",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l34_recursive_lambda_via_captured_nullable_cell",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 2,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 4,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l35_mutual_recursion_two_lambdas",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 4,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 6,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 2,
+    "6": 0
+   }
+  },
+  {
+   "id": "l36_closure_identity_and_equality",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 3,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l37_closure_print_in_containers",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l38_lambda_is_callable_as_callable",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 4,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l39_lambda_with_try_finally_return",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l40_lambda_raises_and_catches",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 5,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l41_lambda_callee_raises_to_outer_handler",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l42_with_inside_lambda",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l43_match_inside_lambda",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l44_lambda_inside_match_arm_and_loop",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l45_lambda_captures_container_mutation",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l46_lambda_captures_string_and_uses_template",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l47_lambda_default_and_call_syntax_interactions",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l48_lambda_in_generic_context",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 1,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l49_lambda_in_conditional_expression",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l50_lambda_body_void_expression_mismatch_ok",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l51_closure_cycle_with_array",
+   "group": "gc",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l52_closure_self_reference_cycle",
+   "group": "gc",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l53_many_closures_stress",
+   "group": "gc",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l54_imported_lambda_returns_closure",
+   "group": "cross_module",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 4,
+    "JO_CALLABLE_ARITY": 5,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l55_imported_closure_print_name",
+   "group": "cross_module",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 3,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l56_closure_from_lib_mutates_its_cell",
+   "group": "cross_module",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 3,
+    "JO_CALLABLE_ARITY": 5,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l57_interface_method_returns_capturing_lambda",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l58_abstract_method_returns_lambda_capturing_self",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l59_any_value_holding_closure_prints_and_casts",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 2,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l60_trait_method_body_returns_lambda",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 2
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l61_void_lambda_pass_only",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l62_lambda_calls_generic_function_with_explicit_type_args",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l63_lambda_captures_many_variables",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "l64_two_lambdas_in_one_expression_capture_order",
+   "group": "capture",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "mx01_callable_deep_equality_and_membership",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 8
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "mx02_conditional_expression_call",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "mx04_callable_nullable_local_narrowed_by_early_return",
+   "group": "interactions",
+   "native": "parity",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 1,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "mx05_capture_with_alias_read_only_escape",
+   "group": "interactions",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "mx06_capture_prefers_innermost_lexical_binding",
+   "group": "interactions",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "mx07_capture_shadowed_after_lambda_uses_original",
+   "group": "interactions",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 2,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "mx08_closure_via_with_and_match_bindings",
+   "group": "interactions",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 1,
+    "JO_CALLABLE_ARITY": 1,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "mx09_lambda_void_expression_body_call_result",
+   "group": "interactions",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 2,
+    "JO_CALLABLE_ARITY": 3,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  },
+  {
+   "id": "scalar_as_extra",
+   "group": "extra_scalar_as",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 0,
+    "JO_CALLABLE_ARITY": 0,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 9,
+    "4": 5,
+    "5": 4,
+    "6": 4
+   }
+  },
+  {
+   "id": "binding_events_extra",
+   "group": "extra_binding_events",
+   "native": "ext",
+   "problems": [],
+   "ops": {
+    "JO_IS_CALLABLE": 0,
+    "JO_MAKE_CLOSURE": 4,
+    "JO_CALLABLE_ARITY": 5,
+    "JO_BIND_METHOD": 0
+   },
+   "selectors": {
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0
+   }
+  }
+ ]
+}

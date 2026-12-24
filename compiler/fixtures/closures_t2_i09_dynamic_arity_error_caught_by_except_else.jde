@@ -1,0 +1,13 @@
+func one(a: int) -> int:
+    return a
+
+func main() -> void:
+    var f: Callable = one
+    try:
+        var x: any = f()
+        print("no")
+    except TypeError:
+        print("arity")
+    else:
+        print("else")
+    print("end")

@@ -1,0 +1,2 @@
+round 1: iso(fallback) ms=78.4,63.9,78.3,65.7,62.7 median=65.7 | legacy(real file) ms=77.2,86.5,98.6,64.7,76 median=77.2 | budget iso <= legacy+20 => True
+round 2: iso(fallback) ms=79.4,63.7,92.6,80,73.5 median=79.4 | legacy(real file) ms=100.6,75.7,86.4,84.2,60.8 median=84.2 | budget iso <= legacy+20 => True

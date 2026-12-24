@@ -1,0 +1,11 @@
+from lib import apply, twice, add, mk_inc
+
+func double(x: int) -> int:
+    return x * 2
+
+func main() -> void:
+    print(apply(double, 5))
+    print(twice(double, 3))
+    print(apply(mk_inc(), 8))
+    var g: Callable = mk_inc()
+    print(g(10))

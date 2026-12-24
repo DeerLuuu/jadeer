@@ -1,0 +1,71 @@
+t5 evidence notes (final full run: 2026-12-23, full2)
+====================================================
+Script summary line:
+  test-jadeer-t5-independent: passed=285 failed=0 skipped=1 result=PASS   (exit 0)
+
+Only SKIP: F-05 - code-review-only row (no non-deterministic race injection). Static review:
+  runtime-native/tools/jadeer.c:786  CreateFileW(w, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL)
+  runtime-native/tools/jadeer.c:818  open(path, O_WRONLY | O_CREAT | O_EXCL, 0666)
+  new/init write main.jde only through plat_write_new_file (jadeer.c:2875); no temp-file+rename for
+  project writes.  Existing files are never redirection targets of that call.
+All other conditional rows were EXECUTED and PASSED (no SKIP):
+  N-09 / I-10  subst isolated drive root refusal (exact error, rootmount unchanged, mapping removed)
+  F-02         icacls /deny (W) on unwritable parent -> new unwritable\child exit 3, no residue
+  F-03         icacls /deny (W) on ro dir with keep.txt -> init exit 3, no main.jde, keep.txt intact
+  F-04         fresh-built test_jadeer_project_commands.exe: "test_jadeer_project_commands: ALL 40 assertions passed"
+  U-11         old VM = repo\build\Release\jadeer-vm.exe (pre-t4, sha 61f97750..d706):
+               (a) new jadeer + old VM + no source root: exit 3, empty stdout,
+                   stderr = "jadeer: error: compiler failed (jadeer-vm exit 1)\n" +
+                   hint line; no diagnostics JSON written.
+               (b) same with JADEER_SOURCE_ROOT=repo: exit 0, exact check-ok line, stderr empty.
+
+Build / regressions
+  ctest (fresh Release build dir): 24/24 passed, 0 failed, 12.70 s   (r02-ctest.log)
+  R-01 scripts/test-jadeer-cli.ps1 -Jadeer <iso jadeer> (quiet TEMP): "ALL 847 assertions passed", exit 0
+       (note: passing -Stage1 makes the old script skip its documented B-09 sub-check -> 846/exit 0)
+  t3 implementer script against iso candidate: passed=687 failed=0 skipped=2, RESULT PASS, exit 0
+       (skips: F-05 code-review-only; F-04 because test_jadeer_project_commands.exe is not NEXT TO the iso
+        candidate - the verifier ran that exe itself from the fresh build dir: F-04 PASS;
+        with a candidate co-located with the test exe the t3 script reports 690/0/1)
+  t4 implementer script against iso candidate (+ old VM): passed=140 failed=0 skipped=2, RESULT PASS, exit 0
+       (skips: its U-13 C-level tests expect test_host_builtins.exe / test_jadeer_cli_integration.exe next
+        to the candidate; the verifier ran both from the fresh build dir: test_host_builtins inside ctest
+        24/24 and U-13 integration "all 242 checks passed")
+  tests/diagnostics_json/run_tests.py --mode vm --vm <fresh jadeer-vm> --stage1 <stage1>:
+       25/25 tests passed, exit 0
+  old-fixture parity: 17 fixtures (old jadeer.exe vs iso candidate; check exit/stdout/stderr identical);
+       for sample / jbc_smoke / jbc_while: old vs new .jbc byte-identical, validate ok, VM run parity
+  test_jadeer_cli_integration.exe (fresh build): "all 242 checks passed" (J2 no-source-root cwd case)
+  legacy trio (old jadeer + old jadeer-vm + stage1 + real unicode_scalars.txt in repo layout):
+       run uni.jde -> hi <U+4F60>, exit 0; run hello.jde -> Hello, Jadeer!, exit 0
+
+Self-compile (U-16) - iso jadeer, cwd <work>\selfcompile outside repo, JADEER_* cleared
+  stage1.jbc       1,235,294 B  52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
+  stage2.jbc       1,235,294 B  52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9   build 69,274 ms
+  stage3.jbc       1,235,294 B  52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9   build 69,368.2 ms
+  fresh jadeer-jbc validate stage2 / stage3: exit 0, "valid <path>"
+  legacy self-compile (old jadeer.exe + old jadeer-vm.exe + stage1 + real external table): exit 0,
+  stage2-legacy.jbc 52d22269..ed1d9 (1,235,294 B), 69,208.7 ms
+
+Performance / size (U-17)
+  independent ADR-spec generator micro-benchmark (gen_bench.c, 50 iters, generation loop only):
+      4,382,592 bytes; avg 2.450 ms/iteration; SHA-256 e0a7693f..6847e matches frozen table.
+  check uni.jde, 5 runs per cell (wall clock incl. process start + VM + compile):
+      round 1: iso fallback ms 72.6,63.2,75.4,79.3,86.5  median 75.4 | legacy real-file 60.2,77.4,65.1,94.3,100.7 median 77.4
+      round 2: iso fallback ms 95.7,59.7,92.9,76.1,67.5  median 76.1 | legacy real-file 98.3,94.3,65.7,62.4,78.4 median 78.4
+      budget iso median <= legacy median + 20 ms: both rounds True.
+  in-VM fallback content check (U-08): len("...")=1112064, FNV-1a64=10771696169951171557.
+  sizes: jadeer-vm.exe 162,304 (delta 0 vs baseline 162,304; budget <= 32 KiB)
+         jadeer.exe     74,752 (delta +7,680 vs pre-t3 baseline 67,072; budget <= 8 KiB)
+         jadeer-jbc.exe 162,816; stage1.jbc 1,235,294
+
+Other notable exact results
+  template main.jde: 90 B, SHA-256 b86d0ea4..bc2d, no BOM; run stdout 15 B "Hello, Jadeer!\n";
+       check stdout 27 B "jadeer: check ok: main.jde\n"; exit 0; stderr empty; no .jbc created.
+  new --help 532 B 0ac29aae..f616; init --help 493 B 255f4ddf..8013; --version "jadeer 1.0.0\n".
+  jadeer-vm --version "jadeer-vm 0.2.0\n"; jadeer-jbc --version "jadeer-jbc 0.2.0\n" (same as baselines).
+  iso dir snapshot before/after identical: exactly jadeer.exe, jadeer-vm.exe, stage1.jbc.
+  R-05 solo: a directory with only jadeer.exe + bogus JADEER_* env -> new and init succeed; dir stays
+       with only jadeer.exe.
+
+Result rows: 285 PASS, 0 FAIL, 1 SKIP (results.tsv, 286 rows incl. roll-ups R-03/R-06/U-18).

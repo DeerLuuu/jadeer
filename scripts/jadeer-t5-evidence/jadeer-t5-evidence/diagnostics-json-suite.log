@@ -1,0 +1,29 @@
+mode=vm vm=C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\iso\jadeer-vm.exe stage1=C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\iso\stage1.jbc
+work=C:\Users\17359\AppData\Local\Temp\jadeer-diag-tests-rmaffpnq
+ok   test_single_success
+ok   test_single_success_replaces_existing_json
+ok   test_single_sema_failure
+ok   test_single_sema_failure_keeps_existing_jbc
+ok   test_single_lex_failure
+ok   test_single_parse_failure
+ok   test_single_emit_failure
+ok   test_single_print_float_now_supported
+ok   test_determinism
+ok   test_project_sema_failure
+ok   test_project_success_and_run
+ok   test_entry_outside_sema_root
+ok   test_import_cycle_has_no_span
+ok   test_project_dependency_lex_error_restores_phase_and_code
+ok   test_project_dependency_parse_error_restores_phase_and_code
+ok   test_project_emit_error_is_unattributed
+ok   test_project_entry_parse_error_short_circuits
+ok   test_project_entry_outside_with_syntax_error
+ok   test_non_ascii_paths_and_messages
+ok   test_diagnostics_json_requires_emit
+ok   test_missing_paths_after_new_and_old_flags
+ok   test_duplicate_flag_last_wins_and_option_order_irrelevant
+ok   test_new_flag_is_pure_addition_to_stdout
+ok   test_old_flags_still_work
+ok   test_view_flag_precedence_with_emit_untouched
+
+25/25 tests passed

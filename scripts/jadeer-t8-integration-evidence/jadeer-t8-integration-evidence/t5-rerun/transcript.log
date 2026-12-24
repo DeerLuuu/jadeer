@@ -1,0 +1,344 @@
+==================== jadeer t5 independent verification ====================
+date        : 2026-12-23T13:11:11.1074140+08:00
+host        : Microsoft Windows NT 10.0.26300.0 / DEERLUUU
+powershell  : 5.1.26100.10248 (Desktop)
+repo        : S:\jadeer
+iso         : C:\Users\17359\AppData\Local\Temp\jadeer-t8\iso-t5
+build dir   : C:\Users\17359\AppData\Local\Temp\jadeer-t8\fresh-release
+jbc tool    : C:\Users\17359\AppData\Local\Temp\jadeer-t8\fresh-release\jadeer-jbc.exe
+old vm      : S:\jadeer\build\Release\jadeer-vm.exe
+old jadeer  : S:\jadeer\build\Release\jadeer.exe
+old jbc tool: S:\jadeer\build\Release\jadeer-jbc.exe
+scratch     : C:\Users\17359\AppData\Local\Temp\jadeer-t8\t5-work\jadeer-t5-verify-220394cb
+isolation   : C:\Users\17359\AppData\Local\Temp\jadeer-t5-isolation-9d408e3e
+--- candidate files in -Iso ---
+  jadeer.exe: 7395c750ec883fd9b92a05f84c7b2a5b6624aa47ee70e84cb3341689f065390b  74752  C:\Users\17359\AppData\Local\Temp\jadeer-t8\iso-t5\jadeer.exe
+  jadeer-vm.exe: b2a3bd41533f209f1a105b34afb8d0177c100d33df258653ddbb389b985073e8  162304  C:\Users\17359\AppData\Local\Temp\jadeer-t8\iso-t5\jadeer-vm.exe
+  stage1.jbc: 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9  1235294  C:\Users\17359\AppData\Local\Temp\jadeer-t8\iso-t5\stage1.jbc
+stage1 sha  : 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9 (1235294 bytes)
+
+git HEAD    : 52c8dc19472c11b34d3e1fdf090276a6a4e8a2b4
+git status  : see git-status-initial.txt (57 lines)
+[PASS] SELF-0 verifier expected texts (template 90B, new help 532B, init help 493B, contract SHA-256) match the frozen contract
+
+---------------- H: help / version / usage ----------------
+[PASS] H-01/--help jadeer --help: exit 0, stderr empty, all frozen new/init lines and existing build/run/check/--version content present
+[PASS] H-01/--help/no-fs help creates no files
+[PASS] H-01/-h jadeer -h: exit 0, stderr empty, all frozen new/init lines and existing build/run/check/--version content present
+[PASS] H-01/-h/no-fs help creates no files
+[PASS] H-01/toolchain-help top-level help: Toolchain discovery says the resource is provided by jadeer-vm and no compiler source tree is required
+[PASS] H-02/--version version output is exactly jadeer 1.0.0\n
+[PASS] H-02/--version extra tokens version output is exactly jadeer 1.0.0\n
+[PASS] H-03/new --help new help exact for: jadeer new --help
+[PASS] H-03/new -h new help exact for: jadeer new -h
+[PASS] H-03/new some-new-dir --help new help exact for: jadeer new some-new-dir --help
+[PASS] H-03/new --help some-new-dir new help exact for: jadeer new --help some-new-dir
+[PASS] H-03/new --help --bogus new help exact for: jadeer new --help --bogus
+[PASS] H-03/new --bogus --help new help exact for: jadeer new --bogus --help
+[PASS] H-03/no-side-effect H-03: some-new-dir was not created
+[PASS] H-03/no-fs H-03: all new-help variants leave the filesystem untouched
+[PASS] H-04/init --help init help exact for: jadeer init --help
+[PASS] H-04/init -h init help exact for: jadeer init -h
+[PASS] H-04/init some-dir --help init help exact for: jadeer init some-dir --help
+[PASS] H-04/init --help --bogus init help exact for: jadeer init --help --bogus
+[PASS] H-04/init --bogus --help init help exact for: jadeer init --bogus --help
+[PASS] H-04/no-fs H-04: all init-help variants leave the filesystem untouched
+[PASS] H-05 jadeer new (no path): usage error missing project path, exit 2
+[PASS] H-05/no-fs H-05: no filesystem change
+[PASS] H-06/new-empty jadeer new \"\": usage error project path must not be empty
+[PASS] H-06/init-empty jadeer init \"\": usage error project path must not be empty
+[PASS] H-06/no-fs H-06: empty path changes nothing
+[PASS] H-07/new jadeer new a b: usage error unexpected argument b
+[PASS] H-07/new-no-a H-07: a was not created by the rejected new
+[PASS] H-07/new/no-fs H-07: new a b changes nothing
+[PASS] H-07/init jadeer init a b: usage error unexpected argument b
+[PASS] H-07/init/no-fs H-07: init a b leaves the existing empty directory untouched
+[PASS] H-08/new --version unknown option --version: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new --version/no-fs no filesystem change for: new --version
+[PASS] H-08/new --name x unknown option --name: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new --name x/no-fs no filesystem change for: new --name x
+[PASS] H-08/new --template x unknown option --template: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new --template x/no-fs no filesystem change for: new --template x
+[PASS] H-08/new --force unknown option --force: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new --force/no-fs no filesystem change for: new --force
+[PASS] H-08/new --no-git unknown option --no-git: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new --no-git/no-fs no filesystem change for: new --no-git
+[PASS] H-08/new --quiet unknown option --quiet: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new --quiet/no-fs no filesystem change for: new --quiet
+[PASS] H-08/new --json unknown option --json: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new --json/no-fs no filesystem change for: new --json
+[PASS] H-08/new --sema-root x unknown option --sema-root: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new --sema-root x/no-fs no filesystem change for: new --sema-root x
+[PASS] H-08/new -o x unknown option -o: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new -o x/no-fs no filesystem change for: new -o x
+[PASS] H-08/new -x unknown option -x: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new -x/no-fs no filesystem change for: new -x
+[PASS] H-08/new - unknown option -: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new -/no-fs no filesystem change for: new -
+[PASS] H-08/init --force unknown option --force: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/init --force/no-fs no filesystem change for: init --force
+[PASS] H-08/init --bogus unknown option --bogus: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/init --bogus/no-fs no filesystem change for: init --bogus
+[PASS] H-08/new existing-dir --bogus unknown option --bogus: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new existing-dir --bogus/no-fs no filesystem change for: new existing-dir --bogus
+[PASS] H-08/new some-new-dir --bogus unknown option --bogus: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new some-new-dir --bogus/no-fs no filesystem change for: new some-new-dir --bogus
+[PASS] H-08/new --help=1 unknown option --help=1: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new --help=1/no-fs no filesystem change for: new --help=1
+[PASS] H-08/new -hX unknown option -hX: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/new -hX/no-fs no filesystem change for: new -hX
+[PASS] H-08/init --version unknown option --version: exit 2, stdout empty, exact two-line usage error, no filesystem change
+[PASS] H-08/init --version/no-fs no filesystem change for: init --version
+[PASS] H-09/new -- x jadeer new -- x: -- rejected with the run-only usage error
+[PASS] H-09/init -- x jadeer init -- x: -- rejected with the run-only usage error
+[PASS] H-09/new a -- b jadeer new a -- b: -- rejected with the run-only usage error
+[PASS] H-09/no-fs H-09: -- usage errors leave the filesystem untouched
+[PASS] H-10/no-args jadeer (no args): missing subcommand usage error lists new and init
+[PASS] H-10/frobnicate jadeer frobnicate: unknown subcommand usage error (lists new and init), exit 2
+[PASS] H-10/--bogus jadeer --bogus: unknown subcommand usage error (lists new and init), exit 2
+[PASS] H-10/NEW jadeer NEW: unknown subcommand usage error (lists new and init), exit 2
+[PASS] H-10/newx jadeer newx: unknown subcommand usage error (lists new and init), exit 2
+[PASS] H-10/test jadeer test: unknown subcommand usage error (lists new and init), exit 2
+[PASS] H-10/no-fs H-10: top-level usage errors leave the filesystem untouched
+[PASS] H-11/build --help existing help byte-identical to pre-change baseline: jadeer build --help
+[PASS] H-11/check -h existing help byte-identical to pre-change baseline: jadeer check -h
+[PASS] H-11/run --help existing help byte-identical to pre-change baseline: jadeer run --help
+[PASS] H-12/reject jadeer new -myproj: unknown option -myproj
+[PASS] H-12/no-dash-dir H-12: -myproj was not created by the rejected invocation
+[PASS] H-12/accept jadeer new .\-myproj: created block echoes the raw token
+[PASS] H-12/template H-12: .\-myproj\main.jde is the 90-byte template
+[PASS] H-12/entries H-12: -myproj contains only main.jde
+
+---------------- N: jadeer new ----------------
+[PASS] N-01/new jadeer new proj: exit 0, exact created block, stderr empty
+[PASS] N-01/cwd N-01: cwd only gained proj
+[PASS] N-01/entries N-01: proj contains exactly one entry main.jde
+[PASS] N-01/template N-01: main.jde bytes equal the 90-byte template (SHA-256 b86d0ea4..bc2d)
+[PASS] N-01/run N-01: jadeer run main.jde (default discovery in iso) prints Hello, Jadeer!
+[PASS] N-01/check N-01: jadeer check main.jde prints the check ok line
+[PASS] N-01/run-no-jbc N-01: check/run produce no .jbc or other new files in the project directory
+[PASS] F-06/N-01 F-06: N-01 main.jde is 90B, no BOM, no CR/TAB, 4-space indent on line 4, no trailing spaces, exactly one final LF, template SHA-256
+[PASS] N-02/new N-02: new with an absolute nested path containing spaces and CJK: raw path echoed in the created block
+[PASS] N-02/parents N-02: all missing parent directories and the target were created
+[PASS] N-02/entries N-02: target contains only main.jde
+[PASS] N-02/template N-02: main.jde is the template
+[PASS] N-02/run N-02: run in the Unicode/space project directory prints Hello, Jadeer!
+[PASS] N-03/a\b\c N-03: new a\b\c creates missing parents and echoes the token as given
+[PASS] N-03/a\b\c/a a contains only b
+[PASS] N-03/a\b\c/a-b a\b contains only c
+[PASS] N-03/a\b\c/a-b-c a\b\c contains only main.jde
+[PASS] N-03/a\b\c/template template in a/b/c project: main.jde is the template
+[PASS] N-03/a/b/c N-03: new a/b/c creates missing parents and echoes the token as given
+[PASS] N-03/a/b/c/a a contains only b
+[PASS] N-03/a/b/c/a-b a\b contains only c
+[PASS] N-03/a/b/c/a-b-c a\b\c contains only main.jde
+[PASS] N-03/a/b/c/template template in a/b/c project: main.jde is the template
+[PASS] N-04/new N-04: jadeer new . in an empty scratch: created block for "."
+[PASS] N-04/entries N-04: cwd contains exactly main.jde
+[PASS] N-04/template N-04: main.jde is the template
+[PASS] N-04/run N-04: run in "." project prints Hello, Jadeer!
+[PASS] N-05/new N-05: new on an existing empty directory succeeds with the created block
+[PASS] N-05/entries N-05: existing empty dir only gained main.jde
+[PASS] N-05/same-dir N-05: pre-existing directory was not deleted/recreated (creation time unchanged)
+[PASS] N-05/template N-05: main.jde is the template
+[PASS] N-06/nonempty N-06: new nonempty - non-empty directory rejected with the exact error line, exit 3
+[PASS] N-06/nonempty/unchanged N-06: nonempty snapshot unchanged
+[PASS] N-06/hidden N-06: new hidden - non-empty directory rejected with the exact error line, exit 3
+[PASS] N-06/hidden/unchanged N-06: hidden snapshot unchanged
+[PASS] N-06/childonly N-06: new childonly - non-empty directory rejected with the exact error line, exit 3
+[PASS] N-06/childonly/unchanged N-06: childonly snapshot unchanged
+[PASS] N-06/alreadyproj N-06: new alreadyproj - non-empty directory rejected with the exact error line, exit 3
+[PASS] N-06/alreadyproj/unchanged N-06: alreadyproj snapshot unchanged
+[PASS] N-07 N-07: new on an existing regular file: exact not-a-directory error, exit 3
+[PASS] N-07/unchanged N-07: afile and cwd unchanged
+[PASS] N-08/blocker\child N-08: new blocker\child fails in the create-directory bucket (single-line jadeer: error:, exit 3)
+[PASS] N-08/blocker\a\b N-08: new blocker\a\b fails in the create-directory bucket (single-line jadeer: error:, exit 3)
+[PASS] N-08/unchanged N-08: blocker bytes and cwd unchanged; no child/a/b/main.jde created
+[PASS] N-08/entries N-08: cwd contains only blocker
+[PASS] N-09 N-09: new <isolated root> refused with the exact filesystem-root error, exit 3
+[PASS] N-09/fwdslash N-09 extra: new <X>:/ (normalizes to the drive root) is also refused
+[PASS] N-09/root-unchanged N-09: isolated root contains no main.jde and is unchanged
+[PASS] N-10/new N-10: jadeer new proj\ echoes the trailing separator in the created block
+[PASS] N-10/template N-10: proj\main.jde is the template
+[PASS] N-10/entries N-10: proj contains only main.jde
+[PASS] N-11/new N-11: new ..\sibling from parent\here resolves relative to the caller cwd and echoes the token
+[PASS] N-11/template N-11: parent\sibling\main.jde is the template
+[PASS] N-11/sibling N-11: parent\sibling contains only main.jde
+[PASS] N-11/here N-11: parent\here unchanged
+
+---------------- I: jadeer init ----------------
+[PASS] I-01/init I-01: jadeer init (no path) in empty cwd: initialized block for "."
+[PASS] I-01/entries I-01: cwd contains only main.jde
+[PASS] I-01/template I-01: main.jde is the 90-byte template
+[PASS] I-01/run I-01: run of the init template prints Hello, Jadeer!
+[PASS] I-01/run-no-jbc I-01: run leaves no .jbc/temp file behind
+[PASS] F-06/I-01 F-06: I-01 main.jde: 90B, template SHA-256, no BOM, no CR, 4-space indented line 4
+[PASS] I-02/plain I-02: init empty (existing empty dir) succeeds with the initialized block
+[PASS] I-02/plain-entries I-02: empty contains only main.jde
+[PASS] I-02/trailing I-02: init empty\ echoes the trailing separator in the initialized block
+[PASS] I-02/trailing-template I-02: empty\main.jde is the template
+[PASS] I-03/init I-03: init on a busy directory (existing files, hidden files, .git, subdir) succeeds
+[PASS] I-03/only-main-added I-03: the only change is the new main.jde (existing entries byte-identical, .git untouched)
+[PASS] I-04/init I-04: init with an absolute Unicode/space path echoes the raw path in the initialized block
+[PASS] I-04/only-main-added I-04: only main.jde was added; existing file unchanged
+[PASS] I-04/run I-04: run in the Unicode/space directory prints Hello, Jadeer!
+[PASS] I-05/missing I-05: init missing: exact project-directory-not-found error, exit 3
+[PASS] I-05/nested I-05: init no\such\dir: exact project-directory-not-found error, exit 3
+[PASS] I-05/no-dirs I-05: init created no directories at all
+[PASS] I-06 I-06: init on an existing regular file: exact not-a-directory error, exit 3
+[PASS] I-06/unchanged I-06: file and cwd unchanged
+[PASS] I-07/first I-07: first init fresh creates main.jde
+[PASS] I-07/repeat-fresh I-07: second init fresh is a no-op: single already-initialized line, exit 0
+[PASS] I-07/repeat-fresh-snap I-07: repeat init fresh changes nothing
+[PASS] I-07/dot I-07: init (no path) inside fresh is a no-op echoing "."
+[PASS] I-07/dot-snap I-07: init . changes nothing
+[PASS] I-07/new-made I-07 setup: new made creates the project
+[PASS] I-07/made I-07: init on a directory created by new is a no-op
+[PASS] I-07/made-snap I-07: init made changes nothing
+[PASS] I-07/template I-07: main.jde remains the template
+[PASS] I-08/edited I-08a: different content: exact conflict line, exit 3
+[PASS] I-08/crlf I-08b: CRLF variant (94 bytes) is different content: exact conflict line, exit 3
+[PASS] I-08/extra I-08c: template plus one LF (91 bytes) is different content: exact conflict line, exit 3
+[PASS] I-08/crlf-repeat I-08: repeated init on the CRLF conflict still fails identically (no self-healing)
+[PASS] I-08/unchanged I-08: all conflicting main.jde files and directories are byte-unchanged
+[PASS] I-09 I-09: main.jde is a directory: single-line cannot-read-main.jde error, exit 3
+[PASS] I-09/unchanged I-09: main.jde\x.txt and everything else unchanged
+[PASS] I-10 I-10: init <isolated root> refused with the exact filesystem-root error, exit 3
+[PASS] I-10/root-unchanged I-10: isolated root contains no main.jde and is unchanged
+[PASS] I-extra/casefold-noop Windows case-fold: existing MAIN.JDE equal to the template is an exact-bytes no-op; file not renamed
+[PASS] I-extra/casefold-snap case-folded no-op changes nothing (MAIN.JDE keeps its name)
+[PASS] I-extra/casefold-conflict Windows case-fold: Main.jde with different bytes is a conflict whose message names the lower-case main.jde display
+[PASS] I-extra/casefold-conflict-snap case-folded conflict leaves Main.jde untouched
+
+---------------- F: failure / atomicity / permissions ----------------
+[PASS] F-01/new F-01: usage error, exit 2, empty stdout, two-line usage block, no filesystem change: jadeer new
+[PASS] F-01/new  F-01: usage error, exit 2, empty stdout, two-line usage block, no filesystem change: jadeer new 
+[PASS] F-01/init  F-01: usage error, exit 2, empty stdout, two-line usage block, no filesystem change: jadeer init 
+[PASS] F-01/new a b F-01: usage error, exit 2, empty stdout, two-line usage block, no filesystem change: jadeer new a b
+[PASS] F-01/new --force F-01: usage error, exit 2, empty stdout, two-line usage block, no filesystem change: jadeer new --force
+[PASS] F-01/new - F-01: usage error, exit 2, empty stdout, two-line usage block, no filesystem change: jadeer new -
+[PASS] F-01/init --bogus F-01: usage error, exit 2, empty stdout, two-line usage block, no filesystem change: jadeer init --bogus
+[PASS] F-01/new -- x F-01: usage error, exit 2, empty stdout, two-line usage block, no filesystem change: jadeer new -- x
+[PASS] F-01/new -myproj F-01: usage error, exit 2, empty stdout, two-line usage block, no filesystem change: jadeer new -myproj
+[PASS] F-01/no-fs F-01: batch of usage-error commands leaves the scratch cwd empty
+[PASS] F-02 F-02: new unwritable\child under an ACL-deny-write parent: exit 3, empty stdout, single jadeer: error: line
+[PASS] F-02/no-child F-02: unwritable contains no new entries
+[PASS] F-02/no-residue F-02: no residue is left behind
+[PASS] F-03 F-03: init in a readable but ACL-non-writable directory: exit 3, empty stdout, single jadeer: error: line, no main.jde
+[PASS] F-03/entries F-03: ro only still has keep.txt (no main.jde, no half-written file)
+[PASS] F-03/unchanged F-03: ro snapshot (keep.txt bytes) unchanged
+[PASS] F-04 F-04: fresh-built white-box rollback test (test_jadeer_project_commands.exe) passes its injected write/mkdir failure cases
+[SKIP] F-05 code-review-only row (no non-deterministic race injection); static evidence recorded: project writes use plat_write_new_file exclusivity (CREATE_NEW / O_CREAT|O_EXCL), no rename-over-existing path
+
+---------------- U: Unicode self-contained distribution (ADR) ----------------
+[PASS] U-01/check U-01: iso cwd, check of uni.jde (contains \u4F60): exit 0, exact check-ok line with the absolute entry path, stderr empty
+[PASS] U-01/run U-01: iso cwd, run of uni.jde prints hi <U+4F60> (UTF-8), exit 0, stderr empty
+[PASS] U-02/check U-02: from an unrelated cwd, check of the absolute uni.jde succeeds
+[PASS] U-02/run U-02: from an unrelated cwd, run of the absolute uni.jde prints hi <U+4F60>
+[PASS] U-02/build U-02: from an unrelated cwd, build -o <out>.jbc succeeds with the built line
+[PASS] U-02/run-built U-02: the built artifact runs on the candidate VM and prints hi <U+4F60>
+[PASS] U-03/new U-03: iso (three files only) jadeer new demo in a fresh work dir: exact created block
+[PASS] U-03/run U-03: cd demo; jadeer run main.jde prints Hello, Jadeer! exit 0, stderr empty (three-file toolchain, no source root)
+[PASS] U-03/init U-03: init of an existing empty dir succeeds with the exact initialized block
+[PASS] U-03/run-after-init U-03: the init-created template also runs and prints Hello, Jadeer!
+[PASS] U-04/run U-04: project mode (--sema-root) with a \u escape in an imported module runs from iso cwd and prints hi <U+4F60>
+[PASS] U-04/check U-04: project mode check from an unrelated cwd succeeds with the check-ok line and no stderr
+[PASS] U-05/iso U-05: direct jadeer-vm (iso cwd, relative stage1.jbc) compiles uni.jde: exit 0, stderr empty, JBC: wrote, valid .jbc and diagnostics JSON produced
+[PASS] U-05/run-iso U-05: running the directly emitted jbc prints hi <U+4F60>
+[PASS] U-05/elsewhere U-05 extra: direct jadeer-vm with an unrelated cwd and absolute stage1/source/out paths also compiles uni.jde (no compiler/src in cwd)
+[PASS] U-05/run-elsewhere U-05 extra: the emitted jbc runs and prints hi <U+4F60>
+[PASS] U-06/real-full U-06a: with the real full unicode_scalars.txt in cwd, direct VM compile succeeds as before (real file path, exit 0, JBC written)
+[PASS] U-06/real-full-run U-06a: the program compiled against the real table prints hi <U+4F60>
+[PASS] U-06/real-X-compile U-06b: with a real 1-byte "X" unicode_scalars.txt in cwd, direct VM compile still exits 0 (real file wins over the synthesized 4.38MB table)
+[PASS] U-06/real-X-run U-06b: the X-table program prints "hi " + LF (char_from_codepoint returns empty), proving the real file was used, not the synthesized table
+[PASS] U-07 U-07: real unicode_scalars.txt path exists as a directory: direct VM compile fails (non-zero exit, non-empty stderr) and emits no .jbc; the synthesized table does not mask the error
+[PASS] U-08 U-08: fallback resource has len 1112064 and FNV-1a64 10771696169951171557 (in-VM read_text; no escapes needed)
+[PASS] U-09 U-09: \u0041 -> A, \u4F60 -> U+4F60, \U0001F600 -> U+1F600, len("\u0000") -> 1, \x41 -> A (UTF-8 bytes)
+[PASS] U-10/cwd-repo-check U-10: legacy layout (cwd = repo root, real table present): check uni.jde succeeds
+[PASS] U-10/cwd-repo-run U-10: legacy layout (cwd = repo root): run uni.jde prints hi <U+4F60>
+[PASS] U-10/env-root-run U-10: explicit JADEER_SOURCE_ROOT = repo (real table): run uni.jde from an unrelated cwd prints hi <U+4F60>
+[PASS] U-11/old-vm-no-root U-11: new jadeer + pre-t4 old VM + no source root: exit 3, empty stdout, jadeer: error: compiler failed..., no diagnostics JSON emitted
+[INFO] U-11 stderr: len=255 "jadeer: error: compiler failed (jadeer-vm exit 1)\njadeer: hint: the compiler could not read its Unicode table; use the jadeer-vm.exe from this release, or set JADEER_SOURCE_ROOT to a legacy source tree that contains compiler/src/lexer/unicode_scalars.txt\n"
+[PASS] U-11/old-vm-with-root U-11: new jadeer + old VM + valid JADEER_SOURCE_ROOT keeps working: exit 0, exact check-ok line, stderr empty
+[PASS] U-12/invalid-root U-12: explicit invalid JADEER_SOURCE_ROOT: exit 3, empty stdout, jadeer: error: naming JADEER_SOURCE_ROOT, no diagnostics JSON written
+[PASS] U-12/missing-stage1 U-12: isolated jadeer.exe without stage1.jbc: exit 3, empty stdout, jadeer: error: naming stage1
+[PASS] U-12/missing-vm U-12: isolated jadeer.exe without jadeer-vm.exe: exit 3, empty stdout, jadeer: error: naming jadeer-vm
+[PASS] U-13 U-13: fresh-built test_jadeer_cli_integration passes all checks (fake-VM cwd = caller cwd when no source root; env root and ancestor root cases; 242 checks)
+[PASS] U-14/validate-stage1 U-14: fresh jadeer-jbc validate stage1.jbc: exit 0, exact "valid <path>" line, stderr empty
+[PASS] U-14/validate-old-tool-equal U-14: pre-change jadeer-jbc validate output on stage1.jbc is byte-identical to the fresh tool
+[PASS] U-14/jbc-version U-14: jadeer-jbc --version is still exactly jadeer-jbc 0.2.0\n
+[PASS] U-14/vm-version U-14: jadeer-vm --version is still exactly jadeer-vm 0.2.0\n (same as the old VM)
+[PASS] U-14/sample/new-build U-14: old and new jadeer both build compiler\fixtures\sample.jde (exit 0)
+[PASS] U-14/sample/jbc-bytes U-14: old jadeer and candidate jadeer emit byte-identical .jbc for old fixture compiler\fixtures\sample.jde (format/emitter unchanged)
+[PASS] U-14/sample/validate U-14: fresh jadeer-jbc validate accepts the old fixture image sample (exit 0)
+[PASS] U-14/jbc_smoke/new-build U-14: old and new jadeer both build compiler\fixtures\jbc_smoke.jde (exit 0)
+[PASS] U-14/jbc_smoke/jbc-bytes U-14: old jadeer and candidate jadeer emit byte-identical .jbc for old fixture compiler\fixtures\jbc_smoke.jde (format/emitter unchanged)
+[PASS] U-14/jbc_smoke/validate U-14: fresh jadeer-jbc validate accepts the old fixture image jbc_smoke (exit 0)
+[PASS] U-14/jbc_smoke/run-parity U-14: the old .jbc runs identically on the new VM and the old VM (fixture jbc_smoke, exit 0)
+[PASS] U-14/jbc_smoke/run-output-nonempty U-14: fixture jbc_smoke runs successfully and prints its output on the candidate VM
+[PASS] U-14/jbc_while/new-build U-14: old and new jadeer both build compiler\fixtures\jbc_while.jde (exit 0)
+[PASS] U-14/jbc_while/jbc-bytes U-14: old jadeer and candidate jadeer emit byte-identical .jbc for old fixture compiler\fixtures\jbc_while.jde (format/emitter unchanged)
+[PASS] U-14/jbc_while/validate U-14: fresh jadeer-jbc validate accepts the old fixture image jbc_while (exit 0)
+[PASS] U-14/jbc_while/run-parity U-14: the old .jbc runs identically on the new VM and the old VM (fixture jbc_while, exit 0)
+[PASS] U-14/jbc_while/run-output-nonempty U-14: fixture jbc_while runs successfully and prints its output on the candidate VM
+[PASS] U-15/status U-15: git status is empty for compiler/src, runtime/crates, public include, bc_format.c, vm.c, platform.c, jbc_tool.c, vm_runner.c, test_jadeer_cli.c (no changes to frozen loader/format/tool sources)
+[PASS] U-15/diff U-15: git diff is empty for the same immutable paths
+[PASS] U-15/table-sha U-15: compiler/src/lexer/unicode_scalars.txt is byte-identical to the frozen real table (SHA-256 e0a7693f..6847e)
+[PASS] U-15/stage1-unchanged U-15: candidate stage1.jbc = 1,235,294 bytes, SHA-256 52d22269..ed1d9 (the frozen fixed point; unchanged)
+[PASS] U-15/builtin-table U-15: host_builtins.c diff removes no builtin-table / builtin-id entry (only the read_text not-found branch and static helpers were added)
+[PASS] U-18/help U-18: top-level help Toolchain discovery explains that jadeer-vm provides the Unicode resource and no compiler source tree is required
+
+---------------- R: regression / environment / legacy compatibility ----------------
+[PASS] R-05/new R-05: only jadeer.exe present (no vm/stage1/compiler/src), bogus JADEER_* set: jadeer new <scratch>\proj succeeds with the exact created block
+[PASS] R-05/init R-05: only jadeer.exe present, bogus JADEER_* set: jadeer init <scratch>\proj2 (existing empty dir) succeeds with the exact initialized block
+[PASS] R-05/no-cache R-05: the isolated jadeer.exe directory still contains only jadeer.exe (no cache/temp/other files)
+[PASS] R-05/templates R-05: both new/init generated the 90-byte template
+[PASS] R-legacy/trio-uni legacy layout: fully old trio (old jadeer.exe + old jadeer-vm.exe + stage1.jbc + real unicode_scalars.txt in cwd) still runs uni.jde -> hi <U+4F60>, exit 0, stderr empty
+[PASS] R-legacy/trio-hello legacy layout: fully old trio runs hello.jde -> Hello, Jadeer!
+[PASS] R-legacy/baseline-is-pre-t3 baseline sanity: the old jadeer.exe used for comparisons predates new/init (its help has no jadeer new line)
+[FAIL] R-07/tracked-scope R-07: all tracked modifications are within the expected implementation paths (jadeer.c, host_builtins.c, CMakeLists.txt, test_host_builtins.c, test_jadeer_cli_integration.c) :: changed=[.gitignore,README.md,build/selfhost/fixpoint.txt,docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md,docs/JADEER_CURRENT_CAPABILITIES.md,docs/JADEER_LANGUAGE_GUIDE.md,runtime-native/CMakeLists.txt,runtime-native/src/host_builtins.c,runtime-native/tests/test_host_builtins.c,runtime-native/tests/test_jadeer_cli_integration.c,runtime-native/tools/jadeer.c] unexpected=[.gitignore,README.md,build/selfhost/fixpoint.txt,docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md,docs/JADEER_CURRENT_CAPABILITIES.md,docs/JADEER_LANGUAGE_GUIDE.md]
+[PASS] R-07/integration-additive R-07: test_jadeer_cli_integration.c changed by additions only (0 deletions; existing assertions not weakened)
+[INFO] jadeer.c numstat: 569	17	runtime-native/tools/jadeer.c
+
+---------------- R-01 old CLI regression script ----------------
+[PASS] R-01 R-01: scripts/test-jadeer-cli.ps1 (quiet TEMP, candidate iso trio) exits 0 with "ALL N assertions passed", N >= 847
+---------------- implementer scripts (corroboration) ----------------
+[PASS] t3-script t3 implementer script (candidate iso trio): exits 0, failed=0, passed>=687, skipped<=2 (F-05 code-review-only always; F-04 is skipped only because the white-box exe is not next to the iso candidate - the verifier ran it directly, see F-04)
+[PASS] t4-script t4 implementer script (candidate iso trio, old VM supplied): exits 0, failed=0
+---------------- R-02 ctest (fresh build dir) ----------------
+[PASS] R-02 R-02: ctest in the fresh build directory: exit 0, 100% tests passed, 0 failed, >=24 tests
+---------------- U-16 self-compile with the minimal three-file toolchain ----------------
+[PASS] U-16/stage2 U-16: iso jadeer (no source root, cwd outside the repo) builds compiler/src/main.jde --sema-root compiler/src -> stage2.jbc: exit 0, exact built line, stderr empty
+[PASS] U-16/stage3 U-16: with JADEER_STAGE1=stage2.jbc the iso jadeer builds stage3.jbc from the same sources (fallback path, no source root): exit 0, exact built line, stderr empty
+[PASS] U-16/fixpoint U-16: stage1 == stage2 == stage3 byte-for-byte (SHA-256 52d22269..ed1d9, 1,235,294 bytes each) - the new stage self-compiles to the unchanged fixed point
+[PASS] U-16/validate-stage2 U-16: fresh jadeer-jbc validates stage2.jbc (exit 0, valid line)
+[PASS] U-16/validate-stage3 U-16: fresh jadeer-jbc validates stage3.jbc (exit 0, valid line)
+[INFO] U-16 timings: stage2 build 71175.6 ms; stage3 build 69502.1 ms
+---------------- legacy self-compile (old trio + real unicode table) ----------------
+[PASS] legacy-selfcompile old seed/old VM/old jadeer with the external unicode table still self-compile compiler/src to the same fixed point (stage2-legacy SHA = stage1 SHA)
+[INFO] legacy self-compile ms=69877.3
+---------------- U-17 performance / size ----------------
+[PASS] U-17/vm-size U-17: Release jadeer-vm.exe growth vs the pre-t4 baseline is <= 32 KiB
+[PASS] U-17/jadeer-size U-17: Release jadeer.exe growth vs the pre-t3 baseline is <= 8 KiB (includes the t3 new/init code)
+[INFO] sizes: jadeer-vm.exe=162304 (delta 0); jadeer.exe=74752 (delta 7680); jadeer-jbc.exe=162816; stage1.jbc=1235294
+[INFO] U-17 round 1: iso(fallback) ms=78.4,63.9,78.3,65.7,62.7 median=65.7 | legacy(real file) ms=77.2,86.5,98.6,64.7,76 median=77.2 | budget iso <= legacy+20 => True
+[PASS] U-17/round1 U-17: round 1 - 5-run median of check uni.jde in the iso fallback path <= 5-run median of the legacy real-file path + 20 ms (all exit 0)
+[INFO] U-17 round 2: iso(fallback) ms=79.4,63.7,92.6,80,73.5 median=79.4 | legacy(real file) ms=100.6,75.7,86.4,84.2,60.8 median=84.2 | budget iso <= legacy+20 => True
+[PASS] U-17/round2 U-17: round 2 - 5-run median of check uni.jde in the iso fallback path <= 5-run median of the legacy real-file path + 20 ms (all exit 0)
+---------------- diagnostics JSON suite (python, fresh VM) ----------------
+[PASS] diagnostics-json-suite diagnostics JSON regression suite (tests/diagnostics_json/run_tests.py --mode vm, fresh VM + stage1): exit 0, all tests passed (expected 25/25)
+---------------- fixture parity (old jadeer vs candidate jadeer, check) ----------------
+[PASS] fixture-parity old-fixture parity: old jadeer.exe (pre-t3) and candidate iso jadeer produce byte-identical check exit/stdout/stderr for the sampled fixtures
+
+[PASS] R-03 roll-up: 10 checks over H-11/, H-02/, N-01/run, N-01/check, U-04/
+[PASS] R-06 roll-up: 4 checks over N-01/run, N-01/check, N-01/template
+[PASS] U-18 roll-up: 16 checks over H-01/toolchain-help, H-03/, H-04/, U-18/
+[PASS] ISO-clean the -Iso directory still contains exactly the same three candidate files (no cache, no compiler/, nothing written)
+
+==================== summary ====================
+FAILED ids: R-07/tracked-scope
+test-jadeer-t5-independent: passed=284 failed=1 skipped=1 result=FAIL
+transcript: C:\Users\17359\AppData\Local\Temp\jadeer-t8\t5-work\jadeer-t5-verify-220394cb\transcript.log
+results   : C:\Users\17359\AppData\Local\Temp\jadeer-t8\t5-work\jadeer-t5-verify-220394cb\results.tsv
+scratch   : C:\Users\17359\AppData\Local\Temp\jadeer-t8\t5-work\jadeer-t5-verify-220394cb
+isolation : C:\Users\17359\AppData\Local\Temp\jadeer-t5-isolation-9d408e3e

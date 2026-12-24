@@ -1,4 +1,4 @@
-/* Independent verification: JDict (RN-B matrix P-10..P-15, N-02).
+﻿/* Independent verification: JDict (RN-B matrix P-10..P-15, N-02).
  * White-box assertions use the frozen JDict layout (contract 4.1). */
 #include <math.h>
 #include "rnb_check.h"
@@ -450,6 +450,11 @@ static void test_dict_gc_children(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_put_get_update();
     test_remove_order();
     test_rehash_threshold();

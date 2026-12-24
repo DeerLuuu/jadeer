@@ -1,0 +1,12 @@
+trait Doubler:
+    func make(k: int) -> Callable:
+        return func(x: int) -> int: x * k
+
+class C:
+    uses Doubler
+
+func main() -> void:
+    var c: C = C.new()
+    var f: Callable = c.make(3)
+    print(f(4))
+    print(c.make == c.make)

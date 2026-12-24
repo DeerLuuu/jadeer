@@ -1597,8 +1597,8 @@ static void test_load_errors(void) {
     /* Invalid VM code hidden inside the image is caught by equivalent
      * validation (L12) while slot operands are deliberately not checked (V9). */
     {
-        /* 0x4B is outside the V1 opcode set (0x00..0x49 defined after match/case batch 4). */
-        const uint32_t bad_v1[1] = {0x4B000000u};
+        /* 0x4F is outside the V1 opcode set (0x00..0x4E defined after closures batch 6). */
+        const uint32_t bad_v1[1] = {0x4F000000u};
         const uint32_t bad_v2[1] = {U(JO_ARRAY_PUSH, 1)};
         const uint32_t bad_v3[1] = {U(JO_LOAD_CONST, 0)};
         const uint32_t ok_v9[2] = {U(JO_GET_FIELD, 0x00FFFFFFu),
@@ -1950,23 +1950,33 @@ static void test_gc(void) {
         size_t biglen = 0;
         {
             JState* a = j_rt_new();
+            size_t mark;
             CHECK(a != NULL);
             JValue mod = j_vm_module_new(a, mkstr(a, "bigimg"));
             j_root_push(a, &mod);
+            mark = j_root_mark(a);
             for (int i = 0; i < 150; ++i) {
                 char nmbuf[32];
                 JValue k[3];
                 uint32_t code[2];
                 JValue fn;
                 snprintf(nmbuf, sizeof nmbuf, "f%d", i);
+                /* Root each constant as it is created: every line below
+                 * allocates, and the automatic policy may collect at each
+                 * safe point (aggressive configuration). */
                 k[0] = j_bigint_from_i64(a, i);
+                j_root_push(a, &k[0]);
                 k[1] = mkstr(a, nmbuf);
+                j_root_push(a, &k[1]);
                 k[2] = j_array_new(a);
+                j_root_push(a, &k[2]);
                 code[0] = U(JO_LOAD_CONST, 0);
                 code[1] = U(JO_RET, 0);
                 fn = mkfn(a, nmbuf, 0, 0, k, 3, code, 2);
+                j_root_push(a, &fn);
                 j_vm_function_set_home(a, fn, mod);
                 CHECK(j_vm_module_add_function(a, mod, fn) == JR_OK);
+                j_root_restore(a, mark);
             }
             CHECK(j_bc_save(a, mod, &bigbytes, &biglen) == JR_OK);
             j_rt_free(a);

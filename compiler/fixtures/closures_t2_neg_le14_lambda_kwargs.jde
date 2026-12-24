@@ -1,0 +1,2 @@
+func main() -> void:
+    var f: Callable = func(**kw: int) -> int: 1

@@ -1,0 +1,26 @@
+# t3 extra: capture cell identity across binding events.
+#  * a captured local used as an `out` argument keeps its cell: the writeback
+#    updates the cell in place, so closures that captured it observe the new value.
+#  * an `except ... as e` binding captured by a lambda: each handler entry creates a
+#    fresh cell holding the exception object; the closure keeps it alive after the
+#    handler (and its frame) is gone.
+# Expected stdout is defined by the closure contract (no oracle lambda).
+
+func bump(out x: int, v: int) -> void:
+    x = v
+
+func main() -> void:
+    var a: int = 10
+    var get: Callable = func() -> int: a
+    bump(out a, 15)
+    print(get(), a)
+    var f: Callable = func() -> String: "init"
+    try:
+        raise ValueError.new("boom")
+    except ValueError as e:
+        f = func() -> String: e.message + "!"
+        print("in-handler", f())
+    print("after", f())
+    var g: Callable = func() -> int: a
+    a = 99
+    print(get(), g(), a)

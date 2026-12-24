@@ -1662,10 +1662,16 @@ static bool bc_check_code(const BcImage* im, const BcFnInfo* f) {
             bad = (arg != 0);
             break;
         case 0x4A: /* GET_PENDING: operand must be 0 (with batch 5) */
+        /* Closures batch 6: operand-less opcodes 0x4B..0x4E. */
+        case 0x4B: /* IS_CALLABLE */
+        case 0x4C: /* MAKE_CLOSURE */
+        case 0x4D: /* CALLABLE_ARITY */
+        case 0x4E: /* BIND_METHOD */
             bad = (arg != 0);
             break;
-        case 0x49: /* IS_TAG: selector 0..2 (match/case batch 4) */
-            bad = (arg > 2);
+        case 0x49: /* IS_TAG: selector 0..6 (match/case batch 4: 0..2;
+                    * closures batch 6 appends int/float/bool/String) */
+            bad = (arg > 6);
             break;
         default:
             bad = true;
@@ -2483,6 +2489,10 @@ static void bc_build(JState* s, const BcImage* im, JValue* out) {
                     (uint32_t*)realloc(limbs, (size_t)nl * sizeof(uint32_t));
                 if (shrunk != NULL) limbs = shrunk;
             }
+            /* Byte accounting (contract section 4.3 / appendix B): the
+             * persistent limbs payload at its final nlimbs (the optional
+             * shrink realloc is not accounted; only one entry per BigInt). */
+            j_gc_account(s, (size_t)nl * sizeof(uint32_t));
             obj = (JBigInt*)gc_alloc_object(s, OBJ_BIGINT,
                                             sizeof(JBigInt));
             obj->sign = (int32_t)sign;

@@ -1,0 +1,9 @@
+func main() -> void:
+    var fact: Callable? = null
+    fact = func(n: int) -> int:
+        if n <= 1:
+            return 1
+        var f: Callable = fact as Callable
+        return n * (f(n - 1) as int)
+    var g: Callable = fact as Callable
+    print(g(5), g(0), g(1))

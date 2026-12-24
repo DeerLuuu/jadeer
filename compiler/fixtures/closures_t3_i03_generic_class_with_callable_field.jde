@@ -1,0 +1,17 @@
+class Box[T]:
+    var value: T? = null
+    func _init(v: T) -> void:
+        self.value = v
+    func get() -> T?:
+        return self.value
+
+func inc(x: int) -> int:
+    return x + 1
+
+func main() -> void:
+    var b: Box[Callable] = Box[Callable].new(inc)
+    var f: Callable = b.get() as Callable
+    print(f(4))
+    var b2: Box[Callable] = Box[Callable].new(inc)
+    var f2: Callable = b2.get() as Callable
+    print(f2(5))

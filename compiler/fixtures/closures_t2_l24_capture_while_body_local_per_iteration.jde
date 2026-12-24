@@ -1,0 +1,9 @@
+func main() -> void:
+    var fs: Array[Callable] = []
+    var i: int = 0
+    while i < 3:
+        var k: int = i + 100
+        fs.append(func() -> int: k)
+        i = i + 1
+    for f in fs:
+        print(f())

@@ -1,0 +1,11 @@
+abstract class A:
+    func m() -> int
+
+class B:
+    extends A
+    func m() -> int:
+        return 1
+
+func main() -> void:
+    var a: A = B.new()
+    var f: Callable = a.m

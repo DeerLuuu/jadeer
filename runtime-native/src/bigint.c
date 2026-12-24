@@ -71,6 +71,10 @@ static JValue bigint_make(JState* s, int32_t sign, const uint32_t* mag, size_t n
     bool is_zero = (n == 0) || (n == 1 && mag[0] == 0);
     size_t nlimbs = is_zero ? 1 : n;
     uint32_t* limbs = (uint32_t*)bigint_xmalloc(nlimbs * sizeof(uint32_t));
+    /* Byte accounting (contract section 4.3 / appendix B): the persistent
+     * limbs payload.  The transient scratch buffers of the arithmetic
+     * helpers are exempt (they are released before the call returns). */
+    j_gc_account(s, nlimbs * sizeof(uint32_t));
 
     if (is_zero) {
         limbs[0] = 0;

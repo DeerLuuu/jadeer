@@ -23,10 +23,13 @@ static void rnj_expect_byte_array(JState* s, JValue arr,
 
 static JValue rnj_byte_arr(JState* s, const unsigned char* data, size_t n) {
     JValue arr = j_array_new(s);
+    size_t mark = j_root_mark(s);
     size_t k;
+    j_root_push(s, &arr);
     for (k = 0; k < n; ++k) {
         j_array_push(s, arr, j_bigint_from_i64(s, (int64_t)data[k]));
     }
+    j_root_restore(s, mark);
     return arr;
 }
 
@@ -112,6 +115,7 @@ int main(int argc, char** argv) {
     /* proc channels */
     out = rnj_call0(s, "proc.args", &rc);
     CHECK_C(rc == JR_OK && out.tag == JV_ARRAY && j_array_len(s, out) == 2);
+    j_root_push(s, &out);        /* keep the array alive across the push */
     j_array_push(s, out, rnj_strz(s, "mut"));
     out = rnj_call0(s, "proc.args", &rc);
     CHECK_C(rc == JR_OK && j_array_len(s, out) == 2); /* fresh each call */
@@ -304,6 +308,10 @@ int main(int argc, char** argv) {
         JValue inner0 = rnj_byte_arr(s, c0, 3u);
         JValue inner1 = rnj_byte_arr(s, c1, 2u);
         size_t k;
+        size_t bmark = j_root_mark(s);
+        j_root_push(s, &parts);
+        j_root_push(s, &inner0);
+        j_root_push(s, &inner1);
         j_array_push(s, parts, inner0);
         j_array_push(s, parts, j_array_new(s));
         j_array_push(s, parts, inner1);
@@ -323,19 +331,25 @@ int main(int argc, char** argv) {
         }
         /* chained/nested: an inner concat result feeds a second concat */
         {
+            size_t bmark2 = j_root_mark(s);
             JValue first = rnj_call1(s, "bytes.concat", parts, &rc);
             JValue outer = j_array_new(s);
             CHECK_C(rc == JR_OK);
+            j_root_push(s, &first);
+            j_root_push(s, &outer);
             j_array_push(s, outer, first);
             j_array_push(s, outer, inner0);
             out = rnj_call1(s, "bytes.concat", outer, &rc);
             CHECK_C(rc == JR_OK);
             rnj_expect_byte_array(s, out, cw2, 8u);
+            j_root_restore(s, bmark2);
         }
         /* [0..255] across parts gives an exact byte sequence */
         {
             unsigned char seq[256];
             JValue sparts = j_array_new(s);
+            size_t bmark2 = j_root_mark(s);
+            j_root_push(s, &sparts);
             for (k = 0; k < 256u; ++k) seq[k] = (unsigned char)k;
             j_array_push(s, sparts, rnj_byte_arr(s, seq, 100u));
             j_array_push(s, sparts, j_array_new(s));
@@ -343,7 +357,9 @@ int main(int argc, char** argv) {
             out = rnj_call1(s, "bytes.concat", sparts, &rc);
             CHECK_C(rc == JR_OK);
             rnj_expect_byte_array(s, out, seq, 256u);
+            j_root_restore(s, bmark2);
         }
+        j_root_restore(s, bmark);
         /* fnv1a64 standard vectors: non-negative unsigned 64-bit decimal */
         for (k = 0; k < sizeof fcases / sizeof fcases[0]; ++k) {
             JValue arr = rnj_byte_arr(s, (const unsigned char*)fcases[k].text,
@@ -404,29 +420,41 @@ int main(int argc, char** argv) {
         }
         /* errors: inner non-Array part -> HostBadArg */
         {
+            size_t bmark = j_root_mark(s);
             JValue bp = j_array_new(s);
+            j_root_push(s, &bp);
             j_array_push(s, bp, rnj_byte_arr(s, c0, 2u));
             j_array_push(s, bp, j_bigint_from_i64(s, 9));
             rnj_expect_thrown(s, "bytes.concat", bp, "HostBadArg",
                               "bytes.concat: bad-arg");
+            j_root_restore(s, bmark);
         }
         /* errors: non-int element -> HostBadArg for both builtins */
         {
+            size_t bmark = j_root_mark(s);
             JValue sc = rnj_byte_arr(s, c0, 2u);
+            j_root_push(s, &sc);
             JValue bp = j_array_new(s);
+            j_root_push(s, &bp);
             j_array_push(s, sc, rnj_strz(s, "x"));
             j_array_push(s, bp, sc);
             rnj_expect_thrown(s, "bytes.fnv1a64", sc, "HostBadArg",
                               "bytes.fnv1a64: bad-arg");
             rnj_expect_thrown(s, "bytes.concat", bp, "HostBadArg",
                               "bytes.concat: bad-arg");
+            j_root_restore(s, bmark);
         }
         /* errors: out-of-range element -> HostRange for both builtins */
         {
+            size_t bmark = j_root_mark(s);
             JValue lo = rnj_byte_arr(s, c0, 2u);
+            j_root_push(s, &lo);
             JValue hi = rnj_byte_arr(s, c0, 2u);
+            j_root_push(s, &hi);
             JValue lparts = j_array_new(s);
+            j_root_push(s, &lparts);
             JValue hparts = j_array_new(s);
+            j_root_push(s, &hparts);
             j_array_push(s, lo, j_bigint_from_i64(s, -1));
             j_array_push(s, hi, j_bigint_from_i64(s, 256));
             j_array_push(s, lparts, lo);
@@ -439,16 +467,20 @@ int main(int argc, char** argv) {
                               "bytes.concat: range");
             rnj_expect_thrown(s, "bytes.concat", hparts, "HostRange",
                               "bytes.concat: range");
+            j_root_restore(s, bmark);
         }
     }
 
     /* ---- builder channel: constant pool JO_CALL with sink capture ---- */
     {
+        size_t bmark = j_root_mark(s);
         JValue consts[2];
         uint32_t code[9];
         JValue fn;
         consts[0] = rnj_bind(s, "stdout.write");
+        j_root_push(s, &consts[0]);
         consts[1] = rnj_strz(s, "via-pool\n");
+        j_root_push(s, &consts[1]);
         code[0] = rnj_u(JO_LOAD_CONST, 0);
         code[1] = rnj_u(JO_LOAD_CONST, 1);
         code[2] = rnj_u(JO_CALL, 1);
@@ -466,12 +498,16 @@ int main(int argc, char** argv) {
         CHECK_C(g_sink.len == 2 * strlen("via-pool\n"));
         CHECK_C(memcmp(g_sink.buf, "via-pool\nvia-pool\n",
                        2 * strlen("via-pool\n")) == 0);
+        j_root_restore(s, bmark);
     }
 
     /* ---- method-table builtin: receiver consumed, argc 1 ---- */
     {
+        size_t bmark = j_root_mark(s);
         JValue cls = rnj_class(s, "Unit", j_value_null());
         JValue mname = rnj_strz(s, "tell");
+        j_root_push(s, &cls);
+        j_root_push(s, &mname);
         JValue mfns[1];
         JValue consts[3];
         uint32_t code[8];
@@ -482,6 +518,7 @@ int main(int argc, char** argv) {
         consts[0] = cls;
         consts[1] = mname;
         consts[2] = rnj_strz(s, "method-says\n");
+        j_root_push(s, &consts[2]);
         code[0] = rnj_u(JO_LOAD_CONST, 0);
         code[1] = rnj_u(JO_NEW_OBJECT, 0);
         code[2] = rnj_u(JO_LOAD_METHOD, 1);
@@ -497,7 +534,7 @@ int main(int argc, char** argv) {
         j_io_set_stdout_sink(s, NULL, NULL);
         CHECK_C(g_sink.len == strlen("method-says\n"));
         CHECK_C(memcmp(g_sink.buf, "method-says\n", g_sink.len) == 0);
-        j_root_restore(s, j_root_mark(s));
+        j_root_restore(s, bmark);
     }
 
     /* ---- exception bridge: ex-table exact/base/wildcard, finally ---- */
@@ -510,9 +547,14 @@ int main(int argc, char** argv) {
         uint32_t code[10];
         JValue fn;
         JVmExEntry ex[1];
+        size_t bmark = j_root_mark(s);
         consts[0] = rnj_bind(s, "fs.read_text");
+        j_root_push(s, &consts[0]);
         consts[1] = rnj_strz(s, "rnj_call_missing_xyz");
+        j_root_push(s, &consts[1]);
         consts[2] = cls;
+        j_root_push(s, &consts[2]);
+        j_root_push(s, &cls);
         code[0] = rnj_u(JO_LOAD_CONST, 0);        /* 0 try [0,3) */
         code[1] = rnj_u(JO_LOAD_CONST, 1);        /* 1 */
         code[2] = rnj_u(JO_CALL, 1);              /* 2 throws */
@@ -527,6 +569,7 @@ int main(int argc, char** argv) {
         ex[0] = (JVmExEntry){0, 3, 3, (uint32_t)JVX_EXCEPT, 2};
         j_vm_function_set_ex_table(s, fn, ex, 1);
         rnj_run_ok(s, fn, NULL, 0);
+        j_root_restore(s, bmark);
         /* HostError base catches a HostIO throw (read of ".") */
         {
             JValue consts2[3];
@@ -559,9 +602,13 @@ int main(int argc, char** argv) {
         JValue fn;
         JValue run_out = j_value_null();
         JValue markstr;
+        size_t bmark = j_root_mark(s);
         consts[0] = rnj_bind(s, "fs.read_text");
+        j_root_push(s, &consts[0]);
         consts[1] = rnj_strz(s, "rnj_call_missing_xyz");
+        j_root_push(s, &consts[1]);
         consts[2] = rnj_bind(s, "stdout.write");
+        j_root_push(s, &consts[2]);
         markstr = rnj_strz(s, "finally-ran\n");
         j_root_push(s, &markstr);
         consts[3] = markstr;
@@ -588,7 +635,7 @@ int main(int argc, char** argv) {
         j_io_set_stdout_sink(s, NULL, NULL);
         CHECK_C(g_sink.len == strlen("finally-ran\n"));
         CHECK_C(memcmp(g_sink.buf, "finally-ran\n", g_sink.len) == 0);
-        j_root_restore(s, j_root_mark(s));
+        j_root_restore(s, bmark);
     }
 
     remove(t1);

@@ -1,0 +1,6 @@
+func collect(a: int, *rest: int) -> int:
+    return a + len(rest)
+
+func main() -> void:
+    var f: Callable = collect
+    print(f(1))

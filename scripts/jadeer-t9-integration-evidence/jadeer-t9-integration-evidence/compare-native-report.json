@@ -1,0 +1,2998 @@
+{
+ "native": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer-t9\\fresh-release\\jadeer.exe",
+ "stage1": "S:\\jadeer\\build\\selfhost\\stage1.jbc",
+ "total": 195,
+ "passed": 195,
+ "failed": 0,
+ "cases": [
+  {
+   "id": "c01_function_ref_basic",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n<function double>\n8\n7\ntrue true true\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c02_callable_type_positions",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1 1 1 1 1 1\n1\ntrue\n1\ntrue\nfalse\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c03_callable_nullable_flow",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n0\nnone\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c04_callable_is_as",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\nfalse\n10\n20\nfalse\nnull\ntrue\n<function double>\nfalse\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c05_callable_print_formats",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "<function double>\n<bound method Player.hit>\n<static method Player.make>\n<static method Player.make>\nnull\n<function double>\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c06_callable_print_containers",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "[<function inc>, <bound method C.m>, <static method C.s>]\n(<function inc>, <bound method C.m>)\n{'a': <function inc>, 'b': <bound method C.m>}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c07_callable_equality",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true false true\ntrue false true\ntrue false\ntrue false\nfalse true\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c08_callable_typed_field_and_static",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8\n10\n12\n14\n16\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c09_container_callables_call",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "10 15 11\n14 21\n16 24\n30\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c25_dynamic_call_args_evaluated_before_binding_error",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "SIDE 2\ncaught\ncaught2\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c26_is_callable_on_every_value_and_as_nullable",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "false false false\ntrue\ntrue\ntrue\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c10_instance_bound_method_ref",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8 8\n5 5\n5\n4 4\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c11_static_method_ref",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n8 <static method C.helper>\n10\n6 <static method G.make>\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c12_method_ref_static_resolution",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n2\n1\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c13_method_ref_inherited_and_generic_class",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n9\n101\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c14_trait_method_ref",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "hi\nclass\nclass\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c15_generic_function_and_method_ref",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\ns\n7\n3\nt\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c16_bound_method_survives_scope",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9 1\nfalse true\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c17_dynamic_call_positional",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n8\n42\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c18_dynamic_call_arity_too_many_caught",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "too-many\n10\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c19_dynamic_call_arity_missing_caught",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "missing\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c20_dynamic_call_no_body_side_effects",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught\ncaught2\nBODY\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c21_dynamic_call_bound_method_arity",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\nbound-arity\n2\nstatic-arity\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c22_dynamic_call_from_call_result",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n6\n7\n8\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c23_dynamic_call_forwarding",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\n14\n0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "c24_conditional_and_array_of_callables",
+   "group": "callable",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8\n20\n30\n4\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ce01_constructor_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_fv2akd5b\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidCallableTarget\",\"message\":\"a constructor cannot be used as a function reference\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_fv2akd5b\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":25,\"endLine\":10,\"endColumn\":28}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidCallableTarget",
+      "a constructor cannot be used as a function reference",
+      10,
+      25,
+      10,
+      28
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidCallableTarget",
+      "a constructor cannot be used as a function reference",
+      10,
+      25,
+      10,
+      28
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ce02_builtin_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_l_kcoais\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidCallableTarget\",\"message\":\"builtin function 'print' cannot be used as a function reference\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_l_kcoais\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":23,\"endLine\":10,\"endColumn\":28}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidCallableTarget",
+      "builtin function 'print' cannot be used as a function reference",
+      10,
+      23,
+      10,
+      28
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidCallableTarget",
+      "builtin function 'print' cannot be used as a function reference",
+      10,
+      23,
+      10,
+      28
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ce03_abstract_method_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_ldrrgcb1\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidCallableTarget\",\"message\":\"'m' cannot be used as a function reference target\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_ldrrgcb1\\\\main.jde\",\"span\":{\"startLine\":11,\"startColumn\":25,\"endLine\":11,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidCallableTarget",
+      "'m' cannot be used as a function reference target",
+      11,
+      25,
+      11,
+      26
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidCallableTarget",
+      "'m' cannot be used as a function reference target",
+      11,
+      25,
+      11,
+      26
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ce04_interface_method_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_ci3kgy5s\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownMember\",\"message\":\"interface method 'm' cannot be used as a function reference\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_ci3kgy5s\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":25,\"endLine\":10,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownMember",
+      "interface method 'm' cannot be used as a function reference",
+      10,
+      25,
+      10,
+      26
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownMember",
+      "interface method 'm' cannot be used as a function reference",
+      10,
+      25,
+      10,
+      26
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ce05_nullable_callable_direct_call",
+   "group": "errors",
+   "native": "parity",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_bruotiff\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NullableAccess\",\"message\":\"nullable callable must be narrowed before it can be called\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_bruotiff\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":5,\"endLine\":5,\"endColumn\":9}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "NullableAccess",
+      "nullable callable must be narrowed before it can be called",
+      5,
+      5,
+      5,
+      9
+     ]
+    ],
+    "l1_got": [
+     [
+      "NullableAccess",
+      "nullable callable must be narrowed before it can be called",
+      5,
+      5,
+      5,
+      9
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ce06_dynamic_out_explicit",
+   "group": "errors",
+   "native": "parity",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_9llp1eo6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"dynamic calls do not support explicit 'out' arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_9llp1eo6\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":7,\"endLine\":6,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "dynamic calls do not support explicit 'out' arguments",
+      6,
+      7,
+      6,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "dynamic calls do not support explicit 'out' arguments",
+      6,
+      7,
+      6,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ce10_instance_method_via_class",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_f0y20e3f\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InstanceMemberViaClass\",\"message\":\"instance method 'inst' cannot be called through the class name\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_f0y20e3f\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":25,\"endLine\":10,\"endColumn\":29}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InstanceMemberViaClass"
+    ],
+    "l2_got_codes": [
+     "InstanceMemberViaClass"
+    ]
+   }
+  },
+  {
+   "id": "ce11_static_method_via_instance",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_q3wfkzbn\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"StaticViaInstance\",\"message\":\"static method 'stat' cannot be called through an instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_q3wfkzbn\\\\main.jde\",\"span\":{\"startLine\":11,\"startColumn\":25,\"endLine\":11,\"endColumn\":29}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "StaticViaInstance"
+    ],
+    "l2_got_codes": [
+     "StaticViaInstance"
+    ]
+   }
+  },
+  {
+   "id": "ce12_super_method_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_2rj7aq4t\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSuperUse\",\"message\":\"'super' is only valid as the receiver of a super method call\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_2rj7aq4t\\\\main.jde\",\"span\":{\"startLine\":12,\"startColumn\":27,\"endLine\":12,\"endColumn\":32}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidSuperUse"
+    ],
+    "l2_got_codes": [
+     "InvalidSuperUse"
+    ]
+   }
+  },
+  {
+   "id": "ce13_bare_instance_in_static",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_mn_zding\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InstanceMemberInStaticContext\",\"message\":\"instance member 'm' cannot be referenced from a static context\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_mn_zding\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":27,\"endLine\":5,\"endColumn\":28}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InstanceMemberInStaticContext"
+    ],
+    "l2_got_codes": [
+     "InstanceMemberInStaticContext"
+    ]
+   }
+  },
+  {
+   "id": "ce14_explicit_interface_impl_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_u1od1gka\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownMember\",\"message\":\"class 'C' has no member 'm'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_u1od1gka\\\\main.jde\",\"span\":{\"startLine\":11,\"startColumn\":25,\"endLine\":11,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownMember"
+    ],
+    "l2_got_codes": [
+     "UnknownMember"
+    ]
+   }
+  },
+  {
+   "id": "ce15_constructor_dunder_init_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_7aj6cyze\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownMember\",\"message\":\"unknown member '_init'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_7aj6cyze\\\\main.jde\",\"span\":{\"startLine\":11,\"startColumn\":25,\"endLine\":11,\"endColumn\":30}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownMember"
+    ],
+    "l2_got_codes": [
+     "UnknownMember"
+    ]
+   }
+  },
+  {
+   "id": "ce16_trait_name_qualified_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_meb52cb8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTraitUse\",\"message\":\"trait 'T' cannot be used as a value or member receiver\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_meb52cb8\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":23,\"endLine\":9,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidTraitUse"
+    ],
+    "l2_got_codes": [
+     "InvalidTraitUse"
+    ]
+   }
+  },
+  {
+   "id": "ce17_callable_type_argument",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_wm6g0k5v\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"Callable does not take type arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_wm6g0k5v\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":12,\"endLine\":4,\"endColumn\":25}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "ce18_const_callable",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_7d_20bn2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"const initializer must be a constant expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_7d_20bn2\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":21,\"endLine\":3,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "NotConstantExpression"
+    ],
+    "l2_got_codes": [
+     "NotConstantExpression"
+    ]
+   }
+  },
+  {
+   "id": "ce19_case_callable_pattern",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_kzv2thcp\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidClassPatternType\",\"message\":\"a class pattern head must be a concrete user class\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_kzv2thcp\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":14,\"endLine\":6,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidClassPatternType"
+    ],
+    "l2_got_codes": [
+     "InvalidClassPatternType"
+    ]
+   }
+  },
+  {
+   "id": "ce20_callable_eq_noncallable",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_h90lfc7u\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOperator\",\"message\":\"equality comparison cannot be applied to Callable and int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_h90lfc7u\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":11,\"endLine\":5,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidOperator"
+    ],
+    "l2_got_codes": [
+     "InvalidOperator"
+    ]
+   }
+  },
+  {
+   "id": "ce21_callable_condition",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_c2l9io1o\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ConditionMustBeBool\",\"message\":\"condition of 'if' must be bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_c2l9io1o\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":8,\"endLine\":5,\"endColumn\":9}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "ConditionMustBeBool"
+    ],
+    "l2_got_codes": [
+     "ConditionMustBeBool"
+    ]
+   }
+  },
+  {
+   "id": "ce22_callable_dict_key",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_lf_ljdx8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnhashableDictionaryKey\",\"message\":\"Dictionary key type must be hashable\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_lf_ljdx8\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":23,\"endLine\":4,\"endColumn\":31}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnhashableDictionaryKey"
+    ],
+    "l2_got_codes": [
+     "UnhashableDictionaryKey"
+    ]
+   }
+  },
+  {
+   "id": "ce23_callable_set_element",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_xk3223fv\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnhashableSetElement\",\"message\":\"Set element type must be hashable\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_xk3223fv\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":16,\"endLine\":4,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnhashableSetElement"
+    ],
+    "l2_got_codes": [
+     "UnhashableSetElement"
+    ]
+   }
+  },
+  {
+   "id": "ce24_any_to_callable_without_cast",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_2dgxtojh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign any to Callable\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_2dgxtojh\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":5,\"endLine\":5,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeMismatch"
+    ],
+    "l2_got_codes": [
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "ce25_nullable_to_callable_without_narrow",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_1che4nu_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign Callable? to Callable\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_1che4nu_\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":5,\"endLine\":5,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeMismatch"
+    ],
+    "l2_got_codes": [
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "ce26_null_literal_callable",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_zmihvt2g\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign null to Callable\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_zmihvt2g\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":5,\"endLine\":4,\"endColumn\":27}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NullLiteralNotAllowed\",\"message\":\"null literal requires a nullable expected type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_zmihvt2g\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":23,\"endLine\":4,\"endColumn\":27}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "NullLiteralNotAllowed"
+    ],
+    "l2_got_codes": [
+     "NullLiteralNotAllowed",
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "ce27_match_literal_pattern_callable",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_08hsxbbi\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"PatternTypeMismatch\",\"message\":\"literal pattern cannot match the subject type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_08hsxbbi\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":14,\"endLine\":6,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "PatternTypeMismatch"
+    ],
+    "l2_got_codes": [
+     "PatternTypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "ce28_callable_as_any_target",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_q4ciw6vz\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"'any' is not a supported 'as' target type by the bootstrap emitter (only class and enum types are supported)\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_q4ciw6vz\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":16,\"endLine\":5,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidTypeTest"
+    ],
+    "l2_got_codes": [
+     "InvalidTypeTest"
+    ]
+   }
+  },
+  {
+   "id": "ce29_callable_bare_value",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_cknyhewg\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UndefinedName\",\"message\":\"undefined name 'Callable'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_cknyhewg\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":23,\"endLine\":4,\"endColumn\":31}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UndefinedName"
+    ],
+    "l2_got_codes": [
+     "UndefinedName"
+    ]
+   }
+  },
+  {
+   "id": "ce30_abstract_bare_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_a_38vd_x\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidCallableTarget\",\"message\":\"'m' cannot be used as a function reference target\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_a_38vd_x\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":27,\"endLine\":4,\"endColumn\":28}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidCallableTarget"
+    ],
+    "l2_got_codes": [
+     "InvalidCallableTarget"
+    ]
+   }
+  },
+  {
+   "id": "ce31_static_field_via_instance_ref",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_q5kx8zgd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"StaticViaInstance\",\"message\":\"static field 's' cannot be accessed through an instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_q5kx8zgd\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":25,\"endLine\":9,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "StaticViaInstance"
+    ],
+    "l2_got_codes": [
+     "StaticViaInstance"
+    ]
+   }
+  },
+  {
+   "id": "ce32_callable_return_from_void",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_olyek_rs\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ReturnTypeMismatch\",\"message\":\"void function cannot return a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_olyek_rs\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":5,\"endLine\":4,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "ReturnTypeMismatch"
+    ],
+    "l2_got_codes": [
+     "ReturnTypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "ce33_callable_in_arith",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_8c6hcqm7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOperator\",\"message\":\"operator cannot be applied to Callable and int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_8c6hcqm7\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":11,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidOperator"
+    ],
+    "l2_got_codes": [
+     "InvalidOperator"
+    ]
+   }
+  },
+  {
+   "id": "ce34_callable_return_value_typed",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_w5nln3ul\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot initialize a value of type int with any\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_w5nln3ul\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":18,\"endLine\":5,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeMismatch"
+    ],
+    "l2_got_codes": [
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "ce35_nested_named_function",
+   "group": "errors",
+   "native": "parity",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_lj66q2r3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":6,\"warnings\":0,\"notes\":0,\"total\":6},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_lj66q2r3\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":5,\"endLine\":2,\"endColumn\":9}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_lj66q2r3\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":18,\"endLine\":2,\"endColumn\":20}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_lj66q2r3\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":25,\"endLine\":2,\"endColumn\":26}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_lj66q2r3\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":9}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ce36_callable_raise",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_h9f7c_cp\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidRaiseOperand\",\"message\":\"raise operand must be an Exception instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_h9f7c_cp\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":11,\"endLine\":5,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidRaiseOperand"
+    ],
+    "l2_got_codes": [
+     "InvalidRaiseOperand"
+    ]
+   }
+  },
+  {
+   "id": "ce37_int_as_callable",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_9__wnyx1\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"the source and target types of 'as' are unrelated\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_9__wnyx1\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":23,\"endLine\":3,\"endColumn\":36}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidTypeTest"
+    ],
+    "l2_got_codes": [
+     "InvalidTypeTest"
+    ]
+   }
+  },
+  {
+   "id": "ce38_callable_has_no_members",
+   "group": "errors",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_vr8_tt3g\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownMember\",\"message\":\"type Callable has no member 'call'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_vr8_tt3g\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownMember"
+    ],
+    "l2_got_codes": [
+     "UnknownMember"
+    ]
+   }
+  },
+  {
+   "id": "i01_generic_function_takes_callable",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "10\n12\n14\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i02_bounded_type_param_callable",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i03_generic_class_with_callable_field",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i04_abstract_override_bound_ref",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\nB\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i05_interface_method_call_with_callables",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n8\n10\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i06_trait_method_call_with_callable",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n7\n8\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i07_callee_exception_propagates_through_callable",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught bad\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i08_callable_call_in_try_finally",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\nfin\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i09_dynamic_arity_error_caught_by_except_else",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "arity\nend\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i10_callable_in_match_arms",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "15\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i11_callable_with_body_and_with_manager",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter r\nr 8\nexit r\ndone\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i12_static_call_syntax_unchanged",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8\n6\n8 5\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i13_callable_passed_through_varargs_function",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n1\n2\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i14_callable_in_tuple_and_dict_methods",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n10\n1\n12\nx 14\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i15_module_var_and_global_reads_from_callable",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "16\n26\n1 3 3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i16_super_direct_call_still_works",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "11 AB\n11\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm01_from_import_function_ref",
+   "group": "cross_module",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n<function add>\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm02_module_qualified_and_alias_ref",
+   "group": "cross_module",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n8\n<function add>\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm03_imported_class_methods_ref",
+   "group": "cross_module",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8 8\n40 <static method Player.make>\n8\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm04_imported_generic_function_ref",
+   "group": "cross_module",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\na\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm05_lib_takes_and_returns_callables",
+   "group": "cross_module",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "10\n12\n9\n11\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm06_imported_module_var_callable",
+   "group": "cross_module",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "13\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm07_lib_class_bound_method_outlives_call",
+   "group": "cross_module",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n9\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg01_legacy_generics_and_interface",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\nitem\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg02_legacy_match_with",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "two\nenter\nbody 1\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg03_legacy_call_syntax",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n3\n7\n5\n15\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg04_legacy_exceptions",
+   "group": "legacy_smoke",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught neg\nfin\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ro01_dynamic_call_keyword",
+   "group": "reject_ok",
+   "native": "reject_ok",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_7awb2cay\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":3,\"warnings\":0,\"notes\":0,\"total\":3},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'b'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_7awb2cay\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":16,\"endLine\":6,\"endColumn\":17}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'b'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_7awb2cay\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":13,\"endLine\":7,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'a'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_nativ",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ro02_dynamic_call_star_spread",
+   "group": "reject_ok",
+   "native": "reject_ok",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_sbhc5jbf\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"this callee does not accept spread arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_sbhc5jbf\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":13,\"endLine\":7,\"endColumn\":16}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ro03_dynamic_call_kwargs_spread",
+   "group": "reject_ok",
+   "native": "reject_ok",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_jc56tc85\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"this callee does not accept spread arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_jc56tc85\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":13,\"endLine\":7,\"endColumn\":16}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ro04_ref_function_with_default_param",
+   "group": "reject_ok",
+   "native": "reject_ok",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_3hsuefuy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedCallableSignature\",\"message\":\"'add' cannot be used as a Callable target: only plain required parameters are supported in v1\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_3hsuefuy\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":23,\"endLine\":5,\"endColumn\":26}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ro05_ref_function_with_varargs",
+   "group": "reject_ok",
+   "native": "reject_ok",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_3yceb34u\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedCallableSignature\",\"message\":\"'collect' cannot be used as a Callable target: only plain required parameters are supported in v1\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_3yceb34u\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":23,\"endLine\":5,\"endColumn\":30}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ro06_ref_function_with_kwargs",
+   "group": "reject_ok",
+   "native": "reject_ok",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_nwf9aobm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedCallableSignature\",\"message\":\"'collect' cannot be used as a Callable target: only plain required parameters are supported in v1\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_nwf9aobm\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":23,\"endLine\":5,\"endColumn\":30}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'x'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_nwf9aobm\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":16,\"endLine\":6,\"endColumn\":17}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ro07_ref_function_with_out_param",
+   "group": "reject_ok",
+   "native": "reject_ok",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_6rn3e045\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedCallableSignature\",\"message\":\"'compute' cannot be used as a Callable target: only plain required parameters are supported in v1\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_6rn3e045\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":23,\"endLine\":6,\"endColumn\":30}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ro08_ref_method_with_default",
+   "group": "reject_ok",
+   "native": "reject_ok",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_zpxnqfrd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedCallableSignature\",\"message\":\"'m' cannot be used as a Callable target: only plain required parameters are supported in v1\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_zpxnqfrd\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":25,\"endLine\":7,\"endColumn\":26}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ro09_ref_static_with_varargs",
+   "group": "reject_ok",
+   "native": "reject_ok",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_346_7cj7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedCallableSignature\",\"message\":\"'m' cannot be used as a Callable target: only plain required parameters are supported in v1\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_346_7cj7\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":25,\"endLine\":6,\"endColumn\":26}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l01_expression_lambda_basic",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n1\n<closure main$lambda$0>\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l02_block_lambda_basic",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "11\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l03_zero_params_and_void",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "42\nhello\nworld\n5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l04_immediately_invoked_lambda",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "42\n304\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l05_lambda_as_call_argument",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\n11\n9\n101\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l06_lambda_stored_in_field_and_returned",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "10\n12\n11\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l07_module_level_lambda",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n10\n<closure main$lambda$0>\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l08_lambda_return_inside_block",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0 6\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l09_lambda_param_arity_type_errors",
+   "group": "lambda_syntax",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "x\nmissing\nextra\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l10_capture_local_by_reference_mutation",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l11_late_binding",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n7\n-3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l12_shared_cell_two_closures",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n100\n105\n105\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l13_capture_parameter_via_counter",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "11 12 13\n101 14\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l14_capture_parameter_readonly_use",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "11 22 13 24\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l15_mutate_captured_parameter",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6 7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l16_closure_escapes_into_array",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "60\n5 15\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l17_closure_escapes_into_object_field",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "105\n106\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l18_nested_lambda_transitive_capture",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "16\n112 18\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l19_three_level_nesting_capture",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1111\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l20_lambda_param_shadows_outer_local",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "15 1\n8 2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l21_lambda_param_shadows_outer_param",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "33\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l22_capture_for_loop_variable_per_iteration",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n1\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l23_capture_loop_body_local_per_iteration",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n10\n20\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l24_capture_while_body_local_per_iteration",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "100\n101\n102\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l25_loop_variable_mutation_inside_closure",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l26_closure_survives_block_end",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "42\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l27_two_closures_mutate_same_param",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l28_capture_self_in_method",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1 2 3\n3\n15\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l29_self_expression_lambda_in_method",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "106\n5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l30_two_receivers_closure_independence",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1 101 2 102\n2 102\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l31_super_call_inside_lambda",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n10\nAB\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l32_module_global_const_static_from_lambda",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "105\n205\n5 10 10\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l33_module_level_lambda_reads_global",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "10\n50\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l34_recursive_lambda_via_captured_nullable_cell",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "120 1 1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l35_mutual_recursion_two_lambdas",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true false true false\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l36_closure_identity_and_equality",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true false true\n<closure main$lambda$0>\n<closure main$lambda$1>\nfalse true\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l37_closure_print_in_containers",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "<closure main$lambda$0>\n[<closure main$lambda$0>]\n{'a': <closure main$lambda$0>}\n(<closure main$lambda$0>, 1)\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l38_lambda_is_callable_as_callable",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\n8\ntrue\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l39_lambda_with_try_finally_return",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "fin\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l40_lambda_raises_and_catches",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught neg\n3\n-100 6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l41_lambda_callee_raises_to_outer_handler",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "outer boom\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l42_with_inside_lambda",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\nr 3\nexit\n6\nenter\nr 7\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l43_match_inside_lambda",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "zero one other\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l44_lambda_inside_match_arm_and_loop",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "100\n201\n202\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l45_lambda_captures_container_mutation",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6 3\n10\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l46_lambda_captures_string_and_uses_template",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "v=4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l47_lambda_default_and_call_syntax_interactions",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "11\n21\n42\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l48_lambda_in_generic_context",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n10\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l49_lambda_in_conditional_expression",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6 0\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l50_lambda_body_void_expression_mismatch_ok",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "log 1\nlog 2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l51_closure_cycle_with_array",
+   "group": "gc",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "cycles-ok\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l52_closure_self_reference_cycle",
+   "group": "gc",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "self-ok\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l53_many_closures_stress",
+   "group": "gc",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "124750\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l54_imported_lambda_returns_closure",
+   "group": "cross_module",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "15\n25\n42\n1 2\n21\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l55_imported_closure_print_name",
+   "group": "cross_module",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "<closure lib$lambda$0>\n<closure lib$lambda$2>\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l56_closure_from_lib_mutates_its_cell",
+   "group": "cross_module",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "101\n102\n1 103\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "le01_capture_not_initialized",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_b53g06hd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CaptureNotInitialized\",\"message\":\"captured variable 'x' is not definitely assigned at the lambda literal\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_b53g06hd\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":38,\"endLine\":3,\"endColumn\":39}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "CaptureNotInitialized"
+    ],
+    "got_codes": [
+     "CaptureNotInitialized"
+    ]
+   }
+  },
+  {
+   "id": "le02_capture_out_param",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_j4thihc2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OutParameterUnassigned\",\"message\":\"out parameter 'y' is not definitely assigned on every normal return path\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_j4thihc2\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":12,\"endLine\":1,\"endColumn\":13}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CaptureOutParameter\",\"message\":\"out parameter 'y' cannot be captured\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_j4thihc2\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":27,\"endLine\":2,\"endColumn\":28}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "CaptureOutParameter"
+    ],
+    "got_codes": [
+     "CaptureOutParameter",
+     "OutParameterUnassigned"
+    ]
+   }
+  },
+  {
+   "id": "le03_break_inside_lambda",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_nnobegik\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"BreakOutsideLoop\",\"message\":\"'break' is only allowed inside a while loop\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_nnobegik\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "BreakOutsideLoop"
+    ],
+    "got_codes": [
+     "BreakOutsideLoop"
+    ]
+   }
+  },
+  {
+   "id": "le04_continue_inside_lambda",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_tn1pib_r\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ContinueOutsideLoop\",\"message\":\"'continue' is only allowed inside a while loop\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_tn1pib_r\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "ContinueOutsideLoop"
+    ],
+    "got_codes": [
+     "ContinueOutsideLoop"
+    ]
+   }
+  },
+  {
+   "id": "le05_missing_return",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_4eg149ps\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"MissingReturn\",\"message\":\"lambda may fall through without returning a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_4eg149ps\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":23,\"endLine\":5,\"endColumn\":1}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "MissingReturn"
+    ],
+    "got_codes": [
+     "MissingReturn"
+    ]
+   }
+  },
+  {
+   "id": "le06_return_type_mismatch",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_74bep2cm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ReturnTypeMismatch\",\"message\":\"return type String does not match declared int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_74bep2cm\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "ReturnTypeMismatch"
+    ],
+    "got_codes": [
+     "ReturnTypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "le07_lambda_expression_body_type_mismatch",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_cv3n35sb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ReturnTypeMismatch\",\"message\":\"return type String does not match declared int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_cv3n35sb\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":38,\"endLine\":2,\"endColumn\":41}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "ReturnTypeMismatch"
+    ],
+    "got_codes": [
+     "ReturnTypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "le08_void_lambda_returns_value",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_gr64wq_t\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ReturnTypeMismatch\",\"message\":\"void function cannot return a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_gr64wq_t\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":39,\"endLine\":2,\"endColumn\":40}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "ReturnTypeMismatch"
+    ],
+    "got_codes": [
+     "ReturnTypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "le09_self_in_module_level_lambda",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_6uf65or8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSelfUse\",\"message\":\"'self' is only available in instance methods and '_init'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_6uf65or8\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":34,\"endLine\":1,\"endColumn\":38}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "InvalidSelfUse"
+    ],
+    "got_codes": [
+     "InvalidSelfUse"
+    ]
+   }
+  },
+  {
+   "id": "le10_self_in_static_method_lambda",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_o8v9ly6w\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSelfUse\",\"message\":\"'self' is only available in instance methods and '_init'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_o8v9ly6w\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":19,\"endLine\":5,\"endColumn\":23}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "InvalidSelfUse"
+    ],
+    "got_codes": [
+     "InvalidSelfUse"
+    ]
+   }
+  },
+  {
+   "id": "le11_write_captured_with_alias",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_sux1s9u_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"AssignToConst\",\"message\":\"cannot assign to const 'r'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_sux1s9u_\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":13,\"endLine\":10,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "AssignToConst"
+    ],
+    "got_codes": [
+     "AssignToConst"
+    ]
+   }
+  },
+  {
+   "id": "le12_lambda_param_default",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_7kjb7d_u\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"lambda parameters cannot have default values\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_7kjb7d_u\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":35,\"endLine\":2,\"endColumn\":36}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "UnexpectedToken"
+    ]
+   }
+  },
+  {
+   "id": "le13_lambda_varargs",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_6mzfptce\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"lambda parameters must be plain required parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_6mzfptce\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":28,\"endLine\":2,\"endColumn\":29}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "UnexpectedToken"
+    ]
+   }
+  },
+  {
+   "id": "le14_lambda_kwargs",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_oltk20mh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"lambda parameters must be plain required parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_oltk20mh\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":28,\"endLine\":2,\"endColumn\":30}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "UnexpectedToken"
+    ]
+   }
+  },
+  {
+   "id": "le15_block_lambda_inside_call_parens",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_j71sdy34\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":6,\"warnings\":0,\"notes\":0,\"total\":6},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_j71sdy34\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":9,\"endLine\":6,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_j71sdy34\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":9,\"endLine\":6,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_j71sdy34\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":9,\"endLine\":6,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"a lambda expression body must be on the same line as ':'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_j71sdy34\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":9,\"endLine\":6,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadee",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "ExpectedExpression",
+     "ExpectedToken",
+     "UnexpectedToken"
+    ]
+   }
+  },
+  {
+   "id": "le16_inline_return_statement_body",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_sn8q3l0q\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_sn8q3l0q\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":44,\"endLine\":2,\"endColumn\":50}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "ExpectedExpression"
+    ]
+   }
+  },
+  {
+   "id": "le17_lambda_missing_return_type",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_gwmejfoq\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedIdentifier\",\"message\":\"expected identifier\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_gwmejfoq\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":35,\"endLine\":2,\"endColumn\":36}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_gwmejfoq\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":35,\"endLine\":2,\"endColumn\":36}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "ExpectedIdentifier",
+     "ExpectedToken"
+    ]
+   }
+  },
+  {
+   "id": "le18_lambda_missing_param_type",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_yceobmuh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"lambda parameters must have a type annotation\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_yceobmuh\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":29,\"endLine\":2,\"endColumn\":30}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "ExpectedToken"
+    ]
+   }
+  },
+  {
+   "id": "le19_lambda_type_params",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_vzycwe_f\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":7,\"warnings\":0,\"notes\":0,\"total\":7},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_vzycwe_f\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":23,\"endLine\":2,\"endColumn\":27}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_vzycwe_f\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":23,\"endLine\":2,\"endColumn\":27}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_vzycwe_f\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":32,\"endLine\":2,\"endColumn\":33}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_vzycwe_f\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":32,\"endLine\":2,\"endColumn\":33}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_vz",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "ExpectedExpression",
+     "ExpectedToken"
+    ]
+   }
+  },
+  {
+   "id": "le20_async_lambda",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_fzl_nvba\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":3,\"warnings\":0,\"notes\":0,\"total\":3},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_fzl_nvba\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":23,\"endLine\":2,\"endColumn\":28}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_fzl_nvba\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":23,\"endLine\":2,\"endColumn\":28}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"unexpected token where a statement was expected\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_fzl_nvba\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":29,\"endLine\":2,\"endColumn\":33}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "ExpectedExpression",
+     "UnexpectedToken"
+    ]
+   }
+  },
+  {
+   "id": "le21_lambda_in_const_initializer",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_pp4op31e\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"const initializer must be a constant expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_pp4op31e\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":21,\"endLine\":1,\"endColumn\":37}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "NotConstantExpression"
+    ],
+    "got_codes": [
+     "NotConstantExpression"
+    ]
+   }
+  },
+  {
+   "id": "le22_lambda_in_default_param",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_0t9_bfy2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"default parameter value must be a constant expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_0t9_bfy2\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":22,\"endLine\":1,\"endColumn\":38}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "NotConstantExpression"
+    ],
+    "got_codes": [
+     "NotConstantExpression"
+    ]
+   }
+  },
+  {
+   "id": "le23_lambda_capture_before_declaration",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_tp73_ap7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UndefinedName\",\"message\":\"undefined name 'x'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_tp73_ap7\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":38,\"endLine\":2,\"endColumn\":39}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "UndefinedName"
+    ],
+    "got_codes": [
+     "UndefinedName"
+    ]
+   }
+  },
+  {
+   "id": "le24_lambda_out_param",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_d6_qbddi\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"lambda parameters must be plain required parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_d6_qbddi\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":28,\"endLine\":2,\"endColumn\":31}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "*"
+    ],
+    "got_codes": [
+     "UnexpectedToken"
+    ]
+   }
+  },
+  {
+   "id": "le25_duplicate_lambda_param",
+   "group": "lambda_errors",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_jj0j5co9\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateDeclaration\",\"message\":\"duplicate parameter 'x'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_jj0j5co9\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":36,\"endLine\":2,\"endColumn\":37}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateName\",\"message\":\"duplicate declaration 'x'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_jj0j5co9\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":36,\"endLine\":2,\"endColumn\":37}}]}\n",
+    "native_stderr": "",
+    "want_codes": [
+     "*",
+     "DuplicateDeclaration",
+     "DuplicateParameter"
+    ],
+    "got_codes": [
+     "DuplicateDeclaration",
+     "DuplicateName"
+    ]
+   }
+  },
+  {
+   "id": "l57_interface_method_returns_capturing_lambda",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "111\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l58_abstract_method_returns_lambda_capturing_self",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12 14\n4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l59_any_value_holding_closure_prints_and_casts",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "<closure main$lambda$0>\ntrue\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l60_trait_method_body_returns_lambda",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l61_void_lambda_pass_only",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "ok\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l62_lambda_calls_generic_function_with_explicit_type_args",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\nhi!\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l63_lambda_captures_many_variables",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "21\n120\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "l64_two_lambdas_in_one_expression_capture_order",
+   "group": "capture",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n20\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "mx01_callable_deep_equality_and_membership",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true false false\ntrue true false\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "mx02_conditional_expression_call",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n8\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "mx03_callable_nullable_field_not_narrowed",
+   "group": "interactions",
+   "native": "parity",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_4d49t1zy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NullableAccess\",\"message\":\"nullable callable must be narrowed before it can be called\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_closures_native_4d49t1zy\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":15,\"endLine\":10,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "NullableAccess"
+    ],
+    "l2_got_codes": [
+     "NullableAccess"
+    ]
+   }
+  },
+  {
+   "id": "mx04_callable_nullable_local_narrowed_by_early_return",
+   "group": "interactions",
+   "native": "parity",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2 0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "mx05_capture_with_alias_read_only_escape",
+   "group": "interactions",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\nexit\nres\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "mx06_capture_prefers_innermost_lexical_binding",
+   "group": "interactions",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "mx07_capture_shadowed_after_lambda_uses_original",
+   "group": "interactions",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1 2\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "mx08_closure_via_with_and_match_bindings",
+   "group": "interactions",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "mx09_lambda_void_expression_body_call_result",
+   "group": "interactions",
+   "native": "ext",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "[1, 2]\n10\n",
+    "native_stderr": ""
+   }
+  }
+ ]
+}

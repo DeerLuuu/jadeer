@@ -1,7 +1,10 @@
 /* jadeer - unified native command line front-end for the Jadeer toolchain.
  *
- * Contract: docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md (v1.0, schemaVersion 1).
+ * Contracts: docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md (v1.0, schemaVersion 1) and
+ *            docs/JADEER_PROJECT_COMMANDS_CONTRACT.md (v1.0, frozen).
  *
+ *   jadeer new <path>
+ *   jadeer init [path]
  *   jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]
  *   jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]
  *   jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [-- <program args>...]
@@ -41,6 +44,7 @@
 #include <direct.h>
 #include <fcntl.h>
 #include <io.h>
+#include <wchar.h>
 #else
 #include <dirent.h>
 #include <errno.h>
@@ -2366,7 +2370,9 @@ typedef enum Command {
     CMD_NONE = 0,
     CMD_BUILD,
     CMD_CHECK,
-    CMD_RUN
+    CMD_RUN,
+    CMD_NEW,
+    CMD_INIT
 } Command;
 
 typedef struct CliOptions {
@@ -2499,10 +2505,55 @@ static void parse_sub(Command cmd, char* const* toks, int n, CliOptions* o) {
     }
 }
 
+/* Parse `jadeer new` / `jadeer init`.  v1 knows only -h/--help: there are no
+ * value-taking options and no '--' terminator.  Help is decided while
+ * scanning left to right and always wins; otherwise only the first usage
+ * error discovered is reported. */
+static void parse_project_sub(Command cmd, char* const* toks, int n, CliOptions* o) {
+    int i;
+    memset(o, 0, sizeof(*o));
+    o->cmd = cmd;
+    for (i = 0; i < n; ++i) {
+        char* t = toks[i];
+        if (token_is(t, "--help") || token_is(t, "-h")) {
+            o->help = true;
+            return;
+        }
+        if (t[0] == '-') {
+            if (token_is(t, "--")) {
+                set_usage_error(o, "'--' is only supported by 'jadeer run'");
+            } else {
+                set_usage_error(o, "unknown option '%s'", t);
+            }
+            continue;
+        }
+        if (o->entry == NULL) {
+            o->entry = t;
+        } else {
+            set_usage_error(o, "unexpected argument '%s': only one project path may be given", t);
+        }
+    }
+    if (o->usage_error) {
+        return;
+    }
+    if (o->entry == NULL) {
+        if (cmd == CMD_NEW) {
+            set_usage_error(o, "missing project path");
+            return;
+        }
+        o->entry = ".";
+    }
+    if (o->entry[0] == '\0') {
+        set_usage_error(o, "project path must not be empty");
+    }
+}
+
 static const char* k_top_help =
     "jadeer - unified native command for the Jadeer toolchain\n"
     "\n"
     "Usage:\n"
+    "  jadeer new <path>\n"
+    "  jadeer init [path]\n"
     "  jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
     "  jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]\n"
     "  jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [-- <program args>...]\n"
@@ -2510,6 +2561,8 @@ static const char* k_top_help =
     "  jadeer --version\n"
     "\n"
     "Commands:\n"
+    "  new     Create a new project directory with a main.jde template\n"
+    "  init    Add the main.jde template to an existing directory\n"
     "  build   Compile an entry file (or a project with --sema-root) and atomically publish a .jbc image\n"
     "  run     Compile, then run the program on jadeer-vm; tokens after -- are program arguments\n"
     "  check   Run the complete compile pipeline (through bytecode emission) without publishing a .jbc\n"
@@ -2518,15 +2571,17 @@ static const char* k_top_help =
     "  -h, --help   Show this help and exit (use 'jadeer <command> --help' for command help)\n"
     "  --version    Print 'jadeer 1.0.0' and exit\n"
     "\n"
-    "Run 'jadeer build --help', 'jadeer check --help' or 'jadeer run --help' for the\n"
-    "options of a command.\n"
+    "Run 'jadeer new --help', 'jadeer init --help', 'jadeer build --help',\n"
+    "'jadeer check --help' or 'jadeer run --help' for the options of a command.\n"
     "\n"
     "Toolchain discovery:\n"
     "  jadeer drives the native jadeer-vm with the self-hosted compiler image stage1.jbc.\n"
     "  By default both are located relative to the jadeer executable and its ancestor\n"
-    "  directories, and the compiler source root is the first ancestor that contains\n"
-    "  compiler/src/lexer/unicode_scalars.txt. JADEER_STAGE1, JADEER_VM and\n"
-    "  JADEER_SOURCE_ROOT override these locations.\n"
+    "  directories. JADEER_STAGE1 and JADEER_VM override these locations. The compiler's\n"
+    "  Unicode scalar resource is provided by jadeer-vm, so no compiler source tree is\n"
+    "  required. For the legacy layout, JADEER_SOURCE_ROOT (or the first ancestor\n"
+    "  directory that contains compiler/src/lexer/unicode_scalars.txt) is used as the\n"
+    "  compiler working directory and the real table file there takes precedence.\n"
     "\n"
     "Exit codes:\n"
     "  0  success\n"
@@ -2600,6 +2655,34 @@ static const char* k_run_help =
     "            3 environment/toolchain/input error, 4 compilation failed,\n"
     "            5 runtime failure.\n";
 
+static const char* k_new_help =
+    "Usage: jadeer new <path>\n"
+    "\n"
+    "Create a new Jadeer project at <path> and write a minimal main.jde template.\n"
+    "<path> may be relative or absolute. Missing parent directories are created.\n"
+    "The target directory must either not exist or be an existing empty directory;\n"
+    "an existing non-directory, a non-empty directory, or a filesystem root is\n"
+    "rejected. No version control repository and no project manifest are created.\n"
+    "\n"
+    "Options:\n"
+    "  -h, --help   Show this help and exit.\n"
+    "\n"
+    "Exit codes: 0 project created, 2 usage error, 3 path/conflict/I/O error.\n";
+
+static const char* k_init_help =
+    "Usage: jadeer init [path]\n"
+    "\n"
+    "Initialize an existing directory (default: the current directory) by writing\n"
+    "the same main.jde template as 'jadeer new'. init never creates the directory\n"
+    "and never modifies other files. An existing main.jde is left untouched: init\n"
+    "succeeds when its bytes already match the template and fails otherwise.\n"
+    "\n"
+    "Options:\n"
+    "  -h, --help   Show this help and exit.\n"
+    "\n"
+    "Exit codes: 0 project initialized or already initialized, 2 usage error,\n"
+    "            3 path/conflict/I/O error.\n";
+
 static const char* help_for_command(Command cmd) {
     switch (cmd) {
         case CMD_BUILD:
@@ -2608,9 +2691,424 @@ static const char* help_for_command(Command cmd) {
             return k_check_help;
         case CMD_RUN:
             return k_run_help;
+        case CMD_NEW:
+            return k_new_help;
+        case CMD_INIT:
+            return k_init_help;
         default:
             return k_top_help;
     }
+}
+
+/* ==========================================================================
+ * Project creation commands: `jadeer new <path>` / `jadeer init [path]`
+ * Contract: docs/JADEER_PROJECT_COMMANDS_CONTRACT.md v1.0 (frozen).
+ * These commands touch only the local filesystem: they never look up the
+ * toolchain, never read JADEER_* variables and never start a child process.
+ * ========================================================================== */
+
+/* The frozen 90-byte project template (LF line endings, 4-space indent). */
+static const char k_project_template[] =
+    "# Jadeer project created by jadeer new.\n"
+    "\n"
+    "func main() -> void:\n"
+    "    print(\"Hello, Jadeer!\")\n";
+
+#define PROJECT_TEMPLATE_LEN (sizeof(k_project_template) - 1u)
+
+#if defined(_WIN32)
+#define PROJECT_NATIVE_SEP '\\'
+#else
+#define PROJECT_NATIVE_SEP '/'
+#endif
+
+#if defined(JADEER_CLI_TESTING)
+/* White-box fault injection, used only by
+ * tests/test_jadeer_project_commands.c.  The production build compiles it out. */
+static int g_project_test_fail_mkdir_at = -1; /* 1-based mkdir attempt that fails */
+static int g_project_test_mkdir_attempts = 0;
+static int g_project_test_fail_write = 0;
+#endif
+
+/* A short, non-empty OS reason for the last failed platform call. */
+static void project_os_reason(char* dst, size_t cap) {
+    if (g_os_error != 0) {
+        (void)snprintf(dst, cap, "%s", os_error_text());
+    } else {
+        (void)snprintf(dst, cap, "I/O error");
+    }
+}
+
+/* <D> followed (unless it already ends in a separator) by the native
+ * separator and "main.jde".  Pure display text; never used for file access. */
+static char* project_main_display(const char* display) {
+    Buf b;
+    buf_init(&b);
+    buf_puts(&b, display);
+    if (b.len > 0 && b.data[b.len - 1u] != '/' && b.data[b.len - 1u] != '\\') {
+        buf_putc(&b, PROJECT_NATIVE_SEP);
+    }
+    buf_puts(&b, "main.jde");
+    if (b.oom || b.data == NULL) {
+        buf_free(&b);
+        return NULL;
+    }
+    return buf_take(&b);
+}
+
+/* True when the lexically normalized absolute path is a filesystem root
+ * (a drive root or UNC share root on Windows, "/" on POSIX). */
+static bool project_path_is_root(const char* abs) {
+#if defined(_WIN32)
+    size_t rl = win_root_len(abs);
+    return rl > 0 && strlen(abs) == rl;
+#else
+    return strcmp(abs, "/") == 0;
+#endif
+}
+
+/* Does the directory entry itself exist?  Windows GetFileAttributesW reports
+ * the link (so a dangling link still "exists"); POSIX uses lstat for the same
+ * reason.  Used only for the main.jde probe of `init`. */
+static bool project_entry_exists(const char* path) {
+#if defined(_WIN32)
+    return plat_path_exists(path);
+#else
+    struct stat st;
+    return lstat(path, &st) == 0;
+#endif
+}
+
+/* Enumerate the direct children of abs_dir, ignoring "." and "..".
+ * Returns 1 for an empty directory, 2 when at least one child exists and 0
+ * when enumeration failed (g_os_error holds the reason). */
+static int project_scan_dir(const char* abs_dir) {
+#if defined(_WIN32)
+    Buf b;
+    wchar_t* w;
+    HANDLE h;
+    WIN32_FIND_DATAW fd;
+    int result = 1;
+    buf_init(&b);
+    buf_puts(&b, abs_dir);
+    if (b.len > 0 && b.data[b.len - 1u] != '\\') {
+        buf_putc(&b, '\\');
+    }
+    buf_puts(&b, "*");
+    if (b.oom) {
+        buf_free(&b);
+        g_os_error = ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    w = win_from_utf8(b.data);
+    buf_free(&b);
+    if (w == NULL) {
+        g_os_error = ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    h = FindFirstFileW(w, &fd);
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD e = GetLastError();
+        if (e == ERROR_FILE_NOT_FOUND) {
+            return 1; /* the directory exists and has no entries */
+        }
+        g_os_error = (unsigned long)e;
+        return 0;
+    }
+    for (;;) {
+        if (wcscmp(fd.cFileName, L".") != 0 && wcscmp(fd.cFileName, L"..") != 0) {
+            result = 2;
+            break;
+        }
+        if (!FindNextFileW(h, &fd)) {
+            DWORD e = GetLastError();
+            if (e != ERROR_NO_MORE_FILES) {
+                g_os_error = (unsigned long)e;
+                result = 0;
+            }
+            break;
+        }
+    }
+    (void)FindClose(h);
+    return result;
+#else
+    DIR* d;
+    struct dirent* ent;
+    int result = 1;
+    d = opendir(abs_dir);
+    if (d == NULL) {
+        capture_os_error();
+        return 0;
+    }
+    for (;;) {
+        errno = 0;
+        ent = readdir(d);
+        if (ent == NULL) {
+            if (errno != 0) {
+                capture_os_error();
+                result = 0;
+            }
+            break;
+        }
+        if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
+            continue;
+        }
+        result = 2;
+        break;
+    }
+    (void)closedir(d);
+    return result;
+#endif
+}
+
+/* Exclusive creation of main.jde with the frozen template.  Never overwrites;
+ * plat_write_new_file removes a partial file it created when writing fails. */
+static bool project_write_main(const char* main_abs) {
+#if defined(JADEER_CLI_TESTING)
+    if (g_project_test_fail_write) {
+        g_os_error = 5u;
+        return false;
+    }
+#endif
+    g_os_error = 0;
+    return plat_write_new_file(main_abs, (const unsigned char*)k_project_template,
+                               PROJECT_TEMPLATE_LEN);
+}
+
+/* stdout success block shared by `new` and a first-time `init`. */
+static void project_print_created(const char* lead, const char* display) {
+    out_puts("jadeer: ");
+    out_puts(lead);
+    out_puts(display);
+    out_puts("\n\nNext steps:\n  cd \"");
+    out_puts(display);
+    out_puts("\"\n  jadeer run main.jde\n");
+    (void)fflush(g_out);
+}
+
+/* jadeer new <path>: create the missing directory chain (or accept an existing
+ * empty directory) and write main.jde exclusively.  Exit codes: 0, 3. */
+static int project_command_new(const char* display) {
+    char* cwd = NULL;
+    char* abs = NULL;
+    char* main_abs = NULL;
+    char* main_display = NULL;
+    StrList missing; /* directories to create, deepest first */
+    size_t i;
+    int rc = 3;
+
+    sl_init(&missing);
+    cwd = plat_get_cwd();
+    if (cwd == NULL) {
+        err_printf("cannot determine the current directory");
+        return 3;
+    }
+    abs = normalize_abs(cwd, display);
+    free(cwd);
+    if (abs == NULL) {
+        err_printf("out of memory while resolving the project path");
+        return 3;
+    }
+    if (project_path_is_root(abs)) {
+        err_printf("refusing to initialize a filesystem root: %s", display);
+        goto done;
+    }
+    main_display = project_main_display(display);
+    if (main_display == NULL) {
+        err_printf("out of memory while resolving the project path");
+        goto done;
+    }
+    if (plat_is_directory(abs)) {
+        int scan = project_scan_dir(abs);
+        if (scan == 0) {
+            char reason[640];
+            project_os_reason(reason, sizeof(reason));
+            err_printf("cannot read project directory: %s: %s", display, reason);
+            goto done;
+        }
+        if (scan == 2) {
+            err_printf("project directory is not empty: %s", display);
+            goto done;
+        }
+        /* Existing empty directory: accepted, but not owned by this call. */
+    } else if (plat_path_exists(abs)) {
+        err_printf("project path exists and is not a directory: %s", display);
+        goto done;
+    } else {
+        char* cur = xstrdup(abs);
+        if (cur == NULL) {
+            err_printf("out of memory while resolving the project path");
+            goto done;
+        }
+        while (!plat_path_exists(cur)) {
+            char* parent = NULL;
+            if (!project_path_is_root(cur)) {
+                parent = path_parent_new(cur);
+                if (parent == NULL) {
+                    free(cur);
+                    cur = NULL;
+                    err_printf("out of memory while resolving the project path");
+                    goto done;
+                }
+            }
+            sl_push(&missing, cur);
+            if (missing.oom) {
+                free(parent);
+                cur = NULL;
+                err_printf("out of memory while resolving the project path");
+                goto done;
+            }
+            if (parent == NULL) {
+                /* The walk reached a root that does not exist (for example a
+                 * drive that is not ready).  Let mkdir report the OS reason. */
+                cur = NULL;
+                break;
+            }
+            cur = parent;
+        }
+        free(cur);
+        /* Create from the outermost missing directory inwards. */
+        i = missing.count;
+        while (i > 0) {
+            bool made;
+            i--;
+#if defined(JADEER_CLI_TESTING)
+            ++g_project_test_mkdir_attempts;
+            if (g_project_test_fail_mkdir_at > 0 &&
+                g_project_test_mkdir_attempts == g_project_test_fail_mkdir_at) {
+                g_os_error = 5u;
+                made = false;
+            } else {
+                made = plat_mkdir(missing.items[i]);
+            }
+#else
+            made = plat_mkdir(missing.items[i]);
+#endif
+            if (!made) {
+                char reason[640];
+                /* On failure only the entries after i were created by this
+                 * call; remove them innermost first (missing.items[i + 1] is
+                 * the directory created immediately before the failed one). */
+                size_t j;
+                project_os_reason(reason, sizeof(reason));
+                for (j = i + 1; j < missing.count; ++j) {
+                    plat_remove_dir(missing.items[j]);
+                }
+                err_printf("cannot create project directory: %s: %s", missing.items[i], reason);
+                goto done;
+            }
+        }
+    }
+    main_abs = path_join(abs, "main.jde");
+    if (main_abs == NULL) {
+        for (i = 0; i < missing.count; ++i) {
+            plat_remove_dir(missing.items[i]);
+        }
+        err_printf("out of memory while resolving the project path");
+        goto done;
+    }
+    if (!project_write_main(main_abs)) {
+        char reason[640];
+        project_os_reason(reason, sizeof(reason));
+        /* Roll back exactly the directories this call created, innermost
+         * first.  An existing empty directory is never in `missing`. */
+        for (i = 0; i < missing.count; ++i) {
+            plat_remove_dir(missing.items[i]);
+        }
+        err_printf("cannot write main.jde: %s: %s", main_display, reason);
+        goto done;
+    }
+    project_print_created("created project: ", display);
+    rc = 0;
+
+done:
+    sl_free(&missing);
+    free(main_display);
+    free(main_abs);
+    free(abs);
+    return rc;
+}
+
+/* jadeer init [path]: add main.jde to an existing directory (never creates a
+ * directory; never modifies an existing file).  Exit codes: 0, 3. */
+static int project_command_init(const char* display) {
+    char* cwd = NULL;
+    char* abs = NULL;
+    char* main_abs = NULL;
+    char* main_display = NULL;
+    int rc = 3;
+
+    cwd = plat_get_cwd();
+    if (cwd == NULL) {
+        err_printf("cannot determine the current directory");
+        return 3;
+    }
+    abs = normalize_abs(cwd, display);
+    free(cwd);
+    if (abs == NULL) {
+        err_printf("out of memory while resolving the project path");
+        return 3;
+    }
+    if (project_path_is_root(abs)) {
+        err_printf("refusing to initialize a filesystem root: %s", display);
+        goto done;
+    }
+    main_display = project_main_display(display);
+    if (main_display == NULL) {
+        err_printf("out of memory while resolving the project path");
+        goto done;
+    }
+    if (!plat_is_directory(abs)) {
+        if (plat_path_exists(abs)) {
+            err_printf("project path is not a directory: %s", display);
+        } else {
+            err_printf("project directory not found: %s", display);
+        }
+        goto done;
+    }
+    main_abs = path_join(abs, "main.jde");
+    if (main_abs == NULL) {
+        err_printf("out of memory while resolving the project path");
+        goto done;
+    }
+    if (project_entry_exists(main_abs)) {
+        unsigned char* data = NULL;
+        size_t len = 0;
+        g_os_error = 0;
+        if (!plat_read_file(main_abs, &data, &len)) {
+            char reason[640];
+            project_os_reason(reason, sizeof(reason));
+            err_printf("cannot read main.jde: %s: %s", main_display, reason);
+            goto done;
+        }
+        if (len == PROJECT_TEMPLATE_LEN && memcmp(data, k_project_template, len) == 0) {
+            free(data);
+            out_puts("jadeer: project already initialized: ");
+            out_puts(display);
+            out_puts("\n");
+            (void)fflush(g_out);
+            rc = 0;
+            goto done;
+        }
+        free(data);
+        err_printf("main.jde already exists with different content: %s", main_display);
+        goto done;
+    }
+    if (!project_write_main(main_abs)) {
+        char reason[640];
+        project_os_reason(reason, sizeof(reason));
+        err_printf("cannot write main.jde: %s: %s", main_display, reason);
+        goto done;
+    }
+    project_print_created("initialized project: ", display);
+    rc = 0;
+
+done:
+    free(main_display);
+    free(main_abs);
+    free(abs);
+    return rc;
 }
 
 /* ==========================================================================
@@ -3251,15 +3749,23 @@ static bool source_root_ok(const char* root) {
     return ok;
 }
 
-static char* resolve_source_root(const char* cwd, const char* exe_dir) {
+/* Resolve the optional legacy compiler source root.  A non-empty
+ * JADEER_SOURCE_ROOT is validated strictly: an invalid value is a hard error
+ * (`*hard_error` is set and the caller exits 3).  Otherwise the first
+ * executable ancestor that holds a readable table is used, or NULL when there
+ * is none: jadeer-vm itself provides the Unicode scalar table, so a compiler
+ * source tree is no longer required. */
+static char* resolve_source_root(const char* cwd, const char* exe_dir, bool* hard_error) {
     char* env = plat_getenv_utf8("JADEER_SOURCE_ROOT");
     char* result = NULL;
     char* r;
 
+    *hard_error = false;
     if (env != NULL && env[0] != '\0') {
         char* abs = normalize_abs(cwd, env);
         if (abs == NULL || !source_root_ok(abs)) {
             err_printf("JADEER_SOURCE_ROOT has no readable compiler/src/lexer/unicode_scalars.txt: %s", env);
+            *hard_error = true;
             free(abs);
             free(env);
             return NULL;
@@ -3279,9 +3785,7 @@ static char* resolve_source_root(const char* cwd, const char* exe_dir) {
         free(r);
         r = parent;
     }
-    if (result == NULL) {
-        err_printf("compiler source root not found: no readable compiler/src/lexer/unicode_scalars.txt in executable directory or its ancestors (set JADEER_SOURCE_ROOT)");
-    }
+    /* No source root is fine: the VM synthesizes the table (ADR C'). */
     return result;
 }
 
@@ -3741,6 +4245,25 @@ static int run_program(RunCtx* c) {
     return map_vm_exit(pr.exit_code, pr.abnormal);
 }
 
+/* Does the captured compiler stderr look like the old-VM failure caused by a
+ * missing external Unicode table?  Used only to add an actionable hint after
+ * an already-failed compile; it never changes the outcome. */
+static bool compiler_stderr_lacks_unicode_table(const char* path) {
+    unsigned char* data = NULL;
+    size_t len = 0;
+    bool found = false;
+    if (path == NULL || !plat_read_file(path, &data, &len) || data == NULL) {
+        free(data);
+        return false;
+    }
+    if (strstr((const char*)data, "HostNotFound") != NULL ||
+        strstr((const char*)data, "unicode_scalars.txt") != NULL) {
+        found = true;
+    }
+    free(data);
+    return found;
+}
+
 static int run_command(const CliOptions* o) {
     RunCtx c;
     int rc = 3;
@@ -3749,6 +4272,7 @@ static int run_command(const CliOptions* o) {
     JsonValue* root = NULL;
     bool doc_loaded = false;
     bool ok = false;
+    bool source_root_error = false;
     bool json_stdout = (o->cmd == CMD_CHECK && o->json_mode);
     char jerr[256];
 
@@ -3864,8 +4388,12 @@ static int run_command(const CliOptions* o) {
     }
     c.stage1 = resolve_stage1(c.cwd, c.exe_dir);
     c.vm = resolve_vm(c.cwd, c.exe_dir);
-    c.source_root = resolve_source_root(c.cwd, c.exe_dir);
-    if (c.stage1 == NULL || c.vm == NULL || c.source_root == NULL) {
+    c.source_root = resolve_source_root(c.cwd, c.exe_dir, &source_root_error);
+    /* stage1 and jadeer-vm are still required; the legacy source root is not
+     * (JADEER_UNICODE_RESOURCE_ADR 5.2).  Only an explicitly invalid
+     * JADEER_SOURCE_ROOT is an error, and resolve_source_root already
+     * reported it. */
+    if (c.stage1 == NULL || c.vm == NULL || source_root_error) {
         goto done;
     }
 
@@ -3915,7 +4443,11 @@ static int run_command(const CliOptions* o) {
             err_printf("out of memory");
             goto done;
         }
-        pr = spawn_capture(c.vm, argv, c.source_root, c.ws_stdout, c.ws_stderr);
+        /* With a legacy source root the compiler keeps running there (real
+         * table file preferred); without one it runs in the caller's cwd and
+         * jadeer-vm supplies the synthesized Unicode table. */
+        pr = spawn_capture(c.vm, argv, c.source_root != NULL ? c.source_root : c.cwd,
+                           c.ws_stdout, c.ws_stderr);
         free(argv);
         if (!pr.started) {
             err_printf("failed to start compiler (jadeer-vm): %s", pr.error);
@@ -3927,6 +4459,12 @@ static int run_command(const CliOptions* o) {
         }
         if (pr.exit_code != 0) {
             err_printf("compiler failed (jadeer-vm exit %d)", pr.exit_code);
+            if (c.source_root == NULL && compiler_stderr_lacks_unicode_table(c.ws_stderr)) {
+                fputs("jadeer: hint: the compiler could not read its Unicode table; use the "
+                      "jadeer-vm.exe from this release, or set JADEER_SOURCE_ROOT to a legacy "
+                      "source tree that contains compiler/src/lexer/unicode_scalars.txt\n",
+                      g_err);
+            }
             goto done;
         }
     }
@@ -4039,7 +4577,7 @@ static int jcli_run(int argc, char** argv) {
         g_err = stderr;
     }
     if (argc < 2) {
-        print_usage_error("missing subcommand (expected build, run or check)");
+        print_usage_error("missing subcommand (expected build, run, check, new or init)");
         return 2;
     }
     sub = argv[1];
@@ -4059,11 +4597,19 @@ static int jcli_run(int argc, char** argv) {
         cmd = CMD_CHECK;
     } else if (strcmp(sub, "run") == 0) {
         cmd = CMD_RUN;
+    } else if (strcmp(sub, "new") == 0) {
+        cmd = CMD_NEW;
+    } else if (strcmp(sub, "init") == 0) {
+        cmd = CMD_INIT;
     } else {
-        print_usage_error("unknown subcommand (expected build, run or check)");
+        print_usage_error("unknown subcommand (expected build, run, check, new or init)");
         return 2;
     }
-    parse_sub(cmd, argv + 2, argc - 2, &o);
+    if (cmd == CMD_NEW || cmd == CMD_INIT) {
+        parse_project_sub(cmd, argv + 2, argc - 2, &o);
+    } else {
+        parse_sub(cmd, argv + 2, argc - 2, &o);
+    }
     if (o.help) {
         out_puts(help_for_command(cmd));
         (void)fflush(g_out);
@@ -4072,6 +4618,12 @@ static int jcli_run(int argc, char** argv) {
     if (o.usage_error) {
         print_usage_error(o.usage);
         return 2;
+    }
+    if (cmd == CMD_NEW) {
+        return project_command_new(o.entry);
+    }
+    if (cmd == CMD_INIT) {
+        return project_command_init(o.entry);
     }
     return run_command(&o);
 }

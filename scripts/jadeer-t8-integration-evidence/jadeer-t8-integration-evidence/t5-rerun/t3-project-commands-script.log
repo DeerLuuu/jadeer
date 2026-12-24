@@ -1,0 +1,53 @@
+jadeer : C:\Users\17359\AppData\Local\Temp\jadeer-t8\iso-t5\jadeer.exe
+scratch: C:\Users\17359\AppData\Local\Temp\jadeer-t8\t5-work\jadeer-t5-verify-220394cb\impl-scripts\t3\jadeer-project-7d09f2a7
+
+[PASS] Fixtures: template and help constants match the frozen hashes
+[PASS] H-01 top-level help lists new/init and keeps the existing commands
+[PASS] H-02 --version is unchanged (with and without trailing tokens)
+[PASS] H-03 new help variants are byte-exact and side-effect free
+[PASS] H-04 init help variants are byte-exact and side-effect free
+[PASS] H-05 new without a project path is a usage error
+[PASS] H-06 empty project path is a usage error for new and init
+[PASS] H-07 a second positional argument is a usage error
+[PASS] H-08 unknown options are usage errors (exit 2) before any filesystem access
+[PASS] H-09 -- is rejected by new/init (only run supports it)
+[PASS] H-10 missing / unknown top-level subcommands report the new detail
+[PASS] H-11 build/check/run help is byte-identical to the pre-change baseline
+[PASS] H-12 a dash-prefixed path needs a non-option spelling
+[PASS] N-01 new proj creates exactly main.jde and the template runs
+[PASS] N-02 new works for an absolute nested path with spaces and Unicode
+[PASS] N-03 new a\b\c creates the whole chain (backslash and slash spellings)
+[PASS] N-04 new . accepts an existing empty directory
+[PASS] N-05 new accepts an existing empty directory and does not recreate it
+[PASS] N-06 new rejects non-empty directories without touching them
+[PASS] N-07 new rejects an existing non-directory target
+[PASS] N-08 new fails cleanly when a missing ancestor is a non-directory
+[PASS] N-09 / I-10 an isolated filesystem root is refused (subst; conditional)
+[PASS] N-10 new accepts a trailing separator and echoes it verbatim
+[PASS] N-11 relative .. path is resolved against the caller cwd
+[PASS] I-01 bare init in an empty directory creates main.jde and the template runs
+[PASS] I-02 init <existing empty dir> (plain and trailing-separator spellings)
+[PASS] I-03 init adds main.jde to a busy directory without modifying anything else
+[PASS] I-04 init works for an absolute Unicode directory that already contains a file
+[PASS] I-05 init never creates a missing directory
+[PASS] I-06 init rejects a target that is not a directory
+[PASS] I-07 repeated init is an exact no-op (fresh, made, cwd and Windows case folding)
+[PASS] I-08 init reports a content conflict and never overwrites main.jde
+[PASS] I-09 init reports an unreadable main.jde (a directory) without modifying it
+[PASS] F-01 usage errors never touch the filesystem
+[PASS] F-02 new under an unwritable parent fails cleanly (ACL deny; conditional)
+[PASS] F-03 init in a readable but unwritable directory fails cleanly (ACL deny; conditional)
+    SKIP: F-04: white-box test executable test_jadeer_project_commands.exe not built in the candidate build directory (build that target to run it)
+[SKIP] F-04 rollback of partially created directories on a failed write (white-box test; conditional)
+    SKIP: F-05: concurrent exclusive-create/exclusive-write race is verified by code review: main.jde is created with CreateFileW(CREATE_NEW) / open(O_CREAT|O_EXCL); there is no temp-file + rename that could replace an existing main.jde
+[PASS] F-06 generated main.jde bytes: 90 bytes, SHA-256, no BOM/CR/TAB/trailing spaces, single final LF
+[PASS] R-01 scripts/test-jadeer-cli.ps1 passes all 847+ baseline assertions
+[PASS] R-02 existing ctest targets test_jadeer_cli and test_jadeer_cli_integration pass
+[PASS] R-03 build/check/run legacy behavior is unchanged (hello and --sema-root project mode)
+[PASS] R-05 new/init need only jadeer.exe and ignore JADEER_* overrides
+[PASS] R-06 the template compiles and runs on the candidate with default toolchain discovery
+
+test-jadeer-project-commands: passed=687 failed=0 skipped=2
+R-04 (C11 build without new warnings) and R-07 (static diff scope) are
+verified by the documented build/static commands in the t3 report.
+test-jadeer-project-commands: RESULT PASS

@@ -1,0 +1,10 @@
+func top(x: int) -> int:
+    return x + 1
+class C:
+    var v: int = 5
+    func inst(x: int) -> int:
+        return self.v + x
+    static func stat(x: int) -> int:
+        return x * 10
+func main() -> void:
+    var f: Callable = C.inst

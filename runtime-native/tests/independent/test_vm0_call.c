@@ -1,4 +1,4 @@
-/* Independent verification: VM-0 calls — bytecode-to-bytecode, recursion,
+﻿/* Independent verification: VM-0 calls 鈥?bytecode-to-bytecode, recursion,
  * native JFunction and JCallable dynamic dispatch, step accounting.
  *
  * Contract: docs/RUNTIME_NATIVE_VM_CORE_CONTRACT.md sections 4.3/5.5/7,
@@ -389,7 +389,7 @@ static void test_step_counting(void) {
     JValue bump = vm0_native(s, "bump", 0, cb_bump);
     j_root_push(s, &bump);
 
-    /* Infinite loop of LC0; CALL 0; JUMP 0 — each iteration is exactly
+    /* Infinite loop of LC0; CALL 0; JUMP 0 鈥?each iteration is exactly
      * 3 steps and one bump (contract 5.5: CALL itself is 1 step, the
      * callback body is not counted). */
     JValue k[1];
@@ -485,6 +485,11 @@ static void test_step_counting(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_bytecode_calls();
     test_recursion_factorial();
     test_native_calls();

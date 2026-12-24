@@ -1,4 +1,4 @@
-/* Independent verification: GC integration for RN-B containers
+﻿/* Independent verification: GC integration for RN-B containers
  * (contract section 7, matrix RN-B-P-GC1/GC2/GC3).
  * White-box assertions use frozen layouts (contract 4.1/5.1). */
 #include "rnb_check.h"
@@ -231,6 +231,11 @@ static void test_dict_set_destroy(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_root_children();
     test_churn();
     test_cyclic_nesting();

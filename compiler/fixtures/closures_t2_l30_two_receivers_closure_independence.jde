@@ -1,0 +1,16 @@
+class C:
+    var n: int = 0
+    func _init(n: int) -> void:
+        self.n = n
+    func maker() -> Callable:
+        return func() -> int:
+            self.n = self.n + 1
+            return self.n
+
+func main() -> void:
+    var a: C = C.new(0)
+    var b: C = C.new(100)
+    var fa: Callable = a.maker()
+    var fb: Callable = b.maker()
+    print(fa(), fb(), fa(), fb())
+    print(a.n, b.n)

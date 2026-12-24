@@ -1,0 +1,16 @@
+func ident[T](v: T) -> T:
+    return v
+
+class Box[T]:
+    var value: T? = null
+    func _init(v: T) -> void:
+        self.value = v
+    func get() -> T?:
+        return self.value
+
+func main() -> void:
+    var f: Callable = ident[Callable](func(x: int) -> int: x + 3)
+    print(f(4))
+    var b: Box[Callable] = Box[Callable].new(func(x: int) -> int: x * 2)
+    var g: Callable = b.get() as Callable
+    print(g(5))

@@ -1,4 +1,4 @@
-/* Independent verification: RN-F JO_YIELD semantics — re-enqueue at the
+﻿/* Independent verification: RN-F JO_YIELD semantics 鈥?re-enqueue at the
  * FIFO tail, deterministic interleaving, the void convention with operand
  * fidelity across the suspension, and repeated yields with per-slice full
  * budgets.
@@ -86,7 +86,7 @@ static void test_p10_basic_yield_tail(void) {
     CHECK_C(s->tasks.len == 2);
     CHECK_C(s->tasks.items[0].as.ptr == p.as.ptr &&
             s->tasks.items[1].as.ptr == y.as.ptr);
-    /* READY ⟺ in FIFO (RN-E 2.4.3 preserved); snapshot held. */
+    /* READY 鉄?in FIFO (RN-E 2.4.3 preserved); snapshot held. */
     CHECK_C(yt->state == JT_READY);
     CHECK_C(yt->snap != NULL && yt->snap->frame_len == 1);
     CHECK_C(yt->snap->frames[0].ip == 5); /* unit after YIELD */
@@ -298,6 +298,11 @@ static void test_p13_repeated_yields(void) {
 }
 
 int main(int argc, char** argv) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     (void)argc;
     (void)argv;
     test_p10_basic_yield_tail();

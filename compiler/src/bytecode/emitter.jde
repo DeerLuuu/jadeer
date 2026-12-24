@@ -532,6 +532,9 @@ class BytecodeEmitter:
         var t: String = type_name
         if t == "int" or t == "float" or t == "bool" or t == "String" or t == "null":
             return true
+        # 闭包批次：Callable（与 Callable?，经下面的 "?" 递归）走动态 print.render。
+        if t == "Callable":
+            return true
         # 模式匹配批次 4：从 `any` 主体捕获/`as` 绑定的值静态类型是 any；
         # 运行期按实际值动态渲染（HOST_BUILTIN print.render）。显式 any 的
         # print 之前被发射门禁拒绝（旧镜像不受影响，字节不变）。
@@ -613,6 +616,10 @@ class BytecodeEmitter:
         if type_name.starts_with("Array[") or type_name.starts_with("Tuple[") or type_name.starts_with("Dictionary[") or type_name.starts_with("Set["):
             return true
         return type_name == "Tuple" or type_name == "Array" or type_name == "Dictionary" or type_name == "Set"
+
+    # 闭包批次 §6.4(9)：Callable 值（含可空）的 ==/!= 走 JO_VALUE_EQ（0x30）。
+    func is_callable_operand_type(type_name: String) -> bool:
+        return type_name == "Callable" or type_name == "Callable?"
 
     func literal_text(expr: HirExpr) -> String:
         if expr is HirStringLiteral:
@@ -1296,6 +1303,22 @@ class BytecodeEmitter:
         # 发射哨兵 prologue；旧函数 default_exprs/abstract_default_positions 为空，
         # 这里不产生任何指令/常量，旧镜像字节不变。
         self.emit_param_prologue(fn)
+        # 闭包批次 §6.4(2)：参数/self 槽被 lambda 捕获（is_boxed）时，在默认/哨兵
+        # prologue 之后、函数体之前建盒（每次调用执行一次）。lambda 的捕获槽位于
+        # param_count 之后（locals[arity..arity+capture_count)），不在此范围，直接沿用
+        # 调用方（闭包对象 captures）共享的 cell。旧程序没有 is_boxed → 零指令。
+        var box_pi: int = 0
+        while box_pi < fn.param_count and box_pi < len(fn.locals):
+            var box_pl: HirLocal = fn.locals[box_pi]
+            if box_pl.is_boxed and not box_pl.is_out_param:
+                # NEW_ARRAY 0 → [arr]；DUP → [arr, arr]；LOAD_LOCAL raw → [arr, arr, v]；
+                # ARRAY_PUSH → [arr]；STORE_LOCAL raw → []。
+                self.emit_op(0x19, 0)
+                self.emit_op(0x06, 0)
+                self.emit_op(0x07, box_pi)
+                self.emit_op(0x1A, 0)
+                self.emit_op(0x08, box_pi)
+            box_pi = box_pi + 1
         for stmt in fn.body.stmts:
             self.emit_stmt(stmt)
         # 末尾保留 RET；循环/if 的 end 跳转目标必须严格小于 code_len。
@@ -1401,12 +1424,31 @@ class BytecodeEmitter:
             return
         if stmt is HirVarInitStmt:
             var vi: HirVarInitStmt = stmt as HirVarInitStmt
-            if vi.value != null:
-                var ve: HirExpr = vi.value as HirExpr
-                self.emit_expr(ve)
+            # 闭包批次 §6.4(2)：被捕获的 var 局部每次执行初始化语句都新建 cell：
+            # NEW_ARRAY 0 → DUP → <init>（或 LOAD_NULL）→ ARRAY_PUSH → STORE_LOCAL raw。
+            var vi_boxed: bool = false
+            var vi_idx: int = vi.local_index
+            if vi_idx >= 0 and vi_idx < len(self.current_fn.locals):
+                var vi_hl: HirLocal = self.current_fn.locals[vi_idx]
+                if vi_hl.is_boxed and not vi_hl.is_out_param:
+                    vi_boxed = true
+            if vi_boxed:
+                self.emit_op(0x19, 0)
+                self.emit_op(0x06, 0)
+                if vi.value != null:
+                    var ve: HirExpr = vi.value as HirExpr
+                    self.emit_expr(ve)
+                else:
+                    self.emit_op(0x01, 0)
+                self.emit_op(0x1A, 0)
+                self.emit_op(0x08, vi.local_index)
             else:
-                self.emit_op(0x01, 0)
-            self.emit_store_local_slot(vi.local_index)
+                if vi.value != null:
+                    var ve: HirExpr = vi.value as HirExpr
+                    self.emit_expr(ve)
+                else:
+                    self.emit_op(0x01, 0)
+                self.emit_store_local_slot(vi.local_index)
             return
         if stmt is HirAssignStmt:
             var asg: HirAssignStmt = stmt as HirAssignStmt
@@ -1817,7 +1859,7 @@ class BytecodeEmitter:
             self.emit_op(0x09, loop_start)
             self.patch_jump(jdone, len(self.code))
             self.emit_op(0x07, rest_tmp)
-            self.emit_op(0x08, ap.rest_local)
+            self.emit_bind_local_new_box(ap.rest_local)
 
     # 数组模式绑定：按静态类型选 Array / Tuple 规则；any 时按运行期种类重测 tag。
     func emit_array_bind(ap: HirArrayPattern, v_slot: int) -> void:
@@ -1858,7 +1900,7 @@ class BytecodeEmitter:
                 self.errors.append("capture pattern has no binding local in HIR")
                 return
             self.emit_op(0x07, v_slot)
-            self.emit_op(0x08, bp.local_index)
+            self.emit_bind_local_new_box(bp.local_index)
             return
         if p is HirAsPattern:
             var asp: HirAsPattern = p as HirAsPattern
@@ -1869,7 +1911,7 @@ class BytecodeEmitter:
                 self.errors.append("as pattern has no binding local in HIR")
                 return
             self.emit_op(0x07, v_slot)
-            self.emit_op(0x08, asp.local_index)
+            self.emit_bind_local_new_box(asp.local_index)
             return
         if p is HirOrPattern:
             var orp: HirOrPattern = p as HirOrPattern
@@ -1958,7 +2000,7 @@ class BytecodeEmitter:
                 self.emit_op(0x09, rloop_start)
                 self.patch_jump(rjdone, len(self.code))
                 self.emit_op(0x07, rd_tmp)
-                self.emit_op(0x08, mp.rest_local)
+                self.emit_bind_local_new_box(mp.rest_local)
             return
         if p is HirClassPattern:
             var cp: HirClassPattern = p as HirClassPattern
@@ -2156,9 +2198,10 @@ class BytecodeEmitter:
                 active_local = self.alloc_temp_local()
             if h.binding_index >= 0:
                 if h.binding_index < len(self.current_fn.locals):
-                    self.emit_op(0x08, h.binding_index)
+                    # 闭包批次：绑定槽被捕获时每次进入 handler 新建 cell（栈顶是异常对象）。
+                    self.emit_bind_local_new_box(h.binding_index)
                     if needs_active:
-                        self.emit_op(0x07, h.binding_index)
+                        self.emit_load_local_slot(h.binding_index)
                         self.emit_op(0x08, active_local)
                 else:
                     self.errors.append("except handler binding index out of range")
@@ -2409,7 +2452,8 @@ class BytecodeEmitter:
         if e.binding_index >= 0:
             if e.binding_index >= len(self.current_fn.locals):
                 self.errors.append("with binding index out of range in HIR")
-            self.emit_op(0x08, e.binding_index)
+            # 闭包批次：with 别名为被捕获局部时每次进入 with 新建 cell（栈顶是 _enter 结果）。
+            self.emit_bind_local_new_box(e.binding_index)
         else:
             self.emit_op(0x05, 0)
         self.emit_with_level_body(t_mgr, entries, i, body, wline, st, my_cont_jumps)
@@ -2866,7 +2910,9 @@ class BytecodeEmitter:
         self.emit_op(0x07, temp_iter)
         self.emit_op(0x07, temp_index)
         self.emit_op(0x1C, 0)
-        self.emit_store_local_slot(fs.target_index)
+        # 闭包批次 §6.4(2)：for 目标变量被捕获时每轮迭代新建 cell（旧值不共享）。
+        # 非 boxed 目标准确退化为原来的单条 STORE_LOCAL。
+        self.emit_bind_local_new_box(fs.target_index)
         var ctx: LoopContext = LoopContext.new()
         ctx.finally_base = len(self.finally_frames)
         self.loop_stack.append(ctx)
@@ -2935,6 +2981,12 @@ class BytecodeEmitter:
             else:
                 self.errors.append("bad function ref index in HIR")
                 self.emit_op(0x01, 0)
+            return
+        if expr is HirLambdaExpr:
+            self.emit_lambda_expr(expr as HirLambdaExpr)
+            return
+        if expr is HirMethodRefExpr:
+            self.emit_method_ref_expr(expr as HirMethodRefExpr)
             return
         if expr is HirNameExpr:
             self.errors.append("unsupported free name expression in minimal emitter")
@@ -3162,6 +3214,57 @@ class BytecodeEmitter:
         self.errors.append("unresolved expression in HIR (unknown HirExpr subtype reached the emitter); refusing to emit")
         self.emit_op(0x01, 0)
 
+    # 闭包批次 §6.4(4)：lambda 字面量求值 → 每次求值新建闭包对象（不缓存/不复用）。
+    #   LOAD_CONST function_refs[function_index]      # JV_BYTECODE_FN
+    #   JO_NEW_ARRAY 0                                # 空 captures 数组
+    #   for s in capture_slots:                       # 按捕获顺序
+    #       LOAD_LOCAL s（raw，不解盒）→ JO_ARRAY_PUSH 0
+    #   JO_MAKE_CLOSURE 0                             # [fn][caps] → [JClosure]
+    # 捕获槽里是外层帧的 cell 盒（is_boxed=true）；函数对象/数组/cell 在求值期间都在
+    # 操作数栈上（VM 栈根覆盖），JO_MAKE_CLOSURE 负责分配并持有 fn + captures。
+    func emit_lambda_expr(hl: HirLambdaExpr) -> void:
+        var lfi: int = hl.function_index
+        if lfi < 0 or lfi >= len(self.function_refs):
+            self.errors.append("bad lambda function index in HIR: " + bb_int_text(lfi))
+            self.emit_op(0x01, 0)
+            return
+        self.load_const_ref(self.function_refs[lfi])
+        self.emit_op(0x19, 0)
+        var ci: int = 0
+        while ci < len(hl.capture_slots):
+            var cs: int = hl.capture_slots[ci]
+            # JO_ARRAY_PUSH 弹掉 arr 与 value 两个槽（arr,v → ∅）：先 DUP 保留 captures
+            # 数组引用，再把 cell 压入（契约 §6.4(4) 伪码省略了 DUP，实际栈序必须如此）：
+            # [fn, arr] → DUP → [fn, arr, arr] → LOAD cell → [fn, arr, arr, cell]
+            # → ARRAY_PUSH → [fn, arr]。
+            self.emit_op(0x06, 0)
+            if cs < 0 or cs >= len(self.current_fn.locals):
+                self.errors.append("lambda capture slot out of range in HIR: " + bb_int_text(cs))
+                self.emit_op(0x01, 0)
+            else:
+                # raw load：槽里是 cell 盒本身（不能解盒）。
+                self.emit_op(0x07, cs)
+            self.emit_op(0x1A, 0)
+            ci = ci + 1
+        self.emit_op(0x4C, 0)
+
+    # 闭包批次 §6.4(6)：绑定实例方法引用值（静态解析出的目标 + receiver，不做虚分派）。
+    #   <receiver> → LOAD_CONST function_refs[function_index] → JO_BIND_METHOD 0
+    # 目标函数是实例方法 BYTECODE_FN（arity 含 receiver）；运行时以 receiver 作 prefix。
+    func emit_method_ref_expr(hm: HirMethodRefExpr) -> void:
+        var mfi: int = hm.function_index
+        if mfi < 0 or mfi >= len(self.function_refs):
+            self.errors.append("bad method reference function index in HIR: " + bb_int_text(mfi))
+            self.emit_op(0x01, 0)
+            return
+        if hm.receiver == null:
+            self.errors.append("method reference has no receiver in HIR")
+            self.emit_op(0x01, 0)
+            return
+        self.emit_expr(hm.receiver as HirExpr)
+        self.load_const_ref(self.function_refs[mfi])
+        self.emit_op(0x4E, 0)
+
     # Exceptions v1 §7.3/§7.4：E.new(msg?) → exception.new(class handle, msg String)。
     # 类句柄是常量池 class ref（LOAD_CONST），消息缺省为空串常量。
     func emit_new_exception(ne: HirNewExceptionExpr) -> void:
@@ -3253,6 +3356,18 @@ class BytecodeEmitter:
     # is：求值操作数 → JO_IS_KIND(常量下标；该常量槽的值为类记录) →（is not 时 JO_NOT）。
     # JO_IS_KIND 沿 native 类 base 链匹配继承（子类实例 is 基类 == true），非对象值 == false。
     func emit_is(ise: HirIsExpr) -> void:
+        # 闭包批次 §6.4(7)：`x is Callable` / `is not Callable` 对任意静态类型操作数都
+        # 合法 → <expr>; JO_IS_CALLABLE 0x4B;（is not 再 JO_NOT）。
+        if ise.target_type == "Callable" or ise.target_type == "Callable?":
+            if ise.expr != null:
+                var ie_cl: HirExpr = ise.expr as HirExpr
+                self.emit_expr(ie_cl)
+            else:
+                self.emit_op(0x01, 0)
+            self.emit_op(0x4B, 0)
+            if ise.negated:
+                self.emit_op(0x12, 0)
+            return
         if ise.is_trait:
             # t4（§4.6）：is TraitName → JO_HAS_TRAIT（常量槽为 trait 名字符串）。
             if ise.expr != null:
@@ -3286,7 +3401,80 @@ class BytecodeEmitter:
     # 静态结果类型 = 目标类型。失败时（如不匹配的向下转型/null → 非空目标）与 oracle 一样
     # 抛未捕获异常并非零退出：最小 emitter 尚无异常对象构造/抛出切片，故调用
     # HOST_BUILTIN str.at("", 0) 触发 HostRange 内建异常作为失败通道（正常永不返回）。
+    # 闭包批次 §6.4(7)：`x as Callable` / `as Callable?` 按来源静态类型分流（见下）。
+    # 闭包批次：标量 `as int/float/bool/String`（含 `?`）用 JO_IS_TAG 标量 selector 做严格
+    # 运行期 tag 复查（见 emit_as_scalar）；失败走可捕获 TypeError / 可空目标 null。
+    func emit_as_callable(ase: HirAsExpr, target_type: String, ae: HirExpr) -> void:
+        var src_tn: String = ae.type_name
+        if target_type == "Callable" and src_tn == "Callable":
+            # 来源 Callable（非空）→ 恒成功，值不变。
+            self.emit_expr(ae)
+            return
+        if target_type == "Callable?" and (src_tn == "Callable" or src_tn == "Callable?"):
+            # Callable → Callable?（拓宽）；Callable? → Callable? 恒成功。值不变。
+            self.emit_expr(ae)
+            return
+        # 来源 any / Callable?（到非空目标）：<expr>; DUP; JO_IS_CALLABLE;
+        # JUMP_IF_TRUE ok; POP; <throw TypeError>; ok: 原值留在栈上。
+        self.emit_expr(ae)
+        self.emit_op(0x06, 0)
+        self.emit_op(0x4B, 0)
+        var jok: int = self.emit_jump(0x0B)
+        self.emit_op(0x05, 0)
+        if target_type == "Callable?":
+            # 失败（非 Callable，含 null）→ null，不抛。
+            self.emit_op(0x01, 0)
+        else:
+            self.emit_throw_typeerror_literal("value does not match the type of the as expression")
+        self.patch_jump(jok, len(self.code))
+
+    # 标量检查式转换运行期复查：JO_IS_TAG 标量 selector（3=BIGINT/int，4=FLOAT，
+    # 5=BOOL，6=STRING）——严格 tag 相等，不跨 tag 强转（oracle：`any` 持 5.0 时
+    # `as int` 失败、持 5 时 `as float` 失败）。成功保留原值；非可空失败抛可捕获
+    # TypeError（消息文案不逐字门禁）；可空目标失败（含 null 与 tag 不符）→ null。
+    # 序列：<expr>; DUP; JO_IS_TAG sel; JUMP_IF_TRUE ok; POP; <throw|LOAD_NULL>; ok:
+    func emit_as_scalar(ase: HirAsExpr, target_type: String, ae: HirExpr) -> void:
+        var nullable: bool = target_type.ends_with("?")
+        var base: String = target_type
+        if nullable:
+            base = ""
+            var bsi: int = 0
+            while bsi < len(target_type) - 1:
+                base = base + target_type[bsi]
+                bsi = bsi + 1
+        var sel: int = -1
+        if base == "int":
+            sel = 3
+        elif base == "float":
+            sel = 4
+        elif base == "bool":
+            sel = 5
+        elif base == "String":
+            sel = 6
+        if sel < 0:
+            self.errors.append("unsupported scalar as target type: " + target_type)
+            self.emit_expr(ae)
+            return
+        self.emit_expr(ae)
+        self.emit_op(0x06, 0)
+        self.emit_op(0x49, sel)
+        var sok: int = self.emit_jump(0x0B)
+        self.emit_op(0x05, 0)
+        if nullable:
+            self.emit_op(0x01, 0)
+        else:
+            self.emit_throw_typeerror_literal("value does not match the type of the as expression")
+        self.patch_jump(sok, len(self.code))
+
     func emit_as(ase: HirAsExpr) -> void:
+        if ase.expr != null:
+            var ae_cls: HirExpr = ase.expr as HirExpr
+            if ase.target_type == "Callable" or ase.target_type == "Callable?":
+                self.emit_as_callable(ase, ase.target_type, ae_cls)
+                return
+            if ase.target_type == "int" or ase.target_type == "int?" or ase.target_type == "float" or ase.target_type == "float?" or ase.target_type == "bool" or ase.target_type == "bool?" or ase.target_type == "String" or ase.target_type == "String?":
+                self.emit_as_scalar(ase, ase.target_type, ae_cls)
+                return
         var cref: int = self.is_target_class_ref(ase.target_type)
         if cref < 0:
             self.errors.append("as target type '" + ase.target_type + "' is not supported by the bootstrap emitter (only class and enum types)")
@@ -3522,7 +3710,7 @@ class BytecodeEmitter:
         # t3（§3.6.2/§5.6.3）：无上界类型参数的擦除值（T 及其容器）静态类型看不到运行期真实
         # 形态，等值/不等必须按运行期实际值动态比较 → JO_VALUE_EQ（与 oracle values_equal 对齐：
         # 标量跨 int/float 数值、容器递归内容、对象身份）。显式 any 的类型参数不置标记。
-        if (be.op == BinaryOp.Equal or be.op == BinaryOp.NotEqual) and (self.is_container_operand_type(left.type_name) or self.is_container_operand_type(right.type_name) or left.erased_type_param or right.erased_type_param):
+        if (be.op == BinaryOp.Equal or be.op == BinaryOp.NotEqual) and (self.is_container_operand_type(left.type_name) or self.is_container_operand_type(right.type_name) or left.erased_type_param or right.erased_type_param or self.is_callable_operand_type(left.type_name) or self.is_callable_operand_type(right.type_name)):
             self.emit_expr(left)
             self.emit_expr(right)
             self.emit_op(0x30, 0)
@@ -3669,20 +3857,25 @@ class BytecodeEmitter:
         self.emit_op(0x2F, 0)
         self.emit_typeerror_from_stack()
 
+    # 闭包批次 §6.4(1)：盒感知局部。is_out_param 与 is_boxed 的槽内都是单元素 Array 盒
+    # （out 实参盒 / 捕获 cell），所有局部读写都必须经本判定走 ARRAY_GET / ARRAY_SET 0。
     func local_is_out_param(index: int) -> bool:
         if index >= 0 and index < len(self.current_fn.locals):
             var hl: HirLocal = self.current_fn.locals[index]
-            return hl.is_out_param
+            return hl.is_out_param or hl.is_boxed
         return false
 
-    # 读局部：is_out_param 的槽里是单元素 Array 盒，读经 ARRAY_GET 0（旧局部仍是一条 LOAD_LOCAL）。
+    # 读局部：槽里是单元素 Array 盒（out 形参或捕获 cell）时读经 ARRAY_GET 0
+    # （旧局部仍是一条 LOAD_LOCAL，字节不变）。
     func emit_load_local_slot(index: int) -> void:
         self.emit_op(0x07, index)
         if self.local_is_out_param(index):
             self.emit_int_value(0)
             self.emit_op(0x1C, 0)
 
-    # 写局部（栈顶 value → 空栈）：is_out_param 的槽经 ARRAY_SET 写盒的 0 号位。
+    # 写局部（栈顶 value → 空栈）：盒槽经 ARRAY_SET 原地写盒的 0 号位（普通赋值/复合
+    # 赋值语义：不换 cell）。绑定事件（var 初始化/for 目标/match/with/except）不走这里，
+    # 而是走 emit_bind_local_new_box 新建 cell（§6.4(2)）。
     func emit_store_local_slot(index: int) -> void:
         if not self.local_is_out_param(index):
             self.emit_op(0x08, index)
@@ -3693,6 +3886,29 @@ class BytecodeEmitter:
         self.emit_int_value(0)
         self.emit_op(0x07, vtmp)
         self.emit_op(0x1D, 0)
+
+    # 闭包批次 §6.4(2)：一次“绑定事件”把栈顶 value 写入局部槽。若该槽 is_boxed（被
+    # lambda 捕获的局部/参数/self），每次绑定事件新建一个单元素 Array cell，槽内换成
+    # 新盒（共享旧 cell 的闭包不受影响）；否则保持既有 STORE_LOCAL（旧字节不变）。
+    # 栈：[value] → []。
+    func emit_bind_local_new_box(index: int) -> void:
+        var new_box: bool = false
+        if index >= 0 and index < len(self.current_fn.locals):
+            var hl_b: HirLocal = self.current_fn.locals[index]
+            if hl_b.is_boxed and not hl_b.is_out_param:
+                new_box = true
+        if not new_box:
+            self.emit_store_local_slot(index)
+            return
+        # vtmp = value；NEW_ARRAY 0 → [arr]；DUP → [arr, arr]；LOAD vtmp → [arr, arr, v]；
+        # ARRAY_PUSH → [arr]；STORE_LOCAL raw → []（槽里是新的 1 元素 cell）。
+        var vtmp: int = self.alloc_temp_local()
+        self.emit_op(0x08, vtmp)
+        self.emit_op(0x19, 0)
+        self.emit_op(0x06, 0)
+        self.emit_op(0x07, vtmp)
+        self.emit_op(0x1A, 0)
+        self.emit_op(0x08, index)
 
     # 入口 prologue：声明参数 i 的局部槽 = (param_count - len(param_names)) + i
     #（方法是 1 + i，普通函数是 i）。只有带默认/抽象缺省位置的函数才产生指令。
@@ -4522,6 +4738,9 @@ class BytecodeEmitter:
             self.errors.append("call has unsupported keyword/spread/out/default argument in minimal emitter")
             self.emit_op(0x01, 0)
             return
+        if call.kind == "callable":
+            self.emit_callable_call(call)
+            return
         # Dictionary.get(key, default)：oracle 求值顺序 receiver → key → default（全部先求值，
         # 各一次；即使命中键也求值 default）。JO_DICT_TRY_GET 0x23 [dict][key] → [value|null][found]；
         # 命中保留 value，未命中 POP 占位 null 后取 default。与 oracle 不同，缺失键不抛错。
@@ -4886,6 +5105,64 @@ class BytecodeEmitter:
             return
         self.errors.append("call kind not supported in minimal emitter: " + call.kind)
         self.emit_op(0x01, 0)
+
+    # 闭包批次 §6.4(5)：Callable 动态调用（callee 静态类型 Callable，args 为源码序纯位置，
+    # 结果 any）。求值顺序冻结：callee 一次 → 各实参自左向右（各一次，存临时局部）→
+    # JO_CALLABLE_ARITY → 编号检查 → 失败抛可捕获 TypeError（目标体不执行）→ 成功
+    # LOAD callee + 各实参 → JO_CALL argc。实参先于编号检查求值（c25），callee 只求值一次。
+    # 临时局部均为帧槽（GC 根），跨过类型错误构造/抛出的分配安全。
+    func emit_callable_call(call: HirCallExpr) -> void:
+        if call.callee_expr == null:
+            self.errors.append("dynamic Callable call has no callee expression in HIR")
+            self.emit_op(0x01, 0)
+            return
+        if call.span.start_line > 0:
+            self.cur_line = call.span.start_line
+        var n: int = len(call.args)
+        var callee_tmp: int = self.alloc_temp_local()
+        var callee_hexpr: HirExpr = call.callee_expr as HirExpr
+        self.emit_expr(callee_hexpr)
+        self.emit_op(0x08, callee_tmp)
+        var arg_temps: Array[int] = []
+        var ai: int = 0
+        while ai < n:
+            self.emit_expr(call.args[ai])
+            var at: int = self.alloc_temp_local()
+            self.emit_op(0x08, at)
+            arg_temps.append(at)
+            ai = ai + 1
+        if call.span.start_line > 0:
+            self.cur_line = call.span.start_line
+        var k_tmp: int = self.alloc_temp_local()
+        self.emit_op(0x07, callee_tmp)
+        self.emit_op(0x4D, 0)
+        self.emit_op(0x08, k_tmp)
+        # k == n → ok
+        self.emit_op(0x07, k_tmp)
+        self.emit_int_value(n)
+        self.emit_op(0x0F, 0)
+        var jok: int = self.emit_jump(0x0B)
+        # k < n → missing required argument（fallthrough）；否则（k > n）too many。
+        self.emit_op(0x07, k_tmp)
+        self.emit_int_value(n)
+        self.emit_op(0x10, 0)
+        var jtoo_many: int = self.emit_jump(0x0A)
+        if call.span.start_line > 0:
+            self.cur_line = call.span.start_line
+        self.emit_throw_typeerror_literal("missing required argument")
+        self.patch_jump(jtoo_many, len(self.code))
+        if call.span.start_line > 0:
+            self.cur_line = call.span.start_line
+        self.emit_throw_typeerror_literal("too many positional arguments")
+        self.patch_jump(jok, len(self.code))
+        if call.span.start_line > 0:
+            self.cur_line = call.span.start_line
+        self.emit_op(0x07, callee_tmp)
+        var li: int = 0
+        while li < n:
+            self.emit_op(0x07, arg_temps[li])
+            li = li + 1
+        self.emit_op(0x13, n)
 
     # 内建 range(...)：自举前端把 range 建模为 Array[int]（不是 oracle 的惰性 Range），
     # 因此直接物化为数组，`for i in range(n)` 沿既有 Array for 发射路径工作，len()/下标也可用。

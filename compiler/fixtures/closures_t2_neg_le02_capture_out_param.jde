@@ -1,0 +1,2 @@
+func f(out y: int) -> Callable:
+    return func() -> int: y

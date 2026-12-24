@@ -1,4 +1,4 @@
-/* Independent verification: JFunction native callbacks (RN-C contract
+﻿/* Independent verification: JFunction native callbacks (RN-C contract
  * section 8.2, matrix RN-C-P-08..10, RN-C-N-03). White-box assertions use
  * the frozen JFunction layout (contract 3.1). */
 #include "rnc_check.h"
@@ -196,6 +196,11 @@ static void test_errors(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_accessors();
     test_call_success();
     test_errors();

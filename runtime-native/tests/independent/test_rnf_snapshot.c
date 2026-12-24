@@ -1,4 +1,4 @@
-/* Independent verification: RN-F snapshot/resume — frozen white-box layout
+﻿/* Independent verification: RN-F snapshot/resume 鈥?frozen white-box layout
  * (RN-F-P-14), frame/local/operand/pending_ex/cursor fidelity with zero-copy
  * pointer transfer (P-15), finally and await-failure supersede across a
  * suspension (P-16), ret_pending/pending_ret across a yield (P-17),
@@ -837,6 +837,11 @@ static void test_p19_resume_live_limits(void) {
 }
 
 int main(int argc, char** argv) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     (void)argc;
     (void)argv;
     test_p14_layout_runtime();

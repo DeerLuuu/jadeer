@@ -1,4 +1,4 @@
-/* Independent verification: complete JArray (RN-B matrix P-04..P-07). */
+﻿/* Independent verification: complete JArray (RN-B matrix P-04..P-07). */
 #include <math.h>
 #include "rnb_check.h"
 #include "runtime_internal.h"
@@ -137,6 +137,11 @@ static void test_clone_and_reference(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_push_pop_set();
     test_clear_contains();
     test_clone_and_reference();

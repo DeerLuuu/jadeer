@@ -1,0 +1,7 @@
+func main() -> void:
+    var fs: Array[Callable] = []
+    for i in range(3):
+        var j: int = i * 10
+        fs.append(func() -> int: j)
+    for f in fs:
+        print(f())

@@ -1,0 +1,16 @@
+class P:
+    var x: int = 0
+    func _init(x: int) -> void:
+        self.x = x
+    func get() -> int:
+        return self.x
+
+func mk(x: int) -> Callable:
+    var p: P = P.new(x)
+    return p.get
+
+func main() -> void:
+    var f: Callable = mk(9)
+    var g: Callable = mk(1)
+    print(f(), g())
+    print(f == mk(9), f != g)

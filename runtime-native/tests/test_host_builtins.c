@@ -167,6 +167,15 @@ static JState* new_core_state(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
     j_host_builtins_set(s, J_HOST_SET_CORE);
+    /* This file verifies host-builtin behavior across thousands of value
+     * manipulations whose locals are intentionally not rooted (they predate
+     * the automatic GC and hold handles across allocations by design).  The
+     * automatic policy is therefore disabled for its states — explicit
+     * collections and stress keep working (JADEER_AUTO_GC_CONTRACT
+     * GC-T-E1 equivalence; GC-T-D3 test-revision allowance).  Automatic
+     * triggering under an aggressive environment is covered by test_gc_auto
+     * and the rest of the suite. */
+    j_gc_set_auto(s, false);
     return s;
 }
 
@@ -513,6 +522,7 @@ static void test_registry_table(void) {
     /* Unconfigured state behaves like NONE. */
     s = j_rt_new();
     CHECK(s != NULL);
+    j_gc_set_auto(s, false); /* see new_core_state: handles are unrooted here */
     CHECK(s->builtins.configured == false);
     CHECK(j_host_builtin(s, "fs.read_text", 12).tag == JV_NULL);
     j_host_builtins_set(s, J_HOST_SET_NONE);
@@ -787,6 +797,257 @@ static void test_fs_builtins(void) {
     remove(fpath);
     j_rt_free(s);
     printf("RN-J-P-02/P-14/N-06 fs builtins: OK\n");
+}
+
+/* ======================================================================== */
+/* t4: VM-provided Unicode scalar table (JADEER_UNICODE_RESOURCE_ADR, C')   */
+/* ======================================================================== */
+
+/* The exact virtual resource argument (always forward slashes, lowercase). */
+#define UNI_ARG "compiler/src/lexer/unicode_scalars.txt"
+#define UNI_BYTES 4382592u
+#define UNI_SCALARS 1112064u
+#define UNI_FNV1A64 10771696169951171557ULL
+
+#if defined(_WIN32)
+#define UNI_SEP "\\"
+#else
+#define UNI_SEP "/"
+#endif
+#define UNI_DIR1 "compiler"
+#define UNI_DIR2 UNI_DIR1 UNI_SEP "src"
+#define UNI_DIR3 UNI_DIR2 UNI_SEP "lexer"
+#define UNI_PATH UNI_DIR3 UNI_SEP "unicode_scalars.txt"
+
+static bool os_chdir(const char* path) {
+#if defined(_WIN32)
+    return _chdir(path) == 0;
+#else
+    return chdir(path) == 0;
+#endif
+}
+
+static bool os_getcwd(char* buf, size_t cap) {
+#if defined(_WIN32)
+    return _getcwd(buf, (int)cap) != NULL;
+#else
+    return getcwd(buf, cap) != NULL;
+#endif
+}
+
+/* Independent reference encoder for the virtual table.  Deliberately written
+ * separately from the VM generator so a shared mistake cannot make both agree.
+ * Returns the number of bytes written to `out` (capacity UNI_BYTES). */
+static size_t reference_unicode_scalars(unsigned char* out) {
+    size_t n = 0;
+    unsigned cp;
+    for (cp = 0; cp <= 0x10FFFFu; ++cp) {
+        unsigned char tmp[4];
+        size_t k = 0;
+        size_t i;
+        if (cp >= 0xD800u && cp <= 0xDFFFu) {
+            continue;
+        }
+        if (cp < 0x80u) {
+            tmp[k++] = (unsigned char)cp;
+        } else if (cp < 0x800u) {
+            tmp[k++] = (unsigned char)(0xC0u + (cp >> 6));
+            tmp[k++] = (unsigned char)(0x80u + (cp & 0x3Fu));
+        } else if (cp < 0x10000u) {
+            tmp[k++] = (unsigned char)(0xE0u + (cp >> 12));
+            tmp[k++] = (unsigned char)(0x80u + ((cp >> 6) & 0x3Fu));
+            tmp[k++] = (unsigned char)(0x80u + (cp & 0x3Fu));
+        } else {
+            tmp[k++] = (unsigned char)(0xF0u + (cp >> 18));
+            tmp[k++] = (unsigned char)(0x80u + ((cp >> 12) & 0x3Fu));
+            tmp[k++] = (unsigned char)(0x80u + ((cp >> 6) & 0x3Fu));
+            tmp[k++] = (unsigned char)(0x80u + (cp & 0x3Fu));
+        }
+        for (i = 0; i < k; ++i) {
+            out[n++] = tmp[i];
+        }
+    }
+    return n;
+}
+
+static uint64_t reference_fnv1a64(const unsigned char* p, size_t n) {
+    uint64_t h = 14695981039346656037ULL;
+    size_t i;
+    for (i = 0; i < n; ++i) {
+        h ^= (uint64_t)p[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+/* The virtual resource is a host_builtins.c behaviour of HB_FS_READ_TEXT, so
+ * it is exercised here through the public builtin-call bridge exactly like a
+ * Jadeer program would call std.fs.read_text.  A private empty working
+ * directory keeps the relative path away from any real repository file. */
+static void test_unicode_resource_fallback(void) {
+    JState* s = new_core_state();
+    JValue path;
+    JValue out;
+    JValue out2;
+    JValue v;
+    JResult rc;
+    char saved_cwd[4096];
+    char work[160];
+    unsigned char* ref;
+    size_t ref_len;
+    size_t mark;
+    static const char* const k_other_paths[] = {
+        "compiler/src/lexer/unicode_scalars.tx",
+        "compiler/src/lexer/unicode_scalars.txt2",
+        "compiler/src/lexer/UNICODE_SCALARS.txt",
+        "compiler/src/lexer/unicode_scalars.txt ",
+        "compiler/src/lexer/unicode_scalars.txt.",
+        "xcompiler/src/lexer/unicode_scalars.txt",
+        "compiler/src/lexer/unicode_scalars",
+        "compiler/src/lexer/unicode_scalars.txt/x"
+    };
+    size_t i;
+
+    CHECK(os_getcwd(saved_cwd, sizeof saved_cwd));
+    rnj_path(work, sizeof work, "_unicode_work");
+    os_mkdir(work);
+    CHECK(os_chdir(work));
+
+    ref = (unsigned char*)malloc(UNI_BYTES);
+    CHECK(ref != NULL);
+    ref_len = reference_unicode_scalars(ref);
+    CHECK(ref_len == UNI_BYTES);
+    CHECK(ref[0] == 0x00u && ref[1] == 0x01u && ref[127] == 0x7Fu);
+    CHECK(ref[UNI_BYTES - 4u] == 0xF4u && ref[UNI_BYTES - 3u] == 0x8Fu &&
+          ref[UNI_BYTES - 2u] == 0xBFu && ref[UNI_BYTES - 1u] == 0xBFu);
+
+    mark = j_root_mark(s);
+    path = mk_str(s, UNI_ARG);
+    j_root_push(s, &path);
+
+    /* 1. Missing real file + exact path -> synthesized ordinary GC String. */
+    rc = call_b(s, "fs.read_text", &path, 1, &out);
+    CHECK(rc == JR_OK);
+    CHECK(out.tag == JV_STRING);
+    CHECK(j_string_len(s, out) == UNI_BYTES);
+    CHECK(j_string_data(s, out) != NULL);
+    CHECK(memcmp(j_string_data(s, out), ref, UNI_BYTES) == 0);
+    CHECK(j_string_codepoint_count(s, out) == UNI_SCALARS);
+    CHECK(reference_fnv1a64((const unsigned char*)j_string_data(s, out), UNI_BYTES) ==
+          UNI_FNV1A64);
+    j_root_push(s, &out);
+
+    /* 2. Every missing read makes a fresh GC string (no shared static buffer). */
+    rc = call_b(s, "fs.read_text", &path, 1, &out2);
+    CHECK(rc == JR_OK);
+    CHECK(out2.tag == JV_STRING);
+    CHECK(out2.as.ptr != out.as.ptr);
+    CHECK(j_string_data(s, out2) != j_string_data(s, out));
+    CHECK(j_string_len(s, out2) == UNI_BYTES);
+    CHECK(memcmp(j_string_data(s, out2), ref, UNI_BYTES) == 0);
+    j_root_push(s, &out2);
+
+    /* 3. The result is GC-managed: it survives a collection while rooted and
+     *    its bytes are unchanged (no temporary buffer ever handed out). */
+    j_gc_collect(s);
+    CHECK(out.tag == JV_STRING && j_string_len(s, out) == UNI_BYTES);
+    CHECK(out2.tag == JV_STRING && j_string_len(s, out2) == UNI_BYTES);
+    CHECK((unsigned char)j_string_data(s, out)[0] == 0x00u &&
+          (unsigned char)j_string_data(s, out)[UNI_BYTES - 1u] == 0xBFu);
+    CHECK(memcmp(j_string_data(s, out), ref, UNI_BYTES) == 0);
+
+    /* 4. Only fs.read_text falls back.  exists/is_dir stay false and
+     *    read_bytes keeps its HostNotFound error for the very same path. */
+    rc = call_b(s, "fs.exists", &path, 1, &v);
+    CHECK(rc == JR_OK && v.tag == JV_BOOL && v.as.b == false);
+    rc = call_b(s, "fs.is_dir", &path, 1, &v);
+    CHECK(rc == JR_OK && v.tag == JV_BOOL && v.as.b == false);
+    rc = call_b(s, "fs.read_bytes", &path, 1, &v);
+    expect_thrown(s, rc, v, "HostNotFound", "fs.read_bytes: not-found");
+    v = j_value_null();
+    rc = call_b(s, "fs.list_dir", &path, 1, &v);
+    expect_thrown(s, rc, v, "HostNotFound", "fs.list_dir: not-found");
+
+    /* 5. Other missing paths still throw HostNotFound from read_text. */
+    for (i = 0; i < sizeof k_other_paths / sizeof k_other_paths[0]; ++i) {
+        JValue other = mk_str(s, k_other_paths[i]);
+        v = j_value_null();
+        rc = call_b(s, "fs.read_text", &other, 1, &v);
+        expect_thrown(s, rc, v, "HostNotFound", "fs.read_text: not-found");
+    }
+
+    /* 6. Real file wins: a one-byte file "X" is returned unchanged (not the
+     *    synthesized table), even though it is not the canonical content. */
+    os_mkdir(UNI_DIR1);
+    os_mkdir(UNI_DIR2);
+    os_mkdir(UNI_DIR3);
+    file_write_raw(UNI_PATH, "X", 1);
+    v = j_value_null();
+    rc = call_b(s, "fs.read_text", &path, 1, &v);
+    CHECK(rc == JR_OK);
+    expect_string(s, v, "X");
+
+    /* Real full-size canonical content read through the real file path. */
+    file_write_raw(UNI_PATH, ref, UNI_BYTES);
+    v = j_value_null();
+    rc = call_b(s, "fs.read_text", &path, 1, &v);
+    CHECK(rc == JR_OK);
+    CHECK(v.tag == JV_STRING && j_string_len(s, v) == UNI_BYTES);
+    CHECK(memcmp(j_string_data(s, v), ref, UNI_BYTES) == 0);
+
+    /* 7. A real file with invalid UTF-8 keeps its old error (no fallback). */
+    {
+        const unsigned char bad[3] = {0x61u, 0xFFu, 0x62u};
+        file_write_raw(UNI_PATH, bad, sizeof bad);
+        v = j_value_null();
+        rc = call_b(s, "fs.read_text", &path, 1, &v);
+        expect_thrown(s, rc, v, "HostInvalidUtf8", "fs.read_text: invalid-utf8");
+    }
+
+    /* 8. A directory at the real path is an existing, unreadable path: the
+     *    old HostIO error propagates and the synthesized table is NOT used. */
+    CHECK(remove(UNI_PATH) == 0);
+    os_mkdir(UNI_PATH);
+    v = j_value_null();
+    rc = call_b(s, "fs.read_text", &path, 1, &v);
+    expect_thrown(s, rc, v, "HostIO", "fs.read_text: io");
+    /* exists is true for that directory; read_text stays an error. */
+    rc = call_b(s, "fs.exists", &path, 1, &v);
+    CHECK(rc == JR_OK && v.tag == JV_BOOL && v.as.b == true);
+    v = j_value_null();
+    rc = call_b(s, "fs.read_text", &path, 1, &v);
+    expect_thrown(s, rc, v, "HostIO", "fs.read_text: io");
+
+    /* 9. After the directory is removed the fallback works again. */
+    os_rmdir(UNI_PATH);
+    v = j_value_null();
+    rc = call_b(s, "fs.read_text", &path, 1, &v);
+    CHECK(rc == JR_OK);
+    CHECK(v.tag == JV_STRING && j_string_len(s, v) == UNI_BYTES);
+    CHECK(memcmp(j_string_data(s, v), ref, UNI_BYTES) == 0);
+
+    /* 10. GC stress: the string is allocated and returned correctly even when
+     *     every GC allocation triggers a full collection. */
+    {
+        JValue stressed = j_value_null();
+        j_gc_set_stress(s, true);
+        rc = call_b(s, "fs.read_text", &path, 1, &stressed);
+        j_gc_set_stress(s, false);
+        CHECK(rc == JR_OK);
+        CHECK(stressed.tag == JV_STRING && j_string_len(s, stressed) == UNI_BYTES);
+        CHECK(memcmp(j_string_data(s, stressed), ref, UNI_BYTES) == 0);
+    }
+
+    /* Cleanup: back to the original cwd, remove the private tree. */
+    os_rmdir(UNI_DIR3);
+    os_rmdir(UNI_DIR2);
+    os_rmdir(UNI_DIR1);
+    CHECK(os_chdir(saved_cwd));
+    os_rmdir(work);
+    j_root_restore(s, mark);
+    j_rt_free(s);
+    free(ref);
+    printf("t4 Unicode scalar virtual resource: OK\n");
 }
 
 static void test_fs_limits(void) {
@@ -3553,6 +3814,7 @@ static void test_format_and_versions(void) {
         make_host_image(&img, 2u, 0, "fs.read_text", 1, 0);
         t = j_rt_new();
         CHECK(t != NULL);
+        j_gc_set_auto(t, false); /* see new_core_state: handles are unrooted */
         m = sentinel;
         CHECK(j_bc_load(t, (const char*)img.p, img.len, &m) ==
               JR_ERR_MISSING_BUILTIN);
@@ -5074,6 +5336,7 @@ int main(int argc, char** argv) {
 
     test_registry_table();
     test_fs_builtins();
+    test_unicode_resource_fallback();
     test_fs_limits();
     test_fs_byte_builtins();
     test_str_builtins();

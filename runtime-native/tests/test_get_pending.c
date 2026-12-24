@@ -6,7 +6,7 @@
  * pending exception / pending return only, read-only behaviour (the pending
  * state is NOT cleared: END_FINALLY still resumes it), identity of the
  * pushed throwable, exactly-one-step accounting, reserved opcode moved to
- * 0x4B, and GC stress. */
+ * 0x4F (closures batch 6 defines 0x4B..0x4E), and GC stress. */
 #include "runtime_internal.h"
 
 #include <stddef.h>
@@ -98,12 +98,12 @@ static void test_validate(void) {
         CHECK(j_vm_validate(s, fn) == JR_ERR_BAD_ENCODING);
     }
     {
-        /* The previous opcode is still valid; 0x4B is now the first reserved. */
+        /* The previous opcode is still valid; 0x4F is now the first reserved. */
         uint32_t prev[2] = {U(JO_IS_TAG, 0), U(JO_RET, 0)};
         JValue pfn = mkfn(s, "prev-ok", 0, 0, NULL, 0, prev, 2);
         CHECK(j_vm_validate(s, pfn) == JR_OK);
-        uint32_t reserved[2] = {U((JOp)0x4B, 0), U(JO_RET, 0)};
-        JValue rfn = mkfn(s, "reserved-4b", 0, 0, NULL, 0, reserved, 2);
+        uint32_t reserved[2] = {U((JOp)0x4F, 0), U(JO_RET, 0)};
+        JValue rfn = mkfn(s, "reserved-4f", 0, 0, NULL, 0, reserved, 2);
         CHECK(j_vm_validate(s, rfn) == JR_ERR_BAD_ENCODING);
     }
     j_rt_free(s);

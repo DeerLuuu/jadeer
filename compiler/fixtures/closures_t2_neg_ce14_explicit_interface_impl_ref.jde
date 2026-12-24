@@ -1,0 +1,11 @@
+interface IFoo:
+    func m() -> int
+
+class C:
+    implements IFoo
+    func IFoo.m() -> int:
+        return 1
+
+func main() -> void:
+    var c: C = C.new()
+    var f: Callable = c.m

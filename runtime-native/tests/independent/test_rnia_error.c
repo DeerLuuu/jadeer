@@ -1,4 +1,4 @@
-/* Independent verification: RN-I-A validation, limits, error-boundary,
+﻿/* Independent verification: RN-I-A validation, limits, error-boundary,
  * task interaction and backward compatibility.
  *
  * Contract: docs/RUNTIME_NATIVE_VM_LANGUAGE_CONTRACT.md sections 1.6/1.7/
@@ -62,10 +62,10 @@ static void test_n16_validation(void) {
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
-    /* V1: opcode 0x4B (0x00..0x49 are defined; 0x4B..0xFF reserved). */
+    /* V1: opcode 0x4F (0x00..0x4E are defined; 0x4F..0xFF reserved). */
     {
         uint32_t code[2];
-        code[0] = 0x4B000000u;
+        code[0] = 0x4F000000u;
         code[1] = rnia_u(JO_RET, 0);
         expect_bad_encoding_fn(s, "v1_47", NULL, 0, code, 2, 0);
     }
@@ -864,6 +864,11 @@ static void test_p00_regression(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     printf("rnia error: n16_validation\n"); test_n16_validation();
     printf("rnia error: n17_limits\n"); test_n17_limits();
     printf("rnia error: n18_boundary\n"); test_n18_boundary();

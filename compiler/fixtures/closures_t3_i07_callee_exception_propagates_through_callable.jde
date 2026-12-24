@@ -1,0 +1,11 @@
+func boom(x: int) -> int:
+    raise ValueError.new("bad")
+    return x
+
+func main() -> void:
+    var f: Callable = boom
+    try:
+        print(f(1))
+    except ValueError as e:
+        print("caught", e.message)
+    print("after")

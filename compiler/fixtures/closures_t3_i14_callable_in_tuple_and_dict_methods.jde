@@ -1,0 +1,14 @@
+func double(x: int) -> int:
+    return x * 2
+
+func main() -> void:
+    var d: Dictionary[String, Callable] = {"d": double}
+    print(len(d))
+    var f: Callable = d["d"]
+    print(f(5))
+    var arr: Array[Callable] = [double]
+    print(len(arr))
+    for g in arr:
+        print(g(6))
+    var t: Tuple[Callable, String] = (double, "x")
+    print(t[1], t[0](7))

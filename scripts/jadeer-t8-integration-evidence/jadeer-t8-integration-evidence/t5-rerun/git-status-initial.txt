@@ -1,0 +1,57 @@
+ M .gitignore
+ M README.md
+ M build/selfhost/fixpoint.txt
+ M docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md
+ M docs/JADEER_CURRENT_CAPABILITIES.md
+ M docs/JADEER_LANGUAGE_GUIDE.md
+ M runtime-native/CMakeLists.txt
+ M runtime-native/src/host_builtins.c
+ M runtime-native/tests/test_host_builtins.c
+ M runtime-native/tests/test_jadeer_cli_integration.c
+ M runtime-native/tools/jadeer.c
+?? docs/JADEER_PROJECT_COMMANDS_CONTRACT.md
+?? docs/JADEER_UNICODE_RESOURCE_ADR.md
+?? docs/probes/unicode_resource/evidence/baseline-selfcompile.txt
+?? docs/probes/unicode_resource/evidence/current-dependency-before-t4.txt
+?? docs/probes/unicode_resource/evidence/gen-unicode-scalars-python.txt
+?? docs/probes/unicode_resource/evidence/gen-unicode-table-c.txt
+?? docs/probes/unicode_resource/evidence/lexer-literal-scaling.txt
+?? docs/probes/unicode_resource/evidence/table-stats-and-read-cost.txt
+?? docs/probes/unicode_resource/gen_unicode_scalars.py
+?? docs/probes/unicode_resource/gen_unicode_table.c
+?? docs/probes/unicode_resource/probe_current_dependency.ps1
+?? docs/probes/unicode_resource/probe_literal_scaling.ps1
+?? scripts/jadeer-project-commands-t3-report.md
+?? scripts/jadeer-t5-evidence/candidate-hashes.txt
+?? scripts/jadeer-t5-evidence/diagnostics-json-suite.log
+?? scripts/jadeer-t5-evidence/environment.txt
+?? scripts/jadeer-t5-evidence/evidence-notes.txt
+?? scripts/jadeer-t5-evidence/f04-whitebox.log
+?? scripts/jadeer-t5-evidence/fresh-build.log
+?? scripts/jadeer-t5-evidence/git-status-final.txt
+?? scripts/jadeer-t5-evidence/git-status-initial.txt
+?? scripts/jadeer-t5-evidence/microbench/gen_bench.c
+?? scripts/jadeer-t5-evidence/microbench/microbench.log
+?? scripts/jadeer-t5-evidence/r01-old-cli-script.log
+?? scripts/jadeer-t5-evidence/r02-ctest.log
+?? scripts/jadeer-t5-evidence/results.tsv
+?? scripts/jadeer-t5-evidence/t3-project-commands-script.log
+?? scripts/jadeer-t5-evidence/t4-unicode-resource-script.log
+?? scripts/jadeer-t5-evidence/top-help.txt
+?? scripts/jadeer-t5-evidence/transcript.log
+?? scripts/jadeer-t5-evidence/u13-integration.log
+?? scripts/jadeer-t5-evidence/u16-selfcompile.txt
+?? scripts/jadeer-t5-evidence/u17-perf.txt
+?? scripts/jadeer-t5-independent-verification-report.md
+?? scripts/jadeer-t8-integration-evidence/ctest-release.log
+?? scripts/jadeer-t8-integration-evidence/fixed-point.txt
+?? scripts/jadeer-t8-integration-evidence/fresh-build.log
+?? scripts/jadeer-t8-integration-evidence/fresh-release-binaries.tsv
+?? scripts/jadeer-t8-integration-evidence/t3-project-commands-rerun.log
+?? scripts/jadeer-t8-integration-evidence/t4-unicode-resource-rerun.log
+?? scripts/jadeer-t8-integration-evidence/t5-independent-rerun.log
+?? scripts/jadeer-unicode-resource-t4-report.md
+?? scripts/test-jadeer-project-commands.ps1
+?? scripts/test-jadeer-t5-independent.ps1
+?? scripts/test-jadeer-unicode-resource.ps1
+?? tests/test_jadeer_project_commands.c

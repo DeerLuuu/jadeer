@@ -1,0 +1,12 @@
+# Cross-language benchmark: allocate and call a closure each iteration.
+# __N__ is substituted by benchmark/runner.py.
+func main() -> void:
+    var acc: int = 0
+    var i: int = 0
+    while i < __N__:
+        var x: int = i
+        var f: Callable = func(y: int) -> int: x + y
+        var r: int = f(1) as int
+        acc = acc + r
+        i = i + 1
+    print(acc)

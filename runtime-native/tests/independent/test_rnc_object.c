@@ -1,4 +1,4 @@
-/* Independent verification: JObject instances (RN-C contract section 8.2,
+﻿/* Independent verification: JObject instances (RN-C contract section 8.2,
  * matrix RN-C-P-05..07). White-box assertions use the frozen JObject layout
  * (contract 2.1). RN-C-N-02 (out-of-range get/set abort) is a documented
  * programming error and is intentionally not triggered here. */
@@ -174,6 +174,11 @@ static void test_reference_semantics(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_default_fields();
     test_set_get_roundtrip();
     test_reference_semantics();

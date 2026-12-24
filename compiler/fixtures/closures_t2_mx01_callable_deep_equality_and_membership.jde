@@ -1,0 +1,19 @@
+class P:
+    func m() -> int:
+        return 1
+
+func top(x: int) -> int:
+    return x
+
+func main() -> void:
+    var p: P = P.new()
+    var q: P = P.new()
+    var a: Array[Callable] = [p.m]
+    var b: Array[Callable] = [p.m]
+    var c: Array[Callable] = [q.m]
+    print(a == b, a != b, a == c)
+    var xs: Array[Callable] = [top, p.m]
+    print(p.m in xs, top in xs, q.m in xs)
+    var t1: Tuple[Callable, int] = (p.m, 1)
+    var t2: Tuple[Callable, int] = (p.m, 1)
+    print(t1 == t2)

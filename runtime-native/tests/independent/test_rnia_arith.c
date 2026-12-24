@@ -32,6 +32,33 @@ static JValue rnia_un_prog(JState* s, const char* name, JValue a, JOp op) {
     return rnia_fn(s, name, 0, 0, k, 1, code, 3);
 }
 
+/* Rooted BIGINT,BIGINT program builders (JADEER_AUTO_GC GC-S-1/S-3): the
+ * first fresh operand would otherwise be swept by the second allocation
+ * before the program roots the constant slots. */
+static JValue rnia_bin_prog_i64(JState* s, const char* name, int64_t a,
+                                int64_t b, JOp op) {
+    size_t mark = j_root_mark(s);
+    JValue lhs = rnia_big_i64(s, a);
+    j_root_push(s, &lhs);
+    JValue rhs = rnia_big_i64(s, b);
+    j_root_push(s, &rhs);
+    JValue fn = rnia_bin_prog(s, name, lhs, rhs, op);
+    j_root_restore(s, mark);
+    return fn;
+}
+
+static JValue rnia_bin_prog_ibig(JState* s, const char* name, int64_t a,
+                                 const char* b, JOp op) {
+    size_t mark = j_root_mark(s);
+    JValue lhs = rnia_big_i64(s, a);
+    j_root_push(s, &lhs);
+    JValue rhs = rnia_big(s, b);
+    j_root_push(s, &rhs);
+    JValue fn = rnia_bin_prog(s, name, lhs, rhs, op);
+    j_root_restore(s, mark);
+    return fn;
+}
+
 /* ---- RN-I-A-P-29: DIV semantics ---- */
 
 static void test_p29_div(void) {
@@ -50,7 +77,9 @@ static void test_p29_div(void) {
      * comparison against the same bridge). */
     {
         JValue a = rnia_big(s, "10000000000000000000000000000000000000000");
+        j_root_push(s, &a);
         JValue b = rnia_big(s, "3");
+        j_root_push(s, &b);
         JValue r = rnia_run0(s, rnia_bin_prog(s, "div_big", a, b, JO_DIV));
         CHECK_C(r.tag == JV_FLOAT);
         CHECK_C(r.as.f == j_bigint_to_double(s, a) /
@@ -76,8 +105,7 @@ static void test_p29_div(void) {
 
     /* Zero divisors -> DIV_ZERO (both channels), zero side effects. */
     {
-        JValue fn = rnia_bin_prog(s, "div_bz", rnia_big_i64(s, 5),
-                                  rnia_big_i64(s, 0), JO_DIV);
+        JValue fn = rnia_bin_prog_i64(s, "div_bz", 5, 0, JO_DIV);
         JVmErrorInfo err = rnia_run_err(s, fn, NULL, 0, JR_ERR_DIV_ZERO);
         CHECK_C(err.ip == 2);
         rnia_vm_idle(s);
@@ -104,26 +132,19 @@ static void test_p30_floordiv_mod(void) {
     /* BIGINT floor: 7//-2==-4, -7//2==-4; remainder sign follows the
      * divisor (7%-2==-1, -7%2==-1); exact cases. */
     {
-        JValue r = rnia_run0(s, rnia_bin_prog(s, "fd1",
-                                              rnia_big_i64(s, 7),
-                                              rnia_big_i64(s, -2),
-                                              JO_FLOORDIV));
+        JValue r = rnia_run0(s, rnia_bin_prog_i64(s, "fd1", 7, -2,
+                                                  JO_FLOORDIV));
         rnia_expect_big_i64(s, r, -4);
-        r = rnia_run0(s, rnia_bin_prog(s, "fd2", rnia_big_i64(s, -7),
-                                       rnia_big_i64(s, 2), JO_FLOORDIV));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "fd2", -7, 2, JO_FLOORDIV));
         rnia_expect_big_i64(s, r, -4);
-        r = rnia_run0(s, rnia_bin_prog(s, "md1", rnia_big_i64(s, 7),
-                                       rnia_big_i64(s, -2), JO_MOD));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "md1", 7, -2, JO_MOD));
         rnia_expect_big_i64(s, r, -1);
-        r = rnia_run0(s, rnia_bin_prog(s, "md2", rnia_big_i64(s, -7),
-                                       rnia_big_i64(s, 2), JO_MOD));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "md2", -7, 2, JO_MOD));
         rnia_expect_big_i64(s, r, 1);            /* sign follows the +2
                                                     divisor (floor: -7%2==1) */
-        r = rnia_run0(s, rnia_bin_prog(s, "fd3", rnia_big_i64(s, 6),
-                                       rnia_big_i64(s, 3), JO_FLOORDIV));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "fd3", 6, 3, JO_FLOORDIV));
         rnia_expect_big_i64(s, r, 2);
-        r = rnia_run0(s, rnia_bin_prog(s, "md3", rnia_big_i64(s, 6),
-                                       rnia_big_i64(s, 3), JO_MOD));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "md3", 6, 3, JO_MOD));
         rnia_expect_big_i64(s, r, 0);
         /* Floor identity: a == b*q + r holds (7 == -2*-4 + -1). */
     }
@@ -175,11 +196,9 @@ static void test_p30_floordiv_mod(void) {
         fn = rnia_bin_prog(s, "fmd_z", j_value_float(1.0),
                            j_value_float(0.0), JO_MOD);
         rnia_run_err(s, fn, NULL, 0, JR_ERR_DIV_ZERO);
-        fn = rnia_bin_prog(s, "bfd_z", rnia_big_i64(s, 9),
-                           rnia_big_i64(s, 0), JO_FLOORDIV);
+        fn = rnia_bin_prog_i64(s, "bfd_z", 9, 0, JO_FLOORDIV);
         rnia_run_err(s, fn, NULL, 0, JR_ERR_DIV_ZERO);
-        fn = rnia_bin_prog(s, "bmd_z", rnia_big_i64(s, 9),
-                           rnia_big_i64(s, 0), JO_MOD);
+        fn = rnia_bin_prog_i64(s, "bmd_z", 9, 0, JO_MOD);
         rnia_run_err(s, fn, NULL, 0, JR_ERR_DIV_ZERO);
         rnia_vm_idle(s);
     }
@@ -196,18 +215,15 @@ static void test_p31_pow(void) {
 
     /* 0**0 == 1; positive BIGINT powers stay BIGINT. */
     {
-        JValue r = rnia_run0(s, rnia_bin_prog(s, "pw0", rnia_big_i64(s, 0),
-                                              rnia_big_i64(s, 0), JO_POW));
+        JValue r = rnia_run0(s, rnia_bin_prog_i64(s, "pw0", 0, 0, JO_POW));
         rnia_expect_big_i64(s, r, 1);
-        r = rnia_run0(s, rnia_bin_prog(s, "pw1", rnia_big_i64(s, 2),
-                                       rnia_big_i64(s, 10), JO_POW));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "pw1", 2, 10, JO_POW));
         rnia_expect_big_i64(s, r, 1024);
     }
 
     /* Negative exponent -> BAD_VALUE (BIGINT pair). */
     {
-        JValue fn = rnia_bin_prog(s, "pw_neg", rnia_big_i64(s, 2),
-                                  rnia_big_i64(s, -1), JO_POW);
+        JValue fn = rnia_bin_prog_i64(s, "pw_neg", 2, -1, JO_POW);
         JVmErrorInfo err = rnia_run_err(s, fn, NULL, 0, JR_ERR_BAD_VALUE);
         CHECK_C(err.ip == 2);
         rnia_vm_idle(s);
@@ -262,25 +278,18 @@ static void test_p32_bits_shifts(void) {
 
     /* Two's-complement semantics with sign rules. */
     {
-        JValue r = rnia_run0(s, rnia_bin_prog(s, "and1",
-                                              rnia_big_i64(s, -8),
-                                              rnia_big_i64(s, 12),
-                                              JO_BIT_AND));
+        JValue r = rnia_run0(s, rnia_bin_prog_i64(s, "and1", -8, 12,
+                                                  JO_BIT_AND));
         rnia_expect_big_i64(s, r, 8);
-        r = rnia_run0(s, rnia_bin_prog(s, "or1", rnia_big_i64(s, -8),
-                                       rnia_big_i64(s, 12), JO_BIT_OR));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "or1", -8, 12, JO_BIT_OR));
         rnia_expect_big_i64(s, r, -4);
-        r = rnia_run0(s, rnia_bin_prog(s, "xor1", rnia_big_i64(s, -8),
-                                       rnia_big_i64(s, 12), JO_BIT_XOR));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "xor1", -8, 12, JO_BIT_XOR));
         rnia_expect_big_i64(s, r, -12);
-        r = rnia_run0(s, rnia_bin_prog(s, "and2", rnia_big_i64(s, 6),
-                                       rnia_big_i64(s, 12), JO_BIT_AND));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "and2", 6, 12, JO_BIT_AND));
         rnia_expect_big_i64(s, r, 4);
-        r = rnia_run0(s, rnia_bin_prog(s, "or2", rnia_big_i64(s, 6),
-                                       rnia_big_i64(s, 12), JO_BIT_OR));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "or2", 6, 12, JO_BIT_OR));
         rnia_expect_big_i64(s, r, 14);
-        r = rnia_run0(s, rnia_bin_prog(s, "xor2", rnia_big_i64(s, 6),
-                                       rnia_big_i64(s, 12), JO_BIT_XOR));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "xor2", 6, 12, JO_BIT_XOR));
         rnia_expect_big_i64(s, r, 10);
         /* inv(x) == -x-1. */
         r = rnia_run0(s, rnia_un_prog(s, "inv1", rnia_big_i64(s, -8),
@@ -290,50 +299,42 @@ static void test_p32_bits_shifts(void) {
                                       JO_BIT_INV));
         rnia_expect_big_i64(s, r, -1);
         /* Alias safety: the same handle as both operands. */
-        r = rnia_run0(s, rnia_bin_prog(s, "alias", rnia_big_i64(s, 5),
-                                       rnia_big_i64(s, 5), JO_BIT_AND));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "alias", 5, 5, JO_BIT_AND));
         rnia_expect_big_i64(s, r, 5);
     }
 
     /* Shifts: exact big shift, floor right shift on negatives, large-count
      * convergence. */
     {
-        JValue r = rnia_run0(s, rnia_bin_prog(s, "shl1", rnia_big_i64(s, 1),
-                                              rnia_big_i64(s, 100),
-                                              JO_SHL));
+        JValue r = rnia_run0(s, rnia_bin_prog_i64(s, "shl1", 1, 100,
+                                                  JO_SHL));
         rnia_expect_big(s, r, "1267650600228229401496703205376");
-        r = rnia_run0(s, rnia_bin_prog(s, "shr1", rnia_big_i64(s, -7),
-                                       rnia_big_i64(s, 1), JO_SHR));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "shr1", -7, 1, JO_SHR));
         rnia_expect_big_i64(s, r, -4);
-        r = rnia_run0(s, rnia_bin_prog(s, "shr2", rnia_big_i64(s, 7),
-                                       rnia_big_i64(s, 1), JO_SHR));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "shr2", 7, 1, JO_SHR));
         rnia_expect_big_i64(s, r, 3);
-        r = rnia_run0(s, rnia_bin_prog(s, "shr3", rnia_big_i64(s, 5),
-                                       rnia_big(s, "100000"), JO_SHR));
+        r = rnia_run0(s, rnia_bin_prog_ibig(s, "shr3", 5, "100000",
+                                            JO_SHR));
         rnia_expect_big_i64(s, r, 0);
-        r = rnia_run0(s, rnia_bin_prog(s, "shr4", rnia_big_i64(s, -5),
-                                       rnia_big(s, "100000"), JO_SHR));
+        r = rnia_run0(s, rnia_bin_prog_ibig(s, "shr4", -5, "100000",
+                                            JO_SHR));
         rnia_expect_big_i64(s, r, -1);
-        r = rnia_run0(s, rnia_bin_prog(s, "shl0", rnia_big_i64(s, 3),
-                                       rnia_big_i64(s, 0), JO_SHL));
+        r = rnia_run0(s, rnia_bin_prog_i64(s, "shl0", 3, 0, JO_SHL));
         rnia_expect_big_i64(s, r, 3);
         /* 0 << huge succeeds (a == 0 fast path). */
-        r = rnia_run0(s, rnia_bin_prog(s, "shl_zero", rnia_big_i64(s, 0),
-                                       rnia_big(s, "4000000000"), JO_SHL));
+        r = rnia_run0(s, rnia_bin_prog_ibig(s, "shl_zero", 0, "4000000000",
+                                            JO_SHL));
         rnia_expect_big_i64(s, r, 0);
     }
 
     /* Negative counts -> BAD_VALUE; SHL magnitude -> RANGE. */
     {
-        JValue fn = rnia_bin_prog(s, "shl_neg", rnia_big_i64(s, 1),
-                                  rnia_big_i64(s, -1), JO_SHL);
+        JValue fn = rnia_bin_prog_i64(s, "shl_neg", 1, -1, JO_SHL);
         JVmErrorInfo err = rnia_run_err(s, fn, NULL, 0, JR_ERR_BAD_VALUE);
         CHECK_C(err.ip == 2);
-        fn = rnia_bin_prog(s, "shr_neg", rnia_big_i64(s, 1),
-                           rnia_big_i64(s, -1), JO_SHR);
+        fn = rnia_bin_prog_i64(s, "shr_neg", 1, -1, JO_SHR);
         rnia_run_err(s, fn, NULL, 0, JR_ERR_BAD_VALUE);
-        fn = rnia_bin_prog(s, "shl_range", rnia_big_i64(s, 1),
-                           rnia_big(s, "4000000000"), JO_SHL);
+        fn = rnia_bin_prog_ibig(s, "shl_range", 1, "4000000000", JO_SHL);
         rnia_run_err(s, fn, NULL, 0, JR_ERR_RANGE);
         rnia_vm_idle(s);
     }
@@ -431,7 +432,9 @@ static void test_n15_bad_tags(void) {
     /* Strings reject DIV/FLOORDIV/MOD/POW. */
     {
         JValue sa = rnia_strz(s, "a");
+        j_root_push(s, &sa);
         JValue sb = rnia_strz(s, "b");
+        j_root_push(s, &sb);
         JOp ops[4] = {JO_DIV, JO_FLOORDIV, JO_MOD, JO_POW};
         static const char* const names[4] = {"dvs", "fds", "mds", "pws"};
         for (int i = 0; i < 4; ++i) {
@@ -443,16 +446,26 @@ static void test_n15_bad_tags(void) {
 
     /* ADD on strings stays BAD_TAG: concatenation is STR_CONCAT only. */
     {
-        JValue fn = rnia_bin_prog(s, "addstr", rnia_strz(s, "a"),
-                                  rnia_strz(s, "b"), JO_ADD);
+        size_t bmark = j_root_mark(s);
+        JValue sa = rnia_strz(s, "a");
+        j_root_push(s, &sa);
+        JValue sb = rnia_strz(s, "b");
+        j_root_push(s, &sb);
+        JValue fn = rnia_bin_prog(s, "addstr", sa, sb, JO_ADD);
         rnia_run_err(s, fn, NULL, 0, JR_ERR_BAD_TAG);
         rnia_vm_idle(s);
+        j_root_restore(s, bmark);
     }
 
     rnia_state_free(s, mark);
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     printf("rnia arith: p29_div\n"); test_p29_div();
     printf("rnia arith: p30_floordiv_mod\n"); test_p30_floordiv_mod();
     printf("rnia arith: p31_pow\n"); test_p31_pow();

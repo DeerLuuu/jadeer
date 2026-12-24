@@ -1,0 +1,12 @@
+func double(x: int) -> int:
+    return x * 2
+
+func tally(*fs: Callable) -> int:
+    return len(fs)
+
+func main() -> void:
+    print(tally())
+    print(tally(double))
+    print(tally(double, double))
+    var arr: Array[Callable] = [double, double]
+    print(tally(*arr))

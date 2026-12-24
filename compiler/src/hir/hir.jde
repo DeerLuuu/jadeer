@@ -54,6 +54,9 @@ class HirLocal:
     var kind: String = ""
     # 调用语法增强（batch 3）：该形参局部是 out 形参（槽内是单元素 Array 盒；读写经盒）。
     var is_out_param: bool = false
+    # 闭包批次：该 local 槽内存放 cell 盒（单元素 Array）。凡被任何嵌套 lambda（传递）
+    # 引用的外层局部/参数/self 置位；lambda 的捕获局部（kind="capture"）恒为 true。
+    var is_boxed: bool = false
     var span: Span = Span.new(0, 0, 1, 1, 1, 1)
 
 class HirFunction:
@@ -80,6 +83,11 @@ class HirFunction:
     var super_target_module: String = ""
     # 默认参数 / *args / **kwargs / out 参数：最小发射器暂不支持，记录后拒绝发射。
     var has_unsupported_params: bool = false
+    # 闭包批次：lambda 字面量的合成函数（name = "<module>$lambda$<ordinal>"）。
+    # 帧布局：locals[0..param_count) 为声明参数，紧接 capture_count 个捕获 local
+    # （kind="capture"、is_boxed=true），其余局部从 param_count+capture_count 起。
+    var is_lambda: bool = false
+    var capture_count: int = 0
     # 调用语法增强（batch 3）：与声明形参一一对齐的扩展签名信息（旧函数为空）。
     #   param_kinds[i] ∈ "normal" | "out" | "varargs" | "kwargs"
     #   default_exprs[i] 为声明上下文 lower 的默认表达式（无默认为 null）；
@@ -396,6 +404,30 @@ class HirFunctionRefExpr:
     var name: String = ""
     var module_name: String = ""
     var symbol_id: String = ""
+
+# lambda 字面量求值（闭包批次）：新建闭包对象（每次求值都新建，不缓存）。
+#   function_index：lambda 合成函数在 program.functions 的下标；
+#   capture_slots：当前函数帧中按捕获顺序存放 cell 盒的 local 槽下标（raw，不解盒）。
+# type_name == "Callable"。
+class HirLambdaExpr:
+    extends HirExpr
+    var function_index: int = -1
+    var capture_slots: Array[int] = []
+    var name: String = ""
+    var module_name: String = ""
+
+# 绑定实例方法引用（闭包批次）：静态解析出的目标方法 + 接收者表达式。
+# emitter 发射 receiver → LOAD_CONST function_refs[function_index] → JO_BIND_METHOD。
+# 顶层函数/静态方法引用仍用 HirFunctionRefExpr（无 receiver）。
+# type_name == "Callable"。
+class HirMethodRefExpr:
+    extends HirExpr
+    var function_index: int = -1
+    var name: String = ""
+    var module_name: String = ""
+    var symbol_id: String = ""
+    var owner_class: String = ""
+    var receiver: HirExpr? = null
 
 class HirNameExpr:
     extends HirExpr

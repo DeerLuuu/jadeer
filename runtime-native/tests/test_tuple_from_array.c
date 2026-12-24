@@ -105,8 +105,8 @@ static void test_validate(void) {
         CHECK(j_vm_validate(s, fn) == JR_ERR_BAD_ENCODING);
     }
     {
-        /* 0x4B remains the first reserved opcode. */
-        uint32_t bad[1] = {U((JOp)0x4B, 0)};
+        /* 0x4F is the first reserved opcode (0x4B..0x4E are closures batch 6). */
+        uint32_t bad[1] = {U((JOp)0x4F, 0)};
         JValue fn = mkfn(s, "reserved", 0, 0, NULL, 0, bad, 1);
         CHECK(j_vm_validate(s, fn) == JR_ERR_BAD_ENCODING);
     }
@@ -358,7 +358,7 @@ static void test_image_roundtrip(void) {
         free(patched);
     }
 
-    /* 0x4B stays invalid on the wire. */
+    /* 0x4F stays invalid on the wire. */
     {
         unsigned char* patched = (unsigned char*)malloc(len);
         CHECK(patched != NULL);
@@ -367,7 +367,7 @@ static void test_image_roundtrip(void) {
         for (size_t i = 0; i + 3 < len; ++i) {
             if (patched[i] == 0x00 && patched[i + 1] == 0x00 &&
                 patched[i + 2] == 0x00 && patched[i + 3] == 0x48) {
-                patched[i + 3] = 0x4B;
+                patched[i + 3] = 0x4F;
                 hits++;
             }
         }

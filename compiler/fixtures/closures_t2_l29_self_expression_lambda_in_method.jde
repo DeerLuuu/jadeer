@@ -1,0 +1,15 @@
+class C:
+    var base: int = 5
+    func add(k: int) -> Callable:
+        return func(x: int) -> int: self.base + x + k
+    func mk1() -> Callable:
+        return func() -> Callable:
+            return func() -> int: self.base
+
+func main() -> void:
+    var c: C = C.new()
+    var f: Callable = c.add(100)
+    print(f(1))
+    var g: Callable = c.mk1() as Callable
+    var h: Callable = g() as Callable
+    print(h())

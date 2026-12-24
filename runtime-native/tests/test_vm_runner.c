@@ -1120,7 +1120,13 @@ static void test_p09_big_module(void) {
     RunResult r;
     int i;
 
+    /* Root the module and the shared constant: the build loop allocates
+     * ~6300 objects, so the automatic policy collects during it whenever
+     * the test runs under an aggressive JADEER_GC_THRESHOLD (GC-C-1). */
+    j_root_push(s, &mod);
+
     shared = mk_str(s, "shared-string");
+    j_root_push(s, &shared);
     k1[0] = shared;
     code[0] = U(JO_LOAD_CONST, 0);
     code[1] = U(JO_RET, 0);
@@ -2922,6 +2928,8 @@ static void test_rnj_runner_errors_and_versions(void) {
 
 int main(int argc, char** argv) {
     CHECK(argc >= 2);
+    /* Diagnostics: stream section progress even when stdout is redirected. */
+    setvbuf(stdout, NULL, _IONBF, 0);
     g_runner = argv[1];
 #if defined(_WIN32)
     CHECK(_getcwd(g_workdir, (int)sizeof g_workdir) != NULL);

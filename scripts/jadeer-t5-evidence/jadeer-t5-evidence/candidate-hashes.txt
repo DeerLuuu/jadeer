@@ -1,0 +1,41 @@
+t5 candidate SHA-256 and sizes (verifier's fresh out-of-tree Release build)
+=========================================================================
+Built 2026-12-23 ~12:15 (+08:00) from S:\jadeer working tree:
+  git HEAD 52c8dc19472c11b34d3e1fdf090276a6a4e8a2b4
+  + uncommitted t3/t4 implementation changes (5 tracked files)
+Generator: Visual Studio 17 2022 (17.14.36511.14) / MSVC 14.44.35207 cl.exe x64
+           CMake 3.31.6-msvc6, Ninja, CMAKE_BUILD_TYPE=Release
+Build dir : C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\build
+
+Minimal three-file set (copied to ...\iso\jadeer-t5-867dfaf6\iso, HASHES ARE FOR THE ISOLATED COPIES)
+  3957801e4b4c1cc203d97aa3c211f5106e4ca449008f6b0f52fc1e0764d5c311  74752    jadeer.exe
+  c20d95188039621310aeaddef24293ff3e5716fae6929997a096c829f277fcf9  162304   jadeer-vm.exe
+  52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9  1235294  stage1.jbc  (copied unchanged from build\selfhost\stage1.jbc)
+
+Other fresh Release artifacts used for validation / ctest
+  48e854a5200f41f6826af882cd4664cbc4e3386f98a37f35ccd959449a6334d7  162816   jadeer-jbc.exe
+  e58cd8e111ad70ab9f326b8dfca994715e82c11f0aeded6f873ecd468a0a843c  111104   test_jadeer_cli.exe
+  6dbf0050f6083840f32f860de9b9618ed3ebfe4d58fa4966b57d8befe8e35414  66560    test_jadeer_cli_integration.exe
+  3aedbc80c8bf3048e9d8a17b083e048bde562d1e333b392e3cbd5bd5ece321c5  17920    test_jadeer_fake_vm.exe
+  833736e95f29823c659f39f0360c36ec89410a3c7fc9ddafd63bd55b46e5843d  402944   test_host_builtins.exe
+  d0748c7b0cc001f0a33bdcd7ba30476e74baf1149edf8e2fe67c09ddcc83f8da  84480    test_jadeer_project_commands.exe
+
+Pre-change baselines used for comparisons (repo build\Release, built 10:49 before t3/t4)
+  934503dfa57ca2038d67291a0a2086d0af4ed225c0992c5323117e400f75563b  67072    jadeer.exe       (pre-t3: no new/init)
+  61f97750cbfbee60e5617018b7e35f236b2f7fee88acccba8a783e7cb72fd706  162304   jadeer-vm.exe    (pre-t4: no Unicode fallback)
+  fdb9a9ea9c08965b558f35642e90d1f521430014fc1ff5b679a3714fe22ac0f4  162816   jadeer-jbc.exe
+
+Frozen contract values re-checked by the verifier
+  template main.jde (90 B)            SHA-256 b86d0ea4b5f0c9ccb85512b9b19e536584b8a7ae374f46941399f51f0f16bc2d
+  unicode_scalars.txt (4,382,592 B)   SHA-256 e0a7693f7362e88827c15e772e55b3490bd983f90711df7f3ef36c2b1ef6847e
+  jadeer new --help (532 B)           SHA-256 0ac29aae27656e7bca16b160247fe6f0e9718167fdcb1f3b12720cf76b47f616
+  jadeer init --help (493 B)          SHA-256 255f4ddfdbf023a2db205b74db23ed9390785aaf14ce2d57f485a866d8ea8013
+  stage1 == stage2 == stage3 (1,235,294 B)  SHA-256 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
+  legacy self-compile stage2-legacy.jbc (1,235,294 B) SHA-256 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
+
+Notes
+  * SHA-256 of freshly linked PE files is build-path dependent (embedded PDB paths); the t8
+    final rebuild may record different hashes for jadeer.exe / jadeer-vm.exe / jadeer-jbc.exe
+    while sizes match.  This report's hashes belong to this build.
+  * stage1.jbc was NOT rebuilt or modified by t5; it is the repository candidate
+    build\selfhost\stage1.jbc (grown by t8 later, expected identical bytes).

@@ -1,0 +1,41 @@
+jadeer - unified native command for the Jadeer toolchain
+
+Usage:
+  jadeer new <path>
+  jadeer init [path]
+  jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]
+  jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]
+  jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [-- <program args>...]
+  jadeer --help | -h
+  jadeer --version
+
+Commands:
+  new     Create a new project directory with a main.jde template
+  init    Add the main.jde template to an existing directory
+  build   Compile an entry file (or a project with --sema-root) and atomically publish a .jbc image
+  run     Compile, then run the program on jadeer-vm; tokens after -- are program arguments
+  check   Run the complete compile pipeline (through bytecode emission) without publishing a .jbc
+
+Top-level options:
+  -h, --help   Show this help and exit (use 'jadeer <command> --help' for command help)
+  --version    Print 'jadeer 1.0.0' and exit
+
+Run 'jadeer new --help', 'jadeer init --help', 'jadeer build --help',
+'jadeer check --help' or 'jadeer run --help' for the options of a command.
+
+Toolchain discovery:
+  jadeer drives the native jadeer-vm with the self-hosted compiler image stage1.jbc.
+  By default both are located relative to the jadeer executable and its ancestor
+  directories. JADEER_STAGE1 and JADEER_VM override these locations. The compiler's
+  Unicode scalar resource is provided by jadeer-vm, so no compiler source tree is
+  required. For the legacy layout, JADEER_SOURCE_ROOT (or the first ancestor
+  directory that contains compiler/src/lexer/unicode_scalars.txt) is used as the
+  compiler working directory and the real table file there takes precedence.
+
+Exit codes:
+  0  success
+  1  uncaught throwable while running the program (run only)
+  2  usage error
+  3  environment, toolchain, input or internal error
+  4  compilation failed
+  5  runtime failure while running the program (run only)

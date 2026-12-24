@@ -284,6 +284,7 @@ func lower_project_with_modules(root: String, entry_module: String, modules_csv:
         l.module_name = unit2.name
         l.program = unit2.program
         l.bindings = unit2.import_bindings
+        l.module_aliases = unit2.module_aliases
         l.lower_program()
         hir_project_collect_exports(unit2)
         li = li + 1

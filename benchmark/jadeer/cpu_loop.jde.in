@@ -1,0 +1,9 @@
+# Cross-language benchmark: arithmetic-only loop (no per-iteration allocation).
+# __N__ is substituted by benchmark/runner.py.
+func main() -> void:
+    var acc: int = 0
+    var i: int = 0
+    while i < __N__:
+        acc = acc + ((i * 7 + 3) % 1000003)
+        i = i + 1
+    print(acc)

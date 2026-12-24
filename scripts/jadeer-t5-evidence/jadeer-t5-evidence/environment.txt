@@ -1,0 +1,44 @@
+t5 verification environment
+==========================
+date (run)      : 2026-12-23 12:27:04 +08:00 .. ~12:37 +08:00 (final full run)
+verified by     : verifier (t5 independent verification agent)
+repo            : S:\jadeer
+git HEAD        : 52c8dc19472c11b34d3e1fdf090276a6a4e8a2b4 (2026-12-23 10:44:07 +0800)
+git state       : 5 tracked files modified (t3+t4 work, uncommitted) + untracked t1/t2/t3/t4 artifacts;
+                  t5 added only scripts/test-jadeer-t5-independent.ps1, this evidence directory and
+                  scripts/jadeer-t5-independent-verification-report.md.  No production source changed by t5.
+                  Full listing: git-status-initial.txt / git-status-final.txt.
+host OS         : Microsoft Windows NT 10.0.26300.0 (Windows 11, Chinese zh-CN) x64
+shell           : Windows PowerShell 5.1.26100.10248 (Desktop) for the verification script
+python          : Python 3.11.9 (tests/diagnostics_json/run_tests.py)
+toolchain       : Visual Studio Community 2022 17.14.36511.14; MSVC cl.exe 14.44.35207 x64
+                  CMake 3.31.6-msvc6; Ninja; generator: Ninja; CMAKE_BUILD_TYPE=Release
+fresh build dir : C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\build
+iso dir         : C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\iso
+                  (exactly jadeer.exe, jadeer-vm.exe, stage1.jbc; snapshot verified before/after)
+final scratch   : C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\full2\jadeer-t5-verify-e4213aae
+                  (kept with -Keep; raw logs copied into this evidence directory)
+isolation dir   : C:\Users\17359\AppData\Local\Temp\jadeer-t5-isolation-c64b29df
+why isolation   : the work root is an ancestor of the fresh build dir, so resolve_vm() would find
+                  <work>\build\jadeer-vm.exe from ancestors; the missing-toolchain tests therefore
+                  run in a separate temp tree with no build/ or compiler/ ancestors.
+old baselines   : S:\jadeer\build\Release\{jadeer.exe,jadeer-vm.exe,jadeer-jbc.exe} (pre-t3/pre-t4)
+
+Commands (final run)
+--------------------
+# 1) fresh configure + build (out-of-tree)
+cmd /c "call <VS>\VC\Auxiliary\Build\vcvars64.bat && cmake -S S:\jadeer\runtime-native -B <work>\build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl.exe && cmake --build <work>\build -- -v"
+#    -> exit 0; fresh-build.log (76 steps).  No warning in jadeer.c, host_builtins.c or
+#       test_jadeer_project_commands.c.  7 pre-existing C4702 warnings in unrelated test files
+#       (test_vm.c:2703, test_exceptions.c:2812, test_tasks.c:1693, test_platform.c:1776,
+#       test_suspend.c:3542, test_vm_language.c:4173, test_host_builtins.c:5305 - the last line
+#       is in pre-existing main(), outside the added hunks 792-1042 and 5328).
+# 2) assemble the minimal directory: copy <work>\build\jadeer.exe, <work>\build\jadeer-vm.exe,
+#    S:\jadeer\build\selfhost\stage1.jbc into <work>\iso (3 files only).
+# 3) run the independent script:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File S:\jadeer\scripts\test-jadeer-t5-independent.ps1 -Iso <work>\iso -BuildDir <work>\build -WorkRoot <work>\full2 -Keep
+#    -> exit 0; passed=285 failed=0 skipped=1 result=PASS (only SKIP: F-05 code-review-only)
+# 4) independent generator micro-benchmark (C, written from ADR 5.1.2, not from the t4 code):
+cmd /c "call <VS>\VC\Auxiliary\Build\vcvars64.bat && cl /nologo /O2 /W4 /Fe:gen_bench.exe gen_bench.c && gen_bench.exe gen.bin"
+#    -> gen_only: bytes=4382592 iters=50 avg_ms=2.450
+#    -> gen.bin SHA-256 e0a7693f7362e88827c15e772e55b3490bd983f90711df7f3ef36c2b1ef6847e (matches frozen table)

@@ -1,0 +1,15 @@
+func double(x: int) -> int:
+    return x * 2
+
+func run[T](v: T, f: Callable) -> int:
+    return f(v) as int
+
+func id[T](v: T) -> T:
+    return v
+
+func main() -> void:
+    print(run[int](5, double))
+    print(id[Callable](double)(6))
+    var arr: Array[Callable] = [double]
+    var g: Callable = id[Callable](arr[0])
+    print(g(7))

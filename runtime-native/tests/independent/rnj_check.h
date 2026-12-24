@@ -102,16 +102,37 @@ static JValue rnj_fn(JState* s, const char* name, size_t arity,
                      size_t local_count, const JValue* constants,
                      size_t const_count, const uint32_t* code,
                      size_t code_len) {
-    JValue nm = rnj_strz(s, name);
+    /* Host rooting discipline (JADEER_AUTO_GC_CONTRACT GC-S-1/S-3): the
+     * caller's constant slots and the fresh name stay rooted across the
+     * internal allocation safe points. */
+    size_t mark = j_root_mark(s);
+    size_t ci;
+    JValue nm;
     JValue fn;
+    for (ci = 0; ci < const_count; ++ci) {
+        j_root_push(s, (JValue*)&constants[ci]);
+    }
+    nm = rnj_strz(s, name);
+    j_root_push(s, &nm);
     CHECK(j_vm_function_new(s, nm, arity, local_count, constants, const_count,
                             code, code_len, &fn) == JR_OK);
     CHECK(fn.tag == JV_BYTECODE_FN);
+    j_root_restore(s, mark);
     return fn;
 }
 
 static JValue rnj_class(JState* s, const char* name, JValue base) {
-    return j_class_new(s, rnj_strz(s, name), base, NULL, 0);
+    size_t mark = j_root_mark(s);
+    JValue nm;
+    JValue c;
+    if (!j_value_is_null(base)) {
+        j_root_push(s, &base);
+    }
+    nm = rnj_strz(s, name);
+    j_root_push(s, &nm);
+    c = j_class_new(s, nm, base, NULL, 0);
+    j_root_restore(s, mark);
+    return c;
 }
 
 /* Checked registry lookups. */

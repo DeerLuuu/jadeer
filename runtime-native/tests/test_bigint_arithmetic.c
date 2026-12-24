@@ -257,6 +257,19 @@ static void verify_divmod(JState* s, JValue a, JValue b, JValue q, JValue r) {
 /* Compile-time / runtime contract checks                              */
 /* ------------------------------------------------------------------ */
 
+
+/* State factory for the non-GC sections: they hold value handles across
+ * allocations by design (they predate the automatic GC), so the automatic
+ * policy stays off for them (GC-T-E1 equivalence; explicit collections
+ * and stress keep working).  The GC sections run with the policy on.
+ */
+static JState* new_test_state(void) {
+    JState* s = j_rt_new();
+    CHECK(s != NULL);
+    j_gc_set_auto(s, false);
+    return s;
+}
+
 static void test_contract_constants(void) {
     /* All of these are checked at compile time by the _Static_assert block
      * at the top of this file.  Runtime checks would raise C4127 on MSVC at
@@ -299,7 +312,7 @@ static const struct DivCase div_anchor_cases[] = {
 };
 
 static void test_divmod_anchors(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     for (size_t i = 0; i < sizeof div_anchor_cases / sizeof div_anchor_cases[0]; ++i) {
         const struct DivCase* c = &div_anchor_cases[i];
@@ -382,7 +395,7 @@ static const struct DivCase div_large_cases[] = {
 };
 
 static void test_divmod_large_anchors(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     for (size_t i = 0; i < sizeof div_large_cases / sizeof div_large_cases[0]; ++i) {
         const struct DivCase* c = &div_large_cases[i];
@@ -451,7 +464,7 @@ static void check_div_identities(JState* s, JValue a) {
 }
 
 static void test_divmod_int64_traps(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
 
     JValue min = j_bigint_from_i64(s, INT64_MIN);
@@ -487,7 +500,7 @@ static void test_divmod_int64_traps(void) {
 }
 
 static void test_divmod_random(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     for (int i = 0; i < 1500; ++i) {
         JValue a = random_operand(s);
@@ -502,7 +515,7 @@ static void test_divmod_random(void) {
         if ((i % 150) == 149) {
             /* Keep each state's object list bounded. */
             j_rt_free(s);
-            s = j_rt_new();
+            s = new_test_state();
             CHECK(s != NULL);
         }
     }
@@ -553,7 +566,7 @@ static const struct PowCase pow_anchor_cases[] = {
 };
 
 static void test_pow_anchors(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     for (size_t i = 0; i < sizeof pow_anchor_cases / sizeof pow_anchor_cases[0]; ++i) {
         const struct PowCase* c = &pow_anchor_cases[i];
@@ -570,7 +583,7 @@ static void test_pow_anchors(void) {
 }
 
 static void test_pow_cross_and_identities(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
 
     /* pow(base, n) == base multiplied n times (n <= 8). */
@@ -626,7 +639,7 @@ static void test_pow_cross_and_identities(void) {
 
         if ((i % 100) == 99) {
             j_rt_free(s);
-            s = j_rt_new();
+            s = new_test_state();
             CHECK(s != NULL);
         }
     }
@@ -634,7 +647,7 @@ static void test_pow_cross_and_identities(void) {
 }
 
 static void test_pow_errors(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue base = parse_ok(s, "123456789012345678901234567890");
     JValue zero = i64v(s, 0);
@@ -778,7 +791,7 @@ static const struct BitCase bit_anchor_cases[] = {
 };
 
 static void test_bits_anchors(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     for (size_t i = 0; i < sizeof bit_anchor_cases / sizeof bit_anchor_cases[0]; ++i) {
         const struct BitCase* c = &bit_anchor_cases[i];
@@ -841,7 +854,7 @@ static const struct InvCase inv_anchor_cases[] = {
 };
 
 static void test_inv_anchors(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue zero = i64v(s, 0);
     JValue one = i64v(s, 1);
@@ -860,7 +873,7 @@ static void test_inv_anchors(void) {
 }
 
 static void test_bits_properties(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue zero = i64v(s, 0);
     JValue minus_one = i64v(s, -1);
@@ -937,7 +950,7 @@ static void test_bits_properties(void) {
 
         if ((i % 100) == 99) {
             j_rt_free(s);
-            s = j_rt_new();
+            s = new_test_state();
             CHECK(s != NULL);
             zero = i64v(s, 0);
             minus_one = i64v(s, -1);
@@ -948,7 +961,7 @@ static void test_bits_properties(void) {
 }
 
 static void test_bits_width_independence(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue neg_one = i64v(s, -1);
     JValue minus_four = i64v(s, -4);
@@ -1043,7 +1056,7 @@ static const struct ShiftCase shr_anchor_cases[] = {
 };
 
 static void test_shift_anchors(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     for (size_t i = 0; i < sizeof shl_anchor_cases / sizeof shl_anchor_cases[0]; ++i) {
         const struct ShiftCase* c = &shl_anchor_cases[i];
@@ -1083,7 +1096,7 @@ static void test_shift_anchors(void) {
 }
 
 static void test_shift_zero_and_huge_counts(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     /* a == 0 succeeds for any non-negative n, including huge counts. */
     JValue zero = i64v(s, 0);
@@ -1123,7 +1136,7 @@ static void test_shift_zero_and_huge_counts(void) {
 }
 
 static void test_shift_properties(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue two = i64v(s, 2);
     for (int i = 0; i < 1000; ++i) {
@@ -1163,7 +1176,7 @@ static void test_shift_properties(void) {
 
         if ((i % 100) == 99) {
             j_rt_free(s);
-            s = j_rt_new();
+            s = new_test_state();
             CHECK(s != NULL);
             two = i64v(s, 2);
         }
@@ -1172,7 +1185,7 @@ static void test_shift_properties(void) {
 }
 
 static void test_shift_errors_and_limit(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue a = parse_ok(s, BIG_A);
     JValue zero = i64v(s, 0);
@@ -1282,7 +1295,7 @@ static const struct FitsCase fits_cases[] = {
 };
 
 static void test_i64_conversion(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     const int64_t sentinel = (int64_t)0x1122334455667788LL;
 
@@ -1481,7 +1494,7 @@ static void run_error_matrix(JState* s) {
 }
 
 static void test_error_zero_side_effects(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     run_error_matrix(s);
     j_gc_set_stress(s, true);
@@ -1495,7 +1508,7 @@ static void test_error_zero_side_effects(void) {
 /* ------------------------------------------------------------------ */
 
 static void test_alias_fresh_and_immutability(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue a = parse_ok(s, NEG_BIG_A);
     JValue b = parse_ok(s, BIG_B);
@@ -1700,9 +1713,11 @@ static void test_gc_stress(void) {
     j_rt_free(s);
 }
 
-/* One mixed churn round (non-stress: temporaries stay valid until the
- * next explicit collection, which only happens between rounds). */
+/* One mixed churn round.  Every temporary is rooted at creation so the
+ * round is also correct when the automatic policy collects mid-round
+ * (aggressive JADEER_GC_THRESHOLD configurations, GC-C-1). */
 static void churn_round(JState* s, int i) {
+    size_t mark = j_root_mark(s);
     uint64_t raw = (uint64_t)(uint32_t)((uint32_t)i * 2654435761u + 12345u);
     int64_t va = (int64_t)raw - 2147483648LL;
     if (va == 0) {
@@ -1713,31 +1728,62 @@ static void churn_round(JState* s, int i) {
         vb = -3;
     }
     JValue a = j_bigint_from_i64(s, va);
+    j_root_push(s, &a);
     JValue b = j_bigint_from_i64(s, vb);
+    j_root_push(s, &b);
     JValue q = j_value_float(1.5);
     JValue r = j_value_float(1.5);
     CHECK(j_bigint_divmod(s, a, b, &q, &r) == JR_OK);
-    CHECK(j_bigint_cmp(s, j_bigint_add(s, j_bigint_mul(s, b, q), r), a) == 0);
+    j_root_push(s, &q);
+    j_root_push(s, &r);
+    {
+        JValue bq = j_bigint_mul(s, b, q);
+        j_root_push(s, &bq);
+        JValue sum = j_bigint_add(s, bq, r);
+        j_root_push(s, &sum);
+        CHECK(j_bigint_cmp(s, sum, a) == 0);
+    }
 
     JValue m = j_bigint_from_i64(s, i % 9);
+    j_root_push(s, &m);
     JValue p = j_value_float(1.5);
     CHECK(j_bigint_pow(s, a, m, &p) == JR_OK);
+    j_root_push(s, &p);
     check_canonical(p);
 
     JValue andv = j_bigint_and(s, a, b);
+    j_root_push(s, &andv);
     JValue orv = j_bigint_or(s, a, b);
+    j_root_push(s, &orv);
     JValue xorv = j_bigint_xor(s, a, b);
-    check_eq(s, j_bigint_xor(s, xorv, b), a);
-    check_eq(s, andv, j_bigint_and(s, a, b));
-    check_eq(s, orv, j_bigint_or(s, b, a));
+    j_root_push(s, &xorv);
+    {
+        JValue x2 = j_bigint_xor(s, xorv, b);
+        check_eq(s, x2, a);
+    }
+    {
+        JValue and2 = j_bigint_and(s, a, b);
+        check_eq(s, andv, and2);
+    }
+    {
+        JValue or2 = j_bigint_or(s, b, a);
+        check_eq(s, orv, or2);
+    }
     JValue inv = j_bigint_inv(s, a);
-    check_eq(s, j_bigint_inv(s, inv), a);
+    j_root_push(s, &inv);
+    {
+        JValue inv2 = j_bigint_inv(s, inv);
+        check_eq(s, inv2, a);
+    }
 
     JValue n = j_bigint_from_i64(s, i % 37);
+    j_root_push(s, &n);
     JValue l = j_value_float(1.5);
     JValue rr = j_value_float(1.5);
     CHECK(j_bigint_shl(s, b, n, &l) == JR_OK);
+    j_root_push(s, &l);
     CHECK(j_bigint_shr(s, a, n, &rr) == JR_OK);
+    j_root_push(s, &rr);
     CHECK(j_bigint_shr(s, l, n, &rr) == JR_OK);
     CHECK(j_bigint_cmp(s, rr, b) == 0);
 
@@ -1750,8 +1796,12 @@ static void churn_round(JState* s, int i) {
     JValue aq = j_value_float(1.5);
     JValue ar = j_value_float(1.5);
     CHECK(j_bigint_divmod(s, b, b, &aq, &ar) == JR_OK);
+    j_root_push(s, &aq);
+    j_root_push(s, &ar);
     expect_str(s, aq, "1");
     CHECK(value_is_zero(ar));
+
+    j_root_restore(s, mark);
 }
 
 static void test_gc_churn(void) {

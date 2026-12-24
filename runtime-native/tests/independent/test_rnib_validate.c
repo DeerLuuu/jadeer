@@ -846,9 +846,9 @@ static void test_n07_fn_rules(void) {
 /* ---- RN-I-B-N-11: L12 equivalence validate classes ---- */
 
 static void test_n11_validate_eq(void) {
-    /* V1: opcode 0x4B (reserved; 0x00..0x49 are defined after match/case batch 4). */
+    /* V1: opcode 0x4F (reserved; 0x00..0x4E are defined after closures batch 6). */
     {
-        uint32_t code[1] = {0x4B000000u};
+        uint32_t code[1] = {0x4F000000u};
         uint32_t bl = 0;
         unsigned char* body = rnib_body_fn(0, 0, 0, NULL, 0, code, 1, NULL,
                                            0, NULL, 0, 0, 0, &bl);

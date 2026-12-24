@@ -22,6 +22,7 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+#include "runtime_internal.h"
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -744,8 +745,19 @@ static JValue mk_strn(JState* s, const char* text, size_t len) {
 }
 
 static JValue mk_class(JState* s, const char* name, JValue base) {
-    JValue name_value = mk_str(s, name);
-    return j_class_new(s, name_value, base, NULL, 0);
+    /* Host rooting discipline (JADEER_AUTO_GC_CONTRACT GC-S-1/S-3): the
+     * caller's base handle and the fresh name must survive the
+     * j_string_new / j_class_new safe points.  The caller must root the
+     * returned handle before its next allocation. */
+    size_t mark = j_root_mark(s);
+    JValue name_value;
+    JValue result;
+    j_root_push(s, &base);
+    name_value = mk_str(s, name);
+    j_root_push(s, &name_value);
+    result = j_class_new(s, name_value, base, NULL, 0);
+    j_root_restore(s, mark);
+    return result;
 }
 
 static JValue mk_big(JState* s, const char* text) {
@@ -757,11 +769,21 @@ static JValue mk_big(JState* s, const char* text) {
 static JValue mk_fn(JState* s, const char* name, size_t arity, size_t locals,
                     const JValue* constants, size_t nconst,
                     const uint32_t* code, size_t code_len) {
-    JValue name_value = mk_str(s, name);
+    /* Root the caller's constant slots across the name allocation safe
+     * point; j_vm_function_new re-roots them for its own collection. */
+    size_t mark = j_root_mark(s);
+    size_t ci;
+    JValue name_value;
     JValue fn;
+    for (ci = 0; ci < nconst; ++ci) {
+        j_root_push(s, (JValue*)&constants[ci]);
+    }
+    name_value = mk_str(s, name);
+    j_root_push(s, &name_value);
     CHECK(j_vm_function_new(s, name_value, arity, locals, constants, nconst,
                             code, code_len, &fn) == JR_OK);
     CHECK(fn.tag == JV_BYTECODE_FN);
+    j_root_restore(s, mark);
     return fn;
 }
 
@@ -772,11 +794,14 @@ static void register_fn(JState* s, JValue mod, JValue fn) {
 
 static JValue build_simple_module(JState* s, const char* module_name,
                                   const char* fn_name) {
+    size_t mark = j_root_mark(s);
     JValue mod = j_vm_module_new(s, mk_str(s, module_name));
     uint32_t code[2];
     code[0] = j_vm_encode_op(JO_LOAD_NULL, 0);
     code[1] = j_vm_encode_op(JO_RET, 0);
+    j_root_push(s, &mod);
     register_fn(s, mod, mk_fn(s, fn_name, 0, 0, NULL, 0, code, 2));
+    j_root_restore(s, mark);
     return mod;
 }
 
@@ -789,6 +814,11 @@ static void save_mod_file(JState* s, JValue mod, const char* path) {
 /* ======================================================================== */
 
 static JValue build_canonical_module(JState* s) {
+    /* Host rooting discipline (JADEER_AUTO_GC_CONTRACT GC-S-1/S-3): every
+     * fixture handle is rooted immediately after it is created, because
+     * nearly every constructor below is an allocation safe point.  The
+     * root stack unwinds before the module handle is returned. */
+    size_t mark = j_root_mark(s);
     JValue mod = j_vm_module_new(s, mk_str(s, "app"));
     JValue iface;
     JValue base;
@@ -820,22 +850,32 @@ static JValue build_canonical_module(JState* s) {
     size_t slot = 0;
     bool inserted = false;
 
+    j_root_push(s, &mod);
+
     /* Classes: Iface (interface), Base (abstract + traits + statics +
      * methods), Derived (inherits Base, one own field), Err. */
     iface = mk_class(s, "Iface", j_value_null());
+    j_root_push(s, &iface);
     j_class_set_interface(s, iface);
 
     base_fields[0] = mk_str(s, "x");
     base_fields[1] = mk_str(s, "y");
+    j_root_push(s, &base_fields[0]);
+    j_root_push(s, &base_fields[1]);
     base = j_class_new(s, mk_str(s, "Base"), j_value_null(), base_fields, 2);
+    j_root_push(s, &base);
     j_class_set_abstract(s, base);
     trait_names[0] = mk_str(s, "T1");
     trait_names[1] = mk_str(s, "T2");
+    j_root_push(s, &trait_names[0]);
+    j_root_push(s, &trait_names[1]);
     j_class_set_trait_names(s, base, trait_names, 2);
     iface_list[0] = iface;
     j_class_set_interfaces(s, base, iface_list, 1);
     static_names[0] = mk_str(s, "count");
     static_names[1] = mk_str(s, "max");
+    j_root_push(s, &static_names[0]);
+    j_root_push(s, &static_names[1]);
     j_class_set_static_table(s, base, static_names, 2);
 
     /* area_impl: reachable only through Base's method table. */
@@ -843,23 +883,29 @@ static JValue build_canonical_module(JState* s) {
         JValue area_nm = mk_str(s, "area_impl");
         JValue area_handle;
         uint32_t area_code[2];
+        j_root_push(s, &area_nm);
         area_code[0] = j_vm_encode_op(JO_LOAD_LOCAL, 0);
         area_code[1] = j_vm_encode_op(JO_RET, 0);
         CHECK(j_vm_function_new(s, area_nm, 1, 1, NULL, 0, area_code, 2,
                                 &area_handle) == JR_OK);
         area_impl = area_handle;
     }
+    j_root_push(s, &area_impl);
     j_vm_function_set_home(s, area_impl, mod);
     area_name = mk_str(s, "area");
+    j_root_push(s, &area_name);
     area_fns[0] = area_impl;
     j_class_set_method_table(s, base, &area_name, area_fns, 1);
 
     {
         JValue derived_fields[1];
         derived_fields[0] = mk_str(s, "z");
+        j_root_push(s, &derived_fields[0]);
         derived = j_class_new(s, mk_str(s, "Derived"), base, derived_fields, 1);
     }
+    j_root_push(s, &derived);
     err = mk_class(s, "Err", j_value_null());
+    j_root_push(s, &err);
 
     /* Globals (registration order = index order). */
     j_vm_module_add_global(s, mod, mk_str(s, "counter"), &slot);
@@ -869,8 +915,11 @@ static JValue build_canonical_module(JState* s) {
 
     /* Values used by main's constant pool. */
     str_hello = mk_str(s, "hello\nworld");
+    j_root_push(s, &str_hello);
     big_val = mk_big(s, "12345678901234567890");
+    j_root_push(s, &big_val);
     arr = j_array_new(s);
+    j_root_push(s, &arr);
     j_array_push(s, arr, str_hello);
     j_array_push(s, arr, big_val);
     {
@@ -879,16 +928,21 @@ static JValue build_canonical_module(JState* s) {
         tup_items[1] = j_value_null();
         tup = j_tuple_new(s, tup_items, 2);
     }
+    j_root_push(s, &tup);
     dict = j_dict_new(s);
+    j_root_push(s, &dict);
     CHECK(j_dict_put(s, dict, mk_str(s, "a"), big_val, &inserted) == JR_OK);
     CHECK(j_dict_put(s, dict, mk_str(s, "b"), j_value_bool(true),
                      &inserted) == JR_OK);
     set = j_set_new(s);
+    j_root_push(s, &set);
     CHECK(j_set_add(s, set, str_hello, &inserted) == JR_OK);
     CHECK(j_set_add(s, set, mk_str(s, "z"), &inserted) == JR_OK);
     throwable_error =
         j_throwable_new(s, err, mk_str(s, "bad"), j_value_null());
+    j_root_push(s, &throwable_error);
     obj = j_object_new(s, derived);
+    j_root_push(s, &obj);
     j_object_set(s, obj, 0, j_bigint_from_i64(s, 1));
     j_object_set(s, obj, 1, mk_str(s, "two"));
     j_object_set(s, obj, 2, j_value_null());
@@ -987,6 +1041,10 @@ static JValue build_canonical_module(JState* s) {
     j_vm_function_set_ex_table(s, helper, helper_ex, 3);
     register_fn(s, mod, helper);
 
+    /* Callers save through j_bc_save (which never allocates GC objects)
+     * and then only spawn child processes, so the module may leave the
+     * root stack here. */
+    j_root_restore(s, mark);
     return mod;
 }
 
@@ -1700,9 +1758,11 @@ static void test_p06_determinism_floats(void) {
      * serializer, the gate and the tool's bit-pattern hex rendering. */
     s = new_state();
     {
+        size_t mark = j_root_mark(s);
         JValue mod = j_vm_module_new(s, mk_str(s, "floats"));
         JValue k[4];
         uint32_t code[2];
+        j_root_push(s, &mod);
         k[0] = j_value_float(double_from_bits(UINT64_C(0x7ff8000000001234)));
         k[1] = j_value_float(double_from_bits(UINT64_C(0x8000000000000000)));
         k[2] = j_value_float(double_from_bits(UINT64_C(0x0000000000000000)));
@@ -1712,6 +1772,7 @@ static void test_p06_determinism_floats(void) {
         register_fn(s, mod, mk_fn(s, "main", 0, 0, k, 4, code, 2));
         temp_file_path(path, sizeof path, ".jbc");
         save_mod_file(s, mod, path);
+        j_root_restore(s, mark);
     }
     j_rt_free(s);
 
@@ -1736,6 +1797,7 @@ static void test_p06_determinism_floats(void) {
 /* ======================================================================== */
 
 static JValue build_trunc_module(JState* s) {
+    size_t mark = j_root_mark(s);
     JValue mod = j_vm_module_new(s, mk_str(s, "trunc"));
     JValue long_str;
     JValue arr10;
@@ -1749,11 +1811,14 @@ static JValue build_trunc_module(JState* s) {
     JValue fvals[10];
     int i;
 
+    j_root_push(s, &mod);
     memset(text, 'A', 100);
     text[100] = '\0';
     long_str = mk_strn(s, text, 100);
+    j_root_push(s, &long_str);
 
     arr10 = j_array_new(s);
+    j_root_push(s, &arr10);
     for (i = 0; i < 10; ++i) {
         j_array_push(s, arr10, j_value_null());
     }
@@ -1762,17 +1827,22 @@ static JValue build_trunc_module(JState* s) {
     for (i = 0; i < 3; ++i) {
         JValue inner = nested;
         JValue a = j_array_new(s);
+        j_root_push(s, &a);
         j_array_push(s, a, inner);
         nested = a;
+        j_root_push(s, &nested);
     }
 
     for (i = 0; i < 10; ++i) {
         int n = snprintf(fname[i], sizeof fname[i], "f%d", i);
         CHECK(n > 0);
         fvals[i] = mk_str(s, fname[i]);
+        j_root_push(s, &fvals[i]);
     }
     wide_cls = j_class_new(s, mk_str(s, "Wide"), j_value_null(), fvals, 10);
+    j_root_push(s, &wide_cls);
     obj = j_object_new(s, wide_cls);
+    j_root_push(s, &obj);
 
     k[0] = long_str;
     k[1] = arr10;
@@ -1781,6 +1851,7 @@ static JValue build_trunc_module(JState* s) {
     code[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
     code[1] = j_vm_encode_op(JO_RET, 0);
     register_fn(s, mod, mk_fn(s, "main", 0, 0, k, 4, code, 2));
+    j_root_restore(s, mark);
     return mod;
 }
 
@@ -1913,15 +1984,18 @@ static void test_p07_truncation(void) {
      * no output line carries trailing whitespace. */
     s = new_state();
     {
+        size_t mark = j_root_mark(s);
         JValue empty_mod = j_vm_module_new(s, mk_str(s, "emptylines"));
         uint32_t line_seed[1];
         JValue fn;
+        j_root_push(s, &empty_mod);
         line_seed[0] = 0;
         fn = mk_fn(s, "main", 0, 0, NULL, 0, NULL, 0);
         j_vm_function_set_line_table(s, fn, line_seed);
         register_fn(s, empty_mod, fn);
         temp_file_path(path, sizeof path, ".jbc");
         save_mod_file(s, empty_mod, path);
+        j_root_restore(s, mark);
     }
     j_rt_free(s);
     r = run_cli(NULL, "dump", path, NULL);
@@ -2218,6 +2292,8 @@ static void test_p09_big_pool(void) {
     JState* s = new_state();
     JValue mod = j_vm_module_new(s, mk_str(s, "bigpool"));
     JValue* k = (JValue*)malloc((size_t)BIG_POOL_STRINGS * sizeof(JValue));
+    size_t pool_root;
+    size_t mod_root;
     uint32_t code[2];
     char path[TMP_PATH_CAP];
     RunResult r;
@@ -2229,19 +2305,28 @@ static void test_p09_big_pool(void) {
     size_t newlines = 0;
 
     CHECK(k != NULL);
+    /* Root the module and the growing constant pool: the build loop
+     * allocates 50000+ objects, so the automatic policy collects during it
+     * whenever the test runs under an aggressive JADEER_GC_THRESHOLD. */
+    mod_root = j_root_mark(s);
+    j_root_push(s, &mod);
+    pool_root = j_root_buffer(s, &k, 0);
     for (i = 0; i < BIG_POOL_STRINGS; ++i) {
         char name[16];
         int n = snprintf(name, sizeof name, "c%d", i);
         CHECK(n > 0 && (size_t)n < sizeof name);
         k[i] = mk_str(s, name);
+        j_root_buffer_set(s, pool_root, (size_t)i + 1);
     }
     code[0] = j_vm_encode_op(JO_LOAD_NULL, 0);
     code[1] = j_vm_encode_op(JO_RET, 0);
     register_fn(s, mod,
                 mk_fn(s, "main", 0, 0, k, (size_t)BIG_POOL_STRINGS, code, 2));
+    j_root_buffer_drop(s, pool_root); /* free(k) below: drop the base first */
     free(k);
     temp_file_path(path, sizeof path, ".jbc");
     save_mod_file(s, mod, path);
+    j_root_restore(s, mod_root);
     j_rt_free(s);
 
     r = run_cli(NULL, "info", path, NULL);
@@ -2327,6 +2412,7 @@ static void test_p10_relative_utf8_path(void) {
 /* ======================================================================== */
 
 static void test_p11_duplicate_registration(void) {
+    size_t mark;
     JState* s = new_state();
     JValue mod = j_vm_module_new(s, mk_str(s, "dupmod"));
     uint32_t code[2];
@@ -2334,15 +2420,19 @@ static void test_p11_duplicate_registration(void) {
     char path[TMP_PATH_CAP];
     RunResult r;
 
+    mark = j_root_mark(s);
+    j_root_push(s, &mod);
     code[0] = j_vm_encode_op(JO_LOAD_NULL, 0);
     code[1] = j_vm_encode_op(JO_RET, 0);
     fn = mk_fn(s, "main", 0, 0, NULL, 0, code, 2);
+    j_root_push(s, &fn);
     j_vm_function_set_home(s, fn, mod);
     CHECK(j_vm_module_add_function(s, mod, fn) == JR_OK);
     CHECK(j_vm_module_add_function(s, mod, fn) == JR_OK);
     CHECK(j_vm_module_function_count(s, mod) == 2);
     temp_file_path(path, sizeof path, ".jbc");
     save_mod_file(s, mod, path);
+    j_root_restore(s, mark);
     j_rt_free(s);
 
     r = run_cli(NULL, "info", path, NULL);
@@ -2399,16 +2489,22 @@ static void test_p12_instance_throwable_views(void) {
     /* Throwable views with a cause chain and with an absent message. */
     s = new_state();
     {
+        size_t mark = j_root_mark(s);
         JValue mod = j_vm_module_new(s, mk_str(s, "throwviews"));
         JValue err = mk_class(s, "Err", j_value_null());
-        JValue inner =
-            j_throwable_new(s, err, mk_str(s, "inner"), j_value_null());
-        JValue outer =
-            j_throwable_new(s, err, mk_str(s, "outer"), inner);
-        JValue nom =
-            j_throwable_new(s, err, j_value_null(), inner);
+        JValue inner;
+        JValue outer;
+        JValue nom;
         JValue k[2];
         uint32_t code[2];
+        j_root_push(s, &mod);
+        j_root_push(s, &err);
+        inner = j_throwable_new(s, err, mk_str(s, "inner"), j_value_null());
+        j_root_push(s, &inner);
+        outer = j_throwable_new(s, err, mk_str(s, "outer"), inner);
+        j_root_push(s, &outer);
+        nom = j_throwable_new(s, err, j_value_null(), inner);
+        j_root_push(s, &nom);
         k[0] = outer;
         k[1] = nom;
         code[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
@@ -2416,6 +2512,7 @@ static void test_p12_instance_throwable_views(void) {
         register_fn(s, mod, mk_fn(s, "main", 0, 0, k, 2, code, 2));
         temp_file_path(path, sizeof path, ".jbc");
         save_mod_file(s, mod, path);
+        j_root_restore(s, mark);
     }
     j_rt_free(s);
 
@@ -2434,15 +2531,18 @@ static void test_p12_instance_throwable_views(void) {
     /* The root module itself used as a constant renders module(<name>). */
     s = new_state();
     {
+        size_t mark = j_root_mark(s);
         JValue mod = j_vm_module_new(s, mk_str(s, "modview"));
         JValue k[1];
         uint32_t code[2];
+        j_root_push(s, &mod);
         k[0] = mod;
         code[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
         code[1] = j_vm_encode_op(JO_RET, 0);
         register_fn(s, mod, mk_fn(s, "main", 0, 0, k, 1, code, 2));
         temp_file_path(path, sizeof path, ".jbc");
         save_mod_file(s, mod, path);
+        j_root_restore(s, mark);
     }
     j_rt_free(s);
 
@@ -2675,17 +2775,21 @@ static void test_n02_file_and_load_errors(void) {
 /* ======================================================================== */
 
 static JValue build_tamper_base(JState* s) {
+    size_t mark = j_root_mark(s);
     JValue mod = j_vm_module_new(s, mk_str(s, "tamper"));
     JValue k[2];
     uint32_t code[2];
     char pad[201];
     memset(pad, 'p', 200);
     pad[200] = '\0';
+    j_root_push(s, &mod);
     k[0] = mk_strn(s, pad, 200);
+    j_root_push(s, &k[0]);
     k[1] = j_value_bool(true);
     code[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
     code[1] = j_vm_encode_op(JO_RET, 0);
     register_fn(s, mod, mk_fn(s, "main", 0, 0, k, 2, code, 2));
+    j_root_restore(s, mark);
     return mod;
 }
 
@@ -2940,7 +3044,14 @@ static void test_gc02_big_string(void) {
 
     s = new_state();
     mod = j_vm_module_new(s, mk_str(s, "bigstr"));
+    /* Host discipline (JADEER_AUTO_GC_CONTRACT GC-S-1/S-3): keep every
+     * handle rooted across subsequent allocation safe points.  The byte
+     * accounting of the 16 MiB string guarantees that the very next
+     * allocation triggers a collection under the aggressive
+     * configuration, so an unrooted module handle here would be swept. */
+    j_root_push(s, &mod);
     CHECK(j_string_new(s, big, big_n, &sv) == JR_OK);
+    j_root_push(s, &sv);
     free(big);
     k[0] = sv;
     code[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
@@ -2948,6 +3059,7 @@ static void test_gc02_big_string(void) {
     register_fn(s, mod, mk_fn(s, "main", 0, 0, k, 1, code, 2));
     temp_file_path(path, sizeof path, ".jbc");
     save_mod_file(s, mod, path);
+    j_root_restore(s, j_root_mark(s) - 2);
     j_rt_free(s);
 
     n = snprintf(want, sizeof want, "valid %s\n", path);
@@ -2988,7 +3100,6 @@ static void test_gc02_big_string(void) {
     expect_output_hygiene(&r);
     CHECK(r.out_len > big_n * 2u);
     run_result_free(&r);
-
     printf("T-JBC-GC-02 16 MiB string: OK\n");
 }
 
@@ -2997,6 +3108,7 @@ static void test_gc02_big_string(void) {
 /* ======================================================================== */
 
 static JValue build_cycles_module(JState* s) {
+    size_t mark = j_root_mark(s);
     JValue mod = j_vm_module_new(s, mk_str(s, "cycles"));
     JValue arr = j_array_new(s);
     JValue d1 = j_dict_new(s);
@@ -3005,6 +3117,10 @@ static JValue build_cycles_module(JState* s) {
     JValue k[4];
     uint32_t code[2];
     JValue fn;
+    j_root_push(s, &mod);
+    j_root_push(s, &arr);
+    j_root_push(s, &d1);
+    j_root_push(s, &d2);
     j_array_push(s, arr, arr); /* array self-reference */
     CHECK(j_dict_put(s, d1, mk_str(s, "b"), d2, &inserted) == JR_OK);
     CHECK(j_dict_put(s, d2, mk_str(s, "a"), d1, &inserted) == JR_OK);
@@ -3015,8 +3131,10 @@ static JValue build_cycles_module(JState* s) {
     code[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
     code[1] = j_vm_encode_op(JO_RET, 0);
     fn = mk_fn(s, "main", 0, 0, k, 4, code, 2);
+    j_root_push(s, &fn);
     j_vm_function_set_const(s, fn, 3, fn); /* fn constant self-reference */
     register_fn(s, mod, fn);
+    j_root_restore(s, mark);
     return mod;
 }
 
@@ -3143,6 +3261,7 @@ static void test_gc05_output_error(void) {
 /* ======================================================================== */
 
 static JValue build_rnj_v2_module(JState* s) {
+    size_t mark = j_root_mark(s);
     JValue mod = j_vm_module_new(s, mk_str(s, "rnj"));
     JValue k[5];
     JValue h;
@@ -3155,16 +3274,25 @@ static JValue build_rnj_v2_module(JState* s) {
     JValue mfns[1];
     uint32_t code[2];
 
+    j_root_push(s, &mod);
+    j_root_push(s, &miss);
+    j_root_push(s, &out);
     j_host_builtins_set(s, J_HOST_SET_CORE);
     h = j_host_builtin(s, "fs.read_text", 12);
+    j_root_push(s, &h);
     CHECK(h.tag == JV_FUNCTION);
     /* provoke a Host exception to obtain the frozen HostNotFound class */
     CHECK(j_function_call(s, h, &miss, 1, &out) == JR_ERR_THROWN);
     cls = j_throwable_class(s, out);
+    j_root_push(s, &cls);
     throwable = j_throwable_new(s, cls, mk_str(s, "boom"), j_value_null());
+    j_root_push(s, &throwable);
     runner = mk_class(s, "Runner", j_value_null());
+    j_root_push(s, &runner);
     mname[0] = mk_str(s, "run");
+    j_root_push(s, &mname[0]);
     mfns[0] = j_host_builtin(s, "proc.args", 9);
+    j_root_push(s, &mfns[0]);
     j_class_set_method_table(s, runner, mname, mfns, 1);
 
     k[0] = h;
@@ -3175,6 +3303,7 @@ static JValue build_rnj_v2_module(JState* s) {
     code[0] = j_vm_encode_op(JO_LOAD_NULL, 0);
     code[1] = j_vm_encode_op(JO_RET, 0);
     register_fn(s, mod, mk_fn(s, "main", 0, 0, k, 5, code, 2));
+    j_root_restore(s, mark);
     return mod;
 }
 
@@ -3335,7 +3464,7 @@ static void test_rnj_tool_v2_grammar(void) {
     printf("RN-J tool v2 grammar/negatives: OK\n");
 }
 
-/* RN-J §18: the six appended str.* names are ordinary registered builtins
+/* RN-J 搂18: the six appended str.* names are ordinary registered builtins
  * for the tool gate; info/dump report them without any count-table change. */
 static void test_rnj_str_tool_names(void) {
     static const char* const names[6] = {
@@ -3352,11 +3481,14 @@ static void test_rnj_str_tool_names(void) {
     char path[TMP_PATH_CAP];
     RunResult r;
     size_t i;
+    size_t mark = j_root_mark(s);
 
+    j_root_push(s, &mod);
     j_host_builtins_set(s, J_HOST_SET_CORE);
     for (i = 0; i < 6u; ++i) {
         k[i] = j_host_builtin(s, names[i], strlen(names[i]));
         CHECK(k[i].tag == JV_FUNCTION);
+        j_root_push(s, &k[i]);
         c[i * 2u] = j_vm_encode_op(JO_LOAD_CONST, (uint32_t)i);
         c[i * 2u + 1u] = j_vm_encode_op(JO_POP, 0);
     }
@@ -3401,10 +3533,10 @@ static void test_rnj_str_tool_names(void) {
     run_result_free(&r);
 
     j_bc_free(bytes);
-    printf("RN-J §18 str/format builtin names via jadeer-jbc: OK\n");
+    printf("RN-J 搂18 str/format builtin names via jadeer-jbc: OK\n");
 }
 
-/* RN-J §19: str.utf8_bytes / num.float_bits are ordinary registered
+/* RN-J 搂19: str.utf8_bytes / num.float_bits are ordinary registered
  * builtins for the tool gate; info/dump report them without any count-table
  * change (the gate injects CORE, which now contains 26 builtins). */
 static void test_rnj_stage2_tool_names(void) {
@@ -3421,11 +3553,14 @@ static void test_rnj_stage2_tool_names(void) {
     char path[TMP_PATH_CAP];
     RunResult r;
     size_t i;
+    size_t mark = j_root_mark(s);
 
+    j_root_push(s, &mod);
     j_host_builtins_set(s, J_HOST_SET_CORE);
     for (i = 0; i < 2u; ++i) {
         k[i] = j_host_builtin(s, names[i], strlen(names[i]));
         CHECK(k[i].tag == JV_FUNCTION);
+        j_root_push(s, &k[i]);
         c[i * 2u] = j_vm_encode_op(JO_LOAD_CONST, (uint32_t)i);
         c[i * 2u + 1u] = j_vm_encode_op(JO_POP, 0);
     }
@@ -3470,10 +3605,10 @@ static void test_rnj_stage2_tool_names(void) {
     run_result_free(&r);
 
     j_bc_free(bytes);
-    printf("RN-J §19 utf8_bytes/float_bits builtin names via jadeer-jbc: OK\n");
+    printf("RN-J 搂19 utf8_bytes/float_bits builtin names via jadeer-jbc: OK\n");
 }
 
-/* RN-J §20: bytes.concat / bytes.fnv1a64 are ordinary registered builtins
+/* RN-J 搂20: bytes.concat / bytes.fnv1a64 are ordinary registered builtins
  * for the tool gate; info/dump report them without any count-table change
  * (the gate injects CORE, which now contains 26 builtins). */
 static void test_rnj_stage3_tool_names(void) {
@@ -3490,11 +3625,14 @@ static void test_rnj_stage3_tool_names(void) {
     char path[TMP_PATH_CAP];
     RunResult r;
     size_t i;
+    size_t mark = j_root_mark(s);
 
+    j_root_push(s, &mod);
     j_host_builtins_set(s, J_HOST_SET_CORE);
     for (i = 0; i < 2u; ++i) {
         k[i] = j_host_builtin(s, names[i], strlen(names[i]));
         CHECK(k[i].tag == JV_FUNCTION);
+        j_root_push(s, &k[i]);
         c[i * 2u] = j_vm_encode_op(JO_LOAD_CONST, (uint32_t)i);
         c[i * 2u + 1u] = j_vm_encode_op(JO_POP, 0);
     }
@@ -3539,11 +3677,161 @@ static void test_rnj_stage3_tool_names(void) {
     run_result_free(&r);
 
     j_bc_free(bytes);
-    printf("RN-J §20 bytes/concat builtin names via jadeer-jbc: OK\n");
+    printf("RN-J 搂20 bytes/concat builtin names via jadeer-jbc: OK\n");
+}
+
+/* Closures batch 6: the four new opcodes and the extended JO_IS_TAG
+ * selectors appear in dump output, validate accepts them and the tool
+ * refuses out-of-range selectors / nonzero operands on the wire. */
+static void test_closure_tool_names(void) {
+    JState* s = new_state();
+    size_t mark = j_root_mark(s);
+    JValue mod = j_vm_module_new(s, mk_str(s, "c6"));
+    JValue lam;
+    JValue caps;
+    JValue k[2];
+    uint32_t lc[2];
+    uint32_t mc[32];
+    size_t n = 0;
+    JValue mainfn;
+    char path[TMP_PATH_CAP];
+    RunResult r;
+    unsigned sel;
+
+    j_root_push(s, &mod);
+    lc[0] = j_vm_encode_op(JO_LOAD_NULL, 0);
+    lc[1] = j_vm_encode_op(JO_RET, 0);
+    lam = mk_fn(s, "c6$lambda$0", 1, 2, NULL, 0, lc, 2);
+    j_root_push(s, &lam);
+    register_fn(s, mod, lam);
+    caps = j_array_new(s);
+    j_root_push(s, &caps);
+    k[0] = lam;
+    k[1] = caps;
+
+    mc[n++] = j_vm_encode_op(JO_LOAD_CONST, 0);
+    mc[n++] = j_vm_encode_op(JO_LOAD_CONST, 1);
+    mc[n++] = j_vm_encode_op(JO_MAKE_CLOSURE, 0);
+    mc[n++] = j_vm_encode_op(JO_IS_CALLABLE, 0);
+    mc[n++] = j_vm_encode_op(JO_CALLABLE_ARITY, 0);
+    mc[n++] = j_vm_encode_op(JO_POP, 0);
+    mc[n++] = j_vm_encode_op(JO_LOAD_CONST, 0);
+    mc[n++] = j_vm_encode_op(JO_LOAD_CONST, 0);
+    mc[n++] = j_vm_encode_op(JO_BIND_METHOD, 0);
+    mc[n++] = j_vm_encode_op(JO_POP, 0);
+    for (sel = 3; sel <= 6; ++sel) {
+        mc[n++] = j_vm_encode_op(JO_LOAD_TRUE, 0);
+        mc[n++] = j_vm_encode_op(JO_IS_TAG, sel);
+        mc[n++] = j_vm_encode_op(JO_POP, 0);
+    }
+    mc[n++] = j_vm_encode_op(JO_LOAD_NULL, 0);
+    mc[n++] = j_vm_encode_op(JO_RET, 0);
+    mainfn = mk_fn(s, "main", 0, 0, k, 2, mc, n);
+    j_root_push(s, &mainfn);
+    register_fn(s, mod, mainfn);
+    CHECK(j_vm_validate(s, mainfn) == JR_OK);
+    temp_file_path(path, sizeof path, ".jbc");
+    save_mod_file(s, mod, path);
+    j_root_restore(s, mark);
+    j_rt_free(s);
+
+    r = run_cli(NULL, "validate", path, NULL);
+    expect_exit_code(&r, 0);
+    expect_stdout_contains(&r, "valid ");
+    expect_stderr_text(&r, "");
+    run_result_free(&r);
+
+    r = run_cli(NULL, "dump", path, NULL);
+    expect_exit_code(&r, 0);
+    expect_stderr_text(&r, "");
+    expect_stdout_contains(&r, "JO_IS_CALLABLE");
+    expect_stdout_contains(&r, "JO_MAKE_CLOSURE");
+    expect_stdout_contains(&r, "JO_CALLABLE_ARITY");
+    expect_stdout_contains(&r, "JO_BIND_METHOD");
+    expect_stdout_contains(&r, "; tag=int");
+    expect_stdout_contains(&r, "; tag=float");
+    expect_stdout_contains(&r, "; tag=bool");
+    expect_stdout_contains(&r, "; tag=String");
+    expect_output_hygiene(&r);
+    run_result_free(&r);
+
+    r = run_cli(NULL, "info", path, NULL);
+    expect_exit_code(&r, 0);
+    expect_stderr_text(&r, "");
+    expect_output_hygiene(&r);
+    run_result_free(&r);
+
+    /* selector 7 is invalid on the wire. */
+    {
+        uint32_t one[4];
+        JState* s2 = new_state();
+        size_t mark2 = j_root_mark(s2);
+        JValue m2 = j_vm_module_new(s2, mk_str(s2, "c6bad"));
+        JValue fn2;
+        j_root_push(s2, &m2);
+        one[0] = j_vm_encode_op(JO_LOAD_TRUE, 0);
+        one[1] = j_vm_encode_op(JO_POP, 0);
+        one[2] = j_vm_encode_op(JO_LOAD_NULL, 0);
+        one[3] = j_vm_encode_op(JO_RET, 0);
+        fn2 = mk_fn(s2, "main", 0, 0, NULL, 0, one, 4);
+        register_fn(s2, m2, fn2);
+        /* Patch the validated in-memory code to an invalid selector before
+         * saving: the write itself does not re-validate, the loader does. */
+        ((JBytecodeFunction*)fn2.as.ptr)->code[1] =
+            j_vm_encode_op(JO_IS_TAG, 7);
+        temp_file_path(path, sizeof path, ".jbc");
+        save_mod_file(s2, m2, path);
+        j_root_restore(s2, mark2);
+        j_rt_free(s2);
+        r = run_cli(NULL, "validate", path, NULL);
+        expect_exit_code(&r, 4);
+        CHECK(strstr(r.err, "invalid bytecode image") != NULL);
+        run_result_free(&r);
+    }
+    /* nonzero operand on each of the four new opcodes is invalid. */
+    {
+        static const JOp ops[4] = {JO_IS_CALLABLE, JO_MAKE_CLOSURE,
+                                   JO_CALLABLE_ARITY, JO_BIND_METHOD};
+        size_t i;
+        for (i = 0; i < 4u; ++i) {
+            uint32_t one[4];
+            JState* s2 = new_state();
+            size_t mark2 = j_root_mark(s2);
+            JValue m2 = j_vm_module_new(s2, mk_str(s2, "c6badop"));
+            JValue fn2;
+            j_root_push(s2, &m2);
+            one[0] = j_vm_encode_op(JO_LOAD_TRUE, 0);
+            one[1] = j_vm_encode_op(JO_POP, 0);
+            one[2] = j_vm_encode_op(JO_LOAD_NULL, 0);
+            one[3] = j_vm_encode_op(JO_RET, 0);
+            fn2 = mk_fn(s2, "main", 0, 0, NULL, 0, one, 4);
+            register_fn(s2, m2, fn2);
+            ((JBytecodeFunction*)fn2.as.ptr)->code[1] =
+                j_vm_encode_op(ops[i], 1);
+            temp_file_path(path, sizeof path, ".jbc");
+            save_mod_file(s2, m2, path);
+            j_root_restore(s2, mark2);
+            j_rt_free(s2);
+            r = run_cli(NULL, "validate", path, NULL);
+            expect_exit_code(&r, 4);
+            CHECK(strstr(r.err, "invalid bytecode image") != NULL);
+            run_result_free(&r);
+        }
+    }
+    printf("closures batch 6 opcode names/validate via jadeer-jbc: OK\n");
 }
 
 int main(int argc, char** argv) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the aggressive automatic-GC configurations (JADEER_AUTO_GC
+     * contract GC-T-D3).  A silent runtime abort() then exits the process
+     * immediately instead. */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     CHECK(argc >= 2);
+    /* Diagnostics: stream section progress even when stdout is redirected. */
+    setvbuf(stdout, NULL, _IONBF, 0);
     g_runner = argv[1];
 #if defined(_WIN32)
     CHECK(_getcwd(g_workdir, (int)sizeof g_workdir) != NULL);
@@ -3584,6 +3872,7 @@ int main(int argc, char** argv) {
     test_rnj_str_tool_names();
     test_rnj_stage2_tool_names();
     test_rnj_stage3_tool_names();
+    test_closure_tool_names();
 
     printf("test_jbc_tool: all T-JBC-P/N/GC + RN-J groups OK\n");
     return 0;

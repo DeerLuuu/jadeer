@@ -1,0 +1,6 @@
+func top(x: int) -> int:
+    return x + 1
+const F: Callable = top
+
+func main() -> void:
+    pass

@@ -1,0 +1,6 @@
+func add(a: int, b: int = 10) -> int:
+    return a + b
+
+func main() -> void:
+    var f: Callable = add
+    print(f(1, 2))

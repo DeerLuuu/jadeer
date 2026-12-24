@@ -37,9 +37,9 @@ static void test_special_bases(void) {
     /* 0**0 == 1 (CPython semantics, frozen; succeeds unconditionally). */
     {
         JValue zero = rnh_from_i64(s, 0);
+        j_root_push(s, &zero);
         JValue zero2 = rnh_from_i64(s, 0);
         JValue r;
-        j_root_push(s, &zero);
         j_root_push(s, &zero2);
         CHECK_RESULT(j_bigint_pow(s, zero, zero2, &r), JR_OK);
         j_root_push(s, &r);
@@ -52,9 +52,9 @@ static void test_special_bases(void) {
         static const char* exps[] = { "1", "2", "7", "100", "1000" };
         for (i = 0; i < sizeof exps / sizeof exps[0]; i++) {
             JValue zero = rnh_from_i64(s, 0);
+            j_root_push(s, &zero);
             JValue e = rnh_parse(s, exps[i]);
             JValue r;
-            j_root_push(s, &zero);
             j_root_push(s, &e);
             CHECK_RESULT(j_bigint_pow(s, zero, e, &r), JR_OK);
             j_root_push(s, &r);
@@ -65,9 +65,9 @@ static void test_special_bases(void) {
     /* x**0 == 1 for every base (contract 4.1 step 2, before all limits). */
     for (i = 0; i < sizeof bases_x0 / sizeof bases_x0[0]; i++) {
         JValue b = rnh_parse(s, bases_x0[i]);
+        j_root_push(s, &b);
         JValue zero = rnh_from_i64(s, 0);
         JValue r;
-        j_root_push(s, &b);
         j_root_push(s, &zero);
         CHECK_RESULT(j_bigint_pow(s, b, zero, &r), JR_OK);
         j_root_push(s, &r);
@@ -80,9 +80,9 @@ static void test_special_bases(void) {
                                           "18446744073709551616" };  /* 2^64 */
         for (i = 0; i < sizeof ones_exp / sizeof ones_exp[0]; i++) {
             JValue one = rnh_from_i64(s, 1);
+            j_root_push(s, &one);
             JValue e = rnh_parse(s, ones_exp[i]);
             JValue r;
-            j_root_push(s, &one);
             j_root_push(s, &e);
             CHECK_RESULT(j_bigint_pow(s, one, e, &r), JR_OK);
             j_root_push(s, &r);
@@ -91,9 +91,9 @@ static void test_special_bases(void) {
         }
         for (i = 0; i < 9; i++) {
             JValue mone = rnh_from_i64(s, -1);
+            j_root_push(s, &mone);
             JValue e = rnh_from_i64(s, (int64_t)i);
             JValue r;
-            j_root_push(s, &mone);
             j_root_push(s, &e);
             CHECK_RESULT(j_bigint_pow(s, mone, e, &r), JR_OK);
             j_root_push(s, &r);
@@ -103,9 +103,9 @@ static void test_special_bases(void) {
         }
         {
             JValue mone = rnh_from_i64(s, -1);
+            j_root_push(s, &mone);
             JValue odd = rnh_parse(s, "18446744073709551615");  /* 2^64-1 */
             JValue r;
-            j_root_push(s, &mone);
             j_root_push(s, &odd);
             CHECK_RESULT(j_bigint_pow(s, mone, odd, &r), JR_OK);
             j_root_push(s, &r);
@@ -128,11 +128,11 @@ static void test_anchors_and_differential(void) {
 
     {
         JValue two = rnh_from_i64(s, 2);
+        j_root_push(s, &two);
         JValue ten = rnh_from_i64(s, 10);
+        j_root_push(s, &ten);
         JValue mtwo = rnh_from_i64(s, -2);
         JValue r;
-        j_root_push(s, &two);
-        j_root_push(s, &ten);
         j_root_push(s, &mtwo);
         CHECK_RESULT(j_bigint_pow(s, two, ten, &r), JR_OK);
         j_root_push(s, &r);
@@ -145,9 +145,9 @@ static void test_anchors_and_differential(void) {
     {
         /* python: (-2) ** 101 == -2535301200456458802993406410752 */
         JValue base = rnh_from_i64(s, -2);
+        j_root_push(s, &base);
         JValue e = rnh_from_i64(s, 101);
         JValue r;
-        j_root_push(s, &base);
         j_root_push(s, &e);
         CHECK_RESULT(j_bigint_pow(s, base, e, &r), JR_OK);
         j_root_push(s, &r);
@@ -157,9 +157,9 @@ static void test_anchors_and_differential(void) {
     {
         /* python: 10 ** 30 == "1" + 30 zeros */
         JValue base = rnh_from_i64(s, 10);
+        j_root_push(s, &base);
         JValue e = rnh_from_i64(s, 30);
         JValue r;
-        j_root_push(s, &base);
         j_root_push(s, &e);
         CHECK_RESULT(j_bigint_pow(s, base, e, &r), JR_OK);
         j_root_push(s, &r);
@@ -169,9 +169,9 @@ static void test_anchors_and_differential(void) {
     {
         /* python: 3 ** 50 == 717897987691852588770249 */
         JValue base = rnh_from_i64(s, 3);
+        j_root_push(s, &base);
         JValue e = rnh_from_i64(s, 50);
         JValue r;
-        j_root_push(s, &base);
         j_root_push(s, &e);
         CHECK_RESULT(j_bigint_pow(s, base, e, &r), JR_OK);
         j_root_push(s, &r);
@@ -181,9 +181,9 @@ static void test_anchors_and_differential(void) {
     {
         /* python: 123456789 ** 3 == 1881676371789154860897069 */
         JValue base = rnh_parse(s, "123456789");
+        j_root_push(s, &base);
         JValue e = rnh_from_i64(s, 3);
         JValue r;
-        j_root_push(s, &base);
         j_root_push(s, &e);
         CHECK_RESULT(j_bigint_pow(s, base, e, &r), JR_OK);
         j_root_push(s, &r);
@@ -194,9 +194,9 @@ static void test_anchors_and_differential(void) {
     for (i = 0; i < RNH_PY_POW_LEN; i++) {
         const RnhPyPow* row = &RNH_PY_POW[i];
         JValue base = rnh_parse(s, row->base);
+        j_root_push(s, &base);
         JValue e = rnh_parse(s, row->exp);
         JValue r;
-        j_root_push(s, &base);
         j_root_push(s, &e);
         CHECK_RESULT(j_bigint_pow(s, base, e, &r), JR_OK);
         j_root_push(s, &r);
@@ -245,11 +245,11 @@ static void test_mul_chain_and_identities(void) {
         int n;
         for (n = 0; n <= 8; n++) {
             JValue x = rnh_parse(s, xs[i].x);
+            j_root_push(s, &x);
             JValue e = rnh_from_i64(s, n);
             JValue pw;
             JValue chain;
             int k;
-            j_root_push(s, &x);
             j_root_push(s, &e);
             CHECK_RESULT(j_bigint_pow(s, x, e, &pw), JR_OK);
             j_root_push(s, &pw);
@@ -271,10 +271,10 @@ static void test_mul_chain_and_identities(void) {
         size_t imark;
         rnh_rand_decimal(&st, xbuf, 3, true);
         x = rnh_parse(s, xbuf);
-        a = rnh_from_i64(s, (int64_t)rnh_prng_below(&st, 31));
-        b = rnh_from_i64(s, (int64_t)rnh_prng_below(&st, 31));
         j_root_push(s, &x);
+        a = rnh_from_i64(s, (int64_t)rnh_prng_below(&st, 31));
         j_root_push(s, &a);
+        b = rnh_from_i64(s, (int64_t)rnh_prng_below(&st, 31));
         j_root_push(s, &b);
         imark = j_root_mark(s);
         CHECK_RESULT(j_bigint_pow(s, x, a, &xa), JR_OK);
@@ -300,10 +300,10 @@ static void test_mul_chain_and_identities(void) {
         size_t imark;
         rnh_rand_decimal(&st, xbuf, 2, true);
         x = rnh_parse(s, xbuf);
-        a = rnh_from_i64(s, 1 + (int64_t)rnh_prng_below(&st, 9));
-        b = rnh_from_i64(s, 1 + (int64_t)rnh_prng_below(&st, 9));
         j_root_push(s, &x);
+        a = rnh_from_i64(s, 1 + (int64_t)rnh_prng_below(&st, 9));
         j_root_push(s, &a);
+        b = rnh_from_i64(s, 1 + (int64_t)rnh_prng_below(&st, 9));
         j_root_push(s, &b);
         imark = j_root_mark(s);
         CHECK_RESULT(j_bigint_pow(s, x, a, &xa), JR_OK);
@@ -325,11 +325,11 @@ static void test_mul_chain_and_identities(void) {
         size_t imark;
         rnh_rand_decimal(&st, xbuf, 3, true);
         x = rnh_parse(s, xbuf);
+        j_root_push(s, &x);
         rnh_rand_decimal(&st, xbuf, 3, true);
         y = rnh_parse(s, xbuf);
-        n = rnh_from_i64(s, (int64_t)rnh_prng_below(&st, 13));
-        j_root_push(s, &x);
         j_root_push(s, &y);
+        n = rnh_from_i64(s, (int64_t)rnh_prng_below(&st, 13));
         j_root_push(s, &n);
         imark = j_root_mark(s);
         xy = j_bigint_mul(s, x, y);
@@ -350,11 +350,11 @@ static void test_mul_chain_and_identities(void) {
     /* Large-value spot checks of identity 1 (contract 4.1 anchors). */
     {
         JValue x = rnh_parse(s, "100000000000000000000");   /* 10^20 */
+        j_root_push(s, &x);
         JValue a = rnh_from_i64(s, 3);
+        j_root_push(s, &a);
         JValue b = rnh_from_i64(s, 2);
         JValue xa, xb, ab, xab, prod;
-        j_root_push(s, &x);
-        j_root_push(s, &a);
         j_root_push(s, &b);
         CHECK_RESULT(j_bigint_pow(s, x, a, &xa), JR_OK);
         j_root_push(s, &xa);
@@ -399,10 +399,10 @@ static void test_negative_exponent(void) {
     mark = j_root_mark(s);
     for (i = 0; i < sizeof neg_exps / sizeof neg_exps[0]; i++) {
         JValue base = rnh_parse(s, "98765432109876543210987654321");
+        j_root_push(s, &base);
         JValue e = rnh_parse(s, neg_exps[i]);
         JValue out = rnh_sentinel();
         size_t c0;
-        j_root_push(s, &base);
         j_root_push(s, &e);
         rnh_snap(base, &sb);
         c0 = j_gc_object_count(s);
@@ -431,10 +431,10 @@ static void test_precheck_range(void) {
         /* Frozen anchor: pow(2, 268435457) -> RANGE
          * (est = (2*268435457 + 31) / 32 = 16777217 > 2^24). */
         JValue two = rnh_from_i64(s, 2);
+        j_root_push(s, &two);
         JValue e = rnh_parse(s, "268435457");
         JValue out = rnh_sentinel();
         size_t c0;
-        j_root_push(s, &two);
         j_root_push(s, &e);
         rnh_snap(two, &sb);
         rnh_snap(e, &se);
@@ -451,10 +451,10 @@ static void test_precheck_range(void) {
         /* Step 5 (exp > SIZE_MAX / bitlen(|base|)) fires before step 6:
          * exp = 2^64-1 with base 2. */
         JValue two = rnh_from_i64(s, 2);
+        j_root_push(s, &two);
         JValue e = rnh_parse(s, "18446744073709551615");
         JValue out = rnh_sentinel();
         size_t c0;
-        j_root_push(s, &two);
         j_root_push(s, &e);
         c0 = j_gc_object_count(s);
         CHECK_RESULT(j_bigint_pow(s, two, e, &out), JR_ERR_RANGE);
@@ -465,11 +465,11 @@ static void test_precheck_range(void) {
     {
         /* Huge decimal exponent: RANGE from the size_t overflow guard. */
         JValue five = rnh_from_i64(s, 5);
+        j_root_push(s, &five);
         JValue e = rnh_parse(s, "123456789012345678901234567890123456789"
                                 "012345678901234567890123456789");
         JValue out = rnh_sentinel();
         size_t c0;
-        j_root_push(s, &five);
         j_root_push(s, &e);
         c0 = j_gc_object_count(s);
         CHECK_RESULT(j_bigint_pow(s, five, e, &out), JR_ERR_RANGE);
@@ -481,13 +481,13 @@ static void test_precheck_range(void) {
         /* exp == 0 succeeds unconditionally, even for a near-ceiling base
          * (2^500000 has 15625 limbs; constructing it stays well in range). */
         JValue one = rnh_from_i64(s, 1);
+        j_root_push(s, &one);
         JValue kk = rnh_from_i64(s, 500000);
+        j_root_push(s, &kk);
         JValue base;
         JValue zero = rnh_from_i64(s, 0);
-        JValue r;
-        j_root_push(s, &one);
-        j_root_push(s, &kk);
         j_root_push(s, &zero);
+        JValue r;
         CHECK_RESULT(j_bigint_shl(s, one, kk, &base), JR_OK);
         j_root_push(s, &base);
         CHECK_RESULT(j_bigint_pow(s, base, zero, &r), JR_OK);

@@ -1,0 +1,10 @@
+func main() -> void:
+    var classify: Callable = func(n: int) -> String:
+        match n:
+            case 0:
+                return "zero"
+            case 1:
+                return "one"
+            case _:
+                return "other"
+    print(classify(0), classify(1), classify(5))

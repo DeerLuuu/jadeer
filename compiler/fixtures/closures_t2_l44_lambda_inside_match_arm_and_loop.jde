@@ -1,0 +1,10 @@
+func main() -> void:
+    var fs: Array[Callable] = []
+    for i in range(3):
+        match i:
+            case 0:
+                fs.append(func() -> int: i + 100)
+            case _:
+                fs.append(func() -> int: i + 200)
+    for f in fs:
+        print(f())

@@ -1,0 +1,36 @@
+func add(a: int, b: int) -> int:
+    return a + b
+
+func first[T](items: Array[T]) -> T:
+    return items[0]
+
+func apply(f: Callable, x: int) -> int:
+    return f(x) as int
+
+func twice(f: Callable, x: int) -> int:
+    return apply(f, apply(f, x))
+
+
+class Player:
+    var hp: int = 10
+    func hit(n: int) -> int:
+        self.hp = self.hp - n
+        return self.hp
+    func get() -> int:
+        return self.hp
+    static func make(x: int) -> int:
+        return x * 10
+
+
+class D:
+    static func helper() -> int:
+        return 3
+
+
+func mk_inc() -> Callable:
+    return inc_impl
+
+func inc_impl(x: int) -> int:
+    return x + 1
+
+var lib_cb: Callable = add

@@ -413,9 +413,9 @@ static void test_new_recoverable(void) {
      * is ALSO structurally invalid must not be validated by this call. */
     {
         uint32_t badcode[2];
-        /* RN-F Erratum-N2 moved the sample to 0x19; match/case batch 4
-         * defines 0x00..0x49, so the still-reserved sample lives at 0x4B. */
-        badcode[0] = 0x4B000000u;
+        /* RN-F Erratum-N2 moved the sample to 0x19; closures batch 6
+         * defines 0x00..0x4E, so the still-reserved sample lives at 0x4F. */
+        badcode[0] = 0x4F000000u;
         badcode[1] = rne_u(JO_RET, 0);
         JValue badfn = rne_fn(s, "arityFirst", 2, 2, NULL, 0, badcode, 2);
         CHECK_C(!j_vm_function_is_validated(s, badfn));
@@ -438,7 +438,7 @@ static void test_new_recoverable(void) {
      * out untouched, function still not validated. */
     {
         uint32_t badcode[2];
-        badcode[0] = 0x4B000000u;
+        badcode[0] = 0x4F000000u;
         badcode[1] = rne_u(JO_RET, 0);
         JValue badfn = rne_fn(s, "badTaskFn", 0, 0, NULL, 0, badcode, 2);
         uint32_t lines[2] = {5, 6};

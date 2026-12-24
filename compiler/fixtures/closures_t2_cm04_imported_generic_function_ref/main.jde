@@ -1,0 +1,6 @@
+from lib import first
+
+func main() -> void:
+    var f: Callable = first
+    print(f([4, 5, 6]))
+    print(f(["a", "b"]))

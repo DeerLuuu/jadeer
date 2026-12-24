@@ -1,0 +1,12 @@
+from lib import Player
+
+func make() -> Callable:
+    var p: Player = Player.new()
+    return p.hit
+
+func main() -> void:
+    var f: Callable = make()
+    print(f(3))
+    var g: Callable = make()
+    print(g(1))
+    print(f(1))

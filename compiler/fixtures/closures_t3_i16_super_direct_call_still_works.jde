@@ -1,0 +1,18 @@
+class A:
+    func m() -> int:
+        return 1
+    func tag() -> String:
+        return "A"
+
+class B:
+    extends A
+    func m() -> int:
+        return super.m() + 10
+    func tag() -> String:
+        return super.tag() + "B"
+
+func main() -> void:
+    var b: B = B.new()
+    print(b.m(), b.tag())
+    var f: Callable = b.m
+    print(f())

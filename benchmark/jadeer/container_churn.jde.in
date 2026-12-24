@@ -1,0 +1,11 @@
+# Cross-language benchmark: allocate a small array and dictionary each iteration.
+# __N__ is substituted by benchmark/runner.py.
+func main() -> void:
+    var acc: int = 0
+    var i: int = 0
+    while i < __N__:
+        var a: Array[int] = [i, i + 1, i + 2]
+        var d: Dictionary[String, int] = {"k": i}
+        acc = acc + a[1] + d["k"]
+        i = i + 1
+    print(acc)

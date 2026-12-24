@@ -1,26 +1,40 @@
-/* Independent verification: RN-I-B GC integration (stress load, save
+﻿/* Independent verification: RN-I-B GC integration (stress load, save
  * without GC activity, rooted-product churn, loader rooting obligation).
  *
  * Contract: docs/RUNTIME_NATIVE_BYTECODE_FORMAT_CONTRACT.md section 10 and
  * matrix rows RN-I-B-P-GC1..GC4. */
 #include "rnib_check.h"
 /* Build a rich module graph: classes, functions, globals, containers with
- * cycles and a shared instance (identity topology). */
+ * cycles and a shared instance (identity topology).
+ * Host rooting discipline (JADEER_AUTO_GC_CONTRACT GC-S-1/S-3): every
+ * interior temporary is rooted at creation, and the returned module handle
+ * is rooted by the CALLER (rooting the callee's local here would leave a
+ * dangling root-stack slot after the return). */
 static JValue rnib_gc_big_module(JState* s) {
+    size_t mark = j_root_mark(s);
     JValue mod = j_vm_module_new(s, rnib_strz(s, "GcMod"));
     j_root_push(s, &mod);
 
     JValue cls = rnib_class(s, "GcCls", j_value_null(), NULL, 0);
     j_root_push(s, &cls);
     {
-        JValue k[1] = {rnib_strz(s, "cls-voice")};
+        size_t bmark = j_root_mark(s);
+        JValue k[1];
+        JValue m;
+        JValue mn[1];
+        JValue mf[1];
         uint32_t c[2];
+        k[0] = rnib_strz(s, "cls-voice");
+        j_root_push(s, &k[0]);
         c[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
         c[1] = j_vm_encode_op(JO_RET, 0);
-        JValue m = rnib_fn_home(s, "m", 1, 1, k, 1, c, 2, mod);
-        JValue mn[1] = {rnib_strz(s, "m")};
-        JValue mf[1] = {m};
+        m = rnib_fn_home(s, "m", 1, 1, k, 1, c, 2, mod);
+        j_root_push(s, &m);
+        mn[0] = rnib_strz(s, "m");
+        j_root_push(s, &mn[0]);
+        mf[0] = m;
         j_class_set_method_table(s, cls, mn, mf, 1);
+        j_root_restore(s, bmark);
     }
 
     /* Shared enum singleton instance held through a function const. */
@@ -35,22 +49,36 @@ static JValue rnib_gc_big_module(JState* s) {
     /* Several functions: an adder over a global, a recursive fn, and one
      * whose consts include the instance + the cycle array. */
     {
-        j_vm_module_add_global(s, mod, rnib_strz(s, "acc"), NULL);
-        JValue k[2] = {rnib_big_i64(s, 100), rnib_strz(s, "acc")};
+        size_t bmark = j_root_mark(s);
+        JValue k[2];
+        JValue bump;
         uint32_t c[6];
+        j_vm_module_add_global(s, mod, rnib_strz(s, "acc"), NULL);
+        k[0] = rnib_big_i64(s, 100);
+        j_root_push(s, &k[0]);
+        k[1] = rnib_strz(s, "acc");
+        j_root_push(s, &k[1]);
         c[0] = j_vm_encode_op(JO_LOAD_LOCAL, 0);
         c[1] = j_vm_encode_op(JO_GET_GLOBAL, 0);
         c[2] = j_vm_encode_op(JO_ADD, 0);
         c[3] = j_vm_encode_op(JO_SET_GLOBAL, 0);
         c[4] = j_vm_encode_op(JO_GET_GLOBAL, 0);
         c[5] = j_vm_encode_op(JO_RET, 0);
-        JValue bump = rnib_fn_home(s, "bump", 1, 1, k, 2, c, 6, mod);
+        bump = rnib_fn_home(s, "bump", 1, 1, k, 2, c, 6, mod);
+        j_root_push(s, &bump);
         CHECK(j_vm_module_add_function(s, mod, bump) == JR_OK);
+        j_root_restore(s, bmark);
     }
     {
-        JValue k[3] = {rnib_big_i64(s, 2), rnib_big_i64(s, 1),
-                       j_value_null()};
+        size_t bmark = j_root_mark(s);
+        JValue k[3];
+        JValue fib;
         uint32_t c[18];
+        k[0] = rnib_big_i64(s, 2);
+        j_root_push(s, &k[0]);
+        k[1] = rnib_big_i64(s, 1);
+        j_root_push(s, &k[1]);
+        k[2] = j_value_null();
         c[0] = j_vm_encode_op(JO_LOAD_LOCAL, 0);
         c[1] = j_vm_encode_op(JO_LOAD_CONST, 0);
         c[2] = j_vm_encode_op(JO_CMP_LT, 0);
@@ -69,17 +97,30 @@ static JValue rnib_gc_big_module(JState* s) {
         c[15] = j_vm_encode_op(JO_CALL, 1);
         c[16] = j_vm_encode_op(JO_ADD, 0);
         c[17] = j_vm_encode_op(JO_RET, 0);
-        JValue fib = rnib_fn_home(s, "fib", 1, 1, k, 3, c, 18, mod);
+        fib = rnib_fn_home(s, "fib", 1, 1, k, 3, c, 18, mod);
+        j_root_push(s, &fib);
         j_vm_function_set_const(s, fib, 2, fib);
         CHECK(j_vm_module_add_function(s, mod, fib) == JR_OK);
+        j_root_restore(s, bmark);
     }
     {
-        JValue k[5] = {inst, arr, rnib_strz(s, "keep"), rnib_big_i64(s, 7),
-                       cls};
+        size_t bmark = j_root_mark(s);
+        JValue k[5];
+        JValue sink;
         uint32_t code[1] = {j_vm_encode_op(JO_RET, 0)};
-        JValue sink = rnib_fn_home(s, "sink", 0, 0, k, 5, code, 1, mod);
+        k[0] = inst;
+        k[1] = arr;
+        k[2] = rnib_strz(s, "keep");
+        j_root_push(s, &k[2]);
+        k[3] = rnib_big_i64(s, 7);
+        j_root_push(s, &k[3]);
+        k[4] = cls;
+        sink = rnib_fn_home(s, "sink", 0, 0, k, 5, code, 1, mod);
+        j_root_push(s, &sink);
         CHECK(j_vm_module_add_function(s, mod, sink) == JR_OK);
+        j_root_restore(s, bmark);
     }
+    j_root_restore(s, mark);
     return mod;
 }
 
@@ -89,6 +130,7 @@ static void test_gc1_stress_load(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
     JValue src = rnib_gc_big_module(s);
+    j_root_push(s, &src);        /* caller roots the returned handle */
     char* img = NULL;
     size_t len = 0;
     rnib_save_ok(s, src, &img, &len);
@@ -152,6 +194,7 @@ static void test_gc2_save_no_gc(void) {
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue mod = rnib_gc_big_module(s);
+    j_root_push(s, &mod);        /* caller roots the returned handle */
     j_gc_set_stress(s, true);
 
     size_t before = j_gc_object_count(s);
@@ -177,18 +220,25 @@ static void test_gc2_save_no_gc(void) {
 
     /* Mutate the module graph after saving; the buffer stays a snapshot. */
     {
+        size_t bmark = j_root_mark(s);
         JValue sink = rnib_mod_fn(s, mod, "sink");
-        JValue arr = j_vm_function_const_at(s, sink, 1);
+        JValue arr;
+        j_root_push(s, &sink);
+        arr = j_vm_function_const_at(s, sink, 1);
+        j_root_push(s, &arr);
         j_array_push(s, arr, rnib_big_i64(s, 999));   /* graph mutated */
         CHECK_C(memcmp(img, snapshot, len) == 0); /* buffer bytes stable */
-        char* img2 = NULL;
-        size_t len2 = 0;
-        rnib_save_ok(s, mod, &img2, &len2);
-        CHECK_C(len2 != len);                    /* the change is visible
+        {
+            char* img2 = NULL;
+            size_t len2 = 0;
+            rnib_save_ok(s, mod, &img2, &len2);
+            CHECK_C(len2 != len);                /* the change is visible
                                                     in a fresh save, so the
                                                     old buffer was a true
                                                     snapshot */
-        j_bc_free(img2);
+            j_bc_free(img2);
+        }
+        j_root_restore(s, bmark);
     }
 
     j_gc_set_stress(s, false);
@@ -204,6 +254,7 @@ static void test_gc3_churn(void) {
     JState* s0 = j_rt_new();
     CHECK(s0 != NULL);
     JValue src = rnib_gc_big_module(s0);
+    j_root_push(s0, &src);       /* caller roots the returned handle */
     char* img = NULL;
     size_t len = 0;
     rnib_save_ok(s0, src, &img, &len);
@@ -308,6 +359,11 @@ static void test_gc4_loader_rooting(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("rnib gc: gc1_stress_load\n"); test_gc1_stress_load();
     printf("rnib gc: gc2_save_no_gc\n"); test_gc2_save_no_gc();

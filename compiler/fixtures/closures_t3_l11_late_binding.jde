@@ -1,0 +1,8 @@
+func main() -> void:
+    var x: int = 1
+    var read: Callable = func() -> int: x
+    print(read())
+    x = 7
+    print(read())
+    x = -3
+    print(read())

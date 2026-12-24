@@ -1,0 +1,17 @@
+func inc(x: int) -> int:
+    return x + 1
+
+class C:
+    func m() -> int:
+        return 2
+    static func s() -> int:
+        return 3
+
+func main() -> void:
+    var c: C = C.new()
+    var fs: Array[Callable] = [inc, c.m, C.s]
+    print(fs)
+    var t: Tuple[Callable, Callable] = (inc, c.m)
+    print(t)
+    var d: Dictionary[String, Callable] = {"a": inc, "b": c.m}
+    print(d)

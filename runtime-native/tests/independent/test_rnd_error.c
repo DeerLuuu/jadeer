@@ -1,4 +1,4 @@
-/* Independent verification: RN-D error boundary (VM internal errors never
+﻿/* Independent verification: RN-D error boundary (VM internal errors never
  * consult exception tables), native bridge JR_ERR_THROWN, direct-call
  * pass-through, limits (consume-time slot overflow, depth boundary) and the
  * consumption-time class-slot recheck.
@@ -842,6 +842,11 @@ static void test_consumption_recheck(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_bridge_caught();
     test_bridge_uncaught();
     test_bridge_protocol_violations();

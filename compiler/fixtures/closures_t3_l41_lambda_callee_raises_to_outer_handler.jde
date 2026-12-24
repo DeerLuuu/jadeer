@@ -1,0 +1,11 @@
+func boom() -> int:
+    raise ValueError.new("boom")
+
+func main() -> void:
+    var f: Callable = func() -> int:
+        return boom()
+    try:
+        print(f())
+    except ValueError as e:
+        print("outer", e.message)
+    print("after")

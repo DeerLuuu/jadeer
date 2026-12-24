@@ -25,6 +25,7 @@ void j_array_push(JState* s, JValue array, JValue value) {
     JArray* arr = (JArray*)array.as.ptr;
 
     if (arr->len == arr->cap) {
+        size_t old_cap = arr->cap;
         size_t new_cap;
         if (arr->cap == 0) {
             new_cap = 4;
@@ -41,6 +42,9 @@ void j_array_push(JState* s, JValue array, JValue value) {
         }
         arr->items = new_items;
         arr->cap = new_cap;
+        /* Byte accounting (contract section 4.3 / appendix B): the growth
+         * of the persistent items buffer.  j_gc_account never collects. */
+        j_gc_account(s, (new_cap - old_cap) * sizeof(JValue));
     }
 
     arr->items[arr->len++] = value;
@@ -124,6 +128,7 @@ JValue j_array_clone(JState* s, JValue array) {
             j_rt_oom();
         }
         memcpy(copy, src->items, src->len * sizeof(JValue));
+        j_gc_account(s, src->len * sizeof(JValue));
     }
 
     JValue result = j_array_new(s);

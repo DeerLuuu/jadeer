@@ -1,0 +1,6 @@
+from lib import add
+
+func main() -> void:
+    var f: Callable = add
+    print(f(1, 2))
+    print(f)

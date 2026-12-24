@@ -55,9 +55,9 @@ static void test_frozen_anchors_and_differential(void) {
 
     for (i = 0; i < sizeof t / sizeof t[0]; i++) {
         JValue a = rnh_parse(s, t[i].a);
+        j_root_push(s, &a);
         JValue b = rnh_parse(s, t[i].b);
         JValue r;
-        j_root_push(s, &a);
         j_root_push(s, &b);
         switch (t[i].op) {
         case 0: r = j_bigint_and(s, a, b); break;
@@ -83,9 +83,9 @@ static void test_frozen_anchors_and_differential(void) {
     for (i = 0; i < RNH_PY_BIT_LEN; i++) {
         const RnhPyBit* row = &RNH_PY_BIT[i];
         JValue a = rnh_parse(s, row->a);
+        j_root_push(s, &a);
         JValue b = rnh_parse(s, row->b);
         JValue r;
-        j_root_push(s, &a);
         j_root_push(s, &b);
         switch (row->op) {
         case 0: r = j_bigint_and(s, a, b); break;
@@ -150,7 +150,13 @@ static void test_inv(void) {
         CHECK_C(j_bigint_cmp(s, r2, x) == 0);       /* inv(inv(x)) == x */
         zero = rnh_from_i64(s, 0);
         j_root_push(s, &zero);
-        x1 = j_bigint_add(s, x, rnh_from_i64(s, 1));
+        {
+            size_t bmark = j_root_mark(s);
+            JValue one = rnh_from_i64(s, 1);
+            j_root_push(s, &one);
+            x1 = j_bigint_add(s, x, one);
+            j_root_restore(s, bmark);
+        }
         j_root_push(s, &x1);
         neg = j_bigint_sub(s, zero, x1);
         j_root_push(s, &neg);
@@ -164,9 +170,9 @@ static void test_inv(void) {
         static const int64_t ks[] = { 31, 32, 63, 64, 96 };
         for (i = 0; i < sizeof ks / sizeof ks[0]; i++) {
             JValue one = rnh_from_i64(s, 1);
+            j_root_push(s, &one);
             JValue kk = rnh_from_i64(s, ks[i]);
             JValue x, r;
-            j_root_push(s, &one);
             j_root_push(s, &kk);
             CHECK_RESULT(j_bigint_shl(s, one, kk, &x), JR_OK);  /* 2^k */
             j_root_push(s, &x);
@@ -194,8 +200,18 @@ static void test_identity_properties(void) {
     CHECK(s != NULL);
     mark = j_root_mark(s);
     for (iter = 0; iter < 1000; iter++) {
+        /* Iteration-scope slots: root-stack entries pushed for these stay
+         * valid until the loop-end restore (block-scoped addresses would
+         * dangle once their case block exits). */
+        JValue one = j_value_null();
+        JValue kk = j_value_null();
+        JValue sh = j_value_null();
+        JValue big = j_value_null();
+        JValue z0 = j_value_null();
+        JValue d = j_value_null();
         JValue x, y, z, zero, mone, andr, orr, xorv, t1, t2;
         size_t imark;
+        size_t outer_imark;
         switch (rnh_prng_below(&st, 8)) {
         case 0: x = rnh_from_i64(s, 0); break;
         case 1: x = rnh_from_i64(s, 1); break;
@@ -204,19 +220,20 @@ static void test_identity_properties(void) {
         case 4: x = rnh_from_i64(s, INT64_MIN); break;
         case 5: {
             /* +-2^63 .. +-2^96, sometimes +-1 */
-            JValue one = rnh_from_i64(s, 1);
-            JValue kk = rnh_from_i64(s, 63 + (int64_t)rnh_prng_below(&st, 34));
-            JValue sh;
+            one = rnh_from_i64(s, 1);
             j_root_push(s, &one);
+            kk = rnh_from_i64(s, 63 + (int64_t)rnh_prng_below(&st, 34));
             j_root_push(s, &kk);
             CHECK_RESULT(j_bigint_shl(s, one, kk, &sh), JR_OK);
             j_root_push(s, &sh);
             if (rnh_prng_below(&st, 3) == 0) {
-                JValue d = rnh_from_i64(s, 1);
+                d = rnh_from_i64(s, 1);
                 j_root_push(s, &d);
                 x = j_bigint_sub(s, sh, d);        /* 2^k - 1 */
             } else if (rnh_prng_below(&st, 2)) {
-                x = j_bigint_sub(s, rnh_from_i64(s, 0), sh);  /* -2^k */
+                z0 = rnh_from_i64(s, 0);
+                j_root_push(s, &z0);
+                x = j_bigint_sub(s, z0, sh);       /* -2^k */
             } else {
                 x = sh;
             }
@@ -224,10 +241,15 @@ static void test_identity_properties(void) {
         }
         case 6: {
             /* 2^128 - 1 and its negation */
-            JValue big = rnh_parse(s, "340282366920938463463374607431768211455");
+            big = rnh_parse(s, "340282366920938463463374607431768211455");
             j_root_push(s, &big);
-            x = rnh_prng_below(&st, 2) ? big
-                                       : j_bigint_sub(s, rnh_from_i64(s, 0), big);
+            if (rnh_prng_below(&st, 2)) {
+                x = big;
+            } else {
+                z0 = rnh_from_i64(s, 0);
+                j_root_push(s, &z0);
+                x = j_bigint_sub(s, z0, big);
+            }
             break;
         }
         default:
@@ -235,6 +257,7 @@ static void test_identity_properties(void) {
             x = rnh_parse(s, abuf);
             break;
         }
+        j_root_push(s, &x);           /* root before the next allocation */
         switch (rnh_prng_below(&st, 6)) {
         case 0: y = rnh_from_i64(s, 0); break;
         case 1: y = rnh_from_i64(s, 1); break;
@@ -245,17 +268,17 @@ static void test_identity_properties(void) {
             y = rnh_parse(s, bbuf);
             break;
         }
+        j_root_push(s, &y);           /* root before the next allocation */
         {
             rnh_rand_decimal(&st, bbuf, 24, true);
             z = rnh_parse(s, bbuf);
+            j_root_push(s, &z);
         }
-        j_root_push(s, &x);
-        j_root_push(s, &y);
-        j_root_push(s, &z);
         imark = j_root_mark(s);
+        outer_imark = imark;
         zero = rnh_from_i64(s, 0);
-        mone = rnh_from_i64(s, -1);
         j_root_push(s, &zero);
+        mone = rnh_from_i64(s, -1);
         j_root_push(s, &mone);
 
         /* idempotent / self-inverse */
@@ -275,7 +298,13 @@ static void test_identity_properties(void) {
         CHECK_C(j_bigint_cmp(s, t2, x) == 0);              /* inv(inv(x)) */
 
         /* identity / absorption */
-        rnh_check_value_str(s, j_bigint_and(s, x, zero), "0");   /* x&0 */
+        {
+            size_t tmark = j_root_mark(s);
+            t1 = j_bigint_and(s, x, zero);
+            j_root_push(s, &t1);
+            rnh_check_value_str(s, t1, "0");               /* x&0 == 0 */
+            j_root_restore(s, tmark);
+        }
         t1 = j_bigint_or(s, x, zero);
         j_root_push(s, &t1);
         CHECK_C(j_bigint_cmp(s, t1, x) == 0);                    /* x|0 */
@@ -296,12 +325,14 @@ static void test_identity_properties(void) {
 
         /* De Morgan (contract 5.2) */
         {
+            size_t bmark = j_root_mark(s);
+            size_t imark_dm;
             JValue ix = j_bigint_inv(s, x);
+            j_root_push(s, &ix);          /* root before the next allocation */
             JValue iy = j_bigint_inv(s, y);
-            JValue ixy, ior, ia;
-            j_root_push(s, &ix);
             j_root_push(s, &iy);
-            imark = j_root_mark(s);
+            JValue ixy, ior, ia;
+            imark_dm = j_root_mark(s);
             ixy = j_bigint_and(s, ix, iy);
             j_root_push(s, &ixy);
             t1 = j_bigint_inv(s, ixy);
@@ -326,56 +357,82 @@ static void test_identity_properties(void) {
             j_root_push(s, &t1);
             t2 = j_bigint_or(s, ix, iy);
             CHECK_C(j_bigint_cmp(s, t1, t2) == 0);  /* inv(x|y) == inv(x)&inv(y) */
-            j_root_restore(s, imark);
+            j_root_restore(s, imark_dm);
+            j_root_restore(s, bmark);
         }
 
         /* xor group */
         {
+            size_t bmark = j_root_mark(s);
+            size_t imark_xg;
             JValue xry = j_bigint_xor(s, x, y);
             JValue back, comm, assoc_l, assoc_r;
             j_root_push(s, &xry);
-            imark = j_root_mark(s);
+            imark_xg = j_root_mark(s);
             back = j_bigint_xor(s, xry, y);
             j_root_push(s, &back);
             CHECK_C(j_bigint_cmp(s, back, x) == 0);      /* (x^y)^y == x */
             comm = j_bigint_xor(s, y, x);
             j_root_push(s, &comm);
             CHECK_C(j_bigint_cmp(s, comm, xry) == 0);    /* commutative */
-            assoc_l = j_bigint_xor(s, j_bigint_xor(s, x, y), z);
+            {
+                size_t imark2 = j_root_mark(s);
+                JValue inner = j_bigint_xor(s, x, y);
+                j_root_push(s, &inner);
+                assoc_l = j_bigint_xor(s, inner, z);
+                j_root_restore(s, imark2);
+            }
             j_root_push(s, &assoc_l);
-            assoc_r = j_bigint_xor(s, x, j_bigint_xor(s, y, z));
+            {
+                size_t imark2 = j_root_mark(s);
+                JValue inner = j_bigint_xor(s, y, z);
+                j_root_push(s, &inner);
+                assoc_r = j_bigint_xor(s, x, inner);
+                j_root_restore(s, imark2);
+            }
             j_root_push(s, &assoc_r);
             CHECK_C(j_bigint_cmp(s, assoc_l, assoc_r) == 0);  /* associative */
             {
+                size_t imark2 = j_root_mark(s);
                 JValue o = j_bigint_or(s, x, y);
+                j_root_push(s, &o);       /* root before the next allocation */
                 JValue a = j_bigint_and(s, x, y);
                 JValue ia;
-                j_root_push(s, &o);
                 j_root_push(s, &a);
                 ia = j_bigint_inv(s, a);
                 j_root_push(s, &ia);
                 t1 = j_bigint_and(s, o, ia);
                 j_root_push(s, &t1);
                 CHECK_C(j_bigint_cmp(s, t1, xry) == 0);  /* x^y==(x|y)&~(x&y) */
+                j_root_restore(s, imark2);
             }
-            t1 = j_bigint_xor(s, j_bigint_inv(s, x), y);
+            {
+                size_t imark2 = j_root_mark(s);
+                JValue ix2 = j_bigint_inv(s, x);
+                j_root_push(s, &ix2);
+                t1 = j_bigint_xor(s, ix2, y);
+                j_root_restore(s, imark2);
+            }
             j_root_push(s, &t1);
             t2 = j_bigint_inv(s, xry);
             j_root_push(s, &t2);
             CHECK_C(j_bigint_cmp(s, t1, t2) == 0);       /* inv(x)^y == inv(x^y) */
-            j_root_restore(s, imark);
+            j_root_restore(s, imark_xg);
+            j_root_restore(s, bmark);
         }
 
         /* arithmetic crossover: x+y == (x^y) + 2*(x&y);
          * x-y == (x^y) - 2*(inv(x)&y) (contract 5.2, all signs). */
         {
+            size_t bmark = j_root_mark(s);
+            size_t imark_ac;
             JValue xry = j_bigint_xor(s, x, y);
             JValue xay = j_bigint_and(s, x, y);
             JValue two_ay, sum, ix, ixay, two_iy, diff;
             JValue xpy, xmy;
             j_root_push(s, &xry);
             j_root_push(s, &xay);
-            imark = j_root_mark(s);
+            imark_ac = j_root_mark(s);
             two_ay = j_bigint_add(s, xay, xay);
             j_root_push(s, &two_ay);
             sum = j_bigint_add(s, xry, two_ay);
@@ -394,10 +451,11 @@ static void test_identity_properties(void) {
             xmy = j_bigint_sub(s, x, y);
             j_root_push(s, &xmy);
             CHECK_C(j_bigint_cmp(s, diff, xmy) == 0);
-            j_root_restore(s, imark);
+            j_root_restore(s, imark_ac);
+            j_root_restore(s, bmark);
         }
 
-        j_root_restore(s, imark);     /* drop zero/mone/x/y/z specials */
+        j_root_restore(s, outer_imark); /* drop zero/mone/x/y/z specials */
         j_root_restore(s, mark);
     }
     j_root_restore(s, mark);
@@ -419,20 +477,32 @@ static void test_width_independence(void) {
         static const int64_t ks[] = { 32, 64, 96, 128, 160, 191 };
         for (i = 0; i < sizeof ks / sizeof ks[0]; i++) {
             JValue one = rnh_from_i64(s, 1);
+            j_root_push(s, &one);
             JValue kk = rnh_from_i64(s, ks[i]);
             JValue sh, x, r;
-            j_root_push(s, &one);
             j_root_push(s, &kk);
             CHECK_RESULT(j_bigint_shl(s, one, kk, &sh), JR_OK);   /* 2^k */
             j_root_push(s, &sh);
-            x = j_bigint_sub(s, sh, rnh_from_i64(s, 1));          /* 2^k - 1 */
+            {
+                JValue o1 = rnh_from_i64(s, 1);
+                j_root_push(s, &o1);
+                x = j_bigint_sub(s, sh, o1);                      /* 2^k - 1 */
+            }
             j_root_push(s, &x);
-            r = j_bigint_and(s, rnh_from_i64(s, -1), x);
+            {
+                JValue mone = rnh_from_i64(s, -1);
+                j_root_push(s, &mone);
+                r = j_bigint_and(s, mone, x);
+            }
             j_root_push(s, &r);
             CHECK_C(j_bigint_cmp(s, r, x) == 0);      /* python: -1 & x == x */
             CHECK_C(rnh_sign_of(r) >= 0);
             /* or with 0 keeps the wide value; xor with itself is zero */
-            r = j_bigint_or(s, rnh_from_i64(s, 0), x);
+            {
+                JValue z0 = rnh_from_i64(s, 0);
+                j_root_push(s, &z0);
+                r = j_bigint_or(s, z0, x);
+            }
             j_root_push(s, &r);
             CHECK_C(j_bigint_cmp(s, r, x) == 0);
             r = j_bigint_xor(s, x, x);
@@ -441,11 +511,12 @@ static void test_width_independence(void) {
             /* python: -4 & (2^k - 1) == 2^k - 4 (the mask keeps the low
              * bits; computed via sub and compared, no hand-transcription) */
             {
+                size_t tmark = j_root_mark(s);
                 JValue m4 = rnh_from_i64(s, -4);
-                JValue four = rnh_from_i64(s, 4);
-                JValue expect, a;
                 j_root_push(s, &m4);
+                JValue four = rnh_from_i64(s, 4);
                 j_root_push(s, &four);
+                JValue expect, a;
                 expect = j_bigint_sub(s, sh, four);   /* 2^k - 4 */
                 j_root_push(s, &expect);
                 a = j_bigint_and(s, m4, x);
@@ -453,6 +524,7 @@ static void test_width_independence(void) {
                 rnh_check_fresh(a, m4, x);
                 CHECK_C(j_bigint_cmp(s, a, expect) == 0);
                 CHECK_C(j_bigint_cmp(s, a, j_bigint_and(s, x, m4)) == 0);
+                j_root_restore(s, tmark);
             }
             j_root_restore(s, mark);
         }
@@ -460,15 +532,15 @@ static void test_width_independence(void) {
     /* Frozen narrow negative anchors on wide-positive partners. */
     {
         JValue m4 = rnh_from_i64(s, -4);
+        j_root_push(s, &m4);
         JValue m1 = rnh_from_i64(s, -1);
+        j_root_push(s, &m1);
         JValue p3 = rnh_from_i64(s, 3);
+        j_root_push(s, &p3);
         JValue p7 = rnh_from_i64(s, 7);
+        j_root_push(s, &p7);
         JValue wide = rnh_parse(s, "18446744073709551615");   /* 2^64 - 1 */
         JValue r;
-        j_root_push(s, &m4);
-        j_root_push(s, &m1);
-        j_root_push(s, &p3);
-        j_root_push(s, &p7);
         j_root_push(s, &wide);
         r = j_bigint_and(s, m4, p3);
         j_root_push(s, &r);

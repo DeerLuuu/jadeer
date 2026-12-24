@@ -1,0 +1,8 @@
+func id[T](v: T) -> T:
+    return v
+
+func main() -> void:
+    var f: Callable = func(x: int) -> int: id[int](x) + 1
+    print(f(2))
+    var g: Callable = func(s: String) -> String: id[String](s) + "!"
+    print(g("hi"))

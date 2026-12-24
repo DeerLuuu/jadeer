@@ -1,0 +1,4 @@
+func top(x: int) -> int:
+    return x + 1
+func apply(f: Callable) -> void:
+    return f(1)

@@ -100,6 +100,24 @@ func dump_hir_expr(expr: HirExpr, level: int) -> String:
     if expr is HirFunctionRefExpr:
         var fr: HirFunctionRefExpr = expr as HirFunctionRefExpr
         return indent_text(level) + "FunctionRef(index=" + int_text(fr.function_index) + ", name=" + quote_text(fr.name) + ")"
+    if expr is HirLambdaExpr:
+        var hlam: HirLambdaExpr = expr as HirLambdaExpr
+        var result_hlam: String = indent_text(level) + "Lambda(function_index=" + int_text(hlam.function_index) + ", name=" + quote_text(hlam.name) + ", capture_slots=" + int_text(len(hlam.capture_slots)) + ", type=" + quote_text(hlam.type_name) + ", slots=["
+        var hlam_si: int = 0
+        while hlam_si < len(hlam.capture_slots):
+            if hlam_si > 0:
+                result_hlam = result_hlam + ", "
+            result_hlam = result_hlam + int_text(hlam.capture_slots[hlam_si])
+            hlam_si = hlam_si + 1
+        result_hlam = result_hlam + "])"
+        return result_hlam
+    if expr is HirMethodRefExpr:
+        var hmref: HirMethodRefExpr = expr as HirMethodRefExpr
+        var result_hmref: String = indent_text(level) + "MethodRef(function_index=" + int_text(hmref.function_index) + ", name=" + quote_text(hmref.name) + ", owner=" + quote_text(hmref.owner_class) + ", type=" + quote_text(hmref.type_name) + ")"
+        if hmref.receiver != null:
+            var hmref_recv: HirExpr = hmref.receiver as HirExpr
+            result_hmref = result_hmref + "\n" + indent_text(level + 1) + "receiver:\n" + dump_hir_expr(hmref_recv, level + 2)
+        return result_hmref
     if expr is HirNameExpr:
         var ne: HirNameExpr = expr as HirNameExpr
         return indent_text(level) + "Name(name=" + quote_text(ne.name) + ")"
@@ -533,11 +551,13 @@ func dump_hir(program: HirProgram) -> String:
     var fi: int = 0
     while fi < len(program.functions):
         var fn: HirFunction = program.functions[fi]
-        result = result + "\nFunction[" + int_text(fi) + "](name=" + quote_text(fn.name) + ", is_method=" + bool_text(fn.is_method) + ", owner=" + quote_text(fn.owner_class) + ", method=" + quote_text(fn.method_name) + ", self_type=" + quote_text(fn.self_type) + ", self_index=" + int_text(fn.self_index) + ", params=" + int_text(fn.param_count) + ", locals=" + int_text(len(fn.locals)) + ", return=" + quote_text(fn.return_type) + ", unsupported_params=" + bool_text(fn.has_unsupported_params) + ")"
+        result = result + "\nFunction[" + int_text(fi) + "](name=" + quote_text(fn.name) + ", is_method=" + bool_text(fn.is_method) + ", owner=" + quote_text(fn.owner_class) + ", method=" + quote_text(fn.method_name) + ", self_type=" + quote_text(fn.self_type) + ", self_index=" + int_text(fn.self_index) + ", params=" + int_text(fn.param_count) + ", locals=" + int_text(len(fn.locals)) + ", return=" + quote_text(fn.return_type) + ", unsupported_params=" + bool_text(fn.has_unsupported_params) + ", is_lambda=" + bool_text(fn.is_lambda) + ", capture_count=" + int_text(fn.capture_count) + ", has_super_target=" + bool_text(fn.has_super_target) + ", super_target_index=" + int_text(fn.super_target_index) + ")"
         for loc in fn.locals:
             var loc_line: String = indent_text(1) + "Local(index=" + int_text(loc.index) + ", name=" + quote_text(loc.name) + ", type=" + quote_text(loc.type_name) + ", param=" + bool_text(loc.is_param) + ", const=" + bool_text(loc.is_const)
             if loc.is_out_param:
                 loc_line = loc_line + ", out_param=true"
+            if loc.is_boxed:
+                loc_line = loc_line + ", boxed=true"
             if loc.kind != "":
                 loc_line = loc_line + ", kind=" + quote_text(loc.kind)
             loc_line = loc_line + ")"

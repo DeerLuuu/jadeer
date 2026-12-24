@@ -31,11 +31,14 @@ static void dict_rebuild_index(JDict* d) {
 }
 
 /* Replace the index with a fresh table of new_cap buckets and rehash. */
-static void dict_rehash(JDict* d, size_t new_cap) {
+static void dict_rehash(JState* s, JDict* d, size_t new_cap) {
     size_t* new_index = (size_t*)malloc(new_cap * sizeof(size_t));
     if (new_index == NULL) {
         j_rt_oom();
     }
+    /* Byte accounting (contract section 4.3 / appendix B): the whole new
+     * table; the replaced table is not deducted (monotonic accounting). */
+    j_gc_account(s, new_cap * sizeof(size_t));
     size_t* old_index = d->index;
     d->index = new_index;
     d->index_cap = new_cap;
@@ -63,8 +66,9 @@ static bool dict_lookup(const JDict* d, JState* s, uint64_t hash, JValue key,
     }
 }
 
-static void dict_grow_entries(JDict* d) {
+static void dict_grow_entries(JState* s, JDict* d) {
     size_t new_cap;
+    size_t old_cap = d->cap;
     if (d->cap == 0) {
         new_cap = 4;
     } else if (d->cap <= SIZE_MAX / 2) {
@@ -85,9 +89,11 @@ static void dict_grow_entries(JDict* d) {
     }
     d->entries = grown;
     d->cap = new_cap;
+    /* Byte accounting (contract section 4.3 / appendix B): growth only. */
+    j_gc_account(s, (new_cap - old_cap) * sizeof(JDictEntry));
 }
 
-static void dict_grow_index(JDict* d) {
+static void dict_grow_index(JState* s, JDict* d) {
     if (d->index_cap > SIZE_MAX / 2) {
         j_rt_oom();
         return;
@@ -97,7 +103,7 @@ static void dict_grow_index(JDict* d) {
         j_rt_oom();
         return;
     }
-    dict_rehash(d, new_cap);
+    dict_rehash(s, d, new_cap);
 }
 
 JValue j_dict_new(JState* s) {
@@ -113,6 +119,7 @@ JValue j_dict_new(JState* s) {
     if (d->index == NULL) {
         j_rt_oom();
     }
+    j_gc_account(s, DICT_INITIAL_INDEX_CAP * sizeof(size_t));
     for (size_t i = 0; i < DICT_INITIAL_INDEX_CAP; ++i) {
         d->index[i] = SIZE_MAX;
     }
@@ -142,10 +149,10 @@ JResult j_dict_put(JState* s, JValue dict, JValue key, JValue value,
     }
 
     if (d->len == d->cap) {
-        dict_grow_entries(d);
+        dict_grow_entries(s, d);
     }
     if (d->len + 1 > (d->index_cap / 4) * 3) {
-        dict_grow_index(d);
+        dict_grow_index(s, d);
     }
 
     size_t mask = d->index_cap - 1;
@@ -248,6 +255,7 @@ static JValue dict_snapshot(JState* s, JValue dict, bool want_keys) {
         if (items == NULL) {
             j_rt_oom();
         }
+        j_gc_account(s, d->len * sizeof(JValue));
         for (size_t i = 0; i < d->len; ++i) {
             items[i] = want_keys ? d->entries[i].key : d->entries[i].value;
         }

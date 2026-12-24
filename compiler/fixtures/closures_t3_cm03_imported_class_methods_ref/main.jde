@@ -1,0 +1,10 @@
+from lib import Player
+
+func main() -> void:
+    var p: Player = Player.new()
+    var h: Callable = p.hit
+    print(h(2), p.hp)
+    var s: Callable = Player.make
+    print(s(4), s)
+    var g: Callable = p.get
+    print(g())

@@ -1,0 +1,10 @@
+func top(x: int) -> int:
+    return x
+
+func use(f: Callable?) -> int:
+    if f == null:
+        return 0
+    return f(2) as int
+
+func main() -> void:
+    print(use(top), use(null))

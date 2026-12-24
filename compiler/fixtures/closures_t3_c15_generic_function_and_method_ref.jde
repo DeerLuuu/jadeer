@@ -1,0 +1,19 @@
+func ident[T](v: T) -> T:
+    return v
+
+func first[T](items: Array[T]) -> T:
+    return items[0]
+
+class C:
+    static func id[T](x: T) -> T:
+        return x
+
+func main() -> void:
+    var f: Callable = ident
+    print(f(1))
+    print(f("s"))
+    var g: Callable = first
+    print(g([7, 8]))
+    var h: Callable = C.id
+    print(h(3))
+    print(h("t"))

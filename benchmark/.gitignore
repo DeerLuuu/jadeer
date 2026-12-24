@@ -1,0 +1,6 @@
+_generated/
+csharp/bin/
+csharp/obj/
+gdscript/.godot/
+__pycache__/
+!results/run_console.log

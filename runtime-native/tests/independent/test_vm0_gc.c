@@ -1,4 +1,4 @@
-/* Independent verification: VM-0 garbage collection — stress safety, root
+﻿/* Independent verification: VM-0 garbage collection 鈥?stress safety, root
  * coverage (constant pool / module / stack), cycles, churn/destructors and
  * buffer-root follow-realloc.
  *
@@ -481,6 +481,11 @@ static void test_buffer_root_realloc(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     fprintf(stderr, "gc: stress_runs\n"); test_stress_runs();
     fprintf(stderr, "gc: roots_coverage\n"); test_roots_coverage();
     fprintf(stderr, "gc: cycles\n"); test_cycles();

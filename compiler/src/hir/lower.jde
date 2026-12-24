@@ -32,10 +32,13 @@ class LowerScope:
 
     func find(name: String) -> HirLocal?:
         var i: int = 0
-        while i < len(self.locals):
+        # 反向扫描：同一 LowerScope 内后声明的 local 遮蔽先前条目（lib 捕获局部与
+        # lambda 体内后声明的同名局部共处一帧时，后者是更新、更内的绑定）。
+        i = len(self.locals) - 1
+        while i >= 0:
             if self.locals[i].name == name:
                 return self.locals[i]
-            i = i + 1
+            i = i - 1
         if self.parent != null:
             var p: LowerScope = self.parent as LowerScope
             return p.find(name)
@@ -79,6 +82,8 @@ class Lowerer:
     var project: HirProject? = null
     var module_name: String = ""
     var bindings: Array[HirImportBinding] = []
+    # 项目模式：`import m [as a]` 的别名 → 目标模块（模块限定函数值引用 cm02 等）。
+    var module_aliases: Array[HirModuleAlias] = []
     # ------------------------------------------------------------------ 容器（自举）
     # lower_expr_expected 在本字段临时携带“期望类型文本”：lower_expr 在入口处读取并清零，
     # 只用于空 `{}` 字面量的 Dictionary/Set 消歧以及容器字面量元素的期望类型下传。
@@ -123,6 +128,15 @@ class Lowerer:
                 return self.bindings[i]
             i = i + 1
         return null
+
+    # `import m [as a]`：本地别名 → 目标模块名（无则 ""）。
+    func module_alias_target(name: String) -> String:
+        var i: int = 0
+        while i < len(self.module_aliases):
+            if self.module_aliases[i].local_name == name:
+                return self.module_aliases[i].target_module
+            i = i + 1
+        return ""
 
     # 目标模块的 HirProgram；本模块/单文件模式返回 self.program。
     func program_for(module_name: String) -> HirProgram:
@@ -480,6 +494,10 @@ class Lowerer:
         if self.current_function != null:
             var cf: HirFunction = self.current_function as HirFunction
             if cf.is_method:
+                return self.find_class(cf.owner_class)
+            # 闭包：lambda 捕获 self 时（is_lambda + self_type 非空）也处于类实例上下文；
+            # is_method 仍保持 false（lambda 的 receiver 是捕获槽，不是 local 0）。
+            if cf.is_lambda and cf.self_type != "" and cf.owner_class != "":
                 return self.find_class(cf.owner_class)
         return null
 
@@ -980,6 +998,17 @@ class Lowerer:
             for ent in bre.entries:
                 ent.key = self.erase_expr_tree(ent.key)
                 ent.value = self.erase_expr_tree(ent.value)
+            return e
+        if e is LambdaExpr:
+            # 闭包批次：lambda 体内的类型参数/显式类型实参同样按外层泛型作用域擦除
+            #（形参/返回类型 + body 内的 TypeApplyExpr 等）。
+            var lame: LambdaExpr = e as LambdaExpr
+            for lp_e in lame.params:
+                if lp_e.ty != null:
+                    lp_e.ty = self.erase_type_expr(lp_e.ty as TypeExpr)
+            if lame.ret_ty != null:
+                lame.ret_ty = self.erase_type_expr(lame.ret_ty as TypeExpr)
+            self.erase_block_tree(lame.body)
             return e
         return e
 
@@ -3174,10 +3203,7 @@ class Lowerer:
                     var imf: HirField = imf_opt as HirField
                     if imf.is_static and not imf.is_const:
                         return self.static_field_target(imf, expr.span)
-                    var lcf_ok: bool = false
-                    if self.current_function != null:
-                        var lcf_chk: HirFunction = self.current_function as HirFunction
-                        lcf_ok = lcf_chk.is_method
+                    var lcf_ok: bool = self.current_method_class() != null
                     if not imf.is_static and imf.slot >= 0 and lcf_ok:
                         var imft: HirFieldTarget = HirFieldTarget.new()
                         imft.span = expr.span
@@ -3345,7 +3371,7 @@ class Lowerer:
         var tn: String = self.strip_nullable_type(tname)
         if tn == "":
             return false
-        if tn == "int" or tn == "float" or tn == "String" or tn == "bool" or tn == "void" or tn == "any" or tn == "null" or tn == "Function":
+        if tn == "int" or tn == "float" or tn == "String" or tn == "bool" or tn == "void" or tn == "any" or tn == "null" or tn == "Function" or tn == "Callable":
             return true
         if tn.starts_with("Array[") or tn.starts_with("Set[") or tn.starts_with("Dictionary[") or tn.starts_with("Tuple[") or tn.starts_with("Task["):
             return true
@@ -3364,6 +3390,103 @@ class Lowerer:
         if self.generic_erased and expr.erased_type_param:
             h_sema.erased_type_param = true
         return h_sema
+
+    # 闭包批次：lambda 字面量 → HirLambdaExpr + 合成 HirFunction（append 到 program.functions）。
+    # lambda 帧 locals 顺序 = [声明参数 0..arity) [捕获局部 arity..arity+capture_count)
+    # [体局部...]；capture_slots[i] 是外层帧中存放第 i 个 cell 盒的 local 槽（raw）。
+    func lower_lambda_expr(lam: LambdaExpr) -> HirExpr:
+        var prefix: String = self.module_name
+        if prefix == "":
+            prefix = "main"
+        var fname: String = prefix + "$lambda$" + self.decimal_int_text(lam.ordinal)
+        var outer_scope: LowerScope = self.current_scope
+        var enc_class: String = ""
+        var cc_opt: HirClass? = self.lower_class_context()
+        if cc_opt != null:
+            enc_class = (cc_opt as HirClass).name
+        var enc_instance: bool = self.current_method_class() != null
+        # 外层捕获槽（cell 盒 local 槽）在切换到 lambda 自己的作用域前解析；被捕获的
+        # 外层 local 标记 is_boxed（t3 在绑定事件处建盒 / box-aware 读写）。
+        var cap_slots: Array[int] = []
+        var cap_types: Array[String] = []
+        var self_cap_index: int = -1
+        var cj: int = 0
+        while cj < len(lam.captures):
+            var cname: String = lam.captures[cj]
+            if cname == "self":
+                self_cap_index = cj
+            var outer_local: HirLocal? = outer_scope.find(cname)
+            if outer_local != null:
+                var ol: HirLocal = outer_local as HirLocal
+                cap_slots.append(ol.index)
+                cap_types.append(ol.type_name)
+                ol.is_boxed = true
+            else:
+                cap_slots.append(-1)
+                cap_types.append("")
+            cj = cj + 1
+        var hn: HirFunction = HirFunction.new()
+        hn.name = fname
+        hn.return_type = self.type_text_or(lam.ret_ty, "void")
+        hn.span = lam.span
+        hn.module_name = self.module_name
+        hn.symbol_id = self.canonical_top_name(fname)
+        hn.is_lambda = true
+        hn.capture_count = len(lam.captures)
+        hn.param_count = len(lam.params)
+        if enc_class != "":
+            hn.owner_class = enc_class
+            var enc_cls_opt2: HirClass? = self.find_class(enc_class)
+            if enc_cls_opt2 != null:
+                var enc_hc: HirClass = enc_cls_opt2 as HirClass
+                hn.super_target_index = enc_hc.base_index
+                hn.super_target_module = enc_hc.base_module
+        var p_meta: int = 0
+        while p_meta < len(lam.params):
+            var lp_meta: Param = lam.params[p_meta]
+            hn.param_names.append(lp_meta.name.name)
+            hn.param_types.append(self.type_text_or(lp_meta.ty, ""))
+            hn.param_kinds.append("normal")
+            p_meta = p_meta + 1
+        var fn_index: int = len(self.program.functions)
+        self.program.functions.append(hn)
+        var old_current_fn: HirFunction? = self.current_function
+        var old_field_init: String = self.field_init_class
+        var old_static_init: String = self.static_init_class
+        self.current_function = hn
+        self.current_scope = LowerScope.new()
+        self.field_init_class = ""
+        self.static_init_class = ""
+        var pi: int = 0
+        while pi < len(lam.params):
+            var lp: Param = lam.params[pi]
+            self.add_local(lp.name.name, hn.param_types[pi], true, false, lp.span)
+            pi = pi + 1
+        var ck: int = 0
+        while ck < len(lam.captures):
+            var clocal: HirLocal = self.add_local(lam.captures[ck], cap_types[ck], false, false, lam.span)
+            clocal.is_boxed = true
+            clocal.kind = "capture"
+            ck = ck + 1
+        if self_cap_index >= 0 and enc_instance:
+            # lambda 词法上在实例方法内且引用 self：self 是捕获槽（不是 local 0）；
+            # self_type/self_index 供隐式 self 访问使用，is_method 仍为 false。
+            hn.self_type = enc_class
+            hn.self_index = hn.locals[len(lam.params) + self_cap_index].index
+        var body_block: Block = lam.body
+        hn.body = self.lower_block(body_block, false)
+        self.current_function = old_current_fn
+        self.current_scope = outer_scope
+        self.field_init_class = old_field_init
+        self.static_init_class = old_static_init
+        var hl: HirLambdaExpr = HirLambdaExpr.new()
+        hl.span = lam.span
+        hl.function_index = fn_index
+        hl.capture_slots = cap_slots
+        hl.name = fname
+        hl.module_name = self.module_name
+        hl.type_name = "Callable"
+        return hl
 
     func lower_expr_inner(expr: Expr) -> HirExpr:
         # 期望类型只属于当前表达式节点：先取出并清零，子表达式由显式下传决定是否携带。
@@ -3572,10 +3695,40 @@ class Lowerer:
                             mrmref.span = expr.span
                             mrmref.function_index = mrm.function_index
                             mrmref.name = me.member.name
-                            mrmref.type_name = "function"
+                            mrmref.type_name = "Callable"
                             mrmref.module_name = mrm.module_name
                             mrmref.symbol_id = mrm.symbol_id
                             return mrmref
+            # 模块别名 receiver：`import lib [as l]` 的 `lib.f` 函数值引用（cm02）/
+            # 模块级 var 读取。仅当名字未被局部/成员/全局遮蔽时按模块别名解析。
+            if me.object is NameExpr and self.current_scope.find((me.object as NameExpr).name.name) == null:
+                var malias_obj: NameExpr = me.object as NameExpr
+                var malias_mod: String = self.module_alias_target(malias_obj.name.name)
+                if malias_mod != "" and self.project != null:
+                    var proj_ma: HirProject = self.project as HirProject
+                    var ma_exp_opt: HirExport? = proj_ma.find_export(malias_mod, me.member.name)
+                    if ma_exp_opt != null:
+                        var ma_exp: HirExport = ma_exp_opt as HirExport
+                        if ma_exp.kind == "function" and ma_exp.local_index >= 0:
+                            var mafref: HirFunctionRefExpr = HirFunctionRefExpr.new()
+                            mafref.span = expr.span
+                            mafref.function_index = ma_exp.local_index
+                            mafref.name = me.member.name
+                            mafref.type_name = "Callable"
+                            mafref.module_name = malias_mod
+                            mafref.symbol_id = ma_exp.symbol_id
+                            return mafref
+                        if ma_exp.kind == "global" and ma_exp.local_index >= 0:
+                            var mgprog_ma: HirProgram = self.program_for(malias_mod)
+                            var mag_idx: int = ma_exp.local_index
+                            var magref: HirGlobalExpr = HirGlobalExpr.new()
+                            magref.span = expr.span
+                            magref.index = mag_idx
+                            magref.name = me.member.name
+                            magref.type_name = mgprog_ma.globals[mag_idx].type_name
+                            magref.module_name = malias_mod
+                            magref.symbol_id = ma_exp.symbol_id
+                            return magref
             var hm: HirMemberExpr = HirMemberExpr.new()
             hm.span = expr.span
             hm.member_name = me.member.name
@@ -3601,6 +3754,23 @@ class Lowerer:
                 cls_opt = self.find_class(self.strip_nullable_type(obj_type))
             if cls_opt != null:
                 var cls: HirClass = cls_opt as HirClass
+                if not cls.is_interface:
+                    # 绑定实例方法引用（闭包批次）：静态解析出的方法 + 接收者表达式 → emitter
+                    # 发射 receiver → LOAD_CONST fn → JO_BIND_METHOD（不做虚分派，c12）。
+                    var mref_hm_opt: HirMethod? = self.find_method_in_hierarchy(cls, me.member.name)
+                    if mref_hm_opt != null:
+                        var mref_hm: HirMethod = mref_hm_opt as HirMethod
+                        if not mref_hm.is_static and mref_hm.function_index >= 0:
+                            var hbm: HirMethodRefExpr = HirMethodRefExpr.new()
+                            hbm.span = expr.span
+                            hbm.function_index = mref_hm.function_index
+                            hbm.name = me.member.name
+                            hbm.module_name = mref_hm.module_name
+                            hbm.symbol_id = mref_hm.symbol_id
+                            hbm.owner_class = self.method_owner_name(mref_hm)
+                            hbm.receiver = hm.object
+                            hbm.type_name = "Callable"
+                            return hbm
                 if cls.is_interface:
                     # t4（§6.4）：接口属性读取 → 合成 getter 槽调用（按运行期实际类字段槽）。
                     var ip_ty: String = self.iface_find_prop_type(cls, me.member.name)
@@ -3782,6 +3952,8 @@ class Lowerer:
             herr.span = expr.span
             herr.type_name = ""
             return herr
+        if expr is LambdaExpr:
+            return self.lower_lambda_expr(expr as LambdaExpr)
         var hunknown: HirErrorExpr = HirErrorExpr.new()
         hunknown.span = expr.span
         return hunknown
@@ -3814,9 +3986,7 @@ class Lowerer:
                 if cmf.is_static:
                     return self.static_field_expr(cmf, ne.span)
                 # 实例字段：仅实例方法体内隐式 self 访问（字段初始化器等静态上下文 Sema 已拒绝）。
-                if self.current_function != null:
-                    var cf_now: HirFunction = self.current_function as HirFunction
-                    if cf_now.is_method and cmf.slot >= 0:
+                if self.current_method_class() != null and cmf.slot >= 0:
                         var ihf: HirFieldExpr = HirFieldExpr.new()
                         ihf.span = ne.span
                         ihf.object = self.implicit_self_expr(ne.span)
@@ -3837,10 +4007,22 @@ class Lowerer:
                     cmfref.span = ne.span
                     cmfref.function_index = cmm.function_index
                     cmfref.name = ne.name.name
-                    cmfref.type_name = "function"
+                    cmfref.type_name = "Callable"
                     cmfref.module_name = cmm.module_name
                     cmfref.symbol_id = cmm.symbol_id
                     return cmfref
+                # 裸实例方法名（实例方法/lambda 体内）作为值 → 绑定到隐式 self 的方法引用。
+                if not cmm.is_static and cmm.function_index >= 0 and self.current_method_class() != null:
+                        var cbmr: HirMethodRefExpr = HirMethodRefExpr.new()
+                        cbmr.span = ne.span
+                        cbmr.function_index = cmm.function_index
+                        cbmr.name = ne.name.name
+                        cbmr.module_name = cmm.module_name
+                        cbmr.symbol_id = cmm.symbol_id
+                        cbmr.owner_class = self.method_owner_name(cmm)
+                        cbmr.receiver = self.implicit_self_expr(ne.span)
+                        cbmr.type_name = "Callable"
+                        return cbmr
         var gi: int = self.find_global_index(ne.name.name)
         if gi >= 0:
             var hg: HirGlobalExpr = HirGlobalExpr.new()
@@ -3857,7 +4039,7 @@ class Lowerer:
             hf.span = ne.span
             hf.function_index = fi
             hf.name = ne.name.name
-            hf.type_name = "function"
+            hf.type_name = "Callable"
             hf.module_name = self.module_name
             hf.symbol_id = self.program.functions[fi].symbol_id
             return hf
@@ -3886,7 +4068,7 @@ class Lowerer:
                         hf2.span = ne.span
                         hf2.function_index = bfi
                         hf2.name = ne.name.name
-                        hf2.type_name = "function"
+                        hf2.type_name = "Callable"
                         hf2.module_name = b.target_module
                         hf2.symbol_id = tprog_f.functions[bfi].symbol_id
                         return hf2
@@ -4386,6 +4568,22 @@ class Lowerer:
     func lower_call(call: CallExpr) -> HirExpr:
         var hc: HirCallExpr = HirCallExpr.new()
         hc.span = call.span
+        # 闭包批次：callee 静态类型 Callable 的动态调用。Sema 已把结果标为 any，且
+        # 关键字/spread/out 已拒绝；实参按源码位置顺序保留（D-01/D-03）。
+        if call.callee != null:
+            var dcallee: Expr = call.callee as Expr
+            if dcallee.sema_type == "Callable":
+                hc.kind = "callable"
+                hc.type_name = "any"
+                hc.callee_expr = self.lower_expr(dcallee)
+                var dci: int = 0
+                while dci < len(call.args):
+                    var dca: CallArg = call.args[dci]
+                    if dca.value != null:
+                        var dcve: Expr = dca.value as Expr
+                        hc.args.append(self.lower_expr(dcve))
+                    dci = dci + 1
+                return hc
         var values: Array[HirExpr] = []
         var names: Array[String] = []
         var has_special: bool = false
@@ -4500,10 +4698,7 @@ class Lowerer:
                 var im_m_opt: HirMethod? = self.find_method_in_hierarchy(im_mcls, name)
                 if im_m_opt != null:
                     var im_m: HirMethod = im_m_opt as HirMethod
-                    var im_in_instance: bool = false
-                    if self.current_function != null:
-                        var im_cf: HirFunction = self.current_function as HirFunction
-                        im_in_instance = im_cf.is_method
+                    var im_in_instance: bool = self.current_method_class() != null
                     if not im_m.is_static and im_m.function_index >= 0 and im_in_instance:
                         var im_owner: String = self.method_owner_name(im_m)
                         var im_owner_cls_opt: HirClass? = self.find_class(im_owner)
@@ -4784,6 +4979,30 @@ class Lowerer:
                             hc.unsupported_args = true
                         self.maybe_extend_call(hc, call, self.lower_target_from_method(cn_m, ""))
                         return hc
+            # 模块别名 receiver 的直接函数调用：`lib.add(1, 2)`（cm02 的调用形态）。
+            var ma_call_mod: String = ""
+            if me.object is NameExpr and self.current_scope.find((me.object as NameExpr).name.name) == null:
+                ma_call_mod = self.module_alias_target((me.object as NameExpr).name.name)
+            if ma_call_mod != "" and self.project != null:
+                var proj_mac: HirProject = self.project as HirProject
+                var mac_exp_opt: HirExport? = proj_mac.find_export(ma_call_mod, me.member.name)
+                if mac_exp_opt != null and (mac_exp_opt as HirExport).kind == "function" and (mac_exp_opt as HirExport).local_index >= 0:
+                    var mac_exp: HirExport = mac_exp_opt as HirExport
+                    var mac_prog: HirProgram = self.program_for(ma_call_mod)
+                    var mac_idx: int = mac_exp.local_index
+                    var mac_fn: HirFunction = mac_prog.functions[mac_idx]
+                    hc.kind = "function"
+                    hc.callee_name = me.member.name
+                    hc.function_index = mac_idx
+                    hc.callee_module = ma_call_mod
+                    hc.target_symbol_id = mac_exp.symbol_id
+                    hc.type_name = mac_fn.return_type
+                    for v in values:
+                        hc.args.append(v)
+                    if has_special or has_keyword:
+                        hc.unsupported_args = true
+                    self.maybe_extend_call(hc, call, self.lower_target_from_function(mac_fn, ""))
+                    return hc
             if me.member.name == "new" and me.object is NameExpr:
                 var cne: NameExpr = me.object as NameExpr
                 # 内置异常类 `.new(...)` → HirNewExceptionExpr（class_name=内置简单名）。

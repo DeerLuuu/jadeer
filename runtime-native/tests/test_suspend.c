@@ -2180,7 +2180,7 @@ static void validate_probe(JState* s, uint32_t unit_value, bool expect_ok) {
 static void test_n05_validation(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
-    validate_probe(s, U((JOp)0x4B, 0), false);
+    validate_probe(s, U((JOp)0x4F, 0), false);
     validate_probe(s, U((JOp)0xFF, 0), false);
     validate_probe(s, U(JO_AWAIT, 0), true);
     validate_probe(s, U(JO_YIELD, 0), true);
@@ -2235,7 +2235,7 @@ static void test_n06_host_await_deadlock(void) {
     CHECK(s->tasks.len == 1);
 
     /* Give last_error a known non-OK value so "not written" is observable. */
-    uint32_t badc[1] = {U((JOp)0x4B, 0)};
+    uint32_t badc[1] = {U((JOp)0x4F, 0)};
     JValue bad = mkfn(s, "last-error-sentinel", 0, 0, NULL, 0, badc, 1);
     CHECK(j_vm_validate(s, bad) == JR_ERR_BAD_ENCODING);
     JVmErrorInfo before, after;

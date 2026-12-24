@@ -1,0 +1,9 @@
+func main() -> void:
+    var f: Callable = func() -> int: 42
+    print(f())
+    var g: Callable = func() -> void:
+        print("hello")
+        print("world")
+    g()
+    var h: Callable = func(k: int) -> void: print(k + 1)
+    h(4)

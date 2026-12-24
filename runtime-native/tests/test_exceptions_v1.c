@@ -214,8 +214,8 @@ static void test_clear_pending(void) {
         CHECK(out.tag == JV_NULL);
     }
     {
-        /* 0x4B is the first reserved opcode again. */
-        uint32_t rcode[2] = {U((JOp)0x4B, 0), U(JO_RET, 0)};
+        /* 0x4F is the first reserved opcode (0x4B..0x4E are closures batch 6). */
+        uint32_t rcode[2] = {U((JOp)0x4F, 0), U(JO_RET, 0)};
         JValue fn = mkfn(s, "reserved-48", 0, 0, NULL, 0, rcode, 2);
         CHECK(j_vm_validate(s, fn) == JR_ERR_BAD_ENCODING);
     }
@@ -338,14 +338,18 @@ static void test_exception_builtins(void) {
         expect_string(s, out, "boom");
 
         /* exception.with_cause creates a NEW throwable, keeps class/message,
-         * attaches the cause, and never mutates the original. */
+         * attaches the cause, and never mutates the original.  The class
+         * handle and the fresh message are rooted across the allocation
+         * safe points (a block-scoped alias slot would dangle after the
+         * block exits). */
         cause = mkclass(s, "CauseV1", j_value_null());
+        j_root_push(s, &cause);
         {
-            JValue cause_cls = cause;
-            j_root_push(s, &cause_cls);
-            cause = j_throwable_new(s, cause_cls, mkstr(s, "why"),
-                                    j_value_null());
-            j_root_push(s, &cause);
+            size_t bmark = j_root_mark(s);
+            JValue why = mkstr(s, "why");
+            j_root_push(s, &why);
+            cause = j_throwable_new(s, cause, why, j_value_null());
+            j_root_restore(s, bmark);
         }
         args[0] = thr;
         args[1] = cause;

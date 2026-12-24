@@ -1031,6 +1031,21 @@ class AstView:
                     children_ta = children_ta + "\n"
                 children_ta = children_ta + self.type_arg_node(ta_arg)
             return self.node("TypeApplyExpr", "expr", "args=" + int_text(len(ta_v.type_args)), expr.span, field_row("resolution", int_text(ta_v.resolution)), children_ta)
+        if expr is LambdaExpr:
+            var lam_v: LambdaExpr = expr as LambdaExpr
+            var children_lam: String = ""
+            for lp_v in lam_v.params:
+                if children_lam != "":
+                    children_lam = children_lam + "\n"
+                children_lam = children_lam + self.param_node(lp_v)
+            if lam_v.ret_ty != null:
+                var lret_v: TypeExpr = lam_v.ret_ty as TypeExpr
+                if children_lam != "":
+                    children_lam = children_lam + "\n"
+                children_lam = children_lam + self.type_node(lret_v)
+            children_lam = children_lam + "\n" + self.block_node(lam_v.body)
+            var lam_rows: String = field_row("ordinal", int_text(lam_v.ordinal)) + field_row("expression_body", bool_text(lam_v.is_expression_body)) + field_row("params", int_text(len(lam_v.params)))
+            return self.node("LambdaExpr", "expr", "lambda ordinal=" + int_text(lam_v.ordinal) + " params=" + int_text(len(lam_v.params)), expr.span, lam_rows, children_lam)
         if expr is ArrayExpr:
             var arr: ArrayExpr = expr as ArrayExpr
             var children_arr: String = ""

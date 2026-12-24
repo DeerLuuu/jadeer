@@ -1,4 +1,4 @@
-/* Independent verification: RN-F JO_AWAIT semantics — immediate delivery,
+﻿/* Independent verification: RN-F JO_AWAIT semantics 鈥?immediate delivery,
  * suspend/wake/deliver, FAILED-UNCAUGHT re-injection, FAILED-internal and
  * CANCELLED delivery, fan-in order, chained awaits, per-slice step budgets
  * and continuation/operand-residue behaviour.
@@ -820,6 +820,11 @@ static void test_p09_continuation_and_residue(void) {
 }
 
 int main(int argc, char** argv) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     (void)argc;
     (void)argv;
     test_p01_immediate_delivery();

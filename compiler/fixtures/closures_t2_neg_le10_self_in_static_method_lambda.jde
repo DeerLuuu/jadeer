@@ -1,0 +1,5 @@
+class C:
+    var n: int = 1
+    static func mk() -> Callable:
+        return func() -> void:
+            print(self)

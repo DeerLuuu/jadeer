@@ -1,0 +1,12 @@
+func main() -> void:
+    var n: int = 0
+    var get: Callable = func() -> int: n
+    var bump: Callable = func() -> void:
+        n = n + 5
+    bump()
+    print(get())
+    n = 100
+    print(get())
+    bump()
+    print(n)
+    print(get())

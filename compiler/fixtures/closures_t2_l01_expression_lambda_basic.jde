@@ -1,0 +1,5 @@
+func main() -> void:
+    var inc: Callable = func(x: int) -> int: x + 1
+    print(inc(4))
+    print(inc(0))
+    print(inc)

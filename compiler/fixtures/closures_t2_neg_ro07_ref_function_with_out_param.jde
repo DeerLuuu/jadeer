@@ -1,0 +1,7 @@
+func compute(x: int, out y: int) -> int:
+    y = x + 1
+    return x * 2
+
+func main() -> void:
+    var f: Callable = compute
+    print(f(4))

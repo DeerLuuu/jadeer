@@ -1,0 +1,10 @@
+func top(x: int) -> int:
+    return x
+
+class C:
+    var cb: Callable? = null
+
+func main() -> void:
+    var c: C = C.new()
+    if c.cb != null:
+        print(c.cb(1))

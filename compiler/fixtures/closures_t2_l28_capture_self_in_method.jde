@@ -1,0 +1,16 @@
+class C:
+    var n: int = 0
+    func make() -> Callable:
+        return func() -> int:
+            self.n = self.n + 1
+            return self.n
+    func make_add(k: int) -> Callable:
+        return func(x: int) -> int: self.n + x + k
+
+func main() -> void:
+    var c: C = C.new()
+    var f: Callable = c.make()
+    print(f(), f(), f())
+    print(c.n)
+    var g: Callable = c.make_add(10)
+    print(g(2))

@@ -1,4 +1,4 @@
-/* Independent verification: JString UTF-8 (contract RN-A-P-11..13,
+﻿/* Independent verification: JString UTF-8 (contract RN-A-P-11..13,
  * RN-A-N-03, RN-A-P-GC2, RN-A-N-04 comment). Public API only. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -109,7 +109,7 @@ static void test_valid_utf8(void) {
     /* data must be readable without a NUL terminator promise. */
     CHECK_C(j_string_data(s, ed) != NULL);
 
-    /* Mixed ASCII + multibyte count: "a" + é + 中 + U+10FFFF = 4 code points,
+    /* Mixed ASCII + multibyte count: "a" + 茅 + 涓?+ U+10FFFF = 4 code points,
      * 1+2+3+4 = 10 bytes. */
     static const char mixed[] = "a\xC3\xA9\xE4\xB8\xAD\xF4\x8F\xBF\xBF";
     JValue m = str_ok(s, mixed, sizeof mixed - 1);
@@ -328,7 +328,7 @@ static void test_string_gc(void) {
     j_rt_free(s);                                    /* data buffers destroyed */
 }
 
-/* RN-A-P-GC2 supplement: buffer-copy contract — source buffer out of scope,
+/* RN-A-P-GC2 supplement: buffer-copy contract 鈥?source buffer out of scope,
  * string survives collections and repeated collects. */
 static void test_string_buffer_copy(void) {
     JState* s = j_rt_new();
@@ -338,7 +338,7 @@ static void test_string_buffer_copy(void) {
     JValue v;
     {
         char stack_buf[16];
-        memcpy(stack_buf, "\xE6\xB5\x8B\xE8\xAF\x95", 6); /* "测试" */
+        memcpy(stack_buf, "\xE6\xB5\x8B\xE8\xAF\x95", 6); /* "娴嬭瘯" */
         CHECK_C(j_string_new(s, stack_buf, 6, &v) == JR_OK);
     }                                                    /* buffer out of scope */
     j_root_push(s, &v);
@@ -382,6 +382,11 @@ static void test_string_churn(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_valid_utf8();
     test_invalid_utf8();
     test_equal_cmp();

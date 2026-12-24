@@ -1,4 +1,4 @@
-/* Independent RN-G verification: GC interaction of the platform APIs --
+﻿/* Independent RN-G verification: GC interaction of the platform APIs --
  * contract matrix RN-G-P-GC1..RN-G-P-GC4 (root rules, stress construction,
  * churn with alternating JStates, mixed stress incl. a native callback).
  *
@@ -312,6 +312,11 @@ static void gc4_mixed_stress(JState* s) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     JState* s;
     setvbuf(stdout, NULL, _IONBF, 0);
     rng_tmp_root_create();

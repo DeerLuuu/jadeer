@@ -1,0 +1,22 @@
+ M runtime-native/CMakeLists.txt
+ M runtime-native/src/host_builtins.c
+ M runtime-native/tests/test_host_builtins.c
+ M runtime-native/tests/test_jadeer_cli_integration.c
+ M runtime-native/tools/jadeer.c
+?? docs/JADEER_PROJECT_COMMANDS_CONTRACT.md
+?? docs/JADEER_UNICODE_RESOURCE_ADR.md
+?? docs/probes/unicode_resource/evidence/baseline-selfcompile.txt
+?? docs/probes/unicode_resource/evidence/current-dependency-before-t4.txt
+?? docs/probes/unicode_resource/evidence/gen-unicode-scalars-python.txt
+?? docs/probes/unicode_resource/evidence/gen-unicode-table-c.txt
+?? docs/probes/unicode_resource/evidence/lexer-literal-scaling.txt
+?? docs/probes/unicode_resource/evidence/table-stats-and-read-cost.txt
+?? docs/probes/unicode_resource/gen_unicode_scalars.py
+?? docs/probes/unicode_resource/gen_unicode_table.c
+?? docs/probes/unicode_resource/probe_current_dependency.ps1
+?? docs/probes/unicode_resource/probe_literal_scaling.ps1
+?? scripts/jadeer-project-commands-t3-report.md
+?? scripts/jadeer-unicode-resource-t4-report.md
+?? scripts/test-jadeer-project-commands.ps1
+?? scripts/test-jadeer-t5-independent.ps1
+?? scripts/test-jadeer-unicode-resource.ps1

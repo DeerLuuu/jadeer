@@ -1,0 +1,13 @@
+# 内层 lambda 先捕获外层函数的 x；外层 lambda 之后才声明自己的 x。
+# 捕获按 Symbol 身份（不是按名字），lower 的 lambda 作用域里后声明的同名 local 遮蔽捕获局部。
+func main() -> void:
+    var x: int = 1
+    var outer: Callable = func() -> Callable:
+        var g: Callable = func() -> int: x
+        var x: int = 2
+        var h: Callable = func() -> int: x
+        if false:
+            return h
+        return g
+    var gg: Callable = outer() as Callable
+    print(gg())

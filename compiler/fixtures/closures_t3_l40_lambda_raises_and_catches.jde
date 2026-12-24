@@ -1,0 +1,16 @@
+func main() -> void:
+    var f: Callable = func(x: int) -> int:
+        if x < 0:
+            raise ValueError.new("neg")
+        return x
+    try:
+        print(f(-1))
+    except ValueError as e:
+        print("caught", e.message)
+    print(f(3))
+    var g: Callable = func(x: int) -> int:
+        try:
+            return f(x) + 1
+        except ValueError:
+            return -100
+    print(g(-5), g(5))

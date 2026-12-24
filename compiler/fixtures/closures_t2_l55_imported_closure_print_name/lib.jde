@@ -1,0 +1,13 @@
+func make_adder(n: int) -> Callable:
+    return func(x: int) -> int: x + n
+
+func apply(f: Callable, x: int) -> int:
+    return f(x) as int
+
+func make_counter(start: int) -> Callable:
+    var n: int = start
+    return func() -> int:
+        n = n + 1
+        return n
+
+var lib_top: Callable = func(x: int) -> int: x * 7

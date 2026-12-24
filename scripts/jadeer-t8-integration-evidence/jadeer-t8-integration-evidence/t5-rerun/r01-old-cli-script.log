@@ -1,0 +1,27 @@
+jadeer : C:\Users\17359\AppData\Local\Temp\jadeer-t8\iso-t5\jadeer.exe
+work   : C:\Users\17359\AppData\Local\Temp\jadeer-t8\t5-work\jadeer-t5-verify-220394cb\r01-workroot
+
+[PASS] A-01/02 top-level help and version
+[PASS] A-03 subcommand help
+[PASS] A-04..A-15 usage errors
+[PASS] B-01/02 build from repo root and from an external cwd
+[PASS] B-03 unicode table via compiler cwd=source root
+[PASS] B-04 env overrides are honoured
+[PASS] B-05 invalid env overrides fail with exit 3 and no fallback
+[PASS] B-06/B-08 isolated exe and corrupt VM
+[PASS] B-07 non-compiler stage1 is rejected via the diagnostics document
+[PASS] B-09 empty env value falls back to default search
+[PASS] B-10 --sema-root before the entry
+[PASS] C-01/C-02/C-04..C-06 build defaults, -o, failure atomicity
+[PASS] C-07..C-09 path collisions and missing output directory
+[PASS] C-10..C-12 emit/lex/parse failures
+[PASS] C-13..C-18/C-21 project mode
+[PASS] C-19/C-20 preflight failures
+[PASS] D-01..D-10 check modes
+[PASS] E-05..E-07 determinism, escaping and Unicode paths
+[PASS] R-01/02/03/14 run stdout purity and argument passthrough
+[PASS] R-04/05/06/07/08/09 failure classes and diagnostics
+[PASS] R-10..R-12 program cwd and project run
+[PASS] R-13/J: workspace cleanup and no stray .jbc
+
+test-jadeer-cli: ALL 847 assertions passed

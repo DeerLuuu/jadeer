@@ -1,0 +1,14 @@
+class Res:
+    var tag: String = ""
+    func _enter() -> String:
+        print("enter")
+        return "res"
+    func _exit(error: BaseException?) -> bool:
+        print("exit")
+        return false
+
+func main() -> void:
+    var f: Callable = func() -> String: "none"
+    with Res.new() as r:
+        f = func() -> String: r
+    print(f())

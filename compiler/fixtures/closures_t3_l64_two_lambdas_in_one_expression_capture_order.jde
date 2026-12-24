@@ -1,0 +1,11 @@
+func pick(f: Callable, g: Callable, which: bool) -> Callable:
+    return f if which else g
+
+func main() -> void:
+    var x: int = 1
+    var y: int = 2
+    var h: Callable = pick(func() -> int: x, func() -> int: y, false)
+    print(h())
+    x = 10
+    y = 20
+    print(h())

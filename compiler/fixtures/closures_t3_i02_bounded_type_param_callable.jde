@@ -1,0 +1,15 @@
+func g(x: int) -> int:
+    return x + 1
+
+func invoke[T: Callable](x: T) -> int:
+    var c: Callable = x
+    return x(1) as int
+
+func forward[T: Callable](x: T) -> Callable:
+    return x
+
+func main() -> void:
+    var r: int = invoke[Callable](g)
+    print(r)
+    var f: Callable = forward[Callable](g)
+    print(f(1))

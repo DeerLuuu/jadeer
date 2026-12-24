@@ -1,4 +1,4 @@
-/* Independent verification: RN-E / RN-D interaction — uncaught -> FAILED,
+﻿/* Independent verification: RN-E / RN-D interaction 鈥?uncaught -> FAILED,
  * in-task catches, finally-before-FAILED timing, VM internal errors,
  * native bridge, getter state discipline, await delivery/idempotence and
  * equivalence with a hand-written j_vm_run.
@@ -761,6 +761,11 @@ static void test_equivalence_with_vm_run(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_uncaught_failed();
     test_in_task_catch_completes();
     test_finally_before_failed();

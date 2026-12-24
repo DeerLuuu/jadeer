@@ -1,4 +1,4 @@
-/* Independent verification: JBigInt (contract RN-A-P-03..10, RN-A-N-02,
+﻿/* Independent verification: JBigInt (contract RN-A-P-03..10, RN-A-N-02,
  * RN-A-P-GC1). Public API plus the frozen internal layout (contract 2.1)
  * for canonical-form white-box assertions. */
 #include <stdio.h>
@@ -21,7 +21,7 @@
 static int g_checks = 0;
 #define CHECK_C(cond) do { CHECK(cond); g_checks++; } while (0)
 
-/* White-box: the frozen ABI of contract 2.1 — header first, then
+/* White-box: the frozen ABI of contract 2.1 鈥?header first, then
  * sign/nlimbs/limbs, nothing else (no extra buffer fields). */
 static void check_canonical(JValue v) {
     CHECK_C(j_value_is_bigint(v));
@@ -492,6 +492,11 @@ static void test_mass_churn(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_from_i64();
     test_parse();
     test_carry_borrow();

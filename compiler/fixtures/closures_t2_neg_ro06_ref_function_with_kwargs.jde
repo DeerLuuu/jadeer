@@ -1,0 +1,6 @@
+func collect(a: int, **kw: int) -> int:
+    return a + len(kw)
+
+func main() -> void:
+    var f: Callable = collect
+    print(f(1, x = 2))

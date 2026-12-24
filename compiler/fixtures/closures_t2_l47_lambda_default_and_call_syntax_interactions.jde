@@ -1,0 +1,8 @@
+func apply(f: Callable, x: int = 10) -> int:
+    return f(x) as int
+
+func main() -> void:
+    var f: Callable = func(x: int) -> int: x + 1
+    print(apply(f))
+    print(apply(f, 20))
+    print(apply(func(x: int) -> int: x * 2, 21))

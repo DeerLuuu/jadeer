@@ -1,4 +1,4 @@
-/* Independent verification: JCallable references and binding (RN-C contract
+﻿/* Independent verification: JCallable references and binding (RN-C contract
  * section 8.2, matrix RN-C-P-11..15, RN-C-N-04). White-box assertions use
  * the frozen JCallable layout (contract 4.1). */
 #include "rnc_check.h"
@@ -303,6 +303,11 @@ static void test_unhashable(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_from_function();
     test_bind();
     test_identity_containers();

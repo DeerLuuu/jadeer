@@ -129,21 +129,25 @@ static void test_p02_get_set(void) {
 
     /* Host-built nested array: outer = [inner]; inner = [10, 20]. */
     JValue inner = j_array_new(s);
+    j_root_push(s, &inner);
     j_array_push(s, inner, rnia_big_i64(s, 10));
     j_array_push(s, inner, rnia_big_i64(s, 20));
     JValue outer = j_array_new(s);
     j_array_push(s, outer, inner);
     j_root_push(s, &outer);
-    j_root_push(s, &inner);
 
     /* GET through the parent returns the child handle; SET through the
      * retrieved handle is visible via a fresh parent GET; GET/SET roundtrip
      * in range; the old value snapshot stays intact. */
     JValue k[4];
     k[0] = outer;
+    j_root_push(s, &k[0]);
     k[1] = rnia_big_i64(s, 0);
+    j_root_push(s, &k[1]);
     k[2] = rnia_big_i64(s, 1);
+    j_root_push(s, &k[2]);
     k[3] = rnia_big_i64(s, 99);
+    j_root_push(s, &k[3]);
     uint32_t code[16];
     size_t ci = 0;
     code[ci++] = rnia_u(JO_LOAD_CONST, 0);       /* outer */
@@ -206,7 +210,9 @@ static void test_p02_get_set(void) {
     {
         JValue kk[2];
         kk[0] = outer;
+        j_root_push(s, &kk[0]);
         kk[1] = rnia_big_i64(s, -1);
+        j_root_push(s, &kk[1]);
         uint32_t ncode[4];
         ncode[0] = rnia_u(JO_LOAD_CONST, 0);
         ncode[1] = rnia_u(JO_LOAD_CONST, 1);
@@ -217,7 +223,9 @@ static void test_p02_get_set(void) {
 
         JValue kh[2];
         kh[0] = outer;
+        j_root_push(s, &kh[0]);
         kh[1] = rnia_big(s, "18446744073709551616");  /* 2^64 > INT64_MAX */
+        j_root_push(s, &kh[1]);
         JValue fnh = rnia_fn(s, "gethuge", 0, 0, kh, 2, ncode, 4);
         rnia_run_err(s, fnh, NULL, 0, JR_ERR_RANGE);
     }
@@ -230,7 +238,9 @@ static void test_p02_get_set(void) {
         j_root_push(s, &tup);
         JValue kt[2];
         kt[0] = tup;
+        j_root_push(s, &kt[0]);
         kt[1] = rnia_big_i64(s, -3);
+        j_root_push(s, &kt[1]);
         uint32_t tcode[4];
         tcode[0] = rnia_u(JO_LOAD_CONST, 0);
         tcode[1] = rnia_u(JO_LOAD_CONST, 1);
@@ -239,6 +249,7 @@ static void test_p02_get_set(void) {
         JValue ftn = rnia_fn(s, "tupneg", 0, 0, kt, 2, tcode, 4);
         rnia_run_err(s, ftn, NULL, 0, JR_ERR_BAD_VALUE);
         kt[1] = rnia_big_i64(s, 1);
+        j_root_push(s, &kt[1]);
         JValue ftr = rnia_fn(s, "tupoor", 0, 0, kt, 2, tcode, 4);
         rnia_run_err(s, ftr, NULL, 0, JR_ERR_RANGE);
     }
@@ -258,8 +269,11 @@ static void test_p03_new_tuple(void) {
 
     JValue k[3];
     k[0] = rnia_big_i64(s, 10);
+    j_root_push(s, &k[0]);
     k[1] = rnia_big_i64(s, 20);
+    j_root_push(s, &k[1]);
     k[2] = rnia_strz(s, "x");
+    j_root_push(s, &k[2]);
 
     /* n=3: the first value pushed is index 0 (source stack order is tuple
      * order); TUPLE_GET takes its BIGINT index from the operand stack. */
@@ -268,6 +282,7 @@ static void test_p03_new_tuple(void) {
     k4[1] = k[1];
     k4[2] = k[2];
     k4[3] = rnia_big_i64(s, 0);
+    j_root_push(s, &k4[3]);
     uint32_t code[7];
     code[0] = rnia_u(JO_LOAD_CONST, 0);
     code[1] = rnia_u(JO_LOAD_CONST, 1);
@@ -282,6 +297,7 @@ static void test_p03_new_tuple(void) {
 
     /* TUPLE_GET 2 -> "x" (identity). */
     k4[3] = rnia_big_i64(s, 2);
+    j_root_push(s, &k4[3]);
     JValue fn2 = rnia_fn(s, "tup3b", 0, 0, k4, 4, code, 7);
     out = rnia_run0(s, fn2);
     CHECK_C(out.tag == JV_STRING && out.as.ptr == k[2].as.ptr);
@@ -320,11 +336,11 @@ static void test_p04_dict(void) {
     size_t mark = j_root_mark(s);
 
     JValue key_a = rnia_strz(s, "a");
+    j_root_push(s, &key_a);
     JValue key_b = rnia_strz(s, "b");
+    j_root_push(s, &key_b);
     JValue dict = j_dict_new(s);
     j_root_push(s, &dict);
-    j_root_push(s, &key_a);
-    j_root_push(s, &key_b);
 
     /* PUT two keys, then re-PUT "a" with a NEW value: len stays 2, the
      * insertion order is preserved (in-place update) and GET returns the
@@ -334,7 +350,9 @@ static void test_p04_dict(void) {
     k[1] = key_a;
     k[2] = key_b;
     k[3] = rnia_big_i64(s, 1);
+    j_root_push(s, &k[3]);
     k[4] = rnia_big_i64(s, 2);
+    j_root_push(s, &k[4]);
     uint32_t code[16];
     code[0] = rnia_u(JO_LOAD_CONST, 0);
     code[1] = rnia_u(JO_LOAD_CONST, 1);
@@ -389,7 +407,9 @@ static void test_p04_dict(void) {
     vcode[2] = rnia_u(JO_RET, 0);
     JValue fvals = rnia_fn(s, "dvals", 0, 0, k, 4, vcode, 3);
     JValue vals = rnia_run0(s, fvals);
+    j_root_push(s, &vals);
     JValue keys3 = rnia_run0(s, fkeys);
+    j_root_push(s, &keys3);
     CHECK_C(j_array_len(s, vals) == j_array_len(s, keys3));
     for (size_t i = 0; i < j_array_len(s, keys3); ++i) {
         JValue kk = j_array_get(s, keys3, i);
@@ -470,9 +490,13 @@ static void test_p05_remove_contains(void) {
     size_t mark = j_root_mark(s);
 
     JValue ka = rnia_strz(s, "k1");
+    j_root_push(s, &ka);
     JValue kb = rnia_strz(s, "k2");
+    j_root_push(s, &kb);
     JValue kc = rnia_strz(s, "k3");
+    j_root_push(s, &kc);
     JValue dict = j_dict_new(s);
+    j_root_push(s, &dict);
     bool bflag = false;
     CHECK_C(j_dict_put(s, dict, ka, rnia_big_i64(s, 1), &bflag) == JR_OK);
     CHECK_C(j_dict_put(s, dict, kb, rnia_big_i64(s, 2), &bflag) == JR_OK);
@@ -602,13 +626,17 @@ static void test_p06_len_seq_contains(void) {
 
     /* LEN of the five acceptable tags (string length is byte length). */
     JValue arr = j_array_new(s);
+    j_root_push(s, &arr);
     j_array_push(s, arr, rnia_big_i64(s, 1));
     JValue items[2];
     items[0] = rnia_big_i64(s, 1);
     items[1] = j_value_bool(true);
     JValue tup = j_tuple_new(s, items, 2);
+    j_root_push(s, &tup);
     JValue dict = j_dict_new(s);
+    j_root_push(s, &dict);
     JValue setv = j_set_new(s);
+    j_root_push(s, &setv);
     JValue strv = rnia_str(s, "a\0b!", 5);
     JValue five[5];
     five[0] = arr;
@@ -639,12 +667,15 @@ static void test_p06_len_seq_contains(void) {
      * nested container element is found even though it is a distinct
      * object; a tuple needle inside an array is not (cross tag). */
     JValue needle = j_array_new(s);
+    j_root_push(s, &needle);
     j_array_push(s, needle, rnia_big_i64(s, 2));
     j_array_push(s, needle, rnia_big_i64(s, 3));
     JValue needle2 = j_array_new(s);
+    j_root_push(s, &needle2);
     j_array_push(s, needle2, rnia_big_i64(s, 2));
     j_array_push(s, needle2, rnia_big_i64(s, 3));
     JValue seq = j_array_new(s);
+    j_root_push(s, &seq);
     j_array_push(s, seq, rnia_big_i64(s, 1));
     j_array_push(s, seq, needle);
     j_array_push(s, seq, rnia_strz(s, "x"));
@@ -673,6 +704,7 @@ static void test_p06_len_seq_contains(void) {
 
     /* Empty sequence -> false. */
     JValue empty = j_array_new(s);
+    j_root_push(s, &empty);
     kq[0] = empty;
     kq[1] = rnia_big_i64(s, 1);
     JValue fq3 = rnia_fn(s, "seqempty", 0, 0, kq, 2, qcode, 4);
@@ -700,8 +732,8 @@ static void test_p07_str_concat(void) {
     size_t mark = j_root_mark(s);
 
     JValue a = rnia_str(s, "ab\0z", 4);
-    JValue b = rnia_strz(s, "cd");
     j_root_push(s, &a);
+    JValue b = rnia_strz(s, "cd");
     j_root_push(s, &b);
 
     /* (a + b) + c chain; the result is a fresh immutable string that keeps
@@ -710,6 +742,7 @@ static void test_p07_str_concat(void) {
     k[0] = a;
     k[1] = b;
     k[2] = rnia_strz(s, "!");
+    j_root_push(s, &k[2]);
 
     uint32_t code[6];
     code[0] = rnia_u(JO_LOAD_CONST, 0);
@@ -776,20 +809,32 @@ static void test_p08_value_eq(void) {
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "ve5",
                                                 j_value_float(1.5),
                                                 j_value_float(1.5))), true);
-    rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "ve6",
-                                                rnia_big_i64(s, 5),
-                                                rnia_big_i64(s, 5))), true);
-    rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "ve7",
-                                                rnia_big_i64(s, 5),
-                                                rnia_big_i64(s, 6))),
-                     false);
-    rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "ve8",
-                                                rnia_strz(s, "ab"),
-                                                rnia_strz(s, "ab"))), true);
-    rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "ve9",
-                                                rnia_strz(s, "ab"),
-                                                rnia_strz(s, "abc"))),
-                     false);
+    {
+        /* Fresh GC handles are materialized and rooted pairwise before the
+         * program is built (the second allocation could sweep the first). */
+        JValue b5a = rnia_big_i64(s, 5);
+        j_root_push(s, &b5a);
+        JValue b5b = rnia_big_i64(s, 5);
+        j_root_push(s, &b5b);
+        JValue b6 = rnia_big_i64(s, 6);
+        j_root_push(s, &b6);
+        JValue ab1 = rnia_strz(s, "ab");
+        j_root_push(s, &ab1);
+        JValue ab2 = rnia_strz(s, "ab");
+        j_root_push(s, &ab2);
+        JValue abc = rnia_strz(s, "abc");
+        j_root_push(s, &abc);
+        rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "ve6", b5a, b5b)),
+                         true);
+        rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "ve7", b5a, b6)),
+                         false);
+        rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "ve8", ab1, ab2)),
+                         true);
+        rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "ve9", ab1, abc)),
+                         false);
+        j_root_restore(s, mark);
+        mark = j_root_mark(s);
+    }
     /* NaN never equals NaN; +0 == -0 (normalized bit compare). */
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vn1",
                                                 j_value_float(nan_v),
@@ -800,36 +845,49 @@ static void test_p08_value_eq(void) {
     /* BIGINT/FLOAT is the numeric cross-tag exception (oracle value_equal):
      * bigint 1 equals float 1.0 in both directions. Non-numeric cross-tag
      * pairs stay false (covered by vx2/vx3 below). */
-    rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vx1",
-                                                rnia_big_i64(s, 1),
-                                                j_value_float(1.0))),
-                     true);
-    rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vx1r",
-                                                j_value_float(1.0),
-                                                rnia_big_i64(s, 1))),
-                     true);
+    {
+        JValue one = rnia_big_i64(s, 1);
+        j_root_push(s, &one);
+        rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vx1", one,
+                                                    j_value_float(1.0))),
+                         true);
+        rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vx1r",
+                                                    j_value_float(1.0),
+                                                    one)),
+                         true);
+    }
 
     /* Arrays/tuples: element-wise, identity of distinct equal structures. */
     JValue a_items[2];
     a_items[0] = rnia_big_i64(s, 1);
+    j_root_push(s, &a_items[0]);
     a_items[1] = rnia_strz(s, "q");
+    j_root_push(s, &a_items[1]);
     JValue a1 = j_tuple_new(s, a_items, 2);
+    j_root_push(s, &a1);
     JValue a2 = j_tuple_new(s, a_items, 2);
+    j_root_push(s, &a2);
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vt1", a1, a1)), true);
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vt2", a1, a2)), true);
     a_items[1] = rnia_strz(s, "r");
+    j_root_push(s, &a_items[1]);
     JValue a3 = j_tuple_new(s, a_items, 2);
+    j_root_push(s, &a3);
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vt3", a1, a3)), false);
 
     JValue arr1 = j_array_new(s);
+    j_root_push(s, &arr1);
     j_array_push(s, arr1, rnia_big_i64(s, 1));
     JValue nest1 = j_array_new(s);
+    j_root_push(s, &nest1);
     j_array_push(s, nest1, rnia_big_i64(s, 2));
     j_array_push(s, nest1, j_array_new(s));
     j_array_push(s, arr1, nest1);
     JValue arr2 = j_array_new(s);
+    j_root_push(s, &arr2);
     j_array_push(s, arr2, rnia_big_i64(s, 1));
     JValue nest2 = j_array_new(s);
+    j_root_push(s, &nest2);
     j_array_push(s, nest2, rnia_big_i64(s, 2));
     j_array_push(s, nest2, j_array_new(s));
     j_array_push(s, arr2, nest2);
@@ -841,10 +899,14 @@ static void test_p08_value_eq(void) {
 
     /* Dicts: insertion order irrelevant; key sets and values compared. */
     JValue d1 = j_dict_new(s);
+    j_root_push(s, &d1);
     JValue d2 = j_dict_new(s);
+    j_root_push(s, &d2);
     bool flag = false;
     JValue dk1 = rnia_strz(s, "k1");
+    j_root_push(s, &dk1);
     JValue dk2 = rnia_strz(s, "k2");
+    j_root_push(s, &dk2);
     CHECK_C(j_dict_put(s, d1, dk1, rnia_big_i64(s, 1), &flag) == JR_OK);
     CHECK_C(j_dict_put(s, d1, dk2, rnia_big_i64(s, 2), &flag) == JR_OK);
     CHECK_C(j_dict_put(s, d2, dk2, rnia_big_i64(s, 2), &flag) == JR_OK);
@@ -860,7 +922,9 @@ static void test_p08_value_eq(void) {
 
     /* Sets: element sets compared (order irrelevant). */
     JValue s1 = j_set_new(s);
+    j_root_push(s, &s1);
     JValue s2 = j_set_new(s);
+    j_root_push(s, &s2);
     CHECK_C(j_set_add(s, s1, dk1, &flag) == JR_OK);
     CHECK_C(j_set_add(s, s1, dk2, &flag) == JR_OK);
     CHECK_C(j_set_add(s, s2, dk2, &flag) == JR_OK);
@@ -871,12 +935,17 @@ static void test_p08_value_eq(void) {
 
     /* Identity branch: objects/functions by pointer, not structure. */
     JValue cls = rnia_class(s, "VEqCls", j_value_null(), NULL, 0);
+    j_root_push(s, &cls);
     JValue o1 = j_object_new(s, cls);
+    j_root_push(s, &o1);
     JValue o2 = j_object_new(s, cls);
+    j_root_push(s, &o2);
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vo1", o1, o1)), true);
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vo2", o1, o2)), false);
     JValue nf1 = rnia_native(s, "veqf", 0, rnia_veq_null_cb);
+    j_root_push(s, &nf1);
     JValue nf2 = rnia_native(s, "veqf", 0, rnia_veq_null_cb);
+    j_root_push(s, &nf2);
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vf1", nf1, nf1)), true);
     rnia_expect_bool(rnia_run0(s, rnia_veq_prog(s, "vf2", nf1, nf2)),
                      false);
@@ -898,7 +967,9 @@ static void test_n01_bad_tags(void) {
     size_t mark = j_root_mark(s);
 
     JValue cls = rnia_class(s, "TagCls", j_value_null(), NULL, 0);
+    j_root_push(s, &cls);
     JValue dict = j_dict_new(s);
+    j_root_push(s, &dict);
     JValue tup_items[1];
     tup_items[0] = rnia_big_i64(s, 9);
     JValue tup = j_tuple_new(s, tup_items, 1);
@@ -1051,13 +1122,17 @@ static void test_n03_unhashable(void) {
     size_t mark = j_root_mark(s);
 
     JValue dict = j_dict_new(s);
-    JValue setv = j_set_new(s);
-    bool flag = false;
-    CHECK_C(j_dict_put(s, dict, rnia_strz(s, "a"), rnia_big_i64(s, 1),
-                       &flag) == JR_OK);
-    CHECK_C(j_set_add(s, setv, rnia_strz(s, "a"), &flag) == JR_OK);
     j_root_push(s, &dict);
+    JValue setv = j_set_new(s);
     j_root_push(s, &setv);
+    bool flag = false;
+    {
+        JValue ka = rnia_strz(s, "a");
+        j_root_push(s, &ka);
+        CHECK_C(j_dict_put(s, dict, ka, rnia_big_i64(s, 1),
+                           &flag) == JR_OK);
+        CHECK_C(j_set_add(s, setv, ka, &flag) == JR_OK);
+    }
 
     JValue bad_container = j_array_new(s);       /* unhashable key */
     j_root_push(s, &bad_container);
@@ -1159,9 +1234,12 @@ static void test_n05_underflow_depth(void) {
     /* Two distinct 300-deep chains: structurally equal but over the
      * J_VALUE_EQ_MAX_DEPTH ceiling -> RANGE. */
     {
+        size_t bmark = j_root_mark(s);
         JValue leaf = rnia_big_i64(s, 7);
         JValue cur = leaf;
         JValue tmp = j_value_null();
+        JValue deep_a;
+        JValue deep_b;
         j_root_push(s, &cur);
         j_root_push(s, &tmp);
         for (int i = 0; i < 300; ++i) {
@@ -1169,41 +1247,54 @@ static void test_n05_underflow_depth(void) {
             j_array_push(s, tmp, cur);
             cur = tmp;
         }
-        JValue deep_a = cur;
+        deep_a = cur;
+        j_root_push(s, &deep_a);                 /* keep chain A alive */
         cur = leaf;                              /* twin chain from scratch */
         for (int i = 0; i < 300; ++i) {
             tmp = j_array_new(s);
             j_array_push(s, tmp, cur);
             cur = tmp;
         }
-        JValue deep_b = cur;
-        JValue fn = rnia_veq_prog(s, "vedeep", deep_a, deep_b);
-        rnia_run_err(s, fn, NULL, 0, JR_ERR_RANGE);
+        deep_b = cur;
+        j_root_push(s, &deep_b);
+        {
+            JValue fn = rnia_veq_prog(s, "vedeep", deep_a, deep_b);
+            rnia_run_err(s, fn, NULL, 0, JR_ERR_RANGE);
+        }
+        j_root_restore(s, bmark);
     }
 
     /* Residue: after a failed run the VM is fully unwound and a following
      * run on the same state behaves normally (operand area reset). */
     {
+        size_t bmark = j_root_mark(s);
         JValue d = j_dict_new(s);
         j_root_push(s, &d);
         JValue k[2];
         k[0] = d;
         k[1] = j_array_new(s);                   /* unhashable key */
+        j_root_push(s, &k[1]);
         uint32_t bad[4];
         bad[0] = rnia_u(JO_LOAD_CONST, 0);
         bad[1] = rnia_u(JO_LOAD_CONST, 1);
         bad[2] = rnia_u(JO_LOAD_CONST, 1);       /* value operand */
         bad[3] = rnia_u(JO_DICT_PUT, 0);
-        JValue fbad = rnia_fn(s, "residue_bad", 0, 0, k, 2, bad, 4);
-        rnia_run_err(s, fbad, NULL, 0, JR_ERR_UNHASHABLE);
+        {
+            JValue fbad = rnia_fn(s, "residue_bad", 0, 0, k, 2, bad, 4);
+            rnia_run_err(s, fbad, NULL, 0, JR_ERR_UNHASHABLE);
+        }
         uint32_t good[3];
         good[0] = rnia_u(JO_LOAD_CONST, 0);
         good[1] = rnia_u(JO_RET, 0);
         JValue k2[1];
         k2[0] = rnia_big_i64(s, 42);
-        JValue fgood = rnia_fn(s, "residue_ok", 0, 0, k2, 1, good, 2);
-        rnia_expect_big_i64(s, rnia_run0(s, fgood), 42);
+        j_root_push(s, &k2[0]);
+        {
+            JValue fgood = rnia_fn(s, "residue_ok", 0, 0, k2, 1, good, 2);
+            rnia_expect_big_i64(s, rnia_run0(s, fgood), 42);
+        }
         rnia_vm_idle(s);
+        j_root_restore(s, bmark);
     }
 
     rnia_state_free(s, mark);
@@ -1274,6 +1365,11 @@ static void test_n04_not_found(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("rnia containers: p01_array_lifo\n"); test_p01_array_lifo();
     printf("rnia containers: p02_get_set\n"); test_p02_get_set();

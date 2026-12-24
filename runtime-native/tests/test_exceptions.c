@@ -386,7 +386,7 @@ static void test_validation_extensions(void) {
 
     /* RN-D-N-03: V1/V2. */
     {
-        uint32_t bad[1] = {U((JOp)0x4B, 0)};
+        uint32_t bad[1] = {U((JOp)0x4F, 0)};
         JValue fn = mkfn(s, "reserved", 0, 0, NULL, 0, bad, 1);
         uint32_t lines[1] = {7};
         j_vm_function_set_line_table(s, fn, lines);
@@ -2490,6 +2490,7 @@ static void test_gc_churn(void) {
     j_root_push(s, &cls);
     g_bridge_cls = cls;
     JValue nf = mknative(s, "churn-throw", 0, native_throw_bridge);
+    j_root_push(s, &nf); /* survives mkfn's allocation below */
     JValue k[2];
     k[0] = nf;
     k[1] = j_value_null();
@@ -2515,8 +2516,12 @@ static void test_gc_churn(void) {
     CHECK(j_gc_object_count(s) == 0);
 
     /* j_rt_free with hundreds of live throwables (no prior collect) walks
-     * the OBJ_THROWABLE destructor path without double free or leak. */
+     * the OBJ_THROWABLE destructor path without double free or leak.  The
+     * section counts unrooted garbage by design, so the automatic policy
+     * is switched off here (GC-T-D3 test-revision allowance). */
+    j_gc_set_auto(s, false);
     JValue c2 = mkclass(s, "FreeErr", j_value_null());
+    j_root_push(s, &c2); /* held across every mkthrow allocation below */
     for (int i = 0; i < 200; ++i) {
         JValue junk = mkthrow(s, c2, "free-me", j_value_null());
         (void)junk;

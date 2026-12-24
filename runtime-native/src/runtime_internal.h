@@ -28,8 +28,12 @@ typedef enum JObjKind {
     OBJ_BYTECODE_FN = 12,
     OBJ_MODULE = 13,
     OBJ_THROWABLE = 14,
-    OBJ_METHOD = 15          /* RN-I-A: JBoundMethod */
+    OBJ_METHOD = 15,         /* RN-I-A: JBoundMethod */
+    OBJ_CLOSURE = 16         /* Closures batch 6: JClosure (append-only) */
 } JObjKind;
+
+/* One past the largest JObjKind value; bounds the per-kind GC arrays. */
+#define J_GC_KIND_MAX 17
 
 /* Common header at the beginning of every GC-managed object. */
 typedef struct JGcObject {
@@ -235,6 +239,16 @@ typedef struct JBoundMethod {
     JValue    receiver;      /* bound receiver; never JV_NULL */
 } JBoundMethod;
 
+/* Closures batch 6: closure object (kind == OBJ_CLOSURE), carried as a
+ * JV_OBJECT handle.  fn is the lambda's synthetic JV_BYTECODE_FN (home ==
+ * module); captures is a JV_ARRAY of capture cells in capture order (each
+ * cell is a single-element Array holding the variable's current value). */
+typedef struct JClosure {
+    JGcObject header;        /* must be first; kind == OBJ_CLOSURE */
+    JValue    fn;            /* JV_BYTECODE_FN */
+    JValue    captures;      /* JV_ARRAY of capture cells */
+} JClosure;
+
 /* ---- RN-F suspending tasks: snapshot and resume context ---- */
 
 typedef struct JVmFrame JVmFrame;
@@ -422,11 +436,48 @@ struct JState {
     JTaskQueue tasks;       /* RN-E: the single cooperative ready FIFO */
     JPlatform platform;     /* RN-G: per-state stdout/stderr sinks (zero-init = default) */
     JHostRegistry builtins; /* RN-J: host builtin registry (zero-init = unconfigured) */
+    /* ---- JADEER_AUTO_GC_CONTRACT v1: automatic GC state.  Append-only:
+     * every existing field offset above is frozen (section 10.1). ---- */
+    bool     gc_auto;       /* automatic policy enabled (GC-B-1, default true) */
+    bool     gc_active;     /* inside gc_collect_internal (GC-F-3 guard) */
+    bool     gc_debug_stats;/* JADEER_GC_DEBUG=1|stats (GC-C-1) */
+    uint8_t  gc_epoch;      /* current mark epoch, 1..255 (R-MARK-1) */
+    size_t   gc_min_objects;          /* object threshold floor (T_min) */
+    size_t   gc_min_bytes;            /* byte threshold floor (B_min) */
+    size_t   gc_threshold_objects;    /* current automatic trigger (objects) */
+    size_t   gc_threshold_bytes;      /* current automatic trigger (bytes) */
+    size_t   gc_since_objects;        /* allocations since the last collection */
+    size_t   gc_since_bytes;          /* accounted bytes since the last collection */
+    JGcStats gc_stats;                /* statistics block (GC-C-2.3) */
+    JValue*  gc_work;       /* marking work stack (R-MARK-2), reused */
+    size_t   gc_work_len;
+    size_t   gc_work_cap;
+    /* Swept-node free lists, one per fixed-size kind (R-PERF-1).  Tuple
+     * nodes are variable-length and always returned to the allocator. */
+    JGcObject* gc_free[J_GC_KIND_MAX];
+    size_t     gc_free_count[J_GC_KIND_MAX];
+    /* Global parked-node budget (t8 errata for GC-P-7): the free lists
+     * keep at most gc_reuse_budget nodes in total across all kinds;
+     * excess swept nodes go straight back to the allocator.  The budget
+     * is recomputed as clamp(threshold_objects + slack, 0, hard max)
+     * whenever the thresholds change, so a steady-state inter-collection
+     * allocation burst (== the object threshold) is served entirely from
+     * parked nodes, and worst-case parked memory stays bounded
+     * (400,000 nodes x ~56 B avg ~= 22 MB) no matter how many kinds
+     * churn.  gc_free_total is the current parked count. */
+    size_t     gc_free_total;
+    size_t     gc_reuse_budget;
 };
 
 /* Allocate an object, link it at the head of s->object, and increment
  * s->object_count. Implemented in gc.c. */
 JGcObject* gc_alloc_object(JState* s, JObjKind kind, size_t size);
+
+/* Internal: account persistent payload bytes allocated outside
+ * gc_alloc_object (contract section 4.3).  Never triggers a collection by
+ * itself; the automatic policy is evaluated at the next allocation safe
+ * point.  s == NULL aborts; bytes == 0 is a no-op. Implemented in gc.c. */
+void j_gc_account(JState* s, size_t bytes);
 
 /* Report an out-of-memory condition on stderr and abort. Implemented in gc.c. */
 void j_rt_oom(void);

@@ -1,0 +1,22 @@
+{
+ "cases": [
+  {
+   "id": "scalar_as_extra",
+   "fixture": "closures_t3_scalar_as_extra.jde",
+   "kind": "single",
+   "group": "extra_scalar_as",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "7\n2.5\ntrue\nhi\n7\nnull\nnull\nnull\nno\nnull\nnull\nnull\nnull\nnull\nnull\ncaught-int\ncaught-float\ncaught-bool\ncaught-string\ncaught-float-int\ncaught-int-float\ncaught-null-int\n"
+  },
+  {
+   "id": "binding_events_extra",
+   "fixture": "closures_t3_binding_events_extra.jde",
+   "kind": "single",
+   "group": "extra_binding_events",
+   "native": "ext",
+   "exit": 0,
+   "stdout": "15 15\nin-handler boom!\nafter boom!\n99 99 99\n"
+  }
+ ]
+}

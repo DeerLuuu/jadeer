@@ -1,0 +1,9 @@
+func main() -> void:
+    var f: Callable = func(x: int) -> int: x * 2
+    var a: any = f
+    print(a is Callable)
+    var g: Callable = a as Callable
+    print(g(4))
+    print(f is Callable)
+    var arr: Array[any] = [f]
+    print(arr[0] is Callable)

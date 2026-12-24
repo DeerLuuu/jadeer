@@ -1,0 +1,2595 @@
+{
+ "native": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer-t9\\fresh-release\\jadeer.exe",
+ "stage1": "S:\\jadeer\\build\\selfhost\\stage1.jbc",
+ "total": 199,
+ "failed": 0,
+ "cases": [
+  {
+   "id": "syn_try_except_basic",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__a00fqgf\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_try_except_as",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_wj6e866v\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_try_except_else",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_5l8ylexs\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_try_finally",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_65uo5umo\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_try_except_finally",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_q8shfwco\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_try_except_else_finally",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_c28uy2vu\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_multi_except",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_38x324oh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_nested_try",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_l8efpovw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_raise_none_bare",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_jbwphp41\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_raise_expr",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_6r1s1qvj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_raise_from",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_3kcw_wqy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_raise_from_null",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_alv4tfze\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_handler_type_imported",
+   "group": "syntax",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_qfzpvwo8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_single_line_suite_try",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_9bc8ic6i\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedBlock\",\"message\":\"expected an indented block on the following line\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_9bc8ic6i\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedBlock\",\"message\":\"expected an indented block on the following line\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_9bc8ic6i\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":24,\"endLine\":3,\"endColumn\":29}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_bare_except",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__fqrbajx\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedType\",\"message\":\"expected an exception type after 'except'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__fqrbajx\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":12}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_except_as_without_type",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_4111xycg\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedType\",\"message\":\"expected an exception type after 'except'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_4111xycg\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":12,\"endLine\":4,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_try_alone",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_c2x8hweg\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected 'except' or 'finally' after a try block\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_c2x8hweg\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":1,\"endLine\":4,\"endColumn\":1}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_else_without_except",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_yyruwabm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"'else' clause requires at least one 'except' handler\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_yyruwabm\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":5,\"endLine\":4,\"endColumn\":9}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected 'except' or 'finally' after a try block\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_yyruwabm\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":1,\"endLine\":6,\"endColumn\":1}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_else_finally_without_except",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_14mzqsgt\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"'else' clause requires at least one 'except' handler\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_14mzqsgt\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":5,\"endLine\":4,\"endColumn\":9}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_except_tuple_type",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ten4ahf3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedType\",\"message\":\"expected an exception type after 'except'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ten4ahf3\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":12,\"endLine\":4,\"endColumn\":13}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_except_nullable_type",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_3jxsu7mn\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExceptType\",\"message\":\"except type must be an exception class\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_3jxsu7mn\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":12,\"endLine\":4,\"endColumn\":22}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_raise_trailing_token",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_h6nrxhfw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"unexpected token after the raise statement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_h6nrxhfw\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":31,\"endLine\":2,\"endColumn\":36}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_raise_from_missing_expr",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_nh64qwzl\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_nh64qwzl\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":35,\"endLine\":3,\"endColumn\":1}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_raise_trailing_extra_as",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ioibn1j7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"unexpected token after the raise statement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ioibn1j7\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":56,\"endLine\":2,\"endColumn\":61}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_try_no_colon",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_by9yjm73\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_by9yjm73\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":8,\"endLine\":3,\"endColumn\":1}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn_except_newline_before_type",
+   "group": "syntax",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_xbpa9yw_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":3,\"warnings\":0,\"notes\":0,\"total\":3},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_xbpa9yw_\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":5,\"endColumn\":1}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedType\",\"message\":\"expected an exception type after 'except'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_xbpa9yw_\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":5,\"endColumn\":1}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_xbpa9yw_\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":19,\"endLine\":5,\"endColumn\":20}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_all18_raise_catch",
+   "group": "builtin_types",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "Exception:m\nValueError:m\nTypeError:m\nKeyError:m\nIndexError:m\nRuntimeError:m\nStopIteration:m\nZeroDivisionError:m\nOSError:m\nFileNotFoundError:m\nTimeoutError:m\nConnectionError:m\nPermissionError:m\nNotImplementedError:m\nAssertionError:m\nAttributeError:m\nNameError:m\nEOFError:m\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_base_exception_not_raisable",
+   "group": "builtin_types",
+   "mode": "run",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "",
+    "native_stderr": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer_exc_native_r__f0qwi\\main.jde:3:15: error[sema:InvalidRaiseOperand]: raise operand must be an Exception instance\njadeer: compilation failed: 1 error(s), 0 warning(s)\n"
+   }
+  },
+  {
+   "id": "bi_hierarchy_exception_base",
+   "group": "builtin_types",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "exception:v\nbase:v\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_hierarchy_oserror_family",
+   "group": "builtin_types",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "os:nf\nperm:p\ntimeout-os\nconn-os\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_hierarchy_not_implemented",
+   "group": "builtin_types",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "rt:ni\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_negative_matches_uncaught",
+   "group": "builtin_types",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught TypeError: t\n  at main:3\n"
+   }
+  },
+  {
+   "id": "bi_not_implemented_not_oserror_uncaught",
+   "group": "builtin_types",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught NotImplementedError: ni\n  at main:3\n"
+   }
+  },
+  {
+   "id": "bi_message_read",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_8le9x9cb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_message_type",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_q1ub38ps\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign String to ValueError\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_q1ub38ps\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":5,\"endLine\":3,\"endColumn\":34}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_message_readonly",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_lron1ruh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidAssignmentTarget\",\"message\":\"invalid assignment target\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_lron1ruh\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":7,\"endLine\":3,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_message_on_class",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_l2fu787k\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InstanceMemberViaClass\",\"message\":\"instance field 'message' cannot be accessed through the class name\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_l2fu787k\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":22,\"endLine\":2,\"endColumn\":29}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_unknown_member",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_rj613bzv\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownMember\",\"message\":\"class 'ValueError' has no member 'code'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_rj613bzv\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":13,\"endLine\":3,\"endColumn\":17}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_ctor_arg_int",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_m3xeuy3g\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"exception message must have type String, found int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_m3xeuy3g\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":40,\"endLine\":2,\"endColumn\":41}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_ctor_two_args",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__qbaz1rf\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"exception constructor expects 0 or 1 positional argument(s), found 2\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__qbaz1rf\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":25,\"endLine\":2,\"endColumn\":49}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_ctor_out_arg",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_b92gg5vw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"this callee does not accept 'out' arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_b92gg5vw\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":40,\"endLine\":2,\"endColumn\":47}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_ctor_spread",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_jofnjo1c\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"this callee does not accept spread arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_jofnjo1c\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":40,\"endLine\":3,\"endColumn\":43}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_class_call_without_new",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_e4sh_3oo\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotCallable\",\"message\":\"value of type ValueError is not callable\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_e4sh_3oo\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":25,\"endLine\":2,\"endColumn\":40}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_reserved_class_name",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_v0_2svaf\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ReservedName\",\"message\":\"'ValueError' is a reserved name\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_v0_2svaf\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":7,\"endLine\":1,\"endColumn\":17}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_annotations_only",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_3tg58jzq\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_assign_subclass_to_exception",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_k11_ec15\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_assign_exception_to_subclass",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_3hcto4oy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign Exception to ValueError\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_3hcto4oy\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":5,\"endLine\":3,\"endColumn\":26}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_assign_valueerror_to_typeerror",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_2cbpi_vc\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign ValueError to TypeError\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_2cbpi_vc\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":5,\"endLine\":2,\"endColumn\":43}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_nullable_exception",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_pm5u50n6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_nullable_access_message",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_2qrpfba6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NullableAccess\",\"message\":\"nullable value must be narrowed before member access\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_2qrpfba6\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":12,\"endLine\":2,\"endColumn\":13}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_nullable_narrow_message",
+   "group": "builtin_types",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "x\n\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "bi_pass_to_exception_param",
+   "group": "builtin_types",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_5xegmfal\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_canonical",
+   "group": "user_exception",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_vos3rt7k\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_canonical_run",
+   "group": "user_exception",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "m\nm\ndone\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_no_init_zero_and_one_arg",
+   "group": "user_exception",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "x\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_no_init_bad_arg_type",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_08j217n8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"exception message must have type String, found int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_08j217n8\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":22,\"endLine\":5,\"endColumn\":23}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_no_init_two_args",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_hk1jp40v\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"exception constructor expects 0 or 1 positional argument(s), found 2\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_hk1jp40v\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":16,\"endLine\":5,\"endColumn\":31}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_init_zero_args_call",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_l1ya_my0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_l1ya_my0\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":16,\"endLine\":7,\"endColumn\":23}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_init_two_args_call",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_nxq0xs0z\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_nxq0xs0z\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":16,\"endLine\":7,\"endColumn\":31}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_missing_super_init",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_2l1ff9h6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"MissingSuperInit\",\"message\":\"subclass constructor must call super._init(...)\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_2l1ff9h6\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":10,\"endLine\":3,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedExceptionClass\",\"message\":\"exception class '_init' must have a single 'super._init(message)' statement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_2l1ff9h6\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":10,\"endLine\":3,\"endColumn\":15}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_message_member_reserved",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_zwohxloh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateMember\",\"message\":\"exception classes cannot declare a member named 'message'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_zwohxloh\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":16}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_subclass_of_user",
+   "group": "user_exception",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_4dql3j5o\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_subclass_caught_by_parent",
+   "group": "user_exception",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught:s\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_subclass_inherited_init_requires_arg",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ckj7bjmg\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ckj7bjmg\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":23,\"endLine\":10,\"endColumn\":37}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_extends_valueerror",
+   "group": "user_exception",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "x\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_extends_baseexception_not_raisable",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_rxmqx4a1\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidRaiseOperand\",\"message\":\"raise operand must be an Exception instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_rxmqx4a1\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":15,\"endLine\":6,\"endColumn\":25}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_init_wrong_super_arg_type",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__mjkxwla\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedExceptionClass\",\"message\":\"exception class '_init' must have a single 'super._init(message)' statement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__mjkxwla\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":10,\"endLine\":3,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"exception message must have type String, found int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__mjkxwla\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":21,\"endLine\":4,\"endColumn\":22}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_init_super_two_args",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_j12h67gj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedExceptionClass\",\"message\":\"exception class '_init' must have a single 'super._init(message)' statement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_j12h67gj\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":10,\"endLine\":3,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"exception constructor expects 0 or 1 positional argument(s), found 2\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_j12h67gj\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":9,\"endLine\":4,\"endColumn\":38}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_init_non_void",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_fr6iibdq\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedExceptionClass\",\"message\":\"exception class '_init' must have a single 'super._init(message)' statement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_fr6iibdq\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":10,\"endLine\":3,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidConstructor\",\"message\":\"constructor '_init' must return void\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_fr6iibdq\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":36,\"endLine\":3,\"endColumn\":39}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_init_no_super_call",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ey81iajc\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"MissingSuperInit\",\"message\":\"subclass constructor must call super._init(...)\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ey81iajc\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":10,\"endLine\":3,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedExceptionClass\",\"message\":\"exception class '_init' must have a single 'super._init(message)' statement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ey81iajc\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":10,\"endLine\":3,\"endColumn\":15}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_extends_two_parse",
+   "group": "user_exception",
+   "mode": "check",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_g51ilk5v\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"unexpected token after the 'extends' clause\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_g51ilk5v\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":22,\"endLine\":2,\"endColumn\":23}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ue_forward_base",
+   "group": "user_exception",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_kn3l11ps\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_int",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_p0piu18f\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidRaiseOperand\",\"message\":\"raise operand must be an Exception instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_p0piu18f\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":11,\"endLine\":2,\"endColumn\":12}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_string",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_e7ncr20z\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidRaiseOperand\",\"message\":\"raise operand must be an Exception instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_e7ncr20z\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":11,\"endLine\":2,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_null",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_mep3a6n0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NullLiteralNotAllowed\",\"message\":\"null literal requires a nullable expected type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_mep3a6n0\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":11,\"endLine\":2,\"endColumn\":15}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_any",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_hs81s4qw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidRaiseOperand\",\"message\":\"raise operand must be an Exception instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_hs81s4qw\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":12}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_nullable_exception",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_rz3pf2uy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidRaiseOperand\",\"message\":\"raise operand must be an Exception instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_rz3pf2uy\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":12}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_class_value",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_q741o8xp\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeNameValue\",\"message\":\"type name is not a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_q741o8xp\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":11,\"endLine\":2,\"endColumn\":21}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_nonexception_instance",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_k8myx29l\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidRaiseOperand\",\"message\":\"raise operand must be an Exception instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_k8myx29l\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":11,\"endLine\":5,\"endColumn\":18}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_from_int",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_bggslumb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"raise cause must be an Exception or null\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_bggslumb\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":36,\"endLine\":2,\"endColumn\":37}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_from_class",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_cmbs3w0b\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeNameValue\",\"message\":\"type name is not a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_cmbs3w0b\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":36,\"endLine\":2,\"endColumn\":45}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_from_base_exception",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_utiqsxjz\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"raise cause must be an Exception or null\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_utiqsxjz\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":36,\"endLine\":3,\"endColumn\":37}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_raise_from_nullable_base_exception",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_hvh0sdph\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"raise cause must be an Exception or null\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_hvh0sdph\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":36,\"endLine\":3,\"endColumn\":37}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_bare_raise_top",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_gfvfc2v6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"BareRaiseOutsideHandler\",\"message\":\"bare 'raise' is only allowed inside an except handler\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_gfvfc2v6\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":5,\"endLine\":2,\"endColumn\":10}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_bare_raise_after_handler",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_cmmvu35h\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"BareRaiseOutsideHandler\",\"message\":\"bare 'raise' is only allowed inside an except handler\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_cmmvu35h\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":5,\"endLine\":6,\"endColumn\":10}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_bare_raise_in_nested_function",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_4k0ln83r\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"BareRaiseOutsideHandler\",\"message\":\"bare 'raise' is only allowed inside an except handler\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_4k0ln83r\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":5,\"endLine\":2,\"endColumn\":10}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_bare_raise_in_method_in_handler",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_4g5xuwhj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"BareRaiseOutsideHandler\",\"message\":\"bare 'raise' is only allowed inside an except handler\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_4g5xuwhj\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_bare_raise_still_inside_nested_try",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_evqb104x\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_except_int",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_qe54grj7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExceptType\",\"message\":\"except type must be an exception class\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_qe54grj7\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":12,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_except_user_nonexception",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_j0e015lf\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExceptType\",\"message\":\"except type must be an exception class\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_j0e015lf\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":12,\"endLine\":7,\"endColumn\":13}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_dead_raise_invalid",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_wfmm51pb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidRaiseOperand\",\"message\":\"raise operand must be an Exception instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_wfmm51pb\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":12}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_dead_bare_raise",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_frjf6xjj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"BareRaiseOutsideHandler\",\"message\":\"bare 'raise' is only allowed inside an except handler\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_frjf6xjj\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":5,\"endLine\":3,\"endColumn\":10}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_catchvar_used_after_block",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_jrvoj4j1\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UndefinedName\",\"message\":\"undefined name 'e'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_jrvoj4j1\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":11,\"endLine\":6,\"endColumn\":12}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_catchvar_assign_wrong_type",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_o6x0k5pk\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign TypeError to ValueError\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_o6x0k5pk\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":31}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_catchvar_assign_int",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_onkheyeb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign int to ValueError\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_onkheyeb\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_catchvar_assign_same_type_ok",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_69erm9g1\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_catchvar_underscore",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_pfh50d5z\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ReservedName\",\"message\":\"'_' is a reserved name\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_pfh50d5z\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":26,\"endLine\":4,\"endColumn\":27}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_catchvar_duplicate_var",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_b91upqbc\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateName\",\"message\":\"duplicate declaration 'e'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_b91upqbc\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_catchvar_shadow_outer",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_6he59gtx\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_same_catch_name_two_handlers",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_tybs8h5b\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_duplicate_handlers_ok",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ui0bz9zv\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_shadowed_handler_ok",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_aewyzvkk\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_break_in_try_outside_loop",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_gp3naiy4\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidBreak\",\"message\":\"'break' outside loop\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_gp3naiy4\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_continue_in_handler_outside_loop",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_vzwisefl\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContinue\",\"message\":\"'continue' outside loop\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_vzwisefl\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":17}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "diag_break_in_finally_outside_loop",
+   "group": "diagnostics",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__3q7pi0v\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidBreak\",\"message\":\"'break' outside loop\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__3q7pi0v\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_try_only_not_after",
+   "group": "flow",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_h5ojxj_z\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnassignedLocal\",\"message\":\"local 'x' is not definitely assigned\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_h5ojxj_z\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":12,\"endLine\":7,\"endColumn\":13}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_try_and_handler",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_vqyk5yzs\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_try_and_else",
+   "group": "flow",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_t9jnho4c\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnassignedLocal\",\"message\":\"local 'x' is not definitely assigned\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_t9jnho4c\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":12,\"endLine\":9,\"endColumn\":13}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_handler_assigns_only",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_hb1la2km\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_multi_handler_one_assigns",
+   "group": "flow",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_kpl8i1qn\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnassignedLocal\",\"message\":\"local 'x' is not definitely assigned\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_kpl8i1qn\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":12,\"endLine\":9,\"endColumn\":13}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_handler_cannot_see_try_assignment",
+   "group": "flow",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_7wzb041u\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnassignedLocal\",\"message\":\"local 'x' is not definitely assigned\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_7wzb041u\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":15,\"endLine\":6,\"endColumn\":16}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_else_assigned_handler_returns",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_s_jxe4av\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_finally_entry_join",
+   "group": "flow",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_6lm0ya7w\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnassignedLocal\",\"message\":\"local 'x' is not definitely assigned\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_6lm0ya7w\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":15,\"endLine\":7,\"endColumn\":16}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_finally_keeps_after_state",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_m4fucy68\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_da_finally_return_path",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_z38xm7fs\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_narrow_fact_kept_into_handler",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_0mdzfzlu\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_narrow_fact_assigned_in_try_removed",
+   "group": "flow",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_qor88gjj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOperator\",\"message\":\"operator cannot be applied to nullable operands\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_qor88gjj\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":15,\"endLine\":8,\"endColumn\":20}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_narrow_after_try_join_lost",
+   "group": "flow",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_zxy7eh8t\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOperator\",\"message\":\"operator cannot be applied to nullable operands\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_zxy7eh8t\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":19,\"endLine\":6,\"endColumn\":24}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOperator\",\"message\":\"operator cannot be applied to nullable operands\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_zxy7eh8t\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":15,\"endLine\":8,\"endColumn\":20}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_narrow_else_not_from_try_assignment",
+   "group": "flow",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_wyslg7cn\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOperator\",\"message\":\"operator cannot be applied to nullable operands\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_wyslg7cn\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":19,\"endLine\":9,\"endColumn\":24}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_narrow_in_finally_kept",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_z5gd7k_9\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_narrow_in_try_return",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_575u8_hb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_missing_return_all_raise",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native__y20vvh8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_missing_return_handler_falls_through",
+   "group": "flow",
+   "mode": "check",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_c9bfne3v\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"MissingReturn\",\"message\":\"function 'f' may fall through without returning a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_c9bfne3v\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":6,\"endLine\":1,\"endColumn\":7}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_missing_return_else_returns",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_dgtqz8pf\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_missing_return_finally_returns",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ord3bwkh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_missing_return_finally_raises",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_m2jwqiuw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_after_finally_raise_unreachable",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_kogbglrm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_else_unreachable_still_diagnosed",
+   "group": "flow",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_08fly7mj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UndefinedName\",\"message\":\"undefined name 'undefined_name'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_08fly7mj\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":15,\"endLine\":7,\"endColumn\":29}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_else_da_analysis",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_1h29suwd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_try_body_after_raise_var",
+   "group": "flow",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_ibajxnmd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "flow_try_after_early_return",
+   "group": "flow",
+   "mode": "check",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_n_wiwzr6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UndefinedName\",\"message\":\"undefined name 'x'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_n_wiwzr6\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":9,\"endLine\":4,\"endColumn\":10}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_else_finally_order",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "body\nelse\nfinally\nhandler2\nfinally2\nend\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_handler_exception_not_caught_by_sibling",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner-handler\nouter:second\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_else_exception_not_caught_by_sibling",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "else-branch\nouter-else:else-fail\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_return_value_evaluated_before_finally",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "saved-finally\n1\noverride-finally\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_break_and_continue_through_finally",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "break-finally\n1\ncontinue-finally\ncontinue-finally\ncontinue-finally\ncontinue-finally\n8\n1\n2\n3\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_nested_finally_order_on_exception",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner\nouter\ncaught:x\ndone\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_finally_throw_replaces_pending",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "fin\ncaught:new\nend\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_handler_then_finally_then_outer",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "handler\nfin\nouter:y\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_return_in_try_runs_finally",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "fin\n1\nfin\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_return_handler_runs_finally",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "fin\n7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_return_else_runs_finally",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "t\nfin\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_break_handler_runs_finally",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "handler\nfin\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_break_else_runs_finally",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "t\nelse\nfin\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_raise_in_else_runs_finally_propagates",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "t\nfin\ncaught:else\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_finally_return_overrides_exception",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_finally_return_runs_outer_finally",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "outer\n5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_finally_break_overrides_pending_exception",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "fin-while\nafter-loop\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_finally_continue_overrides_pending_exception",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "fin\nbody\nfin\nbody\nfin\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_finally_raise_overrides_return",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught:from-fin\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_nested_return_finally_outer",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner\nouter\n7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_loop_continue_then_finally_break",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n3\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_finally_always_raises_replaces_and_caught_outer",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "t\nfin\ncaught:f\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_nested_loop_return_break_continue",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner-fin\nouter-fin\nouter-fin\ninner-fin\nouter-fin\nouter-fin\n4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_break_in_finally_nested_outer_loop",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner\nfin-inner\nafter-inner\ninner\nfin-inner\nafter-inner\ninner\nfin-inner\nafter-inner\ndone\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_return_in_finally_inside_loop",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "body\nbody\n20\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_nested_try_finally_in_finally_pending_ex",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "f-start\ninner\ninner-fin\nf-end\n",
+    "native_stderr": "Uncaught ValueError: outer\n  at main:3\n"
+   }
+  },
+  {
+   "id": "ctl_nested_try_finally_in_finally_pending_return",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner\ninner-fin\nf-end\nh\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_nested_try_except_in_finally_inner_caught_pending_ex",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "inner-caught\nf-end\n",
+    "native_stderr": "Uncaught ValueError: outer\n  at main:6\n"
+   }
+  },
+  {
+   "id": "ctl_nested_try_except_in_finally_pending_return",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner-caught\nf-end\nr\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_nested_try_except_finally_in_finally_pending_return",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner\ninner-fin\nf-end\nr\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_nested_try_finally_in_finally_inner_raises_caught_outside",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner-fin\ncaught:inner\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_finally_loop_return_nested_try",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "tryhlf-fin-ret\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ctl_nested_try_except_in_finally_break_action",
+   "group": "control",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner-caught\nf-end\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "raise_uncaught_builtin",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "before\n",
+    "native_stderr": "Uncaught ValueError: boom\n  at main:3\n"
+   }
+  },
+  {
+   "id": "raise_empty_message_uncaught",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught ValueError\n  at main:2\n"
+   }
+  },
+  {
+   "id": "raise_explicit_rethrow_changes_position",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught ValueError: orig\n  at main:5\n"
+   }
+  },
+  {
+   "id": "raise_bare_rethrow_keeps_origin",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught ValueError: orig\n  at main:5\n"
+   }
+  },
+  {
+   "id": "raise_from_nested_chain",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught ValueError: outer\n  at main:2\nCaused by: TypeError: inner\n"
+   }
+  },
+  {
+   "id": "raise_from_user_class_chain",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught MyError: outer\n  at main:7\nCaused by: TypeError: inner\n"
+   }
+  },
+  {
+   "id": "raise_from_null_breaks_chain",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught ValueError: boom\n  at main:3\n"
+   }
+  },
+  {
+   "id": "raise_from_nullable_subclass_cause",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught TypeError: outer\n  at main:3\nCaused by: ValueError: v\n"
+   }
+  },
+  {
+   "id": "raise_multi_level_active_chain",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught KeyError: final\n  at main:8\nCaused by: TypeError: outer\nCaused by: ValueError: inner\n"
+   }
+  },
+  {
+   "id": "raise_self_cause",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught ValueError: x\n  at main:5\nCaused by: ValueError: x\n"
+   }
+  },
+  {
+   "id": "raise_from_noncative_exception",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught TypeError: outer\n  at main:7\nCaused by: ValueError: inner\n"
+   }
+  },
+  {
+   "id": "raise_bare_in_nested_try_finally",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "nested-finally\norig\nend\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "raise_bare_in_else_of_handler_nested",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "t\nfin\ncaught-again:outer\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "raise_bare_in_finally_of_nested_in_handler",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner-try\ninner-fin\nouter-fin\ncaught-again:outer\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "raise_bare_in_finally_after_handler_caught",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "inner\nfin-before-raise\n",
+    "native_stderr": "Uncaught ValueError: outer\n  at main:9\n"
+   }
+  },
+  {
+   "id": "raise_bare_after_loop_in_handler",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "loop\nloop\nafter-loop\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "raise_rethrow_through_finally_caught_outer",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "fin\nouter:orig\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "raise_typeerror_from_caught",
+   "group": "raise_cause",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught TypeError: outer\n  at main:5\nCaused by: ValueError: second-cause\n"
+   }
+  },
+  {
+   "id": "frame_across_functions_finally_chain",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "inner-finally\nmiddle-finally\ncaught:x\ndone\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "frame_uncaught_multi_finally",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "start\ninner-finally\nmiddle-finally\nmain-finally\n",
+    "native_stderr": "Uncaught ValueError: deep\n  at inner:3\n"
+   }
+  },
+  {
+   "id": "frame_across_methods",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "m\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "frame_uncaught_across_methods",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught ValueError: m\n  at C.b:5\n"
+   }
+  },
+  {
+   "id": "frame_constructor_raises_caught",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught:ctor\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "frame_module_init_uncaught",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught ValueError: init\n  at boom:2\n"
+   }
+  },
+  {
+   "id": "frame_module_init_finally_not_caught_by_main",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "init-finally\n",
+    "native_stderr": "Uncaught ValueError: init\n  at boom:4\n"
+   }
+  },
+  {
+   "id": "frame_uncaught_origin_through_finally",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "fin\n",
+    "native_stderr": "Uncaught ValueError: deep\n  at main:3\n"
+   }
+  },
+  {
+   "id": "frame_handler_rethrow_from_called_function",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "",
+    "native_stderr": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer_exc_native_vblhz0gw\\main.jde:2:5: error[sema:BareRaiseOutsideHandler]: bare 'raise' is only allowed inside an except handler\njadeer: compilation failed: 1 error(s), 0 warning(s)\n"
+   }
+  },
+  {
+   "id": "frame_raise_from_callee_uncaught_module_path",
+   "group": "frames_modules",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught KeyError: k\n  at boom:2\n"
+   }
+  },
+  {
+   "id": "xmod_catch_imported_class",
+   "group": "cross_module",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught:lib-boom\ndone\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "xmod_catch_parent_class",
+   "group": "cross_module",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "base-caught:sub-boom\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "xmod_uncaught_path",
+   "group": "cross_module",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught MyError: lib-boom\n  at lib::boom:10\n"
+   }
+  },
+  {
+   "id": "xmod_catch_builtin",
+   "group": "cross_module",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "exception:lib-boom\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "xmod_raise_from_imported",
+   "group": "cross_module",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught TypeError: wrapped\n  at main:7\nCaused by: MyError: lib-boom\n"
+   }
+  },
+  {
+   "id": "xmod_check_imported",
+   "group": "cross_module",
+   "mode": "check",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_04lypt_g\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_exc_native_04lypt_g\",\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "fault_oracle_assert_caught",
+   "group": "oracle_faults",
+   "mode": "run",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught:assertion failed: why\n",
+    "native_stderr": ""
+   }
+  }
+ ]
+}

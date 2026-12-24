@@ -1,4 +1,4 @@
-/* Independent verification: RN-I-A GC integration (stress across the new
+﻿/* Independent verification: RN-I-A GC integration (stress across the new
  * opcode layer, roots for the appended metadata buffers, cycles through
  * bound methods and self-referential pools, destructor churn, buffer-root
  * coverage across stack growth).
@@ -575,6 +575,11 @@ static void test_gc5_buffer_roots(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     printf("rnia gc: gc1_stress\n"); test_gc1_stress();
     printf("rnia gc: gc2_roots\n"); test_gc2_roots();
     printf("rnia gc: gc3_cycles\n"); test_gc3_cycles();

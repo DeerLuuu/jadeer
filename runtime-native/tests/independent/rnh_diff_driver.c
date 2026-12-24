@@ -1,4 +1,4 @@
-/* rnh_diff_driver.c -- DEV-ONLY differential driver (verifier tooling).
+﻿/* rnh_diff_driver.c -- DEV-ONLY differential driver (verifier tooling).
  *
  * NOT registered in CMakeLists.txt and NOT part of the ctest suite
  * (contract RN-H 12.0.4: the differential harness is verifier tooling,
@@ -30,6 +30,11 @@ static void print_jresult_error(JResult rr) {
 }
 
 int main(int argc, char** argv) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     FILE* f;
     char line[512];
     JState* s;

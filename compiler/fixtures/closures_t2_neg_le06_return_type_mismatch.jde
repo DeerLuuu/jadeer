@@ -1,0 +1,3 @@
+func main() -> void:
+    var f: Callable = func(x: int) -> int:
+        return "s"

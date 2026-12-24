@@ -1,4 +1,4 @@
-/* Independent verification: RN-D finally control flow. Every finally path
+﻿/* Independent verification: RN-D finally control flow. Every finally path
  * (exception, normal route, return, implicit end, supersede, override,
  * nested/double finally and END_FINALLY resumption) is exercised through
  * hand-written bytecode that follows the contract's authoring protocol.
@@ -1081,6 +1081,11 @@ static void test_end_finally_resume_order(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_throw_path_finally();
     test_table_order_nesting();
     test_normal_and_jump();

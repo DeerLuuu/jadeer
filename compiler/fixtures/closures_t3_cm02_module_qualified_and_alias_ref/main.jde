@@ -1,0 +1,12 @@
+import lib
+import lib as l
+
+func dbl(x: int) -> int:
+    return x * 2
+
+func main() -> void:
+    var a: Callable = lib.add
+    var b: Callable = l.apply
+    print(a(2, 3))
+    print(b(dbl, 4))
+    print(a)

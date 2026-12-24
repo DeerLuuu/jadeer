@@ -1,0 +1,7 @@
+func main() -> void:
+    var f: Callable = func(x: int) -> int:
+        if x < 0:
+            return 0
+        return x + 1
+    print(f(-1), f(5))
+    print("after")

@@ -287,6 +287,23 @@ class ProjectLinker:
             var fr: HirFunctionRefExpr = expr as HirFunctionRefExpr
             fr.function_index = self.map_function_index(fr.module_name, fr.function_index, "function reference '" + fr.name + "'")
             return
+        if expr is HirLambdaExpr:
+            var hlam_l: HirLambdaExpr = expr as HirLambdaExpr
+            var hlam_mod: String = hlam_l.module_name
+            if hlam_mod == "":
+                hlam_mod = self.current_module
+            hlam_l.function_index = self.map_function_index(hlam_mod, hlam_l.function_index, "lambda function '" + hlam_l.name + "'")
+            return
+        if expr is HirMethodRefExpr:
+            var hmref_l: HirMethodRefExpr = expr as HirMethodRefExpr
+            var hmref_mod: String = hmref_l.module_name
+            if hmref_mod == "":
+                hmref_mod = self.current_module
+            hmref_l.function_index = self.map_function_index(hmref_mod, hmref_l.function_index, "method reference '" + hmref_l.name + "'")
+            if hmref_l.receiver != null:
+                var hmref_recv_l: HirExpr = hmref_l.receiver as HirExpr
+                self.relink_expr(hmref_recv_l)
+            return
         if expr is HirEnumValueExpr:
             var ev: HirEnumValueExpr = expr as HirEnumValueExpr
             ev.enum_index = self.map_enum_index(ev.module_name, ev.enum_index, "enum value '" + ev.symbol_id + "'")

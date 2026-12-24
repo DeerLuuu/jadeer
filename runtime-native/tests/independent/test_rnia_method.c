@@ -1,4 +1,4 @@
-/* Independent verification: RN-I-A method tables and dispatch (LOAD_METHOD/
+﻿/* Independent verification: RN-I-A method tables and dispatch (LOAD_METHOD/
  * LOAD_SUPER/OBJ_METHOD bound methods/CALL_TUPLE/variadics/native methods,
  * method-call exception paths, frozen call conventions).
  *
@@ -946,7 +946,7 @@ static void test_p22_variadic_out(void) {
         JValue fn = rnia_fn(s, "out_ok", 0, 1, pk, 2, pcode2, 13);
         rnia_expect_big_i64(s, rnia_run0(s, fn), 1);
 
-        /* Caller B: full value proof — read box[0] after the call. */
+        /* Caller B: full value proof 鈥?read box[0] after the call. */
         JValue pk3[3];
         pk3[0] = setout;
         pk3[1] = rnia_big_i64(s, 21);
@@ -1615,6 +1615,11 @@ static void test_n13_call_tuple_errors(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     /* Unbuffered progress lines survive a kill() during diagnosis. */
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("rnia method: p17_virtual_dispatch\n"); test_p17_virtual_dispatch();

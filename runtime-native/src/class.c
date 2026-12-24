@@ -140,6 +140,10 @@ JValue j_class_new(JState* s, JValue name, JValue base,
         if (names == NULL) {
             j_rt_oom();
         }
+        /* Byte accounting (contract section 4.3 / appendix B): the
+         * persistent field-name table.  name_view is a temporary root view
+         * and stays exempt. */
+        j_gc_account(s, n * sizeof(JString*));
         for (size_t i = 0; i < n; ++i) {
             names[i] = (JString*)name_view[i].as.ptr;
         }

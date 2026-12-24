@@ -1,0 +1,12 @@
+# Cross-language benchmark: allocate small temporary strings each iteration.
+# __N__ is substituted by benchmark/runner.py.
+func main() -> void:
+    var base: String = "abcdefghij"
+    var acc: int = 0
+    var i: int = 0
+    while i < __N__:
+        var s: String = base + base
+        var t: String = s + base
+        acc = acc + len(t)
+        i = i + 1
+    print(acc)

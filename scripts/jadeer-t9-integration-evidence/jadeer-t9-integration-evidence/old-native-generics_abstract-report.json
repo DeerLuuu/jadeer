@@ -1,0 +1,4864 @@
+{
+ "native": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer-t9\\fresh-release\\jadeer.exe",
+ "stage1": "S:\\jadeer\\build\\selfhost\\stage1.jbc",
+ "total": 255,
+ "passed": 255,
+ "failed": 0,
+ "cases": [
+  {
+   "id": "gd_box_run",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "42\n7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_multi_params",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "a\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_method_generic",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n9\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_method_with_class_param",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_static_own_same_name",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_static_call_needs_class_args",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_oyjshz8b\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"generic class requires explicit type arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_oyjshz8b\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":11,\"endLine\":5,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidCallableTarget\",\"message\":\"builtin function 'int' cannot be used as a function reference\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_oyjshz8b\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":20,\"endLine\":5,\"endColumn\":23}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "InvalidCallableTarget",
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gd_bound_int",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_string",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "hi!\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_class",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "a\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_array",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_enum",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_exception",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "ok\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_generic",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_abstract",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_interface",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "p\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_upstream_type_scope",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "z\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_tp_shadows_builtin",
+   "group": "generics_decl",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_dup_tp",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_6i6zm0g2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeParamNameConflict\",\"message\":\"duplicate type parameter 'T'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_6i6zm0g2\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":14,\"endLine\":1,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeParamNameConflict",
+      "duplicate type parameter 'T'",
+      1,
+      14,
+      1,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeParamNameConflict",
+      "duplicate type parameter 'T'",
+      1,
+      14,
+      1,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_method_shadow_class_tp",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_n2ge76h2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeParamNameConflict\",\"message\":\"method-level type parameter 'T' shadows a class-level type parameter\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_n2ge76h2\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":12,\"endLine\":3,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeParamNameConflict",
+      "method-level type parameter 'T' shadows a class-level type parameter",
+      3,
+      12,
+      3,
+      13
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeParamNameConflict",
+      "method-level type parameter 'T' shadows a class-level type parameter",
+      3,
+      12,
+      3,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_bound_nullable",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e0ucigwb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeParamBound\",\"message\":\"type-parameter bound must be a non-nullable concrete type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e0ucigwb\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTypeParamBound",
+      "type-parameter bound must be a non-nullable concrete type",
+      3,
+      11,
+      3,
+      13
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTypeParamBound",
+      "type-parameter bound must be a non-nullable concrete type",
+      3,
+      11,
+      3,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_bound_any",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_0pnnypxy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeParamBound\",\"message\":\"type-parameter bound must be a non-nullable concrete type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_0pnnypxy\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_void",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_dqg7yqg2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeParamBound\",\"message\":\"type-parameter bound must be a non-nullable concrete type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_dqg7yqg2\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":15}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_typeparam",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f8eq53lm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeParamBoundCycle\",\"message\":\"type-parameter bound cannot reference 'T'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f8eq53lm\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":14,\"endLine\":1,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeParamBoundCycle",
+      "type-parameter bound cannot reference 'T'",
+      1,
+      14,
+      1,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeParamBoundCycle",
+      "type-parameter bound cannot reference 'T'",
+      1,
+      14,
+      1,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_bound_self",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_2r04c1sn\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeParamBoundCycle\",\"message\":\"type-parameter bound cannot reference 'T'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_2r04c1sn\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeParamBoundCycle",
+      "type-parameter bound cannot reference 'T'",
+      1,
+      17,
+      1,
+      18
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeParamBoundCycle",
+      "type-parameter bound cannot reference 'T'",
+      1,
+      17,
+      1,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_bound_unknown",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f8jmcxv7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownType\",\"message\":\"unknown type 'Nope'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f8jmcxv7\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownType"
+    ],
+    "l2_got_codes": [
+     "UnknownType"
+    ]
+   }
+  },
+  {
+   "id": "gd_static_uses_class_tp",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_8hllpd7_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ClassTypeParamInStaticMember\",\"message\":\"class-level type parameter 'T' cannot be used in a static member\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_8hllpd7_\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":25,\"endLine\":3,\"endColumn\":26}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ClassTypeParamInStaticMember\",\"message\":\"class-level type parameter 'T' cannot be used in a static member\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_8hllpd7_\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":31,\"endLine\":3,\"endColumn\":32}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "ClassTypeParamInStaticMember",
+      "class-level type parameter 'T' cannot be used in a static member",
+      3,
+      25,
+      3,
+      26
+     ],
+     [
+      "ClassTypeParamInStaticMember",
+      "class-level type parameter 'T' cannot be used in a static member",
+      3,
+      31,
+      3,
+      32
+     ]
+    ],
+    "l1_got": [
+     [
+      "ClassTypeParamInStaticMember",
+      "class-level type parameter 'T' cannot be used in a static member",
+      3,
+      25,
+      3,
+      26
+     ],
+     [
+      "ClassTypeParamInStaticMember",
+      "class-level type parameter 'T' cannot be used in a static member",
+      3,
+      31,
+      3,
+      32
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_static_field_uses_class_tp",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e1uf7k87\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ClassTypeParamInStaticMember\",\"message\":\"class-level type parameter 'T' cannot be used in a static member\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e1uf7k87\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":22,\"endLine\":2,\"endColumn\":23}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "ClassTypeParamInStaticMember",
+      "class-level type parameter 'T' cannot be used in a static member",
+      2,
+      22,
+      2,
+      23
+     ]
+    ],
+    "l1_got": [
+     [
+      "ClassTypeParamInStaticMember",
+      "class-level type parameter 'T' cannot be used in a static member",
+      2,
+      22,
+      2,
+      23
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_tp_new_value",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_aus9ffnp\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeParamUse\",\"message\":\"type parameter 'T' cannot be used as a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_aus9ffnp\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":22,\"endLine\":4,\"endColumn\":23}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      4,
+      22,
+      4,
+      23
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      4,
+      22,
+      4,
+      23
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_tp_bare_value",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_jhdg53ha\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeParamUse\",\"message\":\"type parameter 'T' cannot be used as a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_jhdg53ha\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":16,\"endLine\":2,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      2,
+      16,
+      2,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      2,
+      16,
+      2,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_bare_generic_type",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_dgjt2lep\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"generic class requires type arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_dgjt2lep\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gd_too_many_args",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_3993b46u\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"generic class 'Box' expects 1 type argument(s), found 2\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_3993b46u\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":27}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gd_non_generic_with_args",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_k4acig4j\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"generic class 'Plain' expects 0 type argument(s), found 1\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_k4acig4j\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gd_tp_not_allowed_init",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ynk1dh34\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeParamNotAllowed\",\"message\":\"this declaration cannot declare its own type parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ynk1dh34\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":16,\"endLine\":3,\"endColumn\":17}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownType\",\"message\":\"unknown type 'U'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ynk1dh34\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":22,\"endLine\":3,\"endColumn\":23}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_tp_not_allowed_main",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_2szgn42i\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeParamNotAllowed\",\"message\":\"this declaration cannot declare its own type parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_2szgn42i\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeParamNotAllowed",
+      "this declaration cannot declare its own type parameters",
+      1,
+      11,
+      1,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeParamNotAllowed",
+      "this declaration cannot declare its own type parameters",
+      1,
+      11,
+      1,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_reserved_tp_underscore",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e27hlgm9\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":3,\"warnings\":0,\"notes\":0,\"total\":3},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ReservedName\",\"message\":\"'_' is a reserved type-parameter name\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e27hlgm9\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":12}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownType\",\"message\":\"unknown type '_'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e27hlgm9\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":22,\"endLine\":2,\"endColumn\":23}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ArrayElementTypeUnresolved\",\"message\":\"cannot infer the element type of an empty array literal\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e27hlgm9\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":27,\"endLine\":2,\"endColumn\":29}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_bound_mismatch_type_pos",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_k8bfuk3b\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentBoundMismatch\",\"message\":\"type argument for 'Box' does not satisfy its upper bound\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_k8bfuk3b\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":15,\"endLine\":5,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument for 'Box' does not satisfy its upper bound",
+      5,
+      15,
+      5,
+      18
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument for 'Box' does not satisfy its upper bound",
+      5,
+      15,
+      5,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_generic_enum",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vgv3n76n\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":11,\"warnings\":0,\"notes\":0,\"total\":11},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vgv3n76n\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":7,\"endLine\":1,\"endColumn\":8}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedIdentifier\",\"message\":\"expected identifier\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vgv3n76n\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":7,\"endLine\":1,\"endColumn\":8}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vgv3n76n\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":7,\"endLine\":1,\"endColumn\":8}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vgv3n76n\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":7,\"endLine\":1,\"endColumn\":8}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vgv3n76n\\\\main.jde\",\"span\":{\"startLine\":1,\"startCo",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_generic_trait",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_22h2j4t4\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"traits do not take type parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_22h2j4t4\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":7,\"endLine\":1,\"endColumn\":8}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_multi_bound_syntax",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xs905g17\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":20,\"warnings\":0,\"notes\":0,\"total\":20},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xs905g17\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedIdentifier\",\"message\":\"expected identifier\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xs905g17\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xs905g17\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xs905g17\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xs905g17\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_default_type_arg_syntax",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_nec92xai\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":11,\"warnings\":0,\"notes\":0,\"total\":11},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_nec92xai\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":13,\"endLine\":1,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_nec92xai\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":13,\"endLine\":1,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_nec92xai\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":13,\"endLine\":1,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_nec92xai\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":13,\"endLine\":1,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_nec92xai\\\\main.jde\",\"span\":{\"startLine\":1,\"startColu",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_ellipsis_type_arg",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__yb1eths\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"expected 1 type argument(s), found 2\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__yb1eths\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":23}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gd_variance_syntax",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9e283bvt\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":12,\"warnings\":0,\"notes\":0,\"total\":12},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9e283bvt\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedIdentifier\",\"message\":\"expected identifier\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9e283bvt\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9e283bvt\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9e283bvt\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9e283bvt\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gc_no_inference_func",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_tmgwdl0n\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"explicit type arguments are required for this generic call\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_tmgwdl0n\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gc_no_inference_method",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_omzio8a3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"explicit type arguments are required for this generic method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_omzio8a3\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":11,\"endLine\":6,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gc_no_inference_ctor",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_36idc9ku\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"generic class requires explicit type arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_36idc9ku\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":23,\"endLine\":4,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gc_wrong_count_func",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_wrgs_og7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"expected 1 type argument(s), found 2\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_wrgs_og7\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gc_wrong_count_method",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_rac220tu\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"expected 1 type argument(s), found 2\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_rac220tu\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":11,\"endLine\":6,\"endColumn\":30}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gc_non_generic_func_with_args",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_tjphmay9\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"this target does not accept explicit type arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_tjphmay9\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gc_ctor_extra_args",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ibchsrml\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"this target does not accept explicit type arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ibchsrml\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":23,\"endLine\":4,\"endColumn\":40}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gc_constructor_method_arg_without_class_args",
+   "group": "generics_call",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__zeo2k4b\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gc_bound_mismatch_call",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f61evl_c\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentBoundMismatch\",\"message\":\"type argument does not satisfy the declared upper bound\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f61evl_c\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":16,\"endLine\":6,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument does not satisfy the declared upper bound",
+      6,
+      16,
+      6,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument does not satisfy the declared upper bound",
+      6,
+      16,
+      6,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gc_method_own_arg_bound_mismatch",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_geitbyy_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentBoundMismatch\",\"message\":\"type argument does not satisfy the declared upper bound\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_geitbyy_\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":18,\"endLine\":8,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument does not satisfy the declared upper bound",
+      8,
+      18,
+      8,
+      21
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument does not satisfy the declared upper bound",
+      8,
+      18,
+      8,
+      21
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gc_bound_mismatch_static",
+   "group": "generics_call",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_15k_yzux\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentBoundMismatch\",\"message\":\"type argument does not satisfy the declared upper bound\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_15k_yzux\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":21,\"endLine\":7,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument does not satisfy the declared upper bound",
+      7,
+      21,
+      7,
+      24
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument does not satisfy the declared upper bound",
+      7,
+      21,
+      7,
+      24
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gc_static_generic_ok",
+   "group": "generics_call",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "rex\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gc_class_any_arg",
+   "group": "generics_call",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gc_explicit_builtin_method",
+   "group": "generics_call",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\ns\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_nested_generic",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_box_of_array",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_array_of_box",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_dict_of_box_value",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_box_nullable_field",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_nullable_typeparam_param",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_box_nullable_value",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n-1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_invariance_box",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_79c62zug\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign Box[Dog] to Box[Animal]\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_79c62zug\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":5,\"endLine\":8,\"endColumn\":40}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeMismatch"
+    ],
+    "l2_got_codes": [
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "gt_invariance_array",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_81u2re_3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign Array[Dog] to Array[Animal]\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_81u2re_3\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":5,\"endLine\":7,\"endColumn\":31}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeMismatch"
+    ],
+    "l2_got_codes": [
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "gt_unbounded_eq",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "false\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_unbounded_print",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\ns\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_unbounded_add",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_81kp500x\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOperator\",\"message\":\"operator cannot be applied to T and T\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_81kp500x\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":12,\"endLine\":2,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidOperator"
+    ],
+    "l2_got_codes": [
+     "InvalidOperator"
+    ]
+   }
+  },
+  {
+   "id": "gt_bounded_member",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "woof\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_bounded_is_derived",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\nfalse\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_bounded_index",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_hash_unbounded_key",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_svnvftbm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnhashableDictionaryKey\",\"message\":\"Dictionary key type must be hashable\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_svnvftbm\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":23,\"endLine\":2,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnhashableDictionaryKey"
+    ],
+    "l2_got_codes": [
+     "UnhashableDictionaryKey"
+    ]
+   }
+  },
+  {
+   "id": "gt_hash_bounded_key",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_is_typeparam_target",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_pp9o54_l\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"type-parameter targets are not valid 'is' target types\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_pp9o54_l\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":17,\"endLine\":2,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidTypeTest"
+    ],
+    "l2_got_codes": [
+     "InvalidTypeTest"
+    ]
+   }
+  },
+  {
+   "id": "gt_as_typeparam_target",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vzha_pg8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"type-parameter targets are not valid 'as' target types\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vzha_pg8\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":17,\"endLine\":2,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "AnyNotAllowed",
+     "InvalidTypeTest"
+    ],
+    "l2_got_codes": [
+     "InvalidTypeTest"
+    ]
+   }
+  },
+  {
+   "id": "gt_nullable_box_access",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_r4mplrmh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NullableAccess\",\"message\":\"nullable value must be narrowed before member access\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_r4mplrmh\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":15,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_nested_nullable_box",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_p0nmx_ja\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"len expects an Array, Tuple, Dictionary, Set, String or Range operand, found nullable\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_p0nmx_ja\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":15,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_bound_iface_generic_method",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gt_bound_via_any_rejected",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_c_dkyew7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentBoundMismatch\",\"message\":\"type argument for 'Box' does not satisfy its upper bound\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_c_dkyew7\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":16,\"endLine\":6,\"endColumn\":19}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentBoundMismatch\",\"message\":\"type argument for 'Box' does not satisfy its upper bound\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_c_dkyew7\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":27,\"endLine\":6,\"endColumn\":30}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_override_compatible",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_override_mismatch",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_cv_uglwd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OverrideSignatureMismatch\",\"message\":\"method 'get' is not signature-compatible with the overridden method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_cv_uglwd\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":10,\"endLine\":7,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "OverrideSignatureMismatch"
+    ],
+    "l2_got_codes": [
+     "OverrideSignatureMismatch"
+    ]
+   }
+  },
+  {
+   "id": "gi_super_call",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "20\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_subclass_typeparam",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "hi\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_inherited_ctor",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_sub_ctor_generic",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "q\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_generic_abstract",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_generic_abstract_method",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_generic_method_override",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_extends_bound_mismatch",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_a9hhxj44\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentBoundMismatch\",\"message\":\"type argument for 'Box' does not satisfy its upper bound\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_a9hhxj44\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":17,\"endLine\":6,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument for 'Box' does not satisfy its upper bound",
+      6,
+      17,
+      6,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument for 'Box' does not satisfy its upper bound",
+      6,
+      17,
+      6,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gi_extends_bare_generic",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9gleple0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"generic class requires type arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9gleple0\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":13,\"endLine\":4,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gi_generic_class_const",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_generic_class_static",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_override_returns_child",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "a\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_generic_class_trait",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "shown\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gi_self_typeparam_method",
+   "group": "generics_inherit",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_is_on_any_erasure",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\nfalse\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_is_generic_non_any",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_q4y102vt\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"generic type targets are only valid for 'is' when the source has type any\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_q4y102vt\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":16,\"endLine\":5,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidTypeTest"
+    ],
+    "l2_got_codes": [
+     "InvalidTypeTest"
+    ]
+   }
+  },
+  {
+   "id": "gr_as_generic_from_any",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_class_identity",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_is_abstract",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_is_interface",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\nfalse\ntrue\ntrue\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_is_trait",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\nfalse\ntrue\nfalse\nfalse\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_interface_dispatch",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_interface_props_runtime",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n3\n10\n12\n7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_erased_method_body",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n1\n1\nz\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gr_generic_print_values",
+   "group": "generics_runtime",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "[0, 1, 2]\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gg_generic_class_extends_exception",
+   "group": "generics_gaps",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_gr81ikp8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "gg_default_type_arg_rejected",
+   "group": "generics_gaps",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_y49t2_9s\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"generic class requires type arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_y49t2_9s\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":12,\"endLine\":4,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentCount\",\"message\":\"generic class requires explicit type arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_y49t2_9s\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":18,\"endLine\":4,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeArgumentCount"
+    ],
+    "l2_got_codes": [
+     "TypeArgumentCount"
+    ]
+   }
+  },
+  {
+   "id": "gd_tp_shadow_new",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_24f_hlnx\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeParamUse\",\"message\":\"type parameter 'T' cannot be used as a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_24f_hlnx\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":16,\"endLine\":4,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      4,
+      16,
+      4,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      4,
+      16,
+      4,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_tp_shadow_static",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_8t0q20kr\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeParamUse\",\"message\":\"type parameter 'T' cannot be used as a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_8t0q20kr\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":18,\"endLine\":5,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      5,
+      18,
+      5,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      5,
+      18,
+      5,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_tp_shadow_const",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_tz_pydig\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeParamUse\",\"message\":\"type parameter 'T' cannot be used as a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_tz_pydig\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":18,\"endLine\":4,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      4,
+      18,
+      4,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'T' cannot be used as a value",
+      4,
+      18,
+      4,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gd_tp_shadow_builtin",
+   "group": "generics_decl",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9088blq5\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeParamUse\",\"message\":\"type parameter 'int' cannot be used as a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9088blq5\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":18,\"endLine\":2,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'int' cannot be used as a value",
+      2,
+      18,
+      2,
+      21
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTypeParamUse",
+      "type parameter 'int' cannot be used as a value",
+      2,
+      18,
+      2,
+      21
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gt_is_unbounded_tp",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9mv27_sw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"'is' cannot be applied to an unbounded type parameter\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9mv27_sw\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":12,\"endLine\":4,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTypeTest",
+      "'is' cannot be applied to an unbounded type parameter",
+      4,
+      12,
+      4,
+      18
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTypeTest",
+      "'is' cannot be applied to an unbounded type parameter",
+      4,
+      12,
+      4,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gt_as_generic_nonany",
+   "group": "generics_types",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_eed94brx\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"type-argument targets of 'as' require an 'any' source\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_eed94brx\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":28,\"endLine\":4,\"endColumn\":36}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTypeTest",
+      "type-argument targets of 'as' require an 'any' source",
+      4,
+      28,
+      4,
+      36
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTypeTest",
+      "type-argument targets of 'as' require an 'any' source",
+      4,
+      28,
+      4,
+      36
+     ]
+    ]
+   }
+  },
+  {
+   "id": "gt_as_bounded_tp_ok",
+   "group": "generics_types",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\nfalse\nwoof\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_basic_dispatch",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_instantiate",
+   "group": "abstract",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__0u47mn3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InstantiateAbstractClass\",\"message\":\"an abstract class cannot be instantiated\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__0u47mn3\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":16,\"endLine\":4,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InstantiateAbstractClass",
+      "an abstract class cannot be instantiated",
+      4,
+      16,
+      4,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InstantiateAbstractClass",
+      "an abstract class cannot be instantiated",
+      4,
+      16,
+      4,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ab_unimplemented",
+   "group": "abstract",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xoc89x_k\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnimplementedAbstractMethod\",\"message\":\"concrete class 'C' does not implement an inherited abstract method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xoc89x_k\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":7,\"endLine\":3,\"endColumn\":8}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnimplementedAbstractMethod",
+      "concrete class 'C' does not implement an inherited abstract method",
+      3,
+      7,
+      3,
+      8
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnimplementedAbstractMethod",
+      "concrete class 'C' does not implement an inherited abstract method",
+      3,
+      7,
+      3,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ab_unimplemented_two",
+   "group": "abstract",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ag_wsgfd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnimplementedAbstractMethod\",\"message\":\"concrete class 'C' does not implement an inherited abstract method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ag_wsgfd\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":7,\"endLine\":4,\"endColumn\":8}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnimplementedAbstractMethod\",\"message\":\"concrete class 'C' does not implement an inherited abstract method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ag_wsgfd\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":7,\"endLine\":4,\"endColumn\":8}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnimplementedAbstractMethod",
+      "concrete class 'C' does not implement an inherited abstract method",
+      4,
+      7,
+      4,
+      8
+     ],
+     [
+      "UnimplementedAbstractMethod",
+      "concrete class 'C' does not implement an inherited abstract method",
+      4,
+      7,
+      4,
+      8
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnimplementedAbstractMethod",
+      "concrete class 'C' does not implement an inherited abstract method",
+      4,
+      7,
+      4,
+      8
+     ],
+     [
+      "UnimplementedAbstractMethod",
+      "concrete class 'C' does not implement an inherited abstract method",
+      4,
+      7,
+      4,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ab_bodyless_plain_class",
+   "group": "abstract",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_n_ys8_i9\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"AbstractMethodNotAllowed\",\"message\":\"a body-less method is only allowed in an abstract class\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_n_ys8_i9\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "AbstractMethodNotAllowed",
+      "a body-less method is only allowed in an abstract class",
+      2,
+      10,
+      2,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "AbstractMethodNotAllowed",
+      "a body-less method is only allowed in an abstract class",
+      2,
+      10,
+      2,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ab_bodyless_trait",
+   "group": "abstract",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_p_sqphbi\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"AbstractMethodNotAllowed\",\"message\":\"a body-less method is only allowed in an abstract class\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_p_sqphbi\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "AbstractMethodNotAllowed",
+      "a body-less method is only allowed in an abstract class",
+      2,
+      10,
+      2,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "AbstractMethodNotAllowed",
+      "a body-less method is only allowed in an abstract class",
+      2,
+      10,
+      2,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ab_static_no_body",
+   "group": "abstract",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_lhvq8_6v\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidAbstractMethod\",\"message\":\"abstract methods must be instance methods and cannot be '_init'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_lhvq8_6v\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":17,\"endLine\":2,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidAbstractMethod",
+      "abstract methods must be instance methods and cannot be '_init'",
+      2,
+      17,
+      2,
+      18
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidAbstractMethod",
+      "abstract methods must be instance methods and cannot be '_init'",
+      2,
+      17,
+      2,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ab_init_no_body",
+   "group": "abstract",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ledgvc3j\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidAbstractMethod\",\"message\":\"abstract methods must be instance methods and cannot be '_init'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ledgvc3j\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidAbstractMethod",
+      "abstract methods must be instance methods and cannot be '_init'",
+      2,
+      10,
+      2,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidAbstractMethod",
+      "abstract methods must be instance methods and cannot be '_init'",
+      2,
+      10,
+      2,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ab_defer_through_abstract_subclass",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_redeclare_abstract_ok",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_reabstract_concrete",
+   "group": "abstract",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__2g2fknb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidAbstractMethod\",\"message\":\"abstract method 'f' cannot re-abstract an inherited concrete or non-method member\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__2g2fknb\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":10,\"endLine\":6,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidAbstractMethod",
+      "abstract method 'f' cannot re-abstract an inherited concrete or non-method member",
+      6,
+      10,
+      6,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidAbstractMethod",
+      "abstract method 'f' cannot re-abstract an inherited concrete or non-method member",
+      6,
+      10,
+      6,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "ab_field_impl_not_allowed",
+   "group": "abstract",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_3r_z88uo\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateMember\",\"message\":\"field 'f' redeclares an inherited member\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_3r_z88uo\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "DuplicateMember"
+    ],
+    "l2_got_codes": [
+     "DuplicateMember"
+    ]
+   }
+  },
+  {
+   "id": "ab_override_signature_mismatch",
+   "group": "abstract",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_0823qync\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OverrideSignatureMismatch\",\"message\":\"method 'f' is not signature-compatible with the overridden method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_0823qync\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "OverrideSignatureMismatch"
+    ],
+    "l2_got_codes": [
+     "OverrideSignatureMismatch"
+    ]
+   }
+  },
+  {
+   "id": "ab_ctor_and_super",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "I:x\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_generic_class",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "10\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_generic_method",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_used_as_type_and_is",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_trait_implements_abstract",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_bound_view",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_abstract_interface_defer",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ab_direct_interface_missing",
+   "group": "abstract",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_1jwkxmdx\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_basic",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "HELLO\n5\n5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_own_wins_hook",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "class\nclass\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_conflict_two_traits",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_nxvxhml2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitMemberConflict\",\"message\":\"trait member 'f' is provided by two different traits\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_nxvxhml2\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TraitMemberConflict",
+      "trait member 'f' is provided by two different traits",
+      5,
+      10,
+      5,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "TraitMemberConflict",
+      "trait member 'f' is provided by two different traits",
+      5,
+      10,
+      5,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_conflict_in_one_row",
+   "group": "trait",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_emsu7n8k\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"unexpected token after the 'uses' clause\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_emsu7n8k\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":13,\"endLine\":6,\"endColumn\":14}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"unexpected token after the 'uses' clause\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_emsu7n8k\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":13,\"endLine\":6,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_override_base_method",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_base_field_shadow_warning",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_own_field_same_type_ok",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_unknown",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vph3fvwd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownTrait\",\"message\":\"unknown trait 'Nope'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_vph3fvwd\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownTrait",
+      "unknown trait 'Nope'",
+      2,
+      10,
+      2,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownTrait",
+      "unknown trait 'Nope'",
+      2,
+      10,
+      2,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_duplicate_use",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_58zk0hp7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateTraitUse\",\"message\":\"trait 'T' is listed more than once in this uses row\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_58zk0hp7\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":10,\"endLine\":6,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "DuplicateTraitUse",
+      "trait 'T' is listed more than once in this uses row",
+      6,
+      10,
+      6,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "DuplicateTraitUse",
+      "trait 'T' is listed more than once in this uses row",
+      6,
+      10,
+      6,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_use_cycle",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_q3nvmi83\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitUseCycle\",\"message\":\"trait 'B' is part of a uses cycle\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_q3nvmi83\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitUseCycle\",\"message\":\"trait 'A' is part of a uses cycle\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_q3nvmi83\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":10,\"endLine\":6,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TraitUseCycle",
+      "trait 'B' is part of a uses cycle",
+      2,
+      10,
+      2,
+      11
+     ],
+     [
+      "TraitUseCycle",
+      "trait 'A' is part of a uses cycle",
+      6,
+      10,
+      6,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "TraitUseCycle",
+      "trait 'B' is part of a uses cycle",
+      2,
+      10,
+      2,
+      11
+     ],
+     [
+      "TraitUseCycle",
+      "trait 'A' is part of a uses cycle",
+      6,
+      10,
+      6,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_as_type",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_aewh7he7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTraitUse\",\"message\":\"'T' is a trait and cannot be used as a type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_aewh7he7\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":12}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownType\",\"message\":\"unknown type 'T'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_aewh7he7\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTraitUse",
+      "'T' is a trait and cannot be used as a type",
+      4,
+      11,
+      4,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTraitUse",
+      "'T' is a trait and cannot be used as a type",
+      4,
+      11,
+      4,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_trait_member_receiver",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_zz_yr5w9\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTraitUse\",\"message\":\"trait 'T' cannot be used as a value or member receiver\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_zz_yr5w9\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":16,\"endLine\":4,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidTraitUse",
+      "trait 'T' cannot be used as a value or member receiver",
+      4,
+      16,
+      4,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidTraitUse",
+      "trait 'T' cannot be used as a value or member receiver",
+      4,
+      16,
+      4,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_init",
+   "group": "trait",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_v5z027mh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidConstructor\",\"message\":\"a trait cannot declare a constructor '_init'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_v5z027mh\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidConstructor"
+    ],
+    "l2_got_codes": [
+     "InvalidConstructor"
+    ]
+   }
+  },
+  {
+   "id": "tr_super",
+   "group": "trait",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__zjeej22\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSuperUse\",\"message\":\"'super' is not available inside a trait\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__zjeej22\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":16,\"endLine\":3,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidSuperUse"
+    ],
+    "l2_got_codes": [
+     "InvalidSuperUse"
+    ]
+   }
+  },
+  {
+   "id": "tr_static_per_class",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n1\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_const_copied",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n9\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_static_field_direct_access",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_self_cannot_see_class_member",
+   "group": "trait",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_3a6ry_e_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownMember\",\"message\":\"trait view has no member 'secret'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_3a6ry_e_\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":21,\"endLine\":3,\"endColumn\":27}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownMember"
+    ],
+    "l2_got_codes": [
+     "UnknownMember"
+    ]
+   }
+  },
+  {
+   "id": "tr_view_unknown_method",
+   "group": "trait",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_rdn0kauk\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownMember\",\"message\":\"trait view has no member 'speak'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_rdn0kauk\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":21,\"endLine\":5,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownMember"
+    ],
+    "l2_got_codes": [
+     "UnknownMember"
+    ]
+   }
+  },
+  {
+   "id": "tr_transitive",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_diamond_dedup",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_super_skips_copied_override",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_own_incompatible_conflict",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_x4pxl721\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitMemberConflict\",\"message\":\"trait member 'm' conflicts with the class's own declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_x4pxl721\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TraitMemberConflict",
+      "trait member 'm' conflicts with the class's own declaration",
+      2,
+      10,
+      2,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "TraitMemberConflict",
+      "trait member 'm' conflicts with the class's own declaration",
+      2,
+      10,
+      2,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_own_field_type_conflict",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_6xofpzjp\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitMemberConflict\",\"message\":\"trait member 'n' conflicts with the class's own declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_6xofpzjp\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":9,\"endLine\":2,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TraitMemberConflict",
+      "trait member 'n' conflicts with the class's own declaration",
+      2,
+      9,
+      2,
+      10
+     ]
+    ],
+    "l1_got": [
+     [
+      "TraitMemberConflict",
+      "trait member 'n' conflicts with the class's own declaration",
+      2,
+      9,
+      2,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_base_method_incompatible",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_r35x0byd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitMemberConflict\",\"message\":\"trait method 'm' is incompatible with the inherited method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_r35x0byd\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TraitMemberConflict",
+      "trait method 'm' is incompatible with the inherited method",
+      2,
+      10,
+      2,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "TraitMemberConflict",
+      "trait method 'm' is incompatible with the inherited method",
+      2,
+      10,
+      2,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_base_const_conflict",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_zt5wansg\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitMemberConflict\",\"message\":\"trait member 'K' conflicts with an inherited non-field member\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_zt5wansg\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":11,\"endLine\":2,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TraitMemberConflict",
+      "trait member 'K' conflicts with an inherited non-field member",
+      2,
+      11,
+      2,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "TraitMemberConflict",
+      "trait member 'K' conflicts with an inherited non-field member",
+      2,
+      11,
+      2,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_after_implements_order",
+   "group": "trait",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_l9_gc9ub\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"MisplacedHeaderClause\",\"message\":\"the 'uses' clause must appear before 'implements' and members\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_l9_gc9ub\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":5,\"endLine\":8,\"endColumn\":9}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_trait_reaches_interface",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_trait_field_reaches_interface",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "t\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_basic",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "P:p\np\nq\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_missing_method",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_diwx2qqh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceNotSatisfied\",\"message\":\"class 'C' does not satisfy an interface method requirement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_diwx2qqh\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":7,\"endLine\":3,\"endColumn\":8}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface method requirement",
+      3,
+      7,
+      3,
+      8
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface method requirement",
+      3,
+      7,
+      3,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_wrong_signature",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f0tilk3o\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceImplementationMismatch\",\"message\":\"implementation of 'I.f' has an incompatible signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f0tilk3o\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceImplementationMismatch",
+      "implementation of 'I.f' has an incompatible signature",
+      5,
+      10,
+      5,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceImplementationMismatch",
+      "implementation of 'I.f' has an incompatible signature",
+      5,
+      10,
+      5,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_wrong_arity",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_lyvvx4fa\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceImplementationMismatch\",\"message\":\"implementation of 'I.f' has an incompatible signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_lyvvx4fa\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceImplementationMismatch",
+      "implementation of 'I.f' has an incompatible signature",
+      5,
+      10,
+      5,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceImplementationMismatch",
+      "implementation of 'I.f' has an incompatible signature",
+      5,
+      10,
+      5,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_missing_property",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9iz5_1zc\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceNotSatisfied\",\"message\":\"class 'C' does not satisfy an interface property requirement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9iz5_1zc\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":7,\"endLine\":3,\"endColumn\":8}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface property requirement",
+      3,
+      7,
+      3,
+      8
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface property requirement",
+      3,
+      7,
+      3,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_wrong_property_type",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_wr9yqh7s\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceImplementationMismatch\",\"message\":\"property 'x' has an incompatible type for interface 'I'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_wr9yqh7s\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceImplementationMismatch",
+      "property 'x' has an incompatible type for interface 'I'",
+      5,
+      9,
+      5,
+      10
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceImplementationMismatch",
+      "property 'x' has an incompatible type for interface 'I'",
+      5,
+      9,
+      5,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_private_field_only",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_74l475rx\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceNotSatisfied\",\"message\":\"class 'C' does not satisfy an interface property requirement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_74l475rx\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":7,\"endLine\":3,\"endColumn\":8}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface property requirement",
+      3,
+      7,
+      3,
+      8
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface property requirement",
+      3,
+      7,
+      3,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_explicit_impl",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_explicit_not_public",
+   "group": "interface",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_pi2wmlnb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownMember\",\"message\":\"class 'C' has no member 'f'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_pi2wmlnb\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":13,\"endLine\":9,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownMember"
+    ],
+    "l2_got_codes": [
+     "UnknownMember"
+    ]
+   }
+  },
+  {
+   "id": "in_explicit_bad_qualifier",
+   "group": "interface",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_x13ny2zp\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceNotSatisfied\",\"message\":\"class 'C' does not satisfy an interface method requirement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_x13ny2zp\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":7,\"endLine\":3,\"endColumn\":8}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExplicitInterfaceImplementation\",\"message\":\"interface 'J' is not implemented by this class\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_x13ny2zp\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":12,\"endLine\":5,\"endColumn\":13}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_explicit_wrong_method",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_qnl3954t\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExplicitInterfaceImplementation\",\"message\":\"interface 'I' does not declare a method named 'g'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_qnl3954t\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":12,\"endLine\":7,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExplicitInterfaceImplementation",
+      "interface 'I' does not declare a method named 'g'",
+      7,
+      12,
+      7,
+      13
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExplicitInterfaceImplementation",
+      "interface 'I' does not declare a method named 'g'",
+      7,
+      12,
+      7,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_explicit_static",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__9tzaviy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExplicitInterfaceImplementation\",\"message\":\"explicit interface implementations cannot be static\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__9tzaviy\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":19,\"endLine\":5,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExplicitInterfaceImplementation",
+      "explicit interface implementations cannot be static",
+      5,
+      19,
+      5,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExplicitInterfaceImplementation",
+      "explicit interface implementations cannot be static",
+      5,
+      19,
+      5,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_explicit_mismatch",
+   "group": "interface",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_zrgg98k0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceImplementationMismatch\",\"message\":\"explicit implementation of 'I.f' has an incompatible signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_zrgg98k0\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":12,\"endLine\":5,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InterfaceImplementationMismatch"
+    ],
+    "l2_got_codes": [
+     "InterfaceImplementationMismatch"
+    ]
+   }
+  },
+  {
+   "id": "in_explicit_abstract_defer",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_explicit_inherited",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_explicit_overridden",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_explicit_not_satisfy_other",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_doag0aig\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceNotSatisfied\",\"message\":\"class 'C' does not satisfy an interface method requirement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_doag0aig\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":7,\"endLine\":5,\"endColumn\":8}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface method requirement",
+      5,
+      7,
+      5,
+      8
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface method requirement",
+      5,
+      7,
+      5,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_inherit",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_inherit_missing",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_kcr1jzix\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceNotSatisfied\",\"message\":\"class 'C' does not satisfy an interface method requirement\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_kcr1jzix\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":7,\"endLine\":6,\"endColumn\":8}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface method requirement",
+      6,
+      7,
+      6,
+      8
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceNotSatisfied",
+      "class 'C' does not satisfy an interface method requirement",
+      6,
+      7,
+      6,
+      8
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_extends_non_interface",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_n_nes8_d\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidInterfaceParent\",\"message\":\"interface extends target must be an interface type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_n_nes8_d\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":13,\"endLine\":4,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidInterfaceParent",
+      "interface extends target must be an interface type",
+      4,
+      13,
+      4,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidInterfaceParent",
+      "interface extends target must be an interface type",
+      4,
+      13,
+      4,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_implements_non_interface",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_4cdznkm7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidImplementedType\",\"message\":\"implements target must be an interface type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_4cdznkm7\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":16,\"endLine\":4,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidImplementedType",
+      "implements target must be an interface type",
+      4,
+      16,
+      4,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidImplementedType",
+      "implements target must be an interface type",
+      4,
+      16,
+      4,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_instantiate",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_imzdmpoq\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InstantiateInterface\",\"message\":\"an interface cannot be instantiated\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_imzdmpoq\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":16,\"endLine\":4,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InstantiateInterface",
+      "an interface cannot be instantiated",
+      4,
+      16,
+      4,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InstantiateInterface",
+      "an interface cannot be instantiated",
+      4,
+      16,
+      4,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_generic_impl",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_generic_bad_impl",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_civtnv8c\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceImplementationMismatch\",\"message\":\"implementation of 'Boxed.get' has an incompatible signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_civtnv8c\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":10,\"endLine\":7,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceImplementationMismatch",
+      "implementation of 'Boxed.get' has an incompatible signature",
+      7,
+      10,
+      7,
+      13
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceImplementationMismatch",
+      "implementation of 'Boxed.get' has an incompatible signature",
+      7,
+      10,
+      7,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_generic_bound_mismatch",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_hezn6nu_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentBoundMismatch\",\"message\":\"type argument for 'Boxed' does not satisfy its upper bound\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_hezn6nu_\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":22,\"endLine\":4,\"endColumn\":28}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument for 'Boxed' does not satisfy its upper bound",
+      4,
+      22,
+      4,
+      28
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument for 'Boxed' does not satisfy its upper bound",
+      4,
+      22,
+      4,
+      28
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_generic_extends",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "11\n11\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_generic_extends_bad_assign",
+   "group": "interface",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9usyjtjy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign C to A[int]\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_9usyjtjy\\\\main.jde\",\"span\":{\"startLine\":13,\"startColumn\":5,\"endLine\":13,\"endColumn\":28}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeMismatch"
+    ],
+    "l2_got_codes": [
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "in_duplicate_in_row",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_zjue7lyf\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateInterface\",\"message\":\"interface is listed more than once in this implements row\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_zjue7lyf\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":19,\"endLine\":4,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "DuplicateInterface",
+      "interface is listed more than once in this implements row",
+      4,
+      19,
+      4,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "DuplicateInterface",
+      "interface is listed more than once in this implements row",
+      4,
+      19,
+      4,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_duplicate_via_base",
+   "group": "interface",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_bpmj_85_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":3,\"warnings\":0,\"notes\":0,\"total\":3},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateInterface\",\"message\":\"interface is implemented with a different instantiation\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_bpmj_85_\\\\main.jde\",\"span\":{\"startLine\":11,\"startColumn\":16,\"endLine\":11,\"endColumn\":25}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceImplementationMismatch\",\"message\":\"implementation of 'I.f' has an incompatible signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_bpmj_85_\\\\main.jde\",\"span\":{\"startLine\":12,\"startColumn\":10,\"endLine\":12,\"endColumn\":11}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OverrideSignatureMismatch\",\"message\":\"method 'f' is not signature-compatible with the overridden method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_bpmj_85_\\\\main.jde\",\"span\":{\"startLine\":12,\"startColumn\":10,\"endLine\":12,\"endColumn\":11}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_duplicate_same_via_base_ok",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_member_conflict_parents",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_08jvcgjw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceMemberConflict\",\"message\":\"interface member 'f' is declared by more than one interface in this closure\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_08jvcgjw\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":11,\"endLine\":5,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceMemberConflict",
+      "interface member 'f' is declared by more than one interface in this closure",
+      5,
+      11,
+      5,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceMemberConflict",
+      "interface member 'f' is declared by more than one interface in this closure",
+      5,
+      11,
+      5,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_member_redeclare",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_i86juipq\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceMemberConflict\",\"message\":\"interface member 'f' is declared by more than one interface in this closure\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_i86juipq\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceMemberConflict",
+      "interface member 'f' is declared by more than one interface in this closure",
+      3,
+      11,
+      3,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceMemberConflict",
+      "interface member 'f' is declared by more than one interface in this closure",
+      3,
+      11,
+      3,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_inherit_cycle",
+   "group": "interface",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xqnlqfti\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InheritanceCycle\",\"message\":\"interface inheritance cycle involving 'A'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xqnlqfti\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":12}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InheritanceCycle\",\"message\":\"interface inheritance cycle involving 'B'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_xqnlqfti\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InheritanceCycle"
+    ],
+    "l2_got_codes": [
+     "InheritanceCycle"
+    ]
+   }
+  },
+  {
+   "id": "in_dispatch",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_interface_to_interface_var",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_to_any_and_back",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_as_class_to_interface",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_as_parent_to_child",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_as_unrelated",
+   "group": "interface",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_p9s_naph\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"the source and target types of 'as' are unrelated\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_p9s_naph\\\\main.jde\",\"span\":{\"startLine\":11,\"startColumn\":16,\"endLine\":11,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidTypeTest"
+    ],
+    "l2_got_codes": [
+     "InvalidTypeTest"
+    ]
+   }
+  },
+  {
+   "id": "in_as_unrelated_class",
+   "group": "interface",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ha8fqpfz\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"the source and target types of 'as' are unrelated\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ha8fqpfz\\\\main.jde\",\"span\":{\"startLine\":11,\"startColumn\":16,\"endLine\":11,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidTypeTest"
+    ],
+    "l2_got_codes": [
+     "InvalidTypeTest"
+    ]
+   }
+  },
+  {
+   "id": "in_nullable",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_nullable_narrow_param",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_nullable_is",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "false\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_generic_is_non_any",
+   "group": "interface",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ni2lo3c3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidTypeTest\",\"message\":\"generic type targets are only valid for 'is' when the source has type any\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ni2lo3c3\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":16,\"endLine\":10,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidTypeTest"
+    ],
+    "l2_got_codes": [
+     "InvalidTypeTest"
+    ]
+   }
+  },
+  {
+   "id": "in_generic_is_erasure",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_method_own_typeparam",
+   "group": "interface",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_w28kph71\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":3,\"warnings\":0,\"notes\":0,\"total\":3},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeParamNotAllowed\",\"message\":\"interface methods cannot declare their own type parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_w28kph71\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":12,\"endLine\":2,\"endColumn\":13}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownType\",\"message\":\"unknown type 'T'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_w28kph71\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":18,\"endLine\":2,\"endColumn\":19}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownType\",\"message\":\"unknown type 'T'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_w28kph71\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":24,\"endLine\":2,\"endColumn\":25}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_underscore_property",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_hyfgoil4\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidInterfaceMember\",\"message\":\"interface property requirement names cannot start with '_'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_hyfgoil4\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":9,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidInterfaceMember",
+      "interface property requirement names cannot start with '_'",
+      2,
+      9,
+      2,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidInterfaceMember",
+      "interface property requirement names cannot start with '_'",
+      2,
+      9,
+      2,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_const_member_syntax",
+   "group": "interface",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_pemj6kai\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"this member is not allowed in an interface\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_pemj6kai\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":5,\"endLine\":2,\"endColumn\":10}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_static_property_syntax",
+   "group": "interface",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_3a0rbcno\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"this member is not allowed in an interface\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_3a0rbcno\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":5,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_default_body_syntax",
+   "group": "interface",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_d3tdex10\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":6,\"warnings\":0,\"notes\":0,\"total\":6},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"interface methods cannot have a default body\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_d3tdex10\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":20,\"endLine\":2,\"endColumn\":21}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedMember\",\"message\":\"expected interface member\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_d3tdex10\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":9}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedMember\",\"message\":\"expected interface member\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_d3tdex10\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedMember\",\"message\":\"expected interface member\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_d3tdex10\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":16,\"endLine\":3,\"endColumn\":17}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_d",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_array_of_interface",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n6\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_generic_class_implements_substituted",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\nhi\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_property_substitution",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8\nc\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_direct_abstract_implements_ok",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_interface_bound_view",
+   "group": "interface",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "p\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "in_bound_rejects_non_implementer",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_gsrxyutw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeArgumentBoundMismatch\",\"message\":\"type argument does not satisfy the declared upper bound\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_gsrxyutw\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":13,\"endLine\":8,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument does not satisfy the declared upper bound",
+      8,
+      13,
+      8,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeArgumentBoundMismatch",
+      "type argument does not satisfy the declared upper bound",
+      8,
+      13,
+      8,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_wrong_property_type_nullable",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_8if9psuk\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceImplementationMismatch\",\"message\":\"property 'value' has an incompatible type for interface 'Boxed'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_8if9psuk\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceImplementationMismatch",
+      "property 'value' has an incompatible type for interface 'Boxed'",
+      5,
+      9,
+      5,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceImplementationMismatch",
+      "property 'value' has an incompatible type for interface 'Boxed'",
+      5,
+      9,
+      5,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "in_wrong_param_type_nullable",
+   "group": "interface",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ys3jreht\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InterfaceImplementationMismatch\",\"message\":\"implementation of 'I.m' has an incompatible signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_ys3jreht\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InterfaceImplementationMismatch",
+      "implementation of 'I.m' has an incompatible signature",
+      5,
+      10,
+      5,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InterfaceImplementationMismatch",
+      "implementation of 'I.m' has an incompatible signature",
+      5,
+      10,
+      5,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_own_field_nullable_conflict",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_icmy59go\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitMemberConflict\",\"message\":\"trait member 'v' conflicts with the class's own declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_icmy59go\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":9,\"endLine\":2,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TraitMemberConflict",
+      "trait member 'v' conflicts with the class's own declaration",
+      2,
+      9,
+      2,
+      10
+     ]
+    ],
+    "l1_got": [
+     [
+      "TraitMemberConflict",
+      "trait member 'v' conflicts with the class's own declaration",
+      2,
+      9,
+      2,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_own_method_nullable_conflict",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f030ztb1\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitMemberConflict\",\"message\":\"trait member 'f' conflicts with the class's own declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_f030ztb1\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TraitMemberConflict",
+      "trait member 'f' conflicts with the class's own declaration",
+      2,
+      10,
+      2,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "TraitMemberConflict",
+      "trait member 'f' conflicts with the class's own declaration",
+      2,
+      10,
+      2,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tr_field_init_module_const",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_uses_before_extends",
+   "group": "trait",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__occglho\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"MisplacedHeaderClause\",\"message\":\"the 'extends' clause must appear first in the class header\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native__occglho\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":5,\"endLine\":8,\"endColumn\":12}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_own_const_same_value_ok",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_uses_const_same_value_ok",
+   "group": "trait",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "tr_own_const_type_conflict",
+   "group": "trait",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_tfpmtb5i\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitMemberConflict\",\"message\":\"trait member 'K' conflicts with the class's own declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_tfpmtb5i\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":11,\"endLine\":2,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TraitMemberConflict",
+      "trait member 'K' conflicts with the class's own declaration",
+      2,
+      11,
+      2,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "TraitMemberConflict",
+      "trait member 'K' conflicts with the class's own declaration",
+      2,
+      11,
+      2,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "cm_generic_class_import",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_generic_function_import",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\nnone\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_interface_import",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "p\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_interface_extends_import",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_explicit_impl_imported_interface",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_generic_interface_import",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_trait_global_namespace",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "HELLO\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_trait_is_global",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_trait_transitive_across_modules",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_trait_cycle_across_modules",
+   "group": "cross_module",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_bs1_qcpx\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_bs1_qcpx\",\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitUseCycle\",\"message\":\"trait 'B' is part of a uses cycle\",\"module\":\"lib\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_ga_native_bs1_qcpx/lib.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitUseCycle\",\"message\":\"trait 'A' is part of a uses cycle\",\"module\":\"main\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_ga_native_bs1_qcpx/main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_generic_class_uses_imported_trait",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "shown\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm_two_generics_different_modules",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_except_interface_type",
+   "group": "interactions",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_i8dbch3i\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExceptType\",\"message\":\"except type must be an exception class\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_i8dbch3i\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":12,\"endLine\":10,\"endColumn\":13}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_raise_interface_typed",
+   "group": "interactions",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e8kebjcn\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidRaiseOperand\",\"message\":\"raise operand must be an Exception instance\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_ga_native_e8kebjcn\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":11,\"endLine\":9,\"endColumn\":12}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_legacy_plain_class",
+   "group": "interactions",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_legacy_inheritance_super",
+   "group": "interactions",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_legacy_static_const",
+   "group": "interactions",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n5\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_legacy_enum",
+   "group": "interactions",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_generic_interface_as_constraint",
+   "group": "interactions",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_generic_class_with_interface_bound",
+   "group": "interactions",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "p\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_generic_abstract_interface_combo",
+   "group": "interactions",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\ncell:c\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix_nullable_is_object_non_object",
+   "group": "interactions",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\nfalse\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg_plain_functions",
+   "group": "legacy_smoke",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg_plain_array_dict",
+   "group": "legacy_smoke",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg_plain_plain_class_new",
+   "group": "legacy_smoke",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+git check-ignore -v (matching negation rules = NOT ignored):
+.gitignore:11:!/tests/test_jadeer_project_commands.c	tests/test_jadeer_project_commands.c
+.gitignore:42:!scripts/jadeer-t5-evidence/**	scripts/jadeer-t5-evidence/transcript.log
+.gitignore:43:!scripts/jadeer-t8-integration-evidence/**	scripts/jadeer-t8-integration-evidence/fixed-point.txt
+

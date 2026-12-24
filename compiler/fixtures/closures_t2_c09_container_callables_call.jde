@@ -1,0 +1,17 @@
+func double(x: int) -> int:
+    return x * 2
+
+func triple(x: int) -> int:
+    return x * 3
+
+func add(a: int, b: int) -> int:
+    return a + b
+func main() -> void:
+    var arr: Array[Callable] = [double, triple, add]
+    print(arr[0](5), arr[1](5), arr[2](5, 6))
+    var t: Tuple[Callable, Callable] = (double, triple)
+    print(t[0](7), t[1](7))
+    var d: Dictionary[String, Callable] = {"d": double, "t": triple}
+    print(d["d"](8), d["t"](8))
+    var e: Callable = arr[2]
+    print(e(10, 20))

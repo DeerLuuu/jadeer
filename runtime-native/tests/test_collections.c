@@ -127,12 +127,24 @@ static uint64_t ref_bigint_hash(const JBigInt* b) {
     return ref_fnv1a(buf, 1 + b->nlimbs * 4);
 }
 
+/* State factory for the non-GC sections: they predate the automatic GC
+ * and hold value handles across allocations by design, so the automatic
+ * policy stays off for them (GC-T-E1 equivalence; explicit collections and
+ * stress keep working).  The GC sections below and test_value_hash_contract
+ * run with the policy on and root everything they hold. */
+static JState* new_test_state(void) {
+    JState* s = j_rt_new();
+    CHECK(s != NULL);
+    j_gc_set_auto(s, false);
+    return s;
+}
+
 /* ------------------------------------------------------------------ */
 /* Value equality                                                      */
 /* ------------------------------------------------------------------ */
 
 static void test_value_equal_matrix(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
 
     JValue n1 = j_value_null();
@@ -334,8 +346,14 @@ static void test_value_hash_contract(void) {
         const JBigInt* bb = (const JBigInt*)bv.as.ptr;
         CHECK(ref_bigint_hash(bb) == h);
     }
+    /* Root every value that is held across later allocations: the
+     * automatic policy may collect at any allocation safe point once the
+     * state crosses the configured threshold (aggressive test config). */
+    size_t mark = j_root_mark(s);
     JValue big = make_bigint(s, "123456789012345678901234567890");
+    j_root_push(s, &big);
     JValue big_copy = make_bigint(s, "000123456789012345678901234567890");
+    j_root_push(s, &big_copy);
     CHECK(j_value_equal(s, big, big_copy));
     CHECK(j_value_hash(s, big, &h));
     CHECK(j_value_hash(s, big_copy, &h2));
@@ -344,20 +362,25 @@ static void test_value_hash_contract(void) {
 
     /* STRING: 8-byte little-endian length prefix + data bytes. */
     JValue empty = make_string(s, "", 0);
+    j_root_push(s, &empty);
     CHECK(j_value_hash(s, empty, &h));
     CHECK(h == ref_string_hash((const unsigned char*)"", 0));
     JValue hello = make_string(s, "hello", 5);
+    j_root_push(s, &hello);
     CHECK(j_value_hash(s, hello, &h));
     CHECK(h == ref_string_hash((const unsigned char*)"hello", 5));
     static const unsigned char nul_bytes[] = { 'a', 0x00, 'b' };
     JValue nul_s = make_string(s, nul_bytes, sizeof nul_bytes);
+    j_root_push(s, &nul_s);
     CHECK(j_value_hash(s, nul_s, &h));
     CHECK(h == ref_string_hash(nul_bytes, sizeof nul_bytes));
     static const unsigned char utf8_bytes[] = { 0xE4, 0xB8, 0xAD, 0xC3, 0xA9 };
     JValue utf8 = make_string(s, utf8_bytes, sizeof utf8_bytes);
+    j_root_push(s, &utf8);
     CHECK(j_value_hash(s, utf8, &h));
     CHECK(h == ref_string_hash(utf8_bytes, sizeof utf8_bytes));
     JValue hello2 = make_string(s, "hello", 5);
+    j_root_push(s, &hello2);
     CHECK(j_value_hash(s, hello2, &h2));
     CHECK(h2 == ref_string_hash((const unsigned char*)"hello", 5));
     CHECK(j_value_equal(s, hello, hello2));
@@ -367,22 +390,28 @@ static void test_value_hash_contract(void) {
     /* equal => equal hash across independently produced equal values. */
     for (int i = -20; i <= 20; ++i) {
         JValue x = j_bigint_from_i64(s, i);
+        j_root_push(s, &x);
         JValue y = j_bigint_from_i64(s, i);
+        j_root_push(s, &y);
         CHECK(j_value_equal(s, x, y));
         CHECK(j_value_hash(s, x, &h));
         CHECK(j_value_hash(s, y, &h2));
         CHECK(h == h2);
+        j_root_restore(s, mark);
     }
     for (int i = 0; i < 20; ++i) {
         char text[16];
         int wrote = snprintf(text, sizeof text, "s%d", i);
         CHECK(wrote > 0);
         JValue x = make_string(s, text, strlen(text));
+        j_root_push(s, &x);
         JValue y = make_string(s, text, strlen(text));
+        j_root_push(s, &y);
         CHECK(j_value_equal(s, x, y));
         CHECK(j_value_hash(s, x, &h));
         CHECK(j_value_hash(s, y, &h2));
         CHECK(h == h2);
+        j_root_restore(s, mark);
     }
 
     /* Unhashable: NaN, every container tag, JV_INT, and opaque tags. The out
@@ -391,10 +420,23 @@ static void test_value_hash_contract(void) {
     JValue unhashable[10];
     size_t nunhashable = 0;
     unhashable[nunhashable++] = make_nan();
-    unhashable[nunhashable++] = j_array_new(s);
-    unhashable[nunhashable++] = j_tuple_new(s, NULL, 0);
-    unhashable[nunhashable++] = j_dict_new(s);
-    unhashable[nunhashable++] = j_set_new(s);
+    {
+        /* Distinct rooted slots: pushing the same local address twice would
+         * alias (both slots would observe the newest value). */
+        JValue conts[4];
+        j_root_push(s, &conts[0]);
+        j_root_push(s, &conts[1]);
+        j_root_push(s, &conts[2]);
+        j_root_push(s, &conts[3]);
+        conts[0] = j_array_new(s);
+        unhashable[nunhashable++] = conts[0];
+        conts[1] = j_tuple_new(s, NULL, 0);
+        unhashable[nunhashable++] = conts[1];
+        conts[2] = j_dict_new(s);
+        unhashable[nunhashable++] = conts[2];
+        conts[3] = j_set_new(s);
+        unhashable[nunhashable++] = conts[3];
+    }
     JTag opaque_tags[5] = { JV_INT, JV_OBJECT, JV_FUNCTION, JV_CALLABLE, JV_TASK };
     for (size_t i = 0; i < 5; ++i) {
         JValue fake;
@@ -413,6 +455,7 @@ static void test_value_hash_contract(void) {
                             UINT64_C(0xFFF8000000000001))), &out));
     CHECK(out == sentinel);
 
+    j_root_restore(s, mark);
     j_gc_collect(s);
     CHECK(j_gc_object_count(s) == 0);
     j_rt_free(s);
@@ -423,7 +466,7 @@ static void test_value_hash_contract(void) {
 /* ------------------------------------------------------------------ */
 
 static void test_array_basics(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue a = j_array_new(s);
     CHECK(a.tag == JV_ARRAY);
@@ -523,7 +566,7 @@ static void test_array_basics(void) {
 }
 
 static void test_array_clone(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
@@ -580,7 +623,7 @@ static void test_array_clone(void) {
 }
 
 static void test_array_stress(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     j_gc_set_stress(s, true);
@@ -627,7 +670,7 @@ static void test_array_stress(void) {
 /* ------------------------------------------------------------------ */
 
 static void test_tuple_basics(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
@@ -747,7 +790,7 @@ static void test_tuple_gc_stress(void) {
 /* ------------------------------------------------------------------ */
 
 static void test_dict_put_get_order(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue d = j_dict_new(s);
@@ -885,7 +928,7 @@ static void test_dict_put_get_order(void) {
 }
 
 static void test_dict_remove_order(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue d = j_dict_new(s);
@@ -995,7 +1038,7 @@ static size_t expected_index_cap(size_t n) {
 }
 
 static void test_dict_growth_threshold(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue d = j_dict_new(s);
@@ -1054,7 +1097,7 @@ static void test_dict_growth_threshold(void) {
 }
 
 static void test_dict_collision_probe(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue d = j_dict_new(s);
@@ -1155,7 +1198,7 @@ static void test_dict_collision_probe(void) {
 }
 
 static void test_dict_key_semantics(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue d = j_dict_new(s);
     bool inserted = false;
@@ -1254,7 +1297,7 @@ static void test_dict_key_semantics(void) {
 }
 
 static void test_dict_unhashable(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue d = j_dict_new(s);
@@ -1347,7 +1390,7 @@ static int model_find(JState* s, JValue* keys, int n, JValue key) {
 
 static void test_dict_random_model(void) {
     enum { KEY_COUNT = 24, MAX_ENTRIES = 24 };
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue dict = j_dict_new(s);
@@ -1441,7 +1484,7 @@ static void test_dict_random_model(void) {
 /* ------------------------------------------------------------------ */
 
 static void test_set_basic(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue set = j_set_new(s);
@@ -1548,7 +1591,7 @@ static void test_set_basic(void) {
 }
 
 static void test_set_growth_threshold(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue set = j_set_new(s);
     JSet* ss = (JSet*)set.as.ptr;
@@ -1590,7 +1633,7 @@ static void test_set_growth_threshold(void) {
 }
 
 static void test_set_collision_probe(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue set = j_set_new(s);
     JSet* ss = (JSet*)set.as.ptr;
@@ -1666,7 +1709,7 @@ static void test_set_collision_probe(void) {
 }
 
 static void test_set_key_semantics(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     JValue set = j_set_new(s);
     bool inserted = false;
@@ -1715,7 +1758,7 @@ static void test_set_key_semantics(void) {
 }
 
 static void test_set_unhashable(void) {
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue set = j_set_new(s);
@@ -1786,7 +1829,7 @@ static void test_set_unhashable(void) {
 
 static void test_set_random_model(void) {
     enum { KEY_COUNT = 24, MAX_ENTRIES = 24 };
-    JState* s = j_rt_new();
+    JState* s = new_test_state();
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
     JValue set = j_set_new(s);
@@ -2138,3 +2181,4 @@ int main(void) {
     printf("all JValue hash / JArray / JTuple / JDict / JSet tests passed\n");
     return 0;
 }
+

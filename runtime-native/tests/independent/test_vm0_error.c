@@ -1,4 +1,4 @@
-/* Independent verification: VM-0 errors and limits — runtime type errors,
+﻿/* Independent verification: VM-0 errors and limits 鈥?runtime type errors,
  * arity mismatches, operand-stack/depth/slot violations, step budget,
  * zero-side-effect entry preflight and whole-run unwind.
  *
@@ -674,6 +674,11 @@ static void test_whole_unwind(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     printf("error: type_errors\n"); test_type_errors();
     printf("error: arity_errors\n"); test_arity_errors();
     printf("error: stack_violations\n"); test_stack_violations();

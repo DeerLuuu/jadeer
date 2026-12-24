@@ -1,4 +1,4 @@
-/* Independent verification: JSet (RN-B matrix P-16/P-17; shares Dict rules).
+﻿/* Independent verification: JSet (RN-B matrix P-16/P-17; shares Dict rules).
  * White-box assertions use the frozen JSet layout (contract 5.1). */
 #include <math.h>
 #include "rnb_check.h"
@@ -80,7 +80,7 @@ static void test_set_basic(void) {
     j_rt_free(s);
 }
 
-/* RN-B-P-17: rules shared with Dict — unhashable rejection, rehash threshold,
+/* RN-B-P-17: rules shared with Dict 鈥?unhashable rejection, rehash threshold,
  * key identity (-0.0, duplicate String, equal BigInt), NaN unhashable. */
 static void test_set_shared_rules(void) {
     JState* s = j_rt_new();
@@ -152,6 +152,11 @@ static void test_set_shared_rules(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_set_basic();
     test_set_shared_rules();
     printf("test_rnb_set: %d checks passed\n", g_checks);

@@ -29,11 +29,14 @@ static void set_rebuild_index(JSet* set) {
     }
 }
 
-static void set_rehash(JSet* set, size_t new_cap) {
+static void set_rehash(JState* s, JSet* set, size_t new_cap) {
     size_t* new_index = (size_t*)malloc(new_cap * sizeof(size_t));
     if (new_index == NULL) {
         j_rt_oom();
     }
+    /* Byte accounting (contract section 4.3 / appendix B): the whole new
+     * table; the replaced table is not deducted (monotonic accounting). */
+    j_gc_account(s, new_cap * sizeof(size_t));
     size_t* old_index = set->index;
     set->index = new_index;
     set->index_cap = new_cap;
@@ -59,8 +62,9 @@ static bool set_lookup(const JSet* set, JState* s, uint64_t hash, JValue key,
     }
 }
 
-static void set_grow_entries(JSet* set) {
+static void set_grow_entries(JState* s, JSet* set) {
     size_t new_cap;
+    size_t old_cap = set->cap;
     if (set->cap == 0) {
         new_cap = 4;
     } else if (set->cap <= SIZE_MAX / 2) {
@@ -81,9 +85,11 @@ static void set_grow_entries(JSet* set) {
     }
     set->entries = grown;
     set->cap = new_cap;
+    /* Byte accounting (contract section 4.3 / appendix B): growth only. */
+    j_gc_account(s, (new_cap - old_cap) * sizeof(JSetEntry));
 }
 
-static void set_grow_index(JSet* set) {
+static void set_grow_index(JState* s, JSet* set) {
     if (set->index_cap > SIZE_MAX / 2) {
         j_rt_oom();
         return;
@@ -93,7 +99,7 @@ static void set_grow_index(JSet* set) {
         j_rt_oom();
         return;
     }
-    set_rehash(set, new_cap);
+    set_rehash(s, set, new_cap);
 }
 
 JValue j_set_new(JState* s) {
@@ -109,6 +115,7 @@ JValue j_set_new(JState* s) {
     if (set->index == NULL) {
         j_rt_oom();
     }
+    j_gc_account(s, SET_INITIAL_INDEX_CAP * sizeof(size_t));
     for (size_t i = 0; i < SET_INITIAL_INDEX_CAP; ++i) {
         set->index[i] = SIZE_MAX;
     }
@@ -136,10 +143,10 @@ JResult j_set_add(JState* s, JValue setv, JValue key, bool* inserted) {
     }
 
     if (set->len == set->cap) {
-        set_grow_entries(set);
+        set_grow_entries(s, set);
     }
     if (set->len + 1 > (set->index_cap / 4) * 3) {
-        set_grow_index(set);
+        set_grow_index(s, set);
     }
 
     size_t mask = set->index_cap - 1;
@@ -228,6 +235,7 @@ JValue j_set_items(JState* s, JValue setv) {
         if (items == NULL) {
             j_rt_oom();
         }
+        j_gc_account(s, set->len * sizeof(JValue));
         for (size_t i = 0; i < set->len; ++i) {
             items[i] = set->entries[i].key;
         }

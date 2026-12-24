@@ -48,6 +48,7 @@ JValue j_object_new(JState* s, JValue cls) {
         for (size_t i = 0; i < count; ++i) {
             fields[i] = j_value_null();
         }
+        j_gc_account(s, count * sizeof(JValue));
     }
 
     /* The class must outlive the stress collection inside gc_alloc_object, or

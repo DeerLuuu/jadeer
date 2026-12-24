@@ -1,0 +1,20 @@
+func double(x: int) -> int:
+    return x * 2
+
+func triple(x: int) -> int:
+    return x * 3
+
+func add(a: int, b: int) -> int:
+    return a + b
+
+func apply(f: Callable, x: int) -> int:
+    return f(x) as int
+
+func main() -> void:
+    var f: Callable = double
+    print(f(3))
+    print(f)
+    print(apply(f, 4))
+    var g: Callable = add
+    print(g(2, 5))
+    print(double == f, f == double, f != triple)

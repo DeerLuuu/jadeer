@@ -1,0 +1,33 @@
+func double(x: int) -> int:
+    return x * 2
+func triple(x: int) -> int:
+    return x * 3
+
+class P:
+    var v: int = 1
+    func m() -> int:
+        return self.v
+    static func s() -> int:
+        return 7
+
+class Q:
+    var v: int = 1
+    func m() -> int:
+        return self.v
+
+func main() -> void:
+    var f: Callable = double
+    var g: Callable = double
+    var t: Callable = triple
+    print(f == g, f == t, f != t)
+    var p: P = P.new()
+    var q: P = P.new()
+    var a: Callable = p.m
+    var b: Callable = p.m
+    var c: Callable = q.m
+    print(a == b, a == c, a != c)
+    print(p.m == p.m, p.m == q.m)
+    print(P.s == P.s, f == P.s)
+    var x: Callable = p.m
+    var y: Callable = f
+    print(x == y, x != y)

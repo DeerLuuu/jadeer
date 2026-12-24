@@ -1,0 +1,22 @@
+# Cross-language benchmark: retain __LIVE__ objects while churning temporary arrays.
+# __N__ and __LIVE__ are substituted by benchmark/runner.py.
+class Box:
+    var v: int = 0
+
+func main() -> void:
+    var live: Array[Box] = []
+    var i: int = 0
+    while i < __LIVE__:
+        var b: Box = Box.new()
+        b.v = i
+        live.append(b)
+        i = i + 1
+    var live_len: int = len(live)
+    var acc: int = 0
+    i = 0
+    while i < __N__:
+        var t: Array[int] = [i, i + 1]
+        var b: Box = live[i % live_len]
+        acc = acc + t[0] + b.v
+        i = i + 1
+    print(acc)

@@ -1,4 +1,4 @@
-/* Independent verification: VM-0 hand-written bytecode execution 鈥? * arithmetic, locals/operand stack, branches/loops, comparisons/logic.
+﻿/* Independent verification: VM-0 hand-written bytecode execution 閳? * arithmetic, locals/operand stack, branches/loops, comparisons/logic.
  *
  * Contract: docs/RUNTIME_NATIVE_VM_CORE_CONTRACT.md sections 4.2/4.4/5.3,
  * matrix rows VM-0-P-05..08. Built only on the public API. */
@@ -636,6 +636,11 @@ static void test_not_and_le(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     printf("exec: bigint_arithmetic\n"); test_bigint_arithmetic();
     printf("exec: float_arithmetic\n"); test_float_arithmetic();
     printf("exec: operand_order\n"); test_operand_order();

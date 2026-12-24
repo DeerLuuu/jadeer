@@ -1,0 +1,11 @@
+func main() -> void:
+    var a: Callable = func() -> int: 1
+    var b: Callable = a
+    var c: Callable = func() -> int: 1
+    print(a == b, a == c, a != c)
+    print(a)
+    print(c)
+    var fs: Array[Callable] = []
+    for i in range(2):
+        fs.append(func() -> int: i)
+    print(fs[0] == fs[1], fs[0] == fs[0])

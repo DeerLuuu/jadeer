@@ -28,7 +28,8 @@ enum SymbolKind {
 
 enum TypeKind {
     Unknown, Error, Int, Float, String, Bool, Void, Null, Any,
-    Class, Interface, Enum, Array, Dictionary, Tuple, Set, Task, Function, TypeParam
+    Class, Interface, Enum, Array, Dictionary, Tuple, Set, Task, Function, TypeParam,
+    Callable
 }
 
 # ---------------------------------------------------------------------------
@@ -150,10 +151,18 @@ class Symbol:
     var is_with_binding: bool = false
     # 批次 4（D-04）：枚举符号存在“底层值重复”的别名成员（枚举成员模式 native v1 拒绝）。
     var enum_alias_values: bool = false
+    # 闭包批次（t2）：符号所属的词法函数帧 id。0 = 具名函数/模块作用域；>0 = 某个
+    # lambda 字面量内部。捕获分析用它判断一次名字引用是否越过了当前 lambda 的边界。
+    var frame_id: int = 0
+    # 闭包批次：该局部/参数被至少一个嵌套 lambda（传递）引用（Lower/诊断辅助）。
+    var is_captured: bool = false
 
 class Scope:
     var parent: Scope? = null
     var symbols: Array[Symbol] = []
+    # 闭包批次：本作用域所属的词法函数帧 id（push_scope 继承父作用域；lambda 入口
+    # 设为新的 lambda 帧 id）。符号插入时继承调用方传入 scope 的 frame_id。
+    var frame_id: int = 0
 
     func lookup_local(name: String) -> Symbol?:
         var i: int = 0
@@ -250,6 +259,20 @@ class OutLvalueInfo:
     var key: String = ""
     var local_sym: Symbol? = null
     var hard_error: bool = false
+
+# 闭包批次（t2）：一个 lambda 字面量的捕获表项（按首次引用顺序）。
+#   sym：被捕获的外层绑定（按 Symbol 身份去重；遮蔽由身份区分，不按名字）。
+#   first_span：该 lambda 体（含嵌套 lambda 体）中首次引用该绑定的标识符 span。
+class CaptureInfo:
+    var name: String = ""
+    var sym: Symbol? = null
+    var frame_id: int = 0
+    var first_span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+# 正在分析的 lambda 字面量上下文（栈；嵌套 lambda 时逐层传播捕获）。
+class LambdaCtx:
+    var frame_id: int = 0
+    var captures: Array[CaptureInfo] = []
 
 # ---------------------------------------------------------------------------
 # 模块路径 / 导入目标工具（供 Sema 与 ProjectSema 共用）
@@ -468,6 +491,20 @@ class Sema:
     var type_void: SemaType = SemaType.new()
     var type_null: SemaType = SemaType.new()
     var type_any: SemaType = SemaType.new()
+    # 闭包批次：不透明内建类型 `Callable`（不可参数化、无成员、无签名）。
+    var type_callable: SemaType = SemaType.new()
+    # 闭包批次：lambda 字面量分析上下文（栈）与词法函数帧计数。
+    var lambda_stack: Array[LambdaCtx] = []
+    var next_lambda_frame_id: int = 1
+    # lambda 体是控制流边界：break/continue 越界用 BreakOutsideLoop/ContinueOutsideLoop。
+    var lambda_boundary_depth: int = 0
+    # 当前正分析的 lambda 体是表达式体（归一化的 ReturnStmt 允许 void 表达式）。
+    var lambda_expr_body: bool = false
+    # callee 位置标记：check_call 在检查 callee 表达式前置 pending=true，由
+    # check_expr_expected 消费为 current；仅用于区分“函数值引用”与“直接调用目标”的
+    # 引用目标诊断（泛型/抽象/接口/内建/构造器规则）。
+    var callee_pending: bool = false
+    var callee_current: bool = false
 
     func _init(module: Module) -> void:
         self.module = module
@@ -494,6 +531,7 @@ class Sema:
         self.type_void = self.make_type(TypeKind.Void, "void")
         self.type_null = self.make_type(TypeKind.Null, "null")
         self.type_any = self.make_type(TypeKind.Any, "any")
+        self.type_callable = self.make_type(TypeKind.Callable, "Callable")
         self.current_return_type = self.type_void
 
     func init_builtins() -> void:
@@ -645,6 +683,8 @@ class Sema:
             return "Task"
         if t.kind == TypeKind.Function:
             return "Callable"
+        if t.kind == TypeKind.Callable:
+            return "Callable"
         if t.kind == TypeKind.Null:
             return "null"
         return "error"
@@ -699,6 +739,7 @@ class Sema:
         return sym
 
     func insert_symbol(scope: Scope, sym: Symbol) -> bool:
+        sym.frame_id = scope.frame_id
         var existing: Symbol? = scope.lookup_local(sym.name)
         if existing != null:
             var exs: Symbol = existing as Symbol
@@ -728,6 +769,7 @@ class Sema:
     func push_scope() -> void:
         var s: Scope = Scope.new()
         s.parent = self.current_scope
+        s.frame_id = self.current_scope.frame_id
         self.current_scope = s
 
     func lookup_symbol(name: String) -> Symbol?:
@@ -1404,6 +1446,8 @@ class Sema:
         return base
 
     func type_name_base(t: SemaType) -> String:
+        if t.kind == TypeKind.Callable:
+            return "Callable"
         if t.kind == TypeKind.Int:
             return "int"
         if t.kind == TypeKind.Float:
@@ -1493,6 +1537,8 @@ class Sema:
     func semantic_type_base_text(t: SemaType) -> String:
         if t.kind == TypeKind.Unknown or t.kind == TypeKind.Error:
             return ""
+        if t.kind == TypeKind.Callable:
+            return "Callable"
         if t.kind == TypeKind.Int:
             return "int"
         if t.kind == TypeKind.Float:
@@ -1648,6 +1694,11 @@ class Sema:
     func same_nonnull(a: SemaType, b: SemaType) -> bool:
         # Unknown/Error 是错误恢复占位：嵌套在数组/字典/函数类型中时也不产生级联误报。
         if self.is_errorish(a) or self.is_errorish(b):
+            return true
+        # 函数值引用（内部 Function 签名视图）与 Callable 是同一个值类型（无签名类型）。
+        if a.kind == TypeKind.Function and b.kind == TypeKind.Callable:
+            return true
+        if a.kind == TypeKind.Callable and b.kind == TypeKind.Function:
             return true
         if a.kind != b.kind:
             return false
@@ -1827,6 +1878,11 @@ class Sema:
     func is_assignable(src: SemaType, dst: SemaType) -> bool:
         if self.is_errorish(src) or self.is_errorish(dst):
             return true
+        # 命名函数/方法裸名以内部 Function 签名视图出现；作为值使用时等价于 Callable。
+        if src.kind == TypeKind.Function:
+            src = self.type_callable
+        if dst.kind == TypeKind.Function:
+            dst = self.type_callable
         if dst.kind == TypeKind.Any:
             return true
         if src.kind == TypeKind.Null:
@@ -1858,6 +1914,10 @@ class Sema:
         if dst.kind == TypeKind.TypeParam:
             return false
         if src.kind == TypeKind.Any:
+            # 闭包批次 D-xx：any → Callable 不隐式（必须 as Callable，ce24）；其它具体类型
+            # 保留既有 native 的宽松 any 规则。
+            if dst.kind == TypeKind.Callable:
+                return false
             # 保留既有 native 的宽松 any 规则（any → 具体类型的旧行为不变）；
             # any → TypeParam 已在上方拒绝。
             return true
@@ -1907,6 +1967,10 @@ class Sema:
             return b
         if self.is_errorish(b):
             return a
+        if a.kind == TypeKind.Function:
+            a = self.type_callable
+        if b.kind == TypeKind.Function:
+            b = self.type_callable
         if self.is_assignable(a, b):
             return b
         if self.is_assignable(b, a):
@@ -1922,6 +1986,10 @@ class Sema:
     func expect_bool(t: SemaType, span: Span) -> void:
         var et_bool: SemaType = self.view_type(t)
         if et_bool.kind == TypeKind.Bool or et_bool.kind == TypeKind.Any or self.is_errorish(et_bool):
+            return
+        if et_bool.kind == TypeKind.Callable or et_bool.kind == TypeKind.Function:
+            # 闭包批次：Callable 不能作条件（与 oracle 相同码，ce21）。
+            self.add_error("ConditionMustBeBool", "condition of 'if' must be bool", span)
             return
         self.add_error("InvalidCondition", "condition must be bool, got " + self.type_name(t), span)
 
@@ -1992,6 +2060,10 @@ class Sema:
             r.is_nullable = false
         if self.is_errorish(l) or self.is_errorish(r):
             return true
+        if l.kind == TypeKind.Function:
+            l = self.type_callable
+        if r.kind == TypeKind.Function:
+            r = self.type_callable
         if l.kind == TypeKind.TypeParam or r.kind == TypeKind.TypeParam:
             if l.kind == TypeKind.TypeParam and r.kind == TypeKind.TypeParam:
                 return l.name == r.name
@@ -2010,7 +2082,7 @@ class Sema:
             return true
         if l.kind == TypeKind.Enum:
             return l.name == r.name
-        if l.kind == TypeKind.Array or l.kind == TypeKind.Tuple or l.kind == TypeKind.Dictionary or l.kind == TypeKind.Set or l.kind == TypeKind.Function:
+        if l.kind == TypeKind.Array or l.kind == TypeKind.Tuple or l.kind == TypeKind.Dictionary or l.kind == TypeKind.Set or l.kind == TypeKind.Function or l.kind == TypeKind.Callable:
             return self.is_assignable(l, r) or self.is_assignable(r, l)
         if l.kind == TypeKind.Task:
             return self.same_nonnull(l, r)
@@ -2332,6 +2404,8 @@ class Sema:
             return self.type_void
         if name == "any":
             return self.type_any
+        if name == "Callable":
+            return self.type_callable
         var symbol: Symbol? = self.top_scope.lookup_local(name)
         if symbol != null:
             var s: Symbol = symbol as Symbol
@@ -2409,6 +2483,9 @@ class Sema:
         if ty is AppliedType:
             var applied: AppliedType = ty as AppliedType
             var base: String = self.path_name(applied.base)
+            if base == "Callable":
+                self.add_generic_error("TypeArgumentCount", "Callable does not take type arguments", ty.span)
+                return self.type_unknown
             if base == "Array":
                 if len(applied.args) != 1 or applied.args[0].ty == null:
                     self.add_error("TypeArgumentCount", "Array requires exactly one type argument", ty.span)
@@ -3059,7 +3136,18 @@ class Sema:
     func is_supported_type_test_target(t: SemaType) -> bool:
         if t.is_nullable:
             return false
-        return t.kind == TypeKind.Class or t.kind == TypeKind.Enum or t.kind == TypeKind.Interface
+        return t.kind == TypeKind.Class or t.kind == TypeKind.Enum or t.kind == TypeKind.Interface or t.kind == TypeKind.Callable
+
+    # `as` 目标支持范围（闭包批次扩展）：类/枚举/接口/Callable 及标量（int/float/bool/String，
+    # 含可空形式）；`any` 仍不是合法 as 目标（ce28）。`as Callable?` 允许（失败得 null）。
+    func is_supported_as_target(t: SemaType) -> bool:
+        if self.is_supported_type_test_target(t):
+            return true
+        if t.is_nullable and t.kind == TypeKind.Callable:
+            return true
+        if t.kind == TypeKind.Int or t.kind == TypeKind.Float or t.kind == TypeKind.Bool or t.kind == TypeKind.String:
+            return true
+        return false
 
     # ------------------------------------------------------------------ 声明预处理
 
@@ -3215,6 +3303,8 @@ class Sema:
         if t.kind == TypeKind.Class or t.kind == TypeKind.Interface or t.kind == TypeKind.Enum:
             return true
         if t.kind == TypeKind.Int or t.kind == TypeKind.Float or t.kind == TypeKind.String or t.kind == TypeKind.Bool:
+            return true
+        if t.kind == TypeKind.Callable:
             return true
         if t.kind == TypeKind.Array or t.kind == TypeKind.Dictionary or t.kind == TypeKind.Set or t.kind == TypeKind.Tuple:
             return true
@@ -5246,6 +5336,8 @@ class Sema:
                 var cc_sup: Symbol = self.current_class as Symbol
                 var sft: SemaType = self.member_type_for_receiver(cc_sup.type, st)
                 return self.apply_explicit_type_args(sft, ta.type_args, ta.span)
+            # 显式类型实参的应用目标是调用目标（不是函数值引用）：避免值引用规则误报。
+            self.callee_pending = true
             var mt: SemaType = self.check_expr(me)
             if mt.kind == TypeKind.Function:
                 return self.apply_explicit_type_args(mt, ta.type_args, ta.span)
@@ -5271,6 +5363,204 @@ class Sema:
             depth = depth + 1
         return null
 
+    # ------------------------------------------------------------------ 闭包批次：捕获 / lambda
+
+    func lambda_stack_active() -> bool:
+        return len(self.lambda_stack) > 0
+
+    func lambda_capture_index(ctx: LambdaCtx, sym: Symbol) -> int:
+        var i: int = 0
+        while i < len(ctx.captures):
+            if ctx.captures[i].sym == sym:
+                return i
+            i = i + 1
+        return -1
+
+    # 记录一次对绑定 sym 的引用为捕获：当前（最内层）lambda 需要它；若 sym 不属于
+    # 该 lambda 的帧，则逐层向外传播给每个嵌套它的 lambda，直到到达拥有 sym 的帧
+    # （拥有者不需要捕获自己，只被标记 is_captured 供 Lower 装箱）。
+    func note_capture(sym: Symbol, span: Span) -> void:
+        if len(self.lambda_stack) == 0:
+            return
+        var i: int = len(self.lambda_stack) - 1
+        while i >= 0:
+            var ctx: LambdaCtx = self.lambda_stack[i]
+            if ctx.frame_id == sym.frame_id:
+                break
+            if self.lambda_capture_index(ctx, sym) < 0:
+                var ci: CaptureInfo = CaptureInfo.new()
+                ci.name = sym.name
+                ci.sym = sym
+                ci.frame_id = sym.frame_id
+                ci.first_span = span
+                ctx.captures.append(ci)
+            i = i - 1
+        sym.is_captured = true
+
+    func note_self_capture(span: Span) -> void:
+        if len(self.lambda_stack) == 0:
+            return
+        var s_opt: Symbol? = self.lookup_non_module_symbol("self")
+        if s_opt != null:
+            self.note_capture(s_opt as Symbol, span)
+
+    # D-02：Callable 值的目标签名只允许普通必填位置参数（无默认/*args/**kwargs/out）。
+    func is_plain_callable_signature(ft: SemaType) -> bool:
+        if ft.variadic:
+            return false
+        var i: int = 0
+        while i < len(ft.param_kinds):
+            if ft.param_kinds[i] != "normal":
+                return false
+            i = i + 1
+        i = 0
+        while i < len(ft.param_has_default):
+            if ft.param_has_default[i]:
+                return false
+            i = i + 1
+        return true
+
+    func check_callable_ref_target(name: String, name_span: Span, ft: SemaType) -> void:
+        if not self.is_plain_callable_signature(ft):
+            self.add_error("UnsupportedCallableSignature", "'" + name + "' cannot be used as a Callable target: only plain required parameters are supported in v1", name_span)
+
+    # const 初始器的常量性（本批只为涉及 Callable 的 const 开启；旧 const 行为不变）。
+    func type_mentions_callable(t: SemaType) -> bool:
+        if t.kind == TypeKind.Callable:
+            return true
+        if t.kind == TypeKind.Array or t.kind == TypeKind.Set or t.kind == TypeKind.Task:
+            if t.element != null:
+                return self.type_mentions_callable(t.element as SemaType)
+            return false
+        if t.kind == TypeKind.Dictionary:
+            if t.key_type != null and self.type_mentions_callable(t.key_type as SemaType):
+                return true
+            if t.value_type != null and self.type_mentions_callable(t.value_type as SemaType):
+                return true
+            return false
+        if t.kind == TypeKind.Tuple:
+            for te in t.tuple_elements:
+                if self.type_mentions_callable(te):
+                    return true
+        return false
+
+    # lambda 字面量（native v1 扩展）：分析形参/返回类型、body（按函数体规则）、
+    # 自由变量捕获（传递传播）、捕获点 DA / out 形参检查；返回静态类型 Callable。
+    func check_lambda(lam: LambdaExpr) -> SemaType:
+        if not self.suppress_diag and not lam.params_validated:
+            self.validate_param_list(lam.params)
+            lam.params_validated = true
+        var frame_id: int = self.next_lambda_frame_id
+        self.next_lambda_frame_id = self.next_lambda_frame_id + 1
+        var ctx: LambdaCtx = LambdaCtx.new()
+        ctx.frame_id = frame_id
+        self.lambda_stack.append(ctx)
+        var old_scope: Scope = self.current_scope
+        var old_flow: FlowState = self.flow
+        var old_return: SemaType = self.current_return_type
+        var old_loop: int = self.loop_depth
+        var old_breaks: Array[FlowState] = self.loop_breaks
+        var old_continues: Array[FlowState] = self.loop_continues
+        var old_out_returns: Array[FlowState] = self.outcome_returns
+        var old_out_raises: Array[FlowState] = self.outcome_raises
+        var old_dead: bool = self.dead_context
+        var old_in_dead: bool = self.in_dead_stmt
+        var old_handler: int = self.handler_depth
+        var old_try: Array[TryAssignFrame] = self.try_assign_stack
+        var old_expr_body: bool = self.lambda_expr_body
+        var outer_assign: FlowState = self.flow_clone(self.flow)
+        var outer_frame: int = old_scope.frame_id
+        self.lambda_boundary_depth = self.lambda_boundary_depth + 1
+        self.loop_depth = 0
+        self.loop_breaks = []
+        self.loop_continues = []
+        self.outcome_returns = []
+        self.outcome_raises = []
+        self.dead_context = false
+        self.in_dead_stmt = false
+        self.handler_depth = 0
+        self.try_assign_stack = []
+        self.current_scope = old_scope
+        self.push_scope()
+        self.current_scope.frame_id = frame_id
+        for p in lam.params:
+            var pt: SemaType = self.type_unknown
+            if p.ty != null:
+                var pty: TypeExpr = p.ty as TypeExpr
+                pt = self.resolve_type(pty)
+            var psym: Symbol = self.make_symbol(p.name.name, SymbolKind.Parameter, pt, p.name.span)
+            self.insert_symbol(self.current_scope, psym)
+        var ret: SemaType = self.type_void
+        if lam.ret_ty != null:
+            var rty: TypeExpr = lam.ret_ty as TypeExpr
+            ret = self.resolve_type(rty)
+        self.current_return_type = ret
+        self.flow = FlowState.new()
+        # 自己的参数在入口已赋值。
+        for own_sym in self.current_scope.symbols:
+            if own_sym.kind == SymbolKind.Parameter:
+                self.flow_add_assigned(self.flow, own_sym)
+        # 外层绑定（潜在捕获）的 DA 已在捕获点（本 lambda 求值点）检查；lambda 体内
+        # 对这些 cell 的读写不再要求自身流上的 DA（它们视为可用）。
+        var seed_scope: Scope? = self.current_scope.parent
+        while seed_scope != null and seed_scope != self.top_scope:
+            var seed_s: Scope = seed_scope as Scope
+            for seed_sym in seed_s.symbols:
+                if seed_sym.kind == SymbolKind.Variable or seed_sym.kind == SymbolKind.Parameter:
+                    self.flow_add_assigned(self.flow, seed_sym)
+            seed_scope = seed_s.parent
+        self.lambda_expr_body = lam.is_expression_body
+        var body: Block = lam.body
+        for stmt in body.stmts:
+            self.check_stmt(stmt)
+        if self.flow.reachable and not self.is_errorish(self.current_return_type) and self.current_return_type.kind != TypeKind.Void:
+            self.add_error("MissingReturn", "lambda may fall through without returning a value", lam.span)
+        # 捕获表写回 AST（Lower 按同一顺序建立 capture_slots）；并在捕获点检查 DA/out。
+        # 按首次引用的源位置稳定排序（check 顺序在条件表达式等处可能与源码顺序不同）：
+        # 诊断顺序与捕获布局都由源码顺序唯一确定。
+        var sort_i: int = 1
+        while sort_i < len(ctx.captures):
+            var sort_key: CaptureInfo = ctx.captures[sort_i]
+            var sort_j: int = sort_i - 1
+            while sort_j >= 0 and ctx.captures[sort_j].first_span.start > sort_key.first_span.start:
+                ctx.captures[sort_j + 1] = ctx.captures[sort_j]
+                sort_j = sort_j - 1
+            ctx.captures[sort_j + 1] = sort_key
+            sort_i = sort_i + 1
+        var names: Array[String] = []
+        for ci in ctx.captures:
+            names.append(ci.name)
+        lam.captures = names
+        var ci_i: int = 0
+        while ci_i < len(ctx.captures):
+            var cinfo: CaptureInfo = ctx.captures[ci_i]
+            if cinfo.sym != null:
+                var csym: Symbol = cinfo.sym as Symbol
+                if csym.frame_id == outer_frame:
+                    if csym.is_out_param:
+                        self.add_error("CaptureOutParameter", "out parameter '" + cinfo.name + "' cannot be captured", cinfo.first_span)
+                    elif csym.kind == SymbolKind.Variable or csym.kind == SymbolKind.Parameter:
+                        if not self.flow_is_assigned(outer_assign, csym):
+                            self.add_error("CaptureNotInitialized", "captured variable '" + cinfo.name + "' is not definitely assigned at the lambda literal", cinfo.first_span)
+            ci_i = ci_i + 1
+        self.pop_scope()
+        self.current_scope = old_scope
+        self.lambda_stack.pop()
+        self.lambda_boundary_depth = self.lambda_boundary_depth - 1
+        self.flow = old_flow
+        self.current_return_type = old_return
+        self.loop_depth = old_loop
+        self.loop_breaks = old_breaks
+        self.loop_continues = old_continues
+        self.outcome_returns = old_out_returns
+        self.outcome_raises = old_out_raises
+        self.dead_context = old_dead
+        self.in_dead_stmt = old_in_dead
+        self.handler_depth = old_handler
+        self.try_assign_stack = old_try
+        self.lambda_expr_body = old_expr_body
+        return self.type_callable
+
     func check_expr(expr: Expr) -> SemaType:
         return self.check_expr_expected(expr, null)
 
@@ -5280,7 +5570,18 @@ class Sema:
     # 表达式检查包装：记录 Sema 解析出的（擦除后）静态类型文本供 HIR lowering 使用。
     # 固定点探针轮（suppress_diag）不写回，避免中间状态覆盖最终类型。
     func check_expr_expected(expr: Expr, expected: SemaType?) -> SemaType:
+        var was_callee: bool = self.callee_pending
+        self.callee_pending = false
+        self.callee_current = was_callee
         var wrapped_t: SemaType = self.check_expr_expected_inner(expr, expected)
+        # 闭包批次：动态 Callable 调用的结果静态类型是 any；把该结果直接用于需要具体
+        # 类型的上下文（初始化/赋值/实参/返回）与 oracle 对齐报 TypeMismatch（ce34）。
+        if not self.suppress_diag and expected != null and expr is CallExpr:
+            var dcall_e: CallExpr = expr as CallExpr
+            if dcall_e.is_dynamic_callable:
+                var dcall_exp: SemaType = expected as SemaType
+                if dcall_exp.kind != TypeKind.Any and not self.is_errorish(dcall_exp):
+                    self.add_error("TypeMismatch", "cannot initialize a value of type " + self.type_name(dcall_exp) + " with any", expr.span)
         if not self.suppress_diag:
             if wrapped_t.kind == TypeKind.Function:
                 expr.sema_type = ""
@@ -5292,8 +5593,11 @@ class Sema:
         return wrapped_t
 
     func check_expr_expected_inner(expr: Expr, expected: SemaType?) -> SemaType:
+        var node_is_callee: bool = self.callee_current
         if expr is TypeApplyExpr:
             return self.check_type_apply(expr as TypeApplyExpr, expected)
+        if expr is LambdaExpr:
+            return self.check_lambda(expr as LambdaExpr)
         if expr is IntLiteralExpr:
             return self.type_int
         if expr is FloatLiteralExpr:
@@ -5324,6 +5628,9 @@ class Sema:
                 # while/for 的不动点探针轮可能先写入更窄的类型，而最终轮按声明类型检查；
                 # 若不清空，残留标注会被 lower/emitter 当作静态类型使用（t6 F-1）。
                 ne.read_type = ""
+                # 闭包批次：lambda 体内引用外层局部/参数/局部 const → 记录（传递）捕获。
+                if lsym.kind == SymbolKind.Variable or lsym.kind == SymbolKind.Parameter or lsym.kind == SymbolKind.Constant:
+                    self.note_capture(lsym, ne.name.span)
                 if lsym.kind == SymbolKind.Variable or lsym.kind == SymbolKind.Parameter:
                     if not self.flow_is_assigned(self.flow, lsym):
                         # 读取位置一律做 DA 检查（out 左值的 DA 豁免只作用于左值根名本身，
@@ -5351,6 +5658,15 @@ class Sema:
                     # §4.3：同一类成员初始化器里直接引用后声明的 static var → ForwardReference。
                     if scm.kind == SymbolKind.Field and scm.is_static and not scm.is_const_member and self.in_member_initializer and scm.owner_class == scls.name and scm.member_pos > self.current_member_pos:
                         self.add_error("ForwardReference", "static field '" + scm.name + "' is referenced before its declaration", ne.name.span)
+                    # 闭包批次：lambda 内裸用实例成员（方法/字段）隐式访问 self → 捕获接收者。
+                    if self.member_is_instance(scm) and self.in_instance_method:
+                        self.note_self_capture(ne.name.span)
+                    # 函数/方法引用（非直接调用目标）：拒绝抽象方法引用，并做 D-02 签名收窄。
+                    if scm.kind == SymbolKind.Method and not node_is_callee:
+                        if scm.is_abstract:
+                            self.add_error("InvalidCallableTarget", "'" + scm.name + "' cannot be used as a function reference target", ne.name.span)
+                            return self.type_error
+                        self.check_callable_ref_target(scm.name, ne.name.span, self.member_type_for_receiver(scls.type, scm))
                     return self.member_type_for_receiver(scls.type, scm)
             var symbol: Symbol? = self.lookup_value_symbol(ne.name.name)
             if symbol != null:
@@ -5364,6 +5680,12 @@ class Sema:
                 # → ForwardReference（oracle 文案；同模块符号按 decl_pos 判定）。
                 if (sym.kind == SymbolKind.Variable or sym.kind == SymbolKind.Constant) and (self.in_member_initializer or self.in_module_initializer) and sym.decl_pos > self.current_decl_pos and sym.module_name == self.module_name:
                     self.add_error("ForwardReference", "'" + sym.name + "' is referenced before its module-level declaration is initialized", ne.name.span)
+                # 闭包批次：内建函数不能作为值引用（ce02 L1）。
+                if sym.kind == SymbolKind.Builtin and not node_is_callee:
+                    self.add_error("InvalidCallableTarget", "builtin function '" + sym.name + "' cannot be used as a function reference", ne.name.span)
+                    return self.type_error
+                if sym.kind == SymbolKind.Function and not node_is_callee:
+                    self.check_callable_ref_target(sym.name, ne.name.span, sym.type)
                 if sym.kind == SymbolKind.Class:
                     return sym.type
                 if sym.kind == SymbolKind.Enum:
@@ -5384,6 +5706,8 @@ class Sema:
         if expr is SelfExpr:
             if self.in_instance_method and self.current_class != null:
                 var cs: Symbol = self.current_class as Symbol
+                # lambda 内（含嵌套）引用 self：隐式捕获外层方法的接收者。
+                self.note_self_capture(expr.span)
                 return cs.type
             # oracle：字段初始化器、static 方法与顶层函数中 self 都是 InvalidSelfUse（与是否 new 无关）。
             self.add_error("InvalidSelfUse", "'self' is only available in instance methods and '_init'", expr.span)
@@ -5478,6 +5802,10 @@ class Sema:
             # oracle 的分支连接：任一分支 Error → Error；两分支精确同型（含 nullability）→ 该型；
             # 否则一侧可赋给另一侧 → 取目标型；都不行 → ConditionalTypeMismatch（返回 Error）。
             # 不再做 int/float 数值统一，也不再用 unify 把不兼容分支静默变成 any。
+            if tt.kind == TypeKind.Function:
+                tt = self.type_callable
+            if et.kind == TypeKind.Function:
+                et = self.type_callable
             if self.is_errorish(tt) or self.is_errorish(et):
                 return self.type_error
             if tt.is_nullable == et.is_nullable and self.same_nonnull(tt, et):
@@ -5535,7 +5863,8 @@ class Sema:
                 if not self.is_errorish(as_target) and len(as_target.type_args) > 0 and as_src.kind != TypeKind.Any:
                     self.add_error("InvalidTypeTest", "type-argument targets of 'as' require an 'any' source", aty.span)
                     return self.type_error
-                if not self.is_errorish(as_target) and not self.is_supported_type_test_target(as_target):
+                # 闭包批次：`as Callable` / `as Callable?` 与标量 as 目标允许。
+                if not self.is_errorish(as_target) and not self.is_supported_as_target(as_target):
                     self.add_error("InvalidTypeTest", "'" + self.type_name(as_target) + "' is not a supported 'as' target type by the bootstrap emitter (only class and enum types are supported)", aty.span)
                     return self.type_error
                 # oracle：源与目标必须同型/一方可赋给另一方（或源是 any），否则 InvalidTypeTest。
@@ -5765,6 +6094,8 @@ class Sema:
                         self.check_expr(ae_tr)
                 return self.type_error
         if self.in_instance_method and self.current_class != null:
+            # lambda 内的 super.m(...) 隐式读取外层接收者 self → 捕获它（l31）。
+            self.note_self_capture(super_expr.span)
             # 沿直接基类起的唯一基类链查找：只认实例方法（含 _init）。
             var cc: Symbol = self.current_class as Symbol
             var cur_opt: Symbol? = self.lookup_class_symbol(cc.base_name)
@@ -5838,6 +6169,7 @@ class Sema:
         return self.type_void
 
     func check_call(call: CallExpr) -> SemaType:
+        call.is_dynamic_callable = false
         if call.callee is MemberExpr:
             var super_me: MemberExpr = call.callee as MemberExpr
             if super_me.object is SuperExpr:
@@ -5845,7 +6177,38 @@ class Sema:
         var callee_t: SemaType = self.type_unknown
         if call.callee != null:
             var ce: Expr = call.callee as Expr
+            # callee 位置：check_expr_expected 消费此标记（仅影响函数值引用的目标诊断）。
+            self.callee_pending = true
             callee_t = self.check_expr(ce)
+        # 闭包批次：动态 Callable 调用（静态类型 Callable，含 [T: Callable] 上界视图）。
+        var callee_view: SemaType = self.view_type(callee_t)
+        if callee_view.kind == TypeKind.Callable:
+            if callee_t.is_nullable or callee_view.is_nullable:
+                self.add_error("NullableAccess", "nullable callable must be narrowed before it can be called", call.span)
+                return self.type_error
+            # D-01：只接受纯位置实参；out 仍按 oracle InvalidOutArgument（L1，ce06）。
+            var dyn_bad: bool = false
+            var darg_i: int = 0
+            while darg_i < len(call.args):
+                var darg: CallArg = call.args[darg_i]
+                if darg.name != null:
+                    var dkn: Ident = darg.name as Ident
+                    self.add_error("UnknownKeywordArgument", "unknown keyword argument '" + dkn.name + "'", dkn.span)
+                    dyn_bad = true
+                elif darg.is_spread or darg.is_keyword_spread:
+                    self.add_error("InvalidSpreadArgument", "this callee does not accept spread arguments", darg.span)
+                    dyn_bad = true
+                elif darg.is_out:
+                    self.add_error("InvalidOutArgument", "dynamic calls do not support explicit 'out' arguments", darg.span)
+                    dyn_bad = true
+                if darg.value != null:
+                    var dve: Expr = darg.value as Expr
+                    self.check_expr(dve)
+                darg_i = darg_i + 1
+            if dyn_bad:
+                return self.type_error
+            call.is_dynamic_callable = true
+            return self.type_any
         # 泛型目标未写显式类型实参（v1 不做推断）：G 数量码 TypeArgumentCount（L2）。
         if callee_t.kind == TypeKind.Function and len(callee_t.own_type_param_names) > 0 and not self.suppress_missing_type_args:
             var ce_missing: Expr = call.callee as Expr
@@ -6350,6 +6713,7 @@ class Sema:
             var local_opt: Symbol? = self.lookup_non_module_symbol(ne.name.name)
             if local_opt != null:
                 var ls: Symbol = local_opt as Symbol
+                self.note_capture(ls, ne.name.span)
                 info.ty = ls.type
                 if ls.is_match_binding:
                     # D-05：match 绑定作 out 实参 → Sema 拒绝（只读）。
@@ -6373,6 +6737,8 @@ class Sema:
                 var scm_opt: Symbol? = self.find_member_inherited(scls, ne.name.name)
                 if scm_opt != null:
                     var scm: Symbol = scm_opt as Symbol
+                    if self.member_is_instance(scm) and self.in_instance_method:
+                        self.note_self_capture(ne.name.span)
                     info.ty = self.member_type_for_receiver(scls.type, scm)
                     if scm.kind == SymbolKind.Field and not scm.is_const_member:
                         var own_nm: String = scm.owner_class
@@ -7176,7 +7542,7 @@ class Sema:
 
     # 经类名 receiver 的成员访问（§4.2）：static var/static func/类 const 合法；
     # 实例字段/实例方法 → InstanceMemberViaClass（L1）；`new` 构造。
-    func check_class_member_access(csym: Symbol, member: MemberExpr) -> SemaType:
+    func check_class_member_access(csym: Symbol, member: MemberExpr, is_callee_node: bool) -> SemaType:
         var mname: String = member.member.name
         # 泛型类必须写足类实参才能访问成员（`Box.CONST` / `Box.new` → TypeArgumentCount
         # @ 类名表达式 span；oracle 消息 "generic class requires explicit type arguments"）。
@@ -7198,6 +7564,12 @@ class Sema:
                 return self.type_error
             if ms.kind == SymbolKind.Field and ms.is_static and not ms.is_const_member and self.in_member_initializer and ms.owner_class == csym.name and ms.member_pos > self.current_member_pos:
                 self.add_error("ForwardReference", "static field '" + mname + "' is referenced before its declaration", member.member.span)
+            # 闭包批次：静态方法引用值（D-02 签名；抽象静态方法理论上不存在）。
+            if ms.kind == SymbolKind.Method and not is_callee_node:
+                if ms.is_abstract:
+                    self.add_error("InvalidCallableTarget", "'" + ms.name + "' cannot be used as a function reference target", member.member.span)
+                    return self.type_error
+                self.check_callable_ref_target(ms.name, member.member.span, self.member_type_for_receiver(csym.type, ms))
             self.record_out_member(member, ms, false, false, "")
             return self.member_type_for_receiver(csym.type, ms)
         if mname == "new":
@@ -7207,6 +7579,10 @@ class Sema:
                     var iface_obj: Expr = member.object as Expr
                     iface_span = iface_obj.span
                 self.add_error("InstantiateInterface", "an interface cannot be instantiated", iface_span)
+                return self.type_error
+            if not is_callee_node:
+                # 闭包批次：构造器不能作为函数引用（ce01 L1）。
+                self.add_error("InvalidCallableTarget", "a constructor cannot be used as a function reference", member.member.span)
                 return self.type_error
             if csym.is_abstract:
                 var abs_span_cls: Span = member.span
@@ -7239,7 +7615,7 @@ class Sema:
         return self.type_unknown
 
     # `C[int].member`（类指定实例化后的静态成员/构造器）。
-    func check_class_spec_member(cls_t: SemaType, csym: Symbol, member: MemberExpr) -> SemaType:
+    func check_class_spec_member(cls_t: SemaType, csym: Symbol, member: MemberExpr, is_callee_node: bool) -> SemaType:
         var mname: String = member.member.name
         var spec_span: Span = member.span
         if member.object != null:
@@ -7262,8 +7638,16 @@ class Sema:
             if ms.kind == SymbolKind.Method and not ms.is_static:
                 self.add_error("InstanceMemberViaClass", "instance method '" + mname + "' cannot be called through the class name", member.member.span)
                 return self.type_error
+            if ms.kind == SymbolKind.Method and not is_callee_node:
+                if ms.is_abstract:
+                    self.add_error("InvalidCallableTarget", "'" + ms.name + "' cannot be used as a function reference target", member.member.span)
+                    return self.type_error
+                self.check_callable_ref_target(ms.name, member.member.span, self.member_type_for_receiver(cls_t, ms))
             return self.member_type_for_receiver(cls_t, ms)
         if mname == "new":
+            if not is_callee_node:
+                self.add_error("InvalidCallableTarget", "a constructor cannot be used as a function reference", member.member.span)
+                return self.type_error
             if csym.is_abstract:
                 self.add_error("InstantiateAbstractClass", "an abstract class cannot be instantiated", spec_span)
             var ctor2: SemaType = SemaType.new()
@@ -7288,6 +7672,7 @@ class Sema:
 
     func check_member(member: MemberExpr) -> SemaType:
         self.last_exception_message_expr = null
+        var node_is_callee: bool = self.callee_current
         # `super.x` 作值/取属性/赋值目标等（非调用形态）一律 InvalidSuperUse（span = super）。
         if member.object is SuperExpr:
             var su_obj: Expr = member.object as Expr
@@ -7305,11 +7690,11 @@ class Sema:
                         var spec_inst: SemaType = self.resolve_user_application(spec_cs, cta_m.type_args, cta_m.span)
                         if self.is_errorish(spec_inst):
                             return self.type_error
-                        return self.check_class_spec_member(spec_inst, spec_cs, member)
+                        return self.check_class_spec_member(spec_inst, spec_cs, member, node_is_callee)
         # 类名 receiver：`C.sf`/`C.sm`/`C.K`/`C.new`（及经类名访问实例成员的 L1 诊断）。
         var cls_recv_opt: Symbol? = self.receiver_class_symbol(member.object)
         if cls_recv_opt != null:
-            return self.check_class_member_access(cls_recv_opt as Symbol, member)
+            return self.check_class_member_access(cls_recv_opt as Symbol, member, node_is_callee)
         var obj_t: SemaType = self.type_unknown
         var obj_span: Span = member.span
         if member.object != null:
@@ -7322,6 +7707,10 @@ class Sema:
             return self.type_error
         # 上界视图（§3.6）：成员访问按 view(接收者) 解析。
         obj_t = self.view_type(obj_t)
+        # 闭包批次：实例上的 `_init` 不是成员（ce15）；构造只经 `.new`。
+        if (obj_t.kind == TypeKind.Class or obj_t.kind == TypeKind.Interface) and member.member.name == "_init":
+            self.add_error("UnknownMember", "unknown member '_init'", member.member.span)
+            return self.type_error
         if obj_t.kind == TypeKind.Class or obj_t.kind == TypeKind.Interface:
             var csym_opt: Symbol? = null
             var obj_is_trait: bool = false
@@ -7352,6 +7741,16 @@ class Sema:
                         return self.type_error
                     if obj_t.kind == TypeKind.Class and member.member.name == "message" and self.sema_type_is_exception_type(obj_t):
                         self.last_exception_message_expr = member
+                    # 闭包批次：接口接收者的方法不可取引用（ce04）；抽象方法不可取引用（ce03/ce30）；
+                    # 其它实例方法引用做 D-02 签名检查。直接调用（is_callee）不受影响。
+                    if ms.kind == SymbolKind.Method and not node_is_callee:
+                        if obj_t.kind == TypeKind.Interface:
+                            self.add_error("UnknownMember", "interface method '" + ms.name + "' cannot be used as a function reference", member.member.span)
+                            return self.type_error
+                        if ms.is_abstract:
+                            self.add_error("InvalidCallableTarget", "'" + ms.name + "' cannot be used as a function reference target", member.member.span)
+                            return self.type_error
+                        self.check_callable_ref_target(ms.name, member.member.span, self.member_type_for_receiver(obj_t, ms))
                     # 记录 out 左值可写信息（字段可写；接口属性/异常 message/const 只读）。
                     var out_base_key: String = ""
                     if member.object != null:
@@ -7386,11 +7785,17 @@ class Sema:
         if obj_t.kind == TypeKind.String:
             var sig_s: SemaType? = self.builtin_method_type(obj_t, member.member.name)
             if sig_s != null:
+                if not node_is_callee:
+                    self.add_error("InvalidCallableTarget", "builtin method '" + member.member.name + "' cannot be used as a function reference", member.member.span)
+                    return self.type_error
                 return sig_s as SemaType
             return self.type_any
         if obj_t.kind == TypeKind.Array:
             var sig_a: SemaType? = self.builtin_method_type(obj_t, member.member.name)
             if sig_a != null:
+                if not node_is_callee:
+                    self.add_error("InvalidCallableTarget", "builtin method '" + member.member.name + "' cannot be used as a function reference", member.member.span)
+                    return self.type_error
                 return sig_a as SemaType
             return self.type_any
         if obj_t.kind == TypeKind.Dictionary or obj_t.kind == TypeKind.Set:
@@ -7398,6 +7803,9 @@ class Sema:
             # 返回 any 由 emitter 明确拒绝（与既有 Array/String 的宽松路径一致）。
             var sig_c: SemaType? = self.builtin_method_type(obj_t, member.member.name)
             if sig_c != null:
+                if not node_is_callee:
+                    self.add_error("InvalidCallableTarget", "builtin method '" + member.member.name + "' cannot be used as a function reference", member.member.span)
+                    return self.type_error
                 return sig_c as SemaType
             return self.type_any
         if self.allow_unknown:
@@ -8632,6 +9040,7 @@ class Sema:
     func check_with_stmt(ws: WithStmt) -> void:
         var with_scope: Scope = Scope.new()
         with_scope.parent = self.current_scope
+        with_scope.frame_id = self.current_scope.frame_id
         var with_syms: Array[Symbol] = []
         var wi: int = 0
         while wi < len(ws.items):
@@ -8708,6 +9117,7 @@ class Sema:
                     else:
                         var bsym: Symbol = self.make_symbol(binding.name, SymbolKind.Variable, binding_ty, binding.span)
                         bsym.is_with_binding = true
+                        bsym.frame_id = with_scope.frame_id
                         with_scope.symbols.append(bsym)
                         with_syms.append(bsym)
                         if not self.suppress_diag:
@@ -9087,6 +9497,11 @@ class Sema:
                     self.add_error("ConstMissingInit", "const requires an initializer", span)
                 else:
                     self.add_error("MissingType", "variable needs a type annotation or initializer", span)
+        # 闭包批次：非可空 Callable 的 null 初始化 → NullLiteralNotAllowed（ce26）。
+        if has_annotation and dinit != null and declared.kind == TypeKind.Callable and not declared.is_nullable:
+            var dnull_e: Expr = dinit as Expr
+            if dnull_e is NullLiteralExpr:
+                self.add_error("NullLiteralNotAllowed", "null literal requires a nullable expected type", dnull_e.span)
         if is_const and not has_annotation and self.const_type_contains_container(init_t, 0):
             # 本前端的 const 允许省略标注（oracle 语法无此形态）：按推断出的初始化类型同样拒绝。
             self.add_error("ConstTypeNotAllowed", "const bindings of Array or Array-containing Tuple types are not allowed", span)
@@ -9147,6 +9562,12 @@ class Sema:
         if stmt is ConstStmt:
             var cs: ConstStmt = stmt as ConstStmt
             var ct: SemaType = self.check_var_decl_local(cs.decl, true, cs.decl.span)
+            # 闭包批次：涉及 Callable 的局部 const 同样不能以 lambda / 函数引用初始化。
+            if cs.decl.init != null and self.type_mentions_callable(ct):
+                var lc_expr: Expr = cs.decl.init as Expr
+                var lc_nc: Expr? = self.default_first_nonconst(lc_expr)
+                if lc_nc != null:
+                    self.add_error("NotConstantExpression", "const initializer must be a constant expression", (lc_nc as Expr).span)
             var csym: Symbol = self.make_symbol(cs.decl.name.name, SymbolKind.Constant, ct, cs.decl.name.span)
             csym.const_init = cs.decl.init
             self.insert_symbol(self.current_scope, csym)
@@ -9166,6 +9587,7 @@ class Sema:
                 if assign_local != null:
                     # 简单局部/参数目标：不按读取检查 DA；使用声明类型（不是收窄类型）。
                     var alsym: Symbol = assign_local as Symbol
+                    self.note_capture(alsym, te.span)
                     target_t = alsym.type
                 else:
                     target_t = self.check_expr(te)
@@ -9194,6 +9616,7 @@ class Sema:
                 aug_local = self.local_target_symbol(te2)
                 if aug_local != null:
                     var al2: Symbol = aug_local as Symbol
+                    self.note_capture(al2, te2.span)
                     # 复合赋值目标按声明类型检查（不看收窄事实），也不作为读取报 DA。
                     target_t2 = al2.type
                     if (al2.kind == SymbolKind.Variable or al2.kind == SymbolKind.Parameter) and self.flow.reachable and self.flow_assigned_index(self.flow, al2) < 0:
@@ -9497,7 +9920,11 @@ class Sema:
             else:
                 rt = self.check_expr_expected(re, ret_expected)
             if ret_is_void:
-                self.add_error("ReturnTypeMismatch", "void function cannot return a value", stmt.span)
+                # lambda 表达式体归一化为 `return <expr>`：返回类型为 void 时允许类型为
+                # void 的表达式（如 void 调用），其它类型仍报 ReturnTypeMismatch。
+                var void_ok: bool = self.lambda_expr_body and (rt.kind == TypeKind.Void or self.is_errorish(rt))
+                if not void_ok:
+                    self.add_error("ReturnTypeMismatch", "void function cannot return a value", stmt.span)
                 if not self.in_dead_stmt:
                     self.outcome_returns.append(self.flow_clone(self.flow))
                 self.flow_set_unreachable(self.flow)
@@ -9510,7 +9937,7 @@ class Sema:
             return
         if stmt is BreakStmt:
             if self.loop_depth == 0:
-                if self.match_arm_depth > 0:
+                if self.match_arm_depth > 0 or self.lambda_boundary_depth > 0:
                     # 批次 4：match 臂体内的越界 break 用 oracle 既有码 BreakOutsideLoop（L2）。
                     self.add_error("BreakOutsideLoop", "'break' is only allowed inside a while loop", stmt.span)
                 else:
@@ -9522,7 +9949,7 @@ class Sema:
             return
         if stmt is ContinueStmt:
             if self.loop_depth == 0:
-                if self.match_arm_depth > 0:
+                if self.match_arm_depth > 0 or self.lambda_boundary_depth > 0:
                     self.add_error("ContinueOutsideLoop", "'continue' is only allowed inside a while loop", stmt.span)
                 else:
                     self.add_error("InvalidContinue", "'continue' outside loop", stmt.span)
@@ -9678,6 +10105,8 @@ class Sema:
         self.try_assign_stack = []
         self.push_scope()
         var fn_param_scope: Scope = self.current_scope
+        # 具名函数是新的词法函数帧（frame_id 0）；lambda 帧 id 从 1 起。
+        fn_param_scope.frame_id = 0
         if owner != null and not fn.is_static:
             # 本前端无流敏感收窄：显式 as 取出非空 owner（否则 NullableAccess 检查会报错）。
             var owner_self_sym: Symbol = owner as Symbol
@@ -10479,6 +10908,17 @@ class Sema:
                     if has_cdecl:
                         if not self.is_assignable(cinit_t, cdecl):
                             self.add_error("TypeMismatch", "cannot assign " + self.type_name(cinit_t) + " to " + self.type_name(cdecl), cd.span)
+                    # 闭包批次：Callable 不是常量；涉及 Callable 的 const 初始器必须是
+                    # 编译期常量表达式（ce18 / le21 → NotConstantExpression）。
+                    if cd.init != null:
+                        var ccc_t: SemaType = cinit_t
+                        if has_cdecl:
+                            ccc_t = cdecl
+                        if self.type_mentions_callable(ccc_t):
+                            var ccc_expr: Expr = cd.init as Expr
+                            var ccc_nc: Expr? = self.default_first_nonconst(ccc_expr)
+                            if ccc_nc != null:
+                                self.add_error("NotConstantExpression", "const initializer must be a constant expression", (ccc_nc as Expr).span)
                 if cd.ty == null:
                     var sym_c: Symbol? = self.top_scope.lookup_local(cd.name.name)
                     if sym_c != null and cd.init != null:

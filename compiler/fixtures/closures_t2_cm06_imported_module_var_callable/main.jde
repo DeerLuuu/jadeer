@@ -1,0 +1,6 @@
+from lib import lib_cb
+
+func main() -> void:
+    var f: Callable = lib_cb
+    print(f(6, 7))
+    print(lib_cb(1, 1))

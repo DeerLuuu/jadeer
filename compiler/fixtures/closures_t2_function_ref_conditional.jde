@@ -1,0 +1,13 @@
+func double(x: int) -> int:
+    return x * 2
+
+func add(a: int, b: int) -> int:
+    return a + b
+
+func pick(flag: bool) -> Callable:
+    return double if flag else add
+
+func main() -> void:
+    var f: Callable = pick(true)
+    var g: Callable = pick(false)
+    print(f(4), g(2, 3))

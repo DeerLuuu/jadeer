@@ -1,0 +1,10 @@
+func f(a: int, b: int = 5, *rest: int) -> int:
+    return a + b + len(rest)
+
+func main() -> void:
+    print(f(1))
+    print(f(1, 2))
+    print(f(b = 3, a = 4))
+    print(f(1, 2, 3, 4))
+    var xs: Array[int] = [7, 8]
+    print(f(*xs))

@@ -1,0 +1,14 @@
+func counter(start: int) -> Tuple[Callable, Callable]:
+    var get: Callable = func() -> int: start
+    var bump: Callable = func() -> void:
+        start = start + 1
+    return (get, bump)
+
+func main() -> void:
+    var pair: Tuple[Callable, Callable] = counter(0)
+    var get: Callable = pair[0]
+    var bump: Callable = pair[1]
+    print(get())
+    bump()
+    bump()
+    print(get())

@@ -1,0 +1,9 @@
+var top_cb: Callable = func(x: int) -> int: x * 3
+
+class S:
+    static var scb: Callable = func(x: int) -> int: x + 7
+
+func main() -> void:
+    print(top_cb(2))
+    print(S.scb(3))
+    print(top_cb)

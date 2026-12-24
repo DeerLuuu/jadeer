@@ -1,0 +1,22 @@
+class Player:
+    var hp: int = 10
+    func hit(n: int) -> int:
+        self.hp = self.hp - n
+        return self.hp
+    func get() -> int:
+        return self.hp
+    func refs() -> Callable:
+        var a: Callable = hit
+        var b: Callable = self.hit
+        return a
+
+func main() -> void:
+    var p: Player = Player.new()
+    var h: Callable = p.hit
+    print(h(2), p.hp)
+    print(h(3), p.hp)
+    var g: Callable = p.get
+    print(g())
+    var r: Callable = p.refs()
+    print(r(1), p.hp)
+    print(p.get == p.get)

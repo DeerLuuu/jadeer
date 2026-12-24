@@ -1,0 +1,28 @@
+func double(x: int) -> int:
+    return x * 2
+
+class Player:
+    var hp: int = 10
+    func hit(n: int) -> int:
+        self.hp = self.hp - n
+        return self.hp
+    static func make() -> String:
+        return "ok"
+
+class Sub:
+    extends Player
+
+func main() -> void:
+    var p: Player = Player.new()
+    var f: Callable = double
+    var h: Callable = p.hit
+    var s: Callable = Player.make
+    var t: Callable = Sub.make
+    print(f)
+    print(h)
+    print(s)
+    print(t)
+    var maybe: Callable? = null
+    print(maybe)
+    var maybe2: Callable? = f
+    print(maybe2)

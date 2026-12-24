@@ -1,0 +1,5325 @@
+{
+ "native": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer-t9\\fresh-release\\jadeer.exe",
+ "stage1": "S:\\jadeer\\build\\selfhost\\stage1.jbc",
+ "total": 263,
+ "passed": 263,
+ "failed": 0,
+ "cases": [
+  {
+   "id": "d01_basic",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d02_fresh_array",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d03_fresh_dict_set",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "11\n11\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d04_fresh_nested_tuple_array",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d05_literal_const_exprs",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8\n-1.5\n3.5\nabcd\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d06_container_literal_defaults",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "[1, 5]\n(4, 'a')\n{'k': 1}\n{1, 2}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d07_enum_defaults",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\ntrue\nfalse\nfalse\nfalse\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d08_nullable_null_default",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "null\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d09_generic_function_defaults",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n2\n0\n0\ntrue\nfalse\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d10_generic_class_defaults",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n7\n4\n5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d11_method_ctor_static_defaults",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "110\n102\n123\n139\n8\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d12_ctor_inherited_defaults",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "17\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d13_super_defaults_keywords",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "43\n151\n146\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d14_interface_defaults",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "40\n20\n30\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d15_interface_generic_defaults",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d16_abstract_default_chain",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "101\n103\n107\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d17_abstract_call_keywords",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "15\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d18_trait_default_copy",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "11\n4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d19_override_concrete_runtime_default",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "22\n22\n25\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d20_override_generic_runtime_default",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d21_abstract_spread_runtime_default",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "21\n25\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d22_abstract_spread_dropped_default",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "21\nmissing\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d23_method_own_type_param_defaults",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n5\n0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d30_required_after_default",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_dhr6kib0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_dhr6kib0\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":20,\"endLine\":1,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      20,
+      1,
+      26
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      20,
+      1,
+      26
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d31_default_then_out",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_frig3b2w\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_frig3b2w\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":24,\"endLine\":2,\"endColumn\":34}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      2,
+      24,
+      2,
+      34
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      2,
+      24,
+      2,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d32_out_with_default",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_51x3o8kd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_51x3o8kd\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":8,\"endLine\":1,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      8,
+      1,
+      22
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      8,
+      1,
+      22
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d33_two_star",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_kkpbx4pr\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_kkpbx4pr\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      17,
+      1,
+      24
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      17,
+      1,
+      24
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d34_kwargs_before_star",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_96nn_zu5\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: '**kwargs' must follow '*args' and be last\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_96nn_zu5\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":8,\"endLine\":1,\"endColumn\":17}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_96nn_zu5\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":19,\"endLine\":1,\"endColumn\":27}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: '**kwargs' must follow '*args' and be last",
+      1,
+      8,
+      1,
+      17
+     ],
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      19,
+      1,
+      27
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: '**kwargs' must follow '*args' and be last",
+      1,
+      8,
+      1,
+      17
+     ],
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      19,
+      1,
+      27
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d35_star_before_default",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_zoanllhe\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_zoanllhe\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":18,\"endLine\":1,\"endColumn\":28}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      18,
+      1,
+      28
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      18,
+      1,
+      28
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d36_kwargs_twice",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_4ama43zc\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_4ama43zc\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":18,\"endLine\":1,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      18,
+      1,
+      26
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      18,
+      1,
+      26
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d37_star_default_parse",
+   "group": "default",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_kil8q3u2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"variadic parameters cannot have a default value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_kil8q3u2\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":18}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d38_star_out_parse",
+   "group": "default",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_jn6oq7o0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"'out' cannot follow a variadic parameter prefix\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_jn6oq7o0\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":9,\"endLine\":1,\"endColumn\":12}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d39_default_type_mismatch",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_c2d36g4w\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"default value of type String cannot initialize a parameter of type int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_c2d36g4w\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeMismatch",
+      "default value of type String cannot initialize a parameter of type int",
+      1,
+      17,
+      1,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeMismatch",
+      "default value of type String cannot initialize a parameter of type int",
+      1,
+      17,
+      1,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d40_default_numeric_widen",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_66w0v7_v\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"default value of type int cannot initialize a parameter of type float\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_66w0v7_v\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":19,\"endLine\":1,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeMismatch",
+      "default value of type int cannot initialize a parameter of type float",
+      1,
+      19,
+      1,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeMismatch",
+      "default value of type int cannot initialize a parameter of type float",
+      1,
+      19,
+      1,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d41_default_call_not_const",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_89rv4gj2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"default parameter value must be a constant expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_89rv4gj2\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":17,\"endLine\":3,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "NotConstantExpression",
+      "default parameter value must be a constant expression",
+      3,
+      17,
+      3,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "NotConstantExpression",
+      "default parameter value must be a constant expression",
+      3,
+      17,
+      3,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d42_default_var_not_const",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_vtkcpifl\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"default parameter value must be a constant expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_vtkcpifl\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":17,\"endLine\":2,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "NotConstantExpression",
+      "default parameter value must be a constant expression",
+      2,
+      17,
+      2,
+      18
+     ]
+    ],
+    "l1_got": [
+     [
+      "NotConstantExpression",
+      "default parameter value must be a constant expression",
+      2,
+      17,
+      2,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d43_default_conditional_not_const",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_xeyu7kpb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"default parameter value must be a constant expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_xeyu7kpb\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":33}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "NotConstantExpression",
+      "default parameter value must be a constant expression",
+      1,
+      17,
+      1,
+      33
+     ]
+    ],
+    "l1_got": [
+     [
+      "NotConstantExpression",
+      "default parameter value must be a constant expression",
+      1,
+      17,
+      1,
+      33
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d44_default_self",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_6lk56j2t\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSelfUse\",\"message\":\"'self' is only available in instance methods and '_init'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_6lk56j2t\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":21,\"endLine\":3,\"endColumn\":25}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"default parameter value must be a constant expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_6lk56j2t\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":21,\"endLine\":3,\"endColumn\":27}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidSelfUse"
+    ],
+    "l2_got_codes": [
+     "InvalidSelfUse",
+     "NotConstantExpression"
+    ]
+   }
+  },
+  {
+   "id": "d45_default_prev_param",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_pv0zp9z2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"default parameter value must be a constant expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_pv0zp9z2\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":25,\"endLine\":1,\"endColumn\":26}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UndefinedName\",\"message\":\"undefined name 'a'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_pv0zp9z2\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":25,\"endLine\":1,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UndefinedName"
+    ],
+    "l2_got_codes": [
+     "NotConstantExpression",
+     "UndefinedName"
+    ]
+   }
+  },
+  {
+   "id": "d46_default_null_nonnullable",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_e7iwr298\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NullLiteralNotAllowed\",\"message\":\"null literal requires a nullable expected type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_e7iwr298\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":21}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"default value of type null cannot initialize a parameter of type int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_e7iwr298\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "NullLiteralNotAllowed"
+    ],
+    "l2_got_codes": [
+     "NullLiteralNotAllowed",
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "d47_default_void_param",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ytn1axhs\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"VoidTypeNotAllowed\",\"message\":\"type 'void' is only allowed as a function return type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ytn1axhs\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":11,\"endLine\":1,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"default value of type int cannot initialize a parameter of type void\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ytn1axhs\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":18,\"endLine\":1,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "VoidTypeNotAllowed"
+    ],
+    "l2_got_codes": [
+     "TypeMismatch",
+     "VoidTypeNotAllowed"
+    ]
+   }
+  },
+  {
+   "id": "d48_override_drop_default",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_gaevqak6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OverrideSignatureMismatch\",\"message\":\"method 'm' is not signature-compatible with the overridden method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_gaevqak6\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":10,\"endLine\":6,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "OverrideSignatureMismatch"
+    ],
+    "l2_got_codes": [
+     "OverrideSignatureMismatch"
+    ]
+   }
+  },
+  {
+   "id": "d49_override_add_default",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_pfncyfz6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OverrideSignatureMismatch\",\"message\":\"method 'm' is not signature-compatible with the overridden method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_pfncyfz6\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":10,\"endLine\":6,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "OverrideSignatureMismatch"
+    ],
+    "l2_got_codes": [
+     "OverrideSignatureMismatch"
+    ]
+   }
+  },
+  {
+   "id": "d50_override_rename_param",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_y5s67z51\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OverrideSignatureMismatch\",\"message\":\"method 'm' is not signature-compatible with the overridden method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_y5s67z51\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":10,\"endLine\":6,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "OverrideSignatureMismatch"
+    ],
+    "l2_got_codes": [
+     "OverrideSignatureMismatch"
+    ]
+   }
+  },
+  {
+   "id": "d51_trait_default_mismatch",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_feikrm4_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TraitMemberConflict\",\"message\":\"trait member 'm' conflicts with the class's own declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_feikrm4_\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TraitMemberConflict"
+    ],
+    "l2_got_codes": [
+     "TraitMemberConflict"
+    ]
+   }
+  },
+  {
+   "id": "d52_iface_impl_direct_missing",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_d2jync4e\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_d2jync4e\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":11,\"endLine\":9,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      9,
+      11,
+      9,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      9,
+      11,
+      9,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d53_iface_call_uses_iface_names",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_tshvwl5a\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'y'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_tshvwl5a\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":15,\"endLine\":9,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'y'",
+      9,
+      15,
+      9,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'y'",
+      9,
+      15,
+      9,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d54_abstract_static_default",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_wu2t_xt8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidAbstractMethod\",\"message\":\"abstract methods must be instance methods and cannot be '_init'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_wu2t_xt8\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":17,\"endLine\":2,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidAbstractMethod"
+    ],
+    "l2_got_codes": [
+     "InvalidAbstractMethod"
+    ]
+   }
+  },
+  {
+   "id": "d55_duplicate_param_with_default",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_796no0se\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateDeclaration\",\"message\":\"duplicate parameter 'a'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_796no0se\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":16,\"endLine\":1,\"endColumn\":17}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateName\",\"message\":\"duplicate declaration 'a'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_796no0se\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":16,\"endLine\":1,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "DuplicateDeclaration"
+    ],
+    "l2_got_codes": [
+     "DuplicateDeclaration",
+     "DuplicateName"
+    ]
+   }
+  },
+  {
+   "id": "d58_call_inside_default_not_const",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_c23_wzhs\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"default parameter value must be a constant expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_c23_wzhs\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":17,\"endLine\":3,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "NotConstantExpression",
+      "default parameter value must be a constant expression",
+      3,
+      17,
+      3,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "NotConstantExpression",
+      "default parameter value must be a constant expression",
+      3,
+      17,
+      3,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d59_generic_typeparam_default_mismatch",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ln0tx4vy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"default value of type int cannot initialize a parameter of type type parameter\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ln0tx4vy\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":18,\"endLine\":1,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeMismatch"
+    ],
+    "l2_got_codes": [
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "d60_missing_required_keyword_only",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_8fxu24kv\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_8fxu24kv\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d61_too_many_positionals",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_hgs0io9h\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_hgs0io9h\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      18
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d62_default_abstract_expr_module_const",
+   "group": "default",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k01_basic_order",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\n12\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k02_value_eval_order",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\ncab\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k03_keywords_with_defaults",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "15\n22\n12\n34\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k04_method_ctor_static",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "102\n113\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k05_generic_keywords",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n3\n4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k06_super_keywords",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "19\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k07_interface_names_and_impl_names",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "20\n40\n30\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k08_iface_call_with_impl_name_rejected",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_uywttfml\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'y'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_uywttfml\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":15,\"endLine\":9,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'y'",
+      9,
+      15,
+      9,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'y'",
+      9,
+      15,
+      9,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k09_trait_view_keywords",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k10_abstract_keywords",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "15\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k11_kwargs_collects_extra_keywords",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "102\n501\n0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k12_kwargs_body_dictionary",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n2\n3\nsecond\n1\n0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k13_kwargs_param_name_is_collected",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k14_user_function_shadows_len_with_keyword",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k15_positional_after_keyword",
+   "group": "keyword",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_qs5tk0yc\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"PositionalArgumentAfterKeyword\",\"message\":\"positional argument follows a keyword argument\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_qs5tk0yc\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":20,\"endLine\":4,\"endColumn\":21}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k16_spread_after_keyword",
+   "group": "keyword",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bykhx2pg\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"PositionalArgumentAfterKeyword\",\"message\":\"positional argument follows a keyword argument\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bykhx2pg\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":20,\"endLine\":5,\"endColumn\":21}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "k17_duplicate_same_keyword",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_s6jjd0ku\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateArgument\",\"message\":\"parameter 'a' is bound more than once\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_s6jjd0ku\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":20,\"endLine\":4,\"endColumn\":25}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "DuplicateArgument",
+      "parameter 'a' is bound more than once",
+      4,
+      20,
+      4,
+      25
+     ]
+    ],
+    "l1_got": [
+     [
+      "DuplicateArgument",
+      "parameter 'a' is bound more than once",
+      4,
+      20,
+      4,
+      25
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k18_positional_and_keyword_same_param",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_1g4uk5rv\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateArgument\",\"message\":\"parameter 'a' is bound more than once\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_1g4uk5rv\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":16,\"endLine\":4,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "DuplicateArgument",
+      "parameter 'a' is bound more than once",
+      4,
+      16,
+      4,
+      21
+     ]
+    ],
+    "l1_got": [
+     [
+      "DuplicateArgument",
+      "parameter 'a' is bound more than once",
+      4,
+      16,
+      4,
+      21
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k19_unknown_keyword_with_defaults",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ptrcl3pk\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'z'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ptrcl3pk\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":13,\"endLine\":4,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'z'",
+      4,
+      13,
+      4,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'z'",
+      4,
+      13,
+      4,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k20_unknown_keyword_plus_missing_required",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_vyk88uar\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_vyk88uar\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":19}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'z'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_vyk88uar\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":13,\"endLine\":4,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      19
+     ],
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'z'",
+      4,
+      13,
+      4,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      19
+     ],
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'z'",
+      4,
+      13,
+      4,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k21_duplicate_plus_missing_cascade",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_gkgqbtjm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_gkgqbtjm\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":26}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateArgument\",\"message\":\"parameter 'a' is bound more than once\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_gkgqbtjm\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":20,\"endLine\":4,\"endColumn\":25}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      26
+     ],
+     [
+      "DuplicateArgument",
+      "parameter 'a' is bound more than once",
+      4,
+      20,
+      4,
+      25
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      26
+     ],
+     [
+      "DuplicateArgument",
+      "parameter 'a' is bound more than once",
+      4,
+      20,
+      4,
+      25
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k22_keyword_to_builtin_print",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_c5ivmgkj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'x'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_c5ivmgkj\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":11,\"endLine\":2,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'x'",
+      2,
+      11,
+      2,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'x'",
+      2,
+      11,
+      2,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k23_keyword_to_builtin_len",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_jh9um9vd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'x'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_jh9um9vd\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":19,\"endLine\":3,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'x'",
+      3,
+      19,
+      3,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'x'",
+      3,
+      19,
+      3,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k24_keyword_to_builtin_range",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_pkg48r5i\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'stop'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_pkg48r5i\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":31,\"endLine\":2,\"endColumn\":35}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'stop'",
+      2,
+      31,
+      2,
+      35
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'stop'",
+      2,
+      31,
+      2,
+      35
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k25_keyword_to_builtin_assert",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_k1n3pbt4\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'cond'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_k1n3pbt4\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":12,\"endLine\":2,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'cond'",
+      2,
+      12,
+      2,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'cond'",
+      2,
+      12,
+      2,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k26_keyword_to_constructor_without_init",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_zg9qrj_h\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'x'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_zg9qrj_h\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":22,\"endLine\":4,\"endColumn\":23}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'x'",
+      4,
+      22,
+      4,
+      23
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'x'",
+      4,
+      22,
+      4,
+      23
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k27_keyword_to_varargs_name",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_yyqqan8y\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'xs'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_yyqqan8y\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":20,\"endLine\":4,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'xs'",
+      4,
+      20,
+      4,
+      22
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'xs'",
+      4,
+      20,
+      4,
+      22
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k28_keyword_on_out_param_non_lvalue",
+   "group": "keyword",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_926i2o0s\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"'out' argument must be a writable lvalue\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_926i2o0s\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":9,\"endLine\":4,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      4,
+      9,
+      4,
+      18
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      4,
+      9,
+      4,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "k29_keyword_on_explicit_out_syntax",
+   "group": "keyword",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native__0em5o8s\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"'out' cannot be combined with a keyword argument\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native__0em5o8s\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "d63_default_container_mismatch",
+   "group": "default",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_3a8gpefz\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"default value of type Array cannot initialize a parameter of type int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_3a8gpefz\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "TypeMismatch",
+      "default value of type Array cannot initialize a parameter of type int",
+      1,
+      17,
+      1,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "TypeMismatch",
+      "default value of type Array cannot initialize a parameter of type int",
+      1,
+      17,
+      1,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "d64_default_empty_array_mismatch",
+   "group": "default",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_h2rpa9_4\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ArrayElementTypeUnresolved\",\"message\":\"cannot infer the element type of an empty array literal\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_h2rpa9_4\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":19}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"default value of type Array cannot initialize a parameter of type int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_h2rpa9_4\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":17,\"endLine\":1,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "ArrayElementTypeUnresolved",
+     "TypeMismatch"
+    ],
+    "l2_got_codes": [
+     "ArrayElementTypeUnresolved",
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "k30_keywords_mixed_out_positional",
+   "group": "keyword",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v01_basic",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n0\n()\n1\n1\n(2,)\n1\n3\n(2, 3, 4)\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v02_only_varargs",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n1\n7\n2\n7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v03_tuple_local",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "(7, 8)\n7\n()\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v04_forward_spread",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v05_wrong_element_type",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_9ls23ku4\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"variadic argument has type String but the element type is int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_9ls23ku4\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":10,\"endLine\":6,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "variadic argument has type String but the element type is int",
+      6,
+      10,
+      6,
+      13
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "variadic argument has type String but the element type is int",
+      6,
+      10,
+      6,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v06_keyword_naming_varargs",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_3oatgq49\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'xs'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_3oatgq49\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":13,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'xs'",
+      4,
+      13,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'xs'",
+      4,
+      13,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v07_generic_varargs",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v08_method_ctor_static",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n13\n15\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v09_with_defaults",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "10\n20\n22\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v10_with_kwargs",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "122\n900\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v11_kwargs_print_order",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "(2, 3)\n{'k': 'v', 'm': 'w'}\n()\n{}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v12_kwargs_value_type",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_7pa2hjro\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"keyword 'a' has value type String but '**kwargs' expects int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_7pa2hjro\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":17,\"endLine\":4,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "keyword 'a' has value type String but '**kwargs' expects int",
+      4,
+      17,
+      4,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "keyword 'a' has value type String but '**kwargs' expects int",
+      4,
+      17,
+      4,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v13_kwargs_duplicate_keyword",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_a_vk9vie\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateArgument\",\"message\":\"keyword argument 'a' appears more than once\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_a_vk9vie\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":20,\"endLine\":4,\"endColumn\":25}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "DuplicateArgument",
+      "keyword argument 'a' appears more than once",
+      4,
+      20,
+      4,
+      25
+     ]
+    ],
+    "l1_got": [
+     [
+      "DuplicateArgument",
+      "keyword argument 'a' appears more than once",
+      4,
+      20,
+      4,
+      25
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v14_kwargs_named_and_extra",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "102\n501\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v15_param_after_kwargs_default",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_k832w_yd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_k832w_yd\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":19,\"endLine\":1,\"endColumn\":29}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      19,
+      1,
+      29
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      19,
+      1,
+      29
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v16_required_after_kwargs",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_1le295fe\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_1le295fe\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":19,\"endLine\":1,\"endColumn\":25}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      19,
+      1,
+      25
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      1,
+      19,
+      1,
+      25
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v17_interface_star_then_default",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bwrrio13\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bwrrio13\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":22,\"endLine\":2,\"endColumn\":32}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      2,
+      22,
+      2,
+      32
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      2,
+      22,
+      2,
+      32
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v18_method_star_then_default",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native__0u1qiz8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidParameterList\",\"message\":\"invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native__0u1qiz8\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":22,\"endLine\":2,\"endColumn\":32}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      2,
+      22,
+      2,
+      32
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidParameterList",
+      "invalid parameter list: parameters must be required normal/out parameters, then defaulted parameters, then optional *args and **kwargs",
+      2,
+      22,
+      2,
+      32
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v19_untyped_param_default_order",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_zjkvupjg\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v20_star_varargs_mix",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n3\n5\n0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v21_generic_method_varargs",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v22_tuple_iteration_not_supported",
+   "group": "varargs",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_d79gfmbn\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnsupportedSemanticFeature(TupleIteration)\",\"message\":\"unsupported semantic feature in Stage 1: TupleIteration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_d79gfmbn\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":5,\"endLine\":5,\"endColumn\":5}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v24_out_and_varargs",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v25_defaults_varargs_kwargs",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "100\n200\n311\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v26_interface_varargs",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n0\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v27_abstract_varargs",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\n10\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v28_trait_varargs",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v29_varargs_with_spread_typed_tuple",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v30_varargs_too_few_for_fixed",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_vhdco2w9\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_vhdco2w9\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":11,\"endLine\":4,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      4,
+      11,
+      4,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v31_varargs_wrong_element_second",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_kib8y7kd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"variadic argument has type String but the element type is int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_kib8y7kd\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":19,\"endLine\":4,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "variadic argument has type String but the element type is int",
+      4,
+      19,
+      4,
+      22
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "variadic argument has type String but the element type is int",
+      4,
+      19,
+      4,
+      22
+     ]
+    ]
+   }
+  },
+  {
+   "id": "v32_interface_out_star_order_ok",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_xyr2h6v3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v33_interface_out_before_kwargs_ok",
+   "group": "varargs",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_6nle8csl\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o01_basic_forms",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n6\n7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o02_non_lvalue_expr",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bfkpl9lj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"'out' argument must be a writable lvalue\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bfkpl9lj\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":9,\"endLine\":4,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      4,
+      9,
+      4,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      4,
+      9,
+      4,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o03_literal",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_7cg22bfj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"'out' argument must be a writable lvalue\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_7cg22bfj\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":9,\"endLine\":4,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      4,
+      9,
+      4,
+      10
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      4,
+      9,
+      4,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o04_const_lvalue",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_55hfahpd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"'out' argument must be a writable lvalue\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_55hfahpd\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      5,
+      9,
+      5,
+      10
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      5,
+      9,
+      5,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o05_unassigned_local_committed",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o06_field",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o07_array_element",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o08_dict_element",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n4\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o09_global",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o10_multiple_outs",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "99\n20\n10\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o11_duplicate_place_same_index",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_lo5z2wsw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateArgument\",\"message\":\"the same writable location is passed to more than one 'out' argument\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_lo5z2wsw\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":15,\"endLine\":6,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "DuplicateArgument",
+      "the same writable location is passed to more than one 'out' argument",
+      6,
+      15,
+      6,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "DuplicateArgument",
+      "the same writable location is passed to more than one 'out' argument",
+      6,
+      15,
+      6,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o12_callee_out_unassigned",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_76ymsror\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OutParameterUnassigned\",\"message\":\"out parameter 'x' is not definitely assigned on every normal return path\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_76ymsror\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":14,\"endLine\":1,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "OutParameterUnassigned",
+      "out parameter 'x' is not definitely assigned on every normal return path",
+      1,
+      14,
+      1,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "OutParameterUnassigned",
+      "out parameter 'x' is not definitely assigned on every normal return path",
+      1,
+      14,
+      1,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o13_callee_branch_unassigned",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_cepj1hng\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OutParameterUnassigned\",\"message\":\"out parameter 'x' is not definitely assigned on every normal return path\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_cepj1hng\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":14,\"endLine\":1,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "OutParameterUnassigned",
+      "out parameter 'x' is not definitely assigned on every normal return path",
+      1,
+      14,
+      1,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "OutParameterUnassigned",
+      "out parameter 'x' is not definitely assigned on every normal return path",
+      1,
+      14,
+      1,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o14_exception_no_writeback",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught\n5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o15_index_captured_once",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n0\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o16_alias_writeback_declaration_order",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o17_receiver_field_capture",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o18_nullable_exact_rejected",
+   "group": "out",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bxdwmh7s\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"'out' argument has type nullable but the parameter requires exactly int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bxdwmh7s\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "CallArgumentType"
+    ],
+    "l2_got_codes": [
+     "CallArgumentType"
+    ]
+   }
+  },
+  {
+   "id": "o19_any_exact_rejected",
+   "group": "out",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_4pwpp5z0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"'out' argument has type any but the parameter requires exactly int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_4pwpp5z0\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "CallArgumentType"
+    ],
+    "l2_got_codes": [
+     "CallArgumentType"
+    ]
+   }
+  },
+  {
+   "id": "o20_duplicate_local",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_5_7_1ezm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateArgument\",\"message\":\"the same writable location is passed to more than one 'out' argument\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_5_7_1ezm\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":12,\"endLine\":6,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "DuplicateArgument",
+      "the same writable location is passed to more than one 'out' argument",
+      6,
+      12,
+      6,
+      13
+     ]
+    ],
+    "l1_got": [
+     [
+      "DuplicateArgument",
+      "the same writable location is passed to more than one 'out' argument",
+      6,
+      12,
+      6,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o21_duplicate_global",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_9lary4d6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateArgument\",\"message\":\"the same writable location is passed to more than one 'out' argument\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_9lary4d6\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":12,\"endLine\":6,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "DuplicateArgument",
+      "the same writable location is passed to more than one 'out' argument",
+      6,
+      12,
+      6,
+      13
+     ]
+    ],
+    "l1_got": [
+     [
+      "DuplicateArgument",
+      "the same writable location is passed to more than one 'out' argument",
+      6,
+      12,
+      6,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o22_duplicate_field_same_object",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_1de8w4or\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateArgument\",\"message\":\"the same writable location is passed to more than one 'out' argument\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_1de8w4or\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":14,\"endLine\":8,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "DuplicateArgument",
+      "the same writable location is passed to more than one 'out' argument",
+      8,
+      14,
+      8,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "DuplicateArgument",
+      "the same writable location is passed to more than one 'out' argument",
+      8,
+      14,
+      8,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o23_distinct_objects_alias_runtime",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o24_distinct_index_exprs_runtime",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o25_forwarded_explicit",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o26_forwarded_implicit",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o27_assign_again",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o28_field_and_method_targets",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n9\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o29_call_result_not_lvalue",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_v9pugvna\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"'out' argument must be a writable lvalue\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_v9pugvna\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":9,\"endLine\":6,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      6,
+      9,
+      6,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      6,
+      9,
+      6,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o30_string_index_not_writable",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_09r7mclo\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"'out' argument must be a writable lvalue\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_09r7mclo\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      5,
+      9,
+      5,
+      13
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      5,
+      9,
+      5,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o31_tuple_component_not_writable",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_nkv6a8vl\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"'out' argument must be a writable lvalue\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_nkv6a8vl\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      5,
+      9,
+      5,
+      13
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      5,
+      9,
+      5,
+      13
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o32_self_whole_lvalue_ok",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_m7qkeqq3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o33_caller_da_branch",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o34_caller_da_missing_branch",
+   "group": "out",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_psj1c2ut\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnassignedLocal\",\"message\":\"local 'b' is not definitely assigned\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_psj1c2ut\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":11,\"endLine\":8,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnassignedLocal"
+    ],
+    "l2_got_codes": [
+     "UnassignedLocal"
+    ]
+   }
+  },
+  {
+   "id": "o35_wrong_type",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ca910k1r\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"'out' argument has type String but the parameter requires exactly int\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ca910k1r\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":9,\"endLine\":5,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "'out' argument has type String but the parameter requires exactly int",
+      5,
+      9,
+      5,
+      10
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "'out' argument has type String but the parameter requires exactly int",
+      5,
+      9,
+      5,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o36_explicit_out_on_normal_param",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_f5kuxc75\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"explicit 'out' argument requires an 'out' parameter\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_f5kuxc75\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":7,\"endLine\":5,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "explicit 'out' argument requires an 'out' parameter",
+      5,
+      7,
+      5,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "explicit 'out' argument requires an 'out' parameter",
+      5,
+      7,
+      5,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o37_out_on_builtin_print",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_78qf6t5y\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"this callee does not accept 'out' arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_78qf6t5y\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "this callee does not accept 'out' arguments",
+      3,
+      11,
+      3,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "this callee does not accept 'out' arguments",
+      3,
+      11,
+      3,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o38_out_on_builtin_len",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_q9dt0n68\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"this callee does not accept 'out' arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_q9dt0n68\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":15,\"endLine\":4,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "this callee does not accept 'out' arguments",
+      4,
+      15,
+      4,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "this callee does not accept 'out' arguments",
+      4,
+      15,
+      4,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o39_out_on_any_dynamic_call",
+   "group": "out",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_uwkjhclz\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"dynamic calls do not support explicit 'out' arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_uwkjhclz\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":9,\"endLine\":4,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidOutArgument"
+    ],
+    "l2_got_codes": [
+     "InvalidOutArgument"
+    ]
+   }
+  },
+  {
+   "id": "o40_out_keyword_call",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o41_default_after_out",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "9\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o42_out_varargs_call",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o43_out_method_default",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o44_out_constructor",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o45_out_static",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o46_out_generic",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o47_out_interface",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o48_out_generic_interface",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o49_out_nullable_param",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o50_expr_object_evaluated_once",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o51_out_read_before_assign",
+   "group": "out",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_k0tedykw\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"OutParameterUnassigned\",\"message\":\"out parameter 'x' is not definitely assigned on every normal return path\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_k0tedykw\\\\main.jde\",\"span\":{\"startLine\":1,\"startColumn\":12,\"endLine\":1,\"endColumn\":13}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnassignedLocal\",\"message\":\"local 'x' is not definitely assigned\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_k0tedykw\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":12,\"endLine\":2,\"endColumn\":13}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "OutParameterUnassigned",
+     "UnassignedLocal"
+    ],
+    "l2_got_codes": [
+     "OutParameterUnassigned",
+     "UnassignedLocal"
+    ]
+   }
+  },
+  {
+   "id": "o55_out_to_extra_positional",
+   "group": "out",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_s3c5y4md\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"explicit 'out' argument requires an 'out' parameter\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_s3c5y4md\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":16,\"endLine\":5,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "explicit 'out' argument requires an 'out' parameter",
+      5,
+      16,
+      5,
+      21
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "explicit 'out' argument requires an 'out' parameter",
+      5,
+      16,
+      5,
+      21
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o56_trait_out_default",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o57_super_out",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o58_explicit_impl_default",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "40\n20\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "o59_generic_out_method",
+   "group": "out",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "hi\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "v34_out_to_varargs_position",
+   "group": "varargs",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_qb7hfd6a\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"variadic parameters are not 'out' parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_qb7hfd6a\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":16,\"endLine\":5,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "variadic parameters are not 'out' parameters",
+      5,
+      16,
+      5,
+      21
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "variadic parameters are not 'out' parameters",
+      5,
+      16,
+      5,
+      21
+     ]
+    ]
+   }
+  },
+  {
+   "id": "o55_out_keyword_explicit_parse",
+   "group": "out",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_qxjbz2ma\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"'out' cannot be combined with a keyword argument\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_qxjbz2ma\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":14}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s01_star_array",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\n34\n56\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s02_star_fixed_tuple",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\nx\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s03_star_positions",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "123\n234\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s04_star_after_spread_pos",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "122\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s05_star_into_varargs",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "103\n501\n100\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s06_star_defaults",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "17\n13\n12\n37\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s07_star_empty_typed",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "98\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s08_star_arity_runtime_catch",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "extra\nmissing\n45\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s10_star_fixed_tuple_then_kw",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\nx\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s11_star_tuple_into_varargs",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "202\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s12_star_variadic_tuple_forward",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s13_star_eval_order",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n1A3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s14_star_method",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "117\n115\n117\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s15_star_super",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "16\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s16_star_static_generic",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "7\n7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s17_star_interface_varargs",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "102\n102\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s18_star_abstract",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "18\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s19_star_two_tuples_and_array",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2345\n1236\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s20_star_empty_tuple",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s21_star_spread_literal_default_fill",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "18\n12\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s30_dict_basic",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "45\n16\n32\n78\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s31_dict_after_keyword",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "123\n569\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s32_dict_kwargs_collect",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "102\n901\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s33_dict_double_spread",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "123\ndup\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s34_dict_unknown_runtime_catch",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "unknown\nunknown-literal\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s35_dict_duplicate_binding_runtime",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "pos-dup\nkw-dup\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s36_dict_missing_runtime_catch",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "missing\nmissing-star\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s37_dict_eval_order",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\naD\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s38_dict_empty_typed",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "98\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s39_dict_after_kwargs_and_star",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "20101\n10101\n10000\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s40_star_wrong_element_type",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_zrw63ncm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"spread argument element type does not match every parameter it may fill\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_zrw63ncm\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "spread argument element type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "spread argument element type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s41_star_not_container",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ey14ierz\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"'*' spread requires an Array or Tuple value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_ey14ierz\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":13,\"endLine\":4,\"endColumn\":20}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidSpreadArgument",
+      "'*' spread requires an Array or Tuple value",
+      4,
+      13,
+      4,
+      20
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidSpreadArgument",
+      "'*' spread requires an Array or Tuple value",
+      4,
+      13,
+      4,
+      20
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s42_star_string",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_131oesnp\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"'*' spread requires an Array or Tuple value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_131oesnp\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidSpreadArgument",
+      "'*' spread requires an Array or Tuple value",
+      5,
+      13,
+      5,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidSpreadArgument",
+      "'*' spread requires an Array or Tuple value",
+      5,
+      13,
+      5,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s43_star_empty_literal",
+   "group": "spread",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_x3qro6zy\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ArrayElementTypeUnresolved\",\"message\":\"cannot infer the element type of an empty array literal\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_x3qro6zy\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":14,\"endLine\":4,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "ArrayElementTypeUnresolved"
+    ],
+    "l2_got_codes": [
+     "ArrayElementTypeUnresolved"
+    ]
+   }
+  },
+  {
+   "id": "s44_star_array_overflow_static",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":true,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native__363j25l\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":0,\"warnings\":0,\"notes\":0,\"total\":0},\"diagnostics\":[]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s45_star_array_extra_later_static",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_od4tjq21\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"spread argument element type does not match every parameter it may fill\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_od4tjq21\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "spread argument element type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "spread argument element type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s46_fixed_tuple_too_many",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_azquc5n1\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count does not match the signature\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_azquc5n1\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":11,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentCount",
+      "call argument count does not match the signature",
+      5,
+      11,
+      5,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentCount",
+      "call argument count does not match the signature",
+      5,
+      11,
+      5,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s47_fixed_tuple_type_mismatch",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_0yiftn8b\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"spread argument element type does not match the corresponding parameter\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_0yiftn8b\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":7,\"endLine\":5,\"endColumn\":9}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "spread argument element type does not match the corresponding parameter",
+      5,
+      7,
+      5,
+      9
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "spread argument element type does not match the corresponding parameter",
+      5,
+      7,
+      5,
+      9
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s48_dict_wrong_key_type",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_xcj6epqk\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"'**' spread requires a Dictionary[String, T] value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_xcj6epqk\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidSpreadArgument",
+      "'**' spread requires a Dictionary[String, T] value",
+      5,
+      13,
+      5,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidSpreadArgument",
+      "'**' spread requires a Dictionary[String, T] value",
+      5,
+      13,
+      5,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s49_dict_not_dict",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_buh4k_di\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"'**' spread requires a Dictionary[String, T] value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_buh4k_di\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidSpreadArgument",
+      "'**' spread requires a Dictionary[String, T] value",
+      5,
+      13,
+      5,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidSpreadArgument",
+      "'**' spread requires a Dictionary[String, T] value",
+      5,
+      13,
+      5,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s50_dict_value_type_generic",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_vc3rznml\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"'**' spread value type does not match every parameter it may fill\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_vc3rznml\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "'**' spread value type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "'**' spread value type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s51_dict_literal_key_bad",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_mbxdcqry\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"'**' spread value type does not match every parameter it may fill\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_mbxdcqry\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":13,\"endLine\":4,\"endColumn\":27}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "'**' spread value type does not match every parameter it may fill",
+      4,
+      13,
+      4,
+      27
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "'**' spread value type does not match every parameter it may fill",
+      4,
+      13,
+      4,
+      27
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s52_dict_nonstring_literal_key",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_obipko25\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"'**' spread requires a Dictionary[String, T] value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_obipko25\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":13,\"endLine\":4,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidSpreadArgument",
+      "'**' spread requires a Dictionary[String, T] value",
+      4,
+      13,
+      4,
+      21
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidSpreadArgument",
+      "'**' spread requires a Dictionary[String, T] value",
+      4,
+      13,
+      4,
+      21
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s53_dict_any_value_rejected",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_f2guq0lr\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"'**' spread requires a Dictionary[String, T] value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_f2guq0lr\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidSpreadArgument",
+      "'**' spread requires a Dictionary[String, T] value",
+      5,
+      13,
+      5,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidSpreadArgument",
+      "'**' spread requires a Dictionary[String, T] value",
+      5,
+      13,
+      5,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s54_unknown_keyword_with_spread_deferred",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s55_unknown_keyword_without_spread_static",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_1dof63hi\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'z'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_1dof63hi\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":16,\"endLine\":4,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'z'",
+      4,
+      16,
+      4,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'z'",
+      4,
+      16,
+      4,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s56_spread_with_out_signature",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_nyt1r_5o\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"spread arguments cannot be combined with 'out' parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_nyt1r_5o\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":12,\"endLine\":6,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "spread arguments cannot be combined with 'out' parameters",
+      6,
+      12,
+      6,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "spread arguments cannot be combined with 'out' parameters",
+      6,
+      12,
+      6,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s57_explicit_out_plus_spread_out_sig",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_r8_mzfhl\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"spread arguments cannot be combined with 'out' parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_r8_mzfhl\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":16,\"endLine\":6,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "spread arguments cannot be combined with 'out' parameters",
+      6,
+      16,
+      6,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "spread arguments cannot be combined with 'out' parameters",
+      6,
+      16,
+      6,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s58_out_plus_spread_no_out_sig",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_zjljt362\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"spread calls cannot pass 'out' arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_zjljt362\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":13,\"endLine\":6,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "spread calls cannot pass 'out' arguments",
+      6,
+      13,
+      6,
+      18
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "spread calls cannot pass 'out' arguments",
+      6,
+      13,
+      6,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s59_builtin_len_spread",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_t2twx4o3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"this callee does not accept spread arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_t2twx4o3\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":15,\"endLine\":3,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidSpreadArgument",
+      "this callee does not accept spread arguments",
+      3,
+      15,
+      3,
+      18
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidSpreadArgument",
+      "this callee does not accept spread arguments",
+      3,
+      15,
+      3,
+      18
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s60_builtin_print_spread",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bpl953py\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"this callee does not accept spread arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bpl953py\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidSpreadArgument",
+      "this callee does not accept spread arguments",
+      3,
+      11,
+      3,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidSpreadArgument",
+      "this callee does not accept spread arguments",
+      3,
+      11,
+      3,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s61_exception_ctor_spread",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bj3zyoy0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidSpreadArgument\",\"message\":\"this callee does not accept spread arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_bj3zyoy0\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":38,\"endLine\":3,\"endColumn\":41}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidSpreadArgument",
+      "this callee does not accept spread arguments",
+      3,
+      38,
+      3,
+      41
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidSpreadArgument",
+      "this callee does not accept spread arguments",
+      3,
+      38,
+      3,
+      41
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s62_dict_then_star_parse",
+   "group": "spread",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_s5w9ahu1\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"PositionalArgumentAfterKeyword\",\"message\":\"positional argument follows a keyword argument\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_s5w9ahu1\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":25,\"endLine\":5,\"endColumn\":26}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s63_duplicate_keyword_with_spread",
+   "group": "spread",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_nz0g8ui4\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateArgument\",\"message\":\"keyword argument 'a' appears more than once\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_nz0g8ui4\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":20,\"endLine\":4,\"endColumn\":25}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "DuplicateArgument"
+    ],
+    "l2_got_codes": [
+     "DuplicateArgument"
+    ]
+   }
+  },
+  {
+   "id": "s64_any_array_spread",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_40sdc5x6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"spread argument element type does not match every parameter it may fill\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_40sdc5x6\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "spread argument element type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "spread argument element type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s65_any_dict_spread",
+   "group": "spread",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_s39t6ht6\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"'**' spread value type does not match every parameter it may fill\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_s39t6ht6\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":13,\"endLine\":5,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "'**' spread value type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "'**' spread value type does not match every parameter it may fill",
+      5,
+      13,
+      5,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "s66_spread_after_positional_with_defaults_and_kwargs",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12310\n23900\n12900\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "s67_dict_only_kwargs_target_name",
+   "group": "spread",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "2\n1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i01_out_interface_property_not_writable",
+   "group": "interaction",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_lm1la2z3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"'out' argument must be a writable lvalue\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_lm1la2z3\\\\main.jde\",\"span\":{\"startLine\":10,\"startColumn\":9,\"endLine\":10,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      10,
+      9,
+      10,
+      12
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "'out' argument must be a writable lvalue",
+      10,
+      9,
+      10,
+      12
+     ]
+    ]
+   }
+  },
+  {
+   "id": "i02_exception_ctor_keyword",
+   "group": "interaction",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_49nov_sa\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'msg'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_49nov_sa\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":38,\"endLine\":2,\"endColumn\":41}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'msg'",
+      2,
+      38,
+      2,
+      41
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'msg'",
+      2,
+      38,
+      2,
+      41
+     ]
+    ]
+   }
+  },
+  {
+   "id": "i03_exception_ctor_out",
+   "group": "interaction",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_wqwt1i8j\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"this callee does not accept 'out' arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_wqwt1i8j\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":38,\"endLine\":3,\"endColumn\":43}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidOutArgument",
+      "this callee does not accept 'out' arguments",
+      3,
+      38,
+      3,
+      43
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidOutArgument",
+      "this callee does not accept 'out' arguments",
+      3,
+      38,
+      3,
+      43
+     ]
+    ]
+   }
+  },
+  {
+   "id": "i04_default_plus_iface_abstract_trait",
+   "group": "interaction",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "103\n102\n54\n56\n54\n102\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i05_nullable_default_and_out",
+   "group": "interaction",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\nfalse\ntrue\nnull\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i06_generic_static_const_default_value",
+   "group": "interaction",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n7\n1\n6\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i07_spread_type_error_catch",
+   "group": "interaction",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "type-error\ntrue\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "i08_out_exception_through_finally",
+   "group": "interaction",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "finally\ncaught\n5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm01_imported_defaults_keywords",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "8\n3\n5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm02_imported_class_ctor_methods",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\n15\n18\n16\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm03_imported_interface_default",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm04_trait_global_namespace_defaults",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "6\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm05_imported_out",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n8\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm06_imported_spread",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm07_imported_enum_default",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\nfalse\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm08_imported_static_defaults",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "15\n18\n25\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm09_imported_generic_varargs_kwargs",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "21\n0\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm10_imported_interface_const_default",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "13\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm12_imported_alias_defaults",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "12\n13\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm13_cross_module_unknown_keyword",
+   "group": "cross_module",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_jge11mpf\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_jge11mpf\",\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownKeywordArgument\",\"message\":\"unknown keyword argument 'z'\",\"module\":\"main\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_call_native_jge11mpf/main.jde\",\"span\":{\"startLine\":3,\"startColumn\":18,\"endLine\":3,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'z'",
+      3,
+      18,
+      3,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "UnknownKeywordArgument",
+      "unknown keyword argument 'z'",
+      3,
+      18,
+      3,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "cm14_cross_module_missing_required",
+   "group": "cross_module",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_o33xwbtu\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_o33xwbtu\",\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentCount\",\"message\":\"call argument count or keyword binding does not match the signature\",\"module\":\"main\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_call_native_o33xwbtu/main.jde\",\"span\":{\"startLine\":3,\"startColumn\":11,\"endLine\":3,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      3,
+      11,
+      3,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentCount",
+      "call argument count or keyword binding does not match the signature",
+      3,
+      11,
+      3,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "cm15_cross_module_out_type_mismatch",
+   "group": "cross_module",
+   "native": "match",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_khfea79x\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_khfea79x\",\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"CallArgumentType\",\"message\":\"'out' argument has type String but the parameter requires exactly int\",\"module\":\"main\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_call_native_khfea79x/main.jde\",\"span\":{\"startLine\":4,\"startColumn\":9,\"endLine\":4,\"endColumn\":10}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "CallArgumentType",
+      "'out' argument has type String but the parameter requires exactly int",
+      4,
+      9,
+      4,
+      10
+     ]
+    ],
+    "l1_got": [
+     [
+      "CallArgumentType",
+      "'out' argument has type String but the parameter requires exactly int",
+      4,
+      9,
+      4,
+      10
+     ]
+    ]
+   }
+  },
+  {
+   "id": "cm16_cross_module_spread_runtime_unknown",
+   "group": "cross_module",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "unknown\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm17_alias_const_default_func_rejected",
+   "group": "cross_module",
+   "native": "match",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_eehvrn7m\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_eehvrn7m\",\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NotConstantExpression\",\"message\":\"default parameter value must be a constant expression\",\"module\":\"main\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_call_native_eehvrn7m/main.jde\",\"span\":{\"startLine\":2,\"startColumn\":17,\"endLine\":2,\"endColumn\":22}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg01_plain_calls",
+   "group": "legacy_smoke",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "21\n5\nlegacy-ok\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg02_classes_super_static",
+   "group": "legacy_smoke",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\n20\n10\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg03_builtins_containers",
+   "group": "legacy_smoke",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "4\n3\n1\n[3, 1, 2, 4]\n4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg04_existing_method_override",
+   "group": "legacy_smoke",
+   "native": "match",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "B\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ng04_dynamic_any_call_out",
+   "group": "non_goals",
+   "native": "match",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_i702shdm\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOutArgument\",\"message\":\"dynamic calls do not support explicit 'out' arguments\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_call_native_i702shdm\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":9,\"endLine\":7,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidOutArgument"
+    ],
+    "l2_got_codes": [
+     "InvalidOutArgument"
+    ]
+   }
+  }
+ ]
+}

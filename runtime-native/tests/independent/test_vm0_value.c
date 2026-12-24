@@ -450,11 +450,11 @@ static void test_validation_negatives(void) {
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
-    /* V1: opcode 0x4B is outside the defined set (match/case batch 4 extends
-     * the defined range to 0x00..0x49; 0x4B..0xFF is reserved. Built raw because
+    /* V1: opcode 0x4F is outside the defined set (closures batch 6 extends
+     * the defined range to 0x00..0x4E; 0x4F..0xFF is reserved). Built raw because
      * j_vm_encode_op only takes a JOp). */
     {
-        uint32_t code[2] = {0x4B000000u, vm0_u(JO_RET, 0)};
+        uint32_t code[2] = {0x4F000000u, vm0_u(JO_RET, 0)};
         expect_bad_encoding(s, code, 2, 0, 0, 0);
     }
     /* V2: operand-less opcode with a nonzero operand. */

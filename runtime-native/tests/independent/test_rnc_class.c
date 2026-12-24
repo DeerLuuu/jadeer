@@ -1,4 +1,4 @@
-/* Independent verification: JClass metadata (RN-C contract section 8.2,
+﻿/* Independent verification: JClass metadata (RN-C contract section 8.2,
  * matrix RN-C-P-01..04). White-box assertions use the frozen JClass layout
  * (contract 1.1). RN-C-N-01 abort cases are documented programming errors
  * and are intentionally not triggered here. */
@@ -221,6 +221,11 @@ static void test_empty_class(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_plain_class();
     int sub = g_checks;
     test_single_inheritance();

@@ -1,0 +1,19 @@
+trait T:
+    func apply(cb: Callable, x: int) -> int:
+        return cb(x) as int
+    func make() -> Callable:
+        return ident
+
+func ident(x: int) -> int:
+    return x
+
+class C:
+    uses T
+
+func main() -> void:
+    var c: C = C.new()
+    print(c.apply(ident, 6))
+    var f: Callable = c.make()
+    print(f(7))
+    var g: Callable = c.apply
+    print(g(ident, 8))

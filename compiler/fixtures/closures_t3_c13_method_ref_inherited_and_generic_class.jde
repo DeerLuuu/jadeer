@@ -1,0 +1,26 @@
+class Box[T]:
+    var value: T? = null
+    func _init(v: T) -> void:
+        self.value = v
+    func get() -> T?:
+        return self.value
+    func set_it(v: T) -> void:
+        self.value = v
+
+class Base:
+    func inherited(x: int) -> int:
+        return x + 100
+
+class Sub:
+    extends Base
+
+func main() -> void:
+    var b: Box[int] = Box[int].new(7)
+    var g: Callable = b.get
+    print(g())
+    var s: Callable = b.set_it
+    s(9)
+    print(b.value)
+    var sub: Sub = Sub.new()
+    var h: Callable = sub.inherited
+    print(h(1))

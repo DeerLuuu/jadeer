@@ -1,4 +1,4 @@
-/* Independent verification: RN-E GC integration — rooted PENDING task
+﻿/* Independent verification: RN-E GC integration 鈥?rooted PENDING task
  * families, READY FIFO roots, rooted terminal result/exception families,
  * stress over the whole create/start/drive/await cycle, FIFO growth beyond
  * the initial capacity, task<->fn cycles, and 5000-round churn/destroy.
@@ -580,6 +580,11 @@ static void test_gc4_churn(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_gc1_rooted_pending();
     test_gc1_ready_unrooted();
     test_gc1_rooted_terminal();

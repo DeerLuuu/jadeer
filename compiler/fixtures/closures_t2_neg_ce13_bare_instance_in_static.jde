@@ -1,0 +1,5 @@
+class C:
+    func m() -> void:
+        pass
+    static func s() -> void:
+        var f: Callable = m

@@ -1,0 +1,12 @@
+func double(x: int) -> int:
+    return x * 2
+
+func main() -> void:
+    var sink: Array[int] = []
+    var f: Callable = func(x: int) -> void:
+        sink.append(x)
+    f(1)
+    f(2)
+    print(sink)
+    var g: Callable = func(x: int) -> int: double(x)
+    print(g(5))

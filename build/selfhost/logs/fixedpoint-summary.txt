@@ -1,0 +1,30 @@
+t7 automatic-GC fixed-point rebuild (fresh out-of-tree Release, 2026-12-24)
+repo: S:\jadeer
+fresh build dir: C:\temp\jadeer-autogc-t7\rel
+binaries: jadeer.exe a05747a7501e6f498716fafcf0fe0f5b3332865ee34de7a3bc5a987f60f2132e ; jadeer-vm.exe dc042045c41d71433dc2e4a7c4cb50cea8420ea591c8038689062238ce215449 ; jadeer-jbc.exe 6badbeca701af8e63cdd0bbf1dee8549c3fe6dd79ed8652cc8675a5e2b048ea0
+host cwd for compilation: each iso dir (outside repo; all JADEER_* cleared, automatic GC at its default)
+previous seed: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c bytes=1279731
+
+[stage1_rebuilt] exit=0 ms=78044 bytes=1279731 sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+  stdout=jadeer: built C:\temp\jadeer-autogc-t7\stages\stage1_rebuilt.jbc
+  stderr=
+  iso_entries=3 [jadeer-vm.exe,jadeer.exe,stage1.jbc]
+  validate_exit=0 out=valid C:\temp\jadeer-autogc-t7\stages\stage1_rebuilt.jbc err=
+[stage2] exit=0 ms=75837 bytes=1279731 sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+  stdout=jadeer: built C:\temp\jadeer-autogc-t7\stages\stage2.jbc
+  stderr=
+  iso_entries=3 [jadeer-vm.exe,jadeer.exe,stage1.jbc]
+  validate_exit=0 out=valid C:\temp\jadeer-autogc-t7\stages\stage2.jbc err=
+[stage3] exit=0 ms=76850 bytes=1279731 sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+  stdout=jadeer: built C:\temp\jadeer-autogc-t7\stages\stage3.jbc
+  stderr=
+  iso_entries=3 [jadeer-vm.exe,jadeer.exe,stage1.jbc]
+  validate_exit=0 out=valid C:\temp\jadeer-autogc-t7\stages\stage3.jbc err=
+
+fixed_point=True
+stage1_sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+stage2_sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+stage3_sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+same_as_previous_seed=True
+timings_ms=78044,75837,76850
+timings_s=78.04,75.84,76.85

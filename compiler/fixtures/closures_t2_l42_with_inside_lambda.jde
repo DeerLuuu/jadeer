@@ -1,0 +1,17 @@
+class Res:
+    func _enter() -> String:
+        print("enter")
+        return "r"
+    func _exit(error: BaseException?) -> bool:
+        print("exit")
+        return false
+
+func main() -> void:
+    var f: Callable = func(x: int) -> int:
+        with Res.new() as r:
+            print(r, x)
+            return x * 2
+    print(f(3))
+    with Res.new() as rr:
+        var g: Callable = func() -> int: 7
+        print(rr, g())

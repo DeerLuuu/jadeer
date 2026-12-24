@@ -1,4 +1,4 @@
-/* Independent verification: RN-I-B format units (header/trailer layout,
+﻿/* Independent verification: RN-I-B format units (header/trailer layout,
  * per-tag record encoding, FNV-1a checksum, minimal empty module).
  *
  * Contract: docs/RUNTIME_NATIVE_BYTECODE_FORMAT_CONTRACT.md sections 2/3/4
@@ -350,6 +350,11 @@ static void test_p04_empty_module(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("rnib format: p01_header\n"); test_p01_header();
     printf("rnib format: p02_tag_units\n"); test_p02_tag_units();

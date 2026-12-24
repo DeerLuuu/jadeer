@@ -1,0 +1,21 @@
+func inc1(x: int) -> int:
+    return x + 1
+
+class Box:
+    var cb: Callable = inc1
+    func _init(c: Callable) -> void:
+        self.cb = c
+
+class DefaultBox:
+    var cb: Callable = func(x: int) -> int: x + 1
+
+func mk() -> Callable:
+    return func(x: int) -> int: x * 2
+
+func main() -> void:
+    var f: Callable = mk()
+    var b: Box = Box.new(f)
+    print(b.cb(5))
+    print(mk()(6))
+    var d: DefaultBox = DefaultBox.new()
+    print(d.cb(10))

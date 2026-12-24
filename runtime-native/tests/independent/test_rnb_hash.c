@@ -1,4 +1,4 @@
-/* Independent verification: j_value_equal / j_value_hash (RN-B contract
+﻿/* Independent verification: j_value_equal / j_value_hash (RN-B contract
  * sections 1 and 8, matrix RN-B-P-01/02/03). */
 #include <math.h>
 #include "rnb_check.h"
@@ -256,6 +256,11 @@ static void test_fnv_reference(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_equal_matrix();
     test_hash_invariants();
     test_fnv_reference();

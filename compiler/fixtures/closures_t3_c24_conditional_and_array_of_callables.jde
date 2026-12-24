@@ -1,0 +1,23 @@
+func double(x: int) -> int:
+    return x * 2
+
+func triple(x: int) -> int:
+    return x * 3
+
+func add(a: int, b: int) -> int:
+    return a + b
+func main() -> void:
+    var f: Callable = double
+    var g: Callable = triple
+    var pick: Callable = f if true else g
+    print(pick(4))
+    var i: int = 0
+    while i < 2:
+        var cur: Callable = f if i == 0 else g
+        print(cur(10))
+        i = i + 1
+    var xs: Array[Callable] = []
+    xs.append(f)
+    xs.append(g)
+    for fn in xs:
+        print(fn(2))

@@ -1,0 +1,29 @@
+t9 closures fixed-point rebuild (fresh out-of-tree Release, 2026-12-24)
+repo: S:\jadeer
+fresh build dir: C:\Users\17359\AppData\Local\Temp\jadeer-t9\fresh-release
+host cwd for compilation: each iso dir (outside repo; JADEER_* cleared)
+previous seed: 52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9 bytes=1235294
+
+[stage1_rebuilt] exit=0 ms=71946 bytes=1279731 sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+  stdout=jadeer: built C:\Users\17359\AppData\Local\Temp\jadeer-t9\stages\stage1_rebuilt.jbc
+  stderr=
+  iso_entries=3 [jadeer-vm.exe,jadeer.exe,stage1.jbc]
+  validate_exit=0 out=valid C:\Users\17359\AppData\Local\Temp\jadeer-t9\stages\stage1_rebuilt.jbc err=
+[stage2] exit=0 ms=73526 bytes=1279731 sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+  stdout=jadeer: built C:\Users\17359\AppData\Local\Temp\jadeer-t9\stages\stage2.jbc
+  stderr=
+  iso_entries=3 [jadeer-vm.exe,jadeer.exe,stage1.jbc]
+  validate_exit=0 out=valid C:\Users\17359\AppData\Local\Temp\jadeer-t9\stages\stage2.jbc err=
+[stage3] exit=0 ms=70223 bytes=1279731 sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+  stdout=jadeer: built C:\Users\17359\AppData\Local\Temp\jadeer-t9\stages\stage3.jbc
+  stderr=
+  iso_entries=3 [jadeer-vm.exe,jadeer.exe,stage1.jbc]
+  validate_exit=0 out=valid C:\Users\17359\AppData\Local\Temp\jadeer-t9\stages\stage3.jbc err=
+
+fixed_point=True
+stage1_sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+stage2_sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+stage3_sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
+same_as_previous_seed=False
+timings_ms=71946,73526,70223
+timings_s=71.95,73.53,70.22

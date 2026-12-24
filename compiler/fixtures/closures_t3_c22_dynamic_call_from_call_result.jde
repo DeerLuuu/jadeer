@@ -1,0 +1,18 @@
+func inc(x: int) -> int:
+    return x + 1
+
+func mk() -> Callable:
+    return inc
+
+class C:
+    var cb: Callable = inc
+    func get_cb() -> Callable:
+        return inc
+
+func main() -> void:
+    print(mk()(4))
+    var c: C = C.new()
+    print(c.cb(5))
+    print(c.get_cb()(6))
+    var arr: Array[Callable] = [inc]
+    print(arr[0](7))

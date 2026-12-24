@@ -1,4 +1,4 @@
-/* Independent verification: JTuple (RN-B matrix P-08/P-09, N-01 documented). */
+﻿/* Independent verification: JTuple (RN-B matrix P-08/P-09, N-01 documented). */
 #include "rnb_check.h"
 #include "runtime_internal.h"
 
@@ -127,6 +127,11 @@ static void test_tuple_churn(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_tuple_basic();
     test_tuple_copy_and_collect();
     test_tuple_churn();

@@ -1,0 +1,13 @@
+func main() -> void:
+    var xs: Array[int] = [1, 2]
+    var push: Callable = func(v: int) -> void:
+        xs.append(v)
+    var total: Callable = func() -> int:
+        var t: int = 0
+        for x in xs:
+            t = t + x
+        return t
+    push(3)
+    print(total(), len(xs))
+    xs = [10]
+    print(total())

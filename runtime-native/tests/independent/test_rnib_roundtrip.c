@@ -53,35 +53,69 @@ typedef struct RnibFixture {
     JValue f_desc_d;
 } RnibFixture;
 
+/* Build the shared fixture.  Host rooting discipline (JADEER_AUTO_GC
+ * CONTRACT GC-S-1/S-3): every handle -- fx fields and interior name
+ * temporaries alike -- is rooted at creation and left rooted; the slots
+ * live at function scope so nothing dangles, and each caller's own
+ * end-of-test root restore unwinds the whole set. */
 static void rnib_fixture_build(JState* s, RnibFixture* fx) {
+    /* Interior temporaries (function scope: stable slot addresses). */
+    JValue fname;
+    JValue sa[1];
+    JValue tr[1];
+    JValue ka[1];
+    JValue kd[1];
+    JValue an[2];
+    JValue dn[1];
+    JValue k_init[2];
+    JValue k_fib[3];
+    JValue cause_cls;
+    JValue mid_cls;
+    JValue leaf;
+    JValue mid;
+    JValue k_thrower[1];
+    JValue k_catcher[2];
+    JValue k_fin[2];
+    JValue k_errline[2];
+    JValue kb[1];
+    JValue bn[1];
+    JValue kd_d[2];
+    JValue dn_d[1];
+
     memset(fx, 0, sizeof *fx);
     fx->mod = j_vm_module_new(s, rnib_strz(s, "Fixture"));
     j_root_push(s, &fx->mod);
 
     /* Animal -> Dog; ISpeak implemented by Dog; Dog trait "Pet". */
+    fname = rnib_strz(s, "name");
+    j_root_push(s, &fname);
     {
-        JValue fname = rnib_strz(s, "name");
         JValue afields[1] = {fname};
         fx->animal = rnib_class(s, "Animal", j_value_null(), afields, 1);
-        fx->dog = rnib_class(s, "Dog", fx->animal, NULL, 0);
-        fx->iface = rnib_class(s, "ISpeak", j_value_null(), NULL, 0);
-        j_class_set_interface(s, fx->iface);
-        {
-            JValue ifaces[1] = {fx->iface};
-            j_class_set_interfaces(s, fx->dog, ifaces, 1);
-        }
-        {
-            JValue sa[1] = {rnib_strz(s, "population")};
-            j_class_set_static_table(s, fx->animal, sa, 1);
-            JValue tr[1] = {rnib_strz(s, "Pet")};
-            j_class_set_trait_names(s, fx->dog, tr, 1);
-        }
     }
+    j_root_push(s, &fx->animal);
+    fx->dog = rnib_class(s, "Dog", fx->animal, NULL, 0);
+    j_root_push(s, &fx->dog);
+    fx->iface = rnib_class(s, "ISpeak", j_value_null(), NULL, 0);
+    j_root_push(s, &fx->iface);
+    j_class_set_interface(s, fx->iface);
+    {
+        JValue ifaces[1] = {fx->iface};
+        j_class_set_interfaces(s, fx->dog, ifaces, 1);
+    }
+    sa[0] = rnib_strz(s, "population");
+    j_root_push(s, &sa[0]);
+    j_class_set_static_table(s, fx->animal, sa, 1);
+    tr[0] = rnib_strz(s, "Pet");
+    j_root_push(s, &tr[0]);
+    j_class_set_trait_names(s, fx->dog, tr, 1);
 
     /* speak methods: const 0 = voice string. */
+    ka[0] = rnib_strz(s, "animal-voice");
+    j_root_push(s, &ka[0]);
+    kd[0] = rnib_strz(s, "dog-voice");
+    j_root_push(s, &kd[0]);
     {
-        JValue ka[1] = {rnib_strz(s, "animal-voice")};
-        JValue kd[1] = {rnib_strz(s, "dog-voice")};
         uint32_t ca[2];
         ca[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
         ca[1] = j_vm_encode_op(JO_RET, 0);
@@ -89,27 +123,34 @@ static void rnib_fixture_build(JState* s, RnibFixture* fx) {
                                      fx->mod);
         fx->f_speak_d = rnib_fn_home(s, "speak_d", 1, 1, kd, 1, ca, 2,
                                      fx->mod);
-        {
-            JValue an[2] = {rnib_strz(s, "speak"), rnib_strz(s, "speak")};
-            JValue af[2] = {fx->f_speak_a, fx->f_speak_d};
-            j_class_set_method_table(s, fx->animal, an, af, 1);
-            JValue dn[1] = {rnib_strz(s, "speak")};
-            JValue df[1] = {fx->f_speak_d};
-            j_class_set_method_table(s, fx->dog, dn, df, 1);
-        }
+    }
+    j_root_push(s, &fx->f_speak_a);
+    j_root_push(s, &fx->f_speak_d);
+    {
+        JValue af[2] = {fx->f_speak_a, fx->f_speak_d};
+        JValue df[1] = {fx->f_speak_d};
+        an[0] = rnib_strz(s, "speak");
+        j_root_push(s, &an[0]);
+        an[1] = rnib_strz(s, "speak");
+        j_root_push(s, &an[1]);
+        j_class_set_method_table(s, fx->animal, an, af, 1);
+        dn[0] = rnib_strz(s, "speak");
+        j_root_push(s, &dn[0]);
+        j_class_set_method_table(s, fx->dog, dn, df, 1);
     }
 
     /* add(a, b) with a line table. */
     {
         uint32_t c[4];
+        uint32_t lines[4] = {10, 11, 12, 13};
         c[0] = j_vm_encode_op(JO_LOAD_LOCAL, 0);
         c[1] = j_vm_encode_op(JO_LOAD_LOCAL, 1);
         c[2] = j_vm_encode_op(JO_ADD, 0);
         c[3] = j_vm_encode_op(JO_RET, 0);
-        uint32_t lines[4] = {10, 11, 12, 13};
         fx->f_add = rnib_fn_home(s, "add", 2, 2, NULL, 0, c, 4, fx->mod);
         j_vm_function_set_line_table(s, fx->f_add, lines);
     }
+    j_root_push(s, &fx->f_add);
 
     /* varfn(a, ...rest) -> packed tail tuple (arity 2: slot 0 = a,
      * slot 1 = the packed JTuple tail, contract 6.4). */
@@ -118,8 +159,9 @@ static void rnib_fixture_build(JState* s, RnibFixture* fx) {
         c[0] = j_vm_encode_op(JO_LOAD_LOCAL, 1);
         c[1] = j_vm_encode_op(JO_RET, 0);
         fx->f_var = rnib_fn_home(s, "varfn", 2, 2, NULL, 0, c, 2, fx->mod);
-        j_vm_function_set_variadic(s, fx->f_var);
     }
+    j_root_push(s, &fx->f_var);
+    j_vm_function_set_variadic(s, fx->f_var);
 
     /* globals: counter, label, flag. */
     j_vm_module_add_global(s, fx->mod, rnib_strz(s, "counter"), NULL);
@@ -127,8 +169,11 @@ static void rnib_fixture_build(JState* s, RnibFixture* fx) {
     j_vm_module_add_global(s, fx->mod, rnib_strz(s, "flag"), NULL);
 
     /* init(): counter = 42; label = "initialized". */
+    k_init[0] = rnib_big_i64(s, 42);
+    j_root_push(s, &k_init[0]);
+    k_init[1] = rnib_strz(s, "initialized");
+    j_root_push(s, &k_init[1]);
     {
-        JValue k[2] = {rnib_big_i64(s, 42), rnib_strz(s, "initialized")};
         uint32_t c[6];
         c[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
         c[1] = j_vm_encode_op(JO_SET_GLOBAL, 0);
@@ -136,14 +181,18 @@ static void rnib_fixture_build(JState* s, RnibFixture* fx) {
         c[3] = j_vm_encode_op(JO_SET_GLOBAL, 1);
         c[4] = j_vm_encode_op(JO_LOAD_NULL, 0);
         c[5] = j_vm_encode_op(JO_RET, 0);
-        fx->f_init = rnib_fn_home(s, "init", 0, 0, k, 2, c, 6, fx->mod);
-        CHECK(j_vm_module_add_function(s, fx->mod, fx->f_init) == JR_OK);
+        fx->f_init = rnib_fn_home(s, "init", 0, 0, k_init, 2, c, 6, fx->mod);
     }
+    j_root_push(s, &fx->f_init);
+    CHECK(j_vm_module_add_function(s, fx->mod, fx->f_init) == JR_OK);
 
     /* recursive fib(n) via a const self-reference. */
+    k_fib[0] = rnib_big_i64(s, 2);
+    j_root_push(s, &k_fib[0]);
+    k_fib[1] = rnib_big_i64(s, 1);
+    j_root_push(s, &k_fib[1]);
+    k_fib[2] = j_value_null();
     {
-        JValue k[3] = {rnib_big_i64(s, 2), rnib_big_i64(s, 1),
-                       j_value_null()};
         uint32_t c[18];
         c[0] = j_vm_encode_op(JO_LOAD_LOCAL, 0);
         c[1] = j_vm_encode_op(JO_LOAD_CONST, 0);
@@ -163,49 +212,49 @@ static void rnib_fixture_build(JState* s, RnibFixture* fx) {
         c[15] = j_vm_encode_op(JO_CALL, 1);
         c[16] = j_vm_encode_op(JO_ADD, 0);
         c[17] = j_vm_encode_op(JO_RET, 0);
-        fx->f_fib = rnib_fn_home(s, "fib", 1, 1, k, 3, c, 18, fx->mod);
-        j_vm_function_set_const(s, fx->f_fib, 2, fx->f_fib);
-        CHECK(j_vm_module_add_function(s, fx->mod, fx->f_fib) == JR_OK);
+        fx->f_fib = rnib_fn_home(s, "fib", 1, 1, k_fib, 3, c, 18, fx->mod);
     }
+    j_root_push(s, &fx->f_fib);
+    j_vm_function_set_const(s, fx->f_fib, 2, fx->f_fib);
+    CHECK(j_vm_module_add_function(s, fx->mod, fx->f_fib) == JR_OK);
 
     /* thrower(): raises a 3-level cause-chain throwable. */
+    cause_cls = rnib_class(s, "LeafErr", j_value_null(), NULL, 0);
+    j_root_push(s, &cause_cls);
+    mid_cls = rnib_class(s, "MidErr", cause_cls, NULL, 0);
+    j_root_push(s, &mid_cls);
+    leaf = j_throwable_new(s, cause_cls, rnib_strz(s, "leaf"),
+                           j_value_null());
+    j_root_push(s, &leaf);
+    mid = j_throwable_new(s, mid_cls, j_value_null(), leaf);
+    j_root_push(s, &mid);
+    fx->chain_top = j_throwable_new(s, mid_cls, rnib_strz(s, "top"), mid);
+    j_root_push(s, &fx->chain_top);
     {
-        JValue cause_cls = rnib_class(s, "LeafErr", j_value_null(), NULL, 0);
-        JValue mid_cls = rnib_class(s, "MidErr", cause_cls, NULL, 0);
-        j_root_push(s, &cause_cls);
-        j_root_push(s, &mid_cls);
-        JValue leaf = j_throwable_new(s, cause_cls, rnib_strz(s, "leaf"),
-                                      j_value_null());
-        JValue mid = j_throwable_new(s, mid_cls, j_value_null(), leaf);
-        fx->chain_top = j_throwable_new(s, mid_cls, rnib_strz(s, "top"),
-                                        mid);
-        j_root_push(s, &leaf);
-        j_root_push(s, &mid);
-        j_root_push(s, &fx->chain_top);
-        {
-            JValue k[1] = {fx->chain_top};
-            uint32_t c[3];
-            c[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
-            c[1] = j_vm_encode_op(JO_THROW, 0);
-            c[2] = j_vm_encode_op(JO_RET, 0);
-            fx->f_thrower = rnib_fn_home(s, "thrower", 0, 0, k, 1, c, 3,
-                                         fx->mod);
-        }
+        uint32_t c[3];
+        k_thrower[0] = fx->chain_top;
+        c[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
+        c[1] = j_vm_encode_op(JO_THROW, 0);
+        c[2] = j_vm_encode_op(JO_RET, 0);
+        fx->f_thrower = rnib_fn_home(s, "thrower", 0, 0, k_thrower, 1, c, 3,
+                                     fx->mod);
     }
+    j_root_push(s, &fx->f_thrower);
 
     /* catcher(): wildcard EXCEPT around a call to thrower. */
+    k_catcher[0] = fx->f_thrower;
+    k_catcher[1] = j_value_null();
     {
-        JValue k[2] = {fx->f_thrower, j_value_null()};
         uint32_t c[6];
+        JVmExEntry e;
         c[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
         c[1] = j_vm_encode_op(JO_CALL, 0);       /* covered [0,3) */
         c[2] = j_vm_encode_op(JO_LOAD_NULL, 0);  /* not executed */
         c[3] = j_vm_encode_op(JO_STORE_LOCAL, 0);/* handler: catch */
         c[4] = j_vm_encode_op(JO_LOAD_LOCAL, 0);
         c[5] = j_vm_encode_op(JO_RET, 0);
-        fx->f_catcher = rnib_fn_home(s, "catcher", 0, 1, k, 2, c, 6,
+        fx->f_catcher = rnib_fn_home(s, "catcher", 0, 1, k_catcher, 2, c, 6,
                                      fx->mod);
-        JVmExEntry e;
         e.start = 0;
         e.end = 3;
         e.handler = 3;
@@ -214,11 +263,14 @@ static void rnib_fixture_build(JState* s, RnibFixture* fx) {
         j_vm_function_set_ex_table(s, fx->f_catcher, &e, 1);
         CHECK(j_vm_module_add_function(s, fx->mod, fx->f_catcher) == JR_OK);
     }
+    j_root_push(s, &fx->f_catcher);
 
     /* fin(): return through FINALLY; handler sets global "flag". */
+    k_fin[0] = j_value_float(7.5);
+    k_fin[1] = j_value_bool(true);
     {
-        JValue k[2] = {j_value_float(7.5), j_value_bool(true)};
         uint32_t c[8];
+        JVmExEntry e;
         c[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
         c[1] = j_vm_encode_op(JO_RET, 0);        /* covered [0,2) */
         c[2] = j_vm_encode_op(JO_NOP, 0);
@@ -227,8 +279,7 @@ static void rnib_fixture_build(JState* s, RnibFixture* fx) {
         c[5] = j_vm_encode_op(JO_END_FINALLY, 0);
         c[6] = j_vm_encode_op(JO_NOP, 0);
         c[7] = j_vm_encode_op(JO_RET, 0);
-        fx->f_fin = rnib_fn_home(s, "fin", 0, 0, k, 2, c, 8, fx->mod);
-        JVmExEntry e;
+        fx->f_fin = rnib_fn_home(s, "fin", 0, 0, k_fin, 2, c, 8, fx->mod);
         e.start = 0;
         e.end = 2;
         e.handler = 3;
@@ -237,60 +288,70 @@ static void rnib_fixture_build(JState* s, RnibFixture* fx) {
         j_vm_function_set_ex_table(s, fx->f_fin, &e, 1);
         CHECK(j_vm_module_add_function(s, fx->mod, fx->f_fin) == JR_OK);
     }
+    j_root_push(s, &fx->f_fin);
 
     /* errline(): deliberate BAD_TAG at a known ip/line. */
+    k_errline[0] = rnib_big_i64(s, 5);
+    j_root_push(s, &k_errline[0]);
+    k_errline[1] = rnib_strz(s, "s");
+    j_root_push(s, &k_errline[1]);
     {
-        JValue k[2] = {rnib_big_i64(s, 5), rnib_strz(s, "s")};
         uint32_t c[4];
+        uint32_t lines[4] = {5, 6, 7, 8};
         c[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
         c[1] = j_vm_encode_op(JO_LOAD_CONST, 1);
         c[2] = j_vm_encode_op(JO_ADD, 0);
         c[3] = j_vm_encode_op(JO_RET, 0);
-        uint32_t lines[4] = {5, 6, 7, 8};
-        fx->f_errline = rnib_fn_home(s, "errline", 0, 0, k, 2, c, 4,
+        fx->f_errline = rnib_fn_home(s, "errline", 0, 0, k_errline, 2, c, 4,
                                      fx->mod);
         j_vm_function_set_line_table(s, fx->f_errline, lines);
         CHECK(j_vm_module_add_function(s, fx->mod, fx->f_errline) == JR_OK);
     }
+    j_root_push(s, &fx->f_errline);
 
     /* Base/Derived describe super chain (per-method super_target). */
+    fx->base_cls = rnib_class(s, "Base", j_value_null(), NULL, 0);
+    j_root_push(s, &fx->base_cls);
+    fx->der_cls = rnib_class(s, "Derived", fx->base_cls, NULL, 0);
+    j_root_push(s, &fx->der_cls);
+    kb[0] = rnib_strz(s, "B");
+    j_root_push(s, &kb[0]);
     {
-        fx->base_cls = rnib_class(s, "Base", j_value_null(), NULL, 0);
-        fx->der_cls = rnib_class(s, "Derived", fx->base_cls, NULL, 0);
-        j_root_push(s, &fx->base_cls);
-        j_root_push(s, &fx->der_cls);
-        {
-            JValue kb[1] = {rnib_strz(s, "B")};
-            uint32_t cb[2];
-            cb[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
-            cb[1] = j_vm_encode_op(JO_RET, 0);
-            fx->f_desc_b = rnib_fn_home(s, "desc_b", 1, 1, kb, 1, cb, 2,
-                                        fx->mod);
-            {
-                JValue bn[1] = {rnib_strz(s, "describe")};
-                JValue bf[1] = {fx->f_desc_b};
-                j_class_set_method_table(s, fx->base_cls, bn, bf, 1);
-            }
-        }
-        {
-            JValue kd[2] = {rnib_strz(s, "D"), rnib_strz(s, "describe")};
-            uint32_t cd[6];
-            cd[0] = j_vm_encode_op(JO_LOAD_CONST, 0);    /* "D" */
-            cd[1] = j_vm_encode_op(JO_LOAD_LOCAL, 0);    /* self */
-            cd[2] = j_vm_encode_op(JO_LOAD_SUPER, 1);    /* const name */
-            cd[3] = j_vm_encode_op(JO_CALL, 0);          /* -> "B" */
-            cd[4] = j_vm_encode_op(JO_STR_CONCAT, 0);    /* "DB" */
-            cd[5] = j_vm_encode_op(JO_RET, 0);
-            fx->f_desc_d = rnib_fn_home(s, "desc_d", 1, 1, kd, 2, cd, 6,
-                                        fx->mod);
-            j_vm_function_set_super_target(s, fx->f_desc_d,
-                                           fx->base_cls);
-            {
-                JValue dn[1] = {rnib_strz(s, "describe")};
-                JValue df[1] = {fx->f_desc_d};
-                j_class_set_method_table(s, fx->der_cls, dn, df, 1);
-            }
-        }
+        uint32_t cb[2];
+        cb[0] = j_vm_encode_op(JO_LOAD_CONST, 0);
+        cb[1] = j_vm_encode_op(JO_RET, 0);
+        fx->f_desc_b = rnib_fn_home(s, "desc_b", 1, 1, kb, 1, cb, 2,
+                                    fx->mod);
+    }
+    j_root_push(s, &fx->f_desc_b);
+    bn[0] = rnib_strz(s, "describe");
+    j_root_push(s, &bn[0]);
+    {
+        JValue bf[1] = {fx->f_desc_b};
+        j_class_set_method_table(s, fx->base_cls, bn, bf, 1);
+    }
+    kd_d[0] = rnib_strz(s, "D");
+    j_root_push(s, &kd_d[0]);
+    kd_d[1] = rnib_strz(s, "describe");
+    j_root_push(s, &kd_d[1]);
+    {
+        uint32_t cd[6];
+        cd[0] = j_vm_encode_op(JO_LOAD_CONST, 0);    /* "D" */
+        cd[1] = j_vm_encode_op(JO_LOAD_LOCAL, 0);    /* self */
+        cd[2] = j_vm_encode_op(JO_LOAD_SUPER, 1);    /* const name */
+        cd[3] = j_vm_encode_op(JO_CALL, 0);          /* -> "B" */
+        cd[4] = j_vm_encode_op(JO_STR_CONCAT, 0);    /* "DB" */
+        cd[5] = j_vm_encode_op(JO_RET, 0);
+        fx->f_desc_d = rnib_fn_home(s, "desc_d", 1, 1, kd_d, 2, cd, 6,
+                                    fx->mod);
+        j_vm_function_set_super_target(s, fx->f_desc_d, fx->base_cls);
+    }
+    j_root_push(s, &fx->f_desc_d);
+    dn_d[0] = rnib_strz(s, "describe");
+    j_root_push(s, &dn_d[0]);
+    {
+        JValue df[1] = {fx->f_desc_d};
+        j_class_set_method_table(s, fx->der_cls, dn_d, df, 1);
     }
 
     /* Register the remaining functions in a fixed order. */
@@ -553,7 +614,7 @@ static void test_p08_identity(void) {
 
     JValue mod = j_vm_module_new(s, rnib_strz(s, "Ident"));
     j_root_push(s, &mod);
-    /* Identity probes: LOAD_CONST k; RET 閳?so the run returns the const. */
+    /* Identity probes: LOAD_CONST k; RET 闂?so the run returns the const. */
     uint32_t ret[2] = {j_vm_encode_op(JO_LOAD_CONST, 0),
                        j_vm_encode_op(JO_RET, 0)};
     {
@@ -1102,32 +1163,52 @@ static void test_p13_determinism(void) {
 
 static void rnib_exec_suite(JState* s, JValue mod, JValue results_out[6]) {
     /* Run the full behavioral suite against `mod` (original or loaded);
-     * results_out receives the observable values in fixed order. */
+     * results_out receives the observable values in fixed order.
+     * Host rooting discipline (GC-S-1/S-3): the results slots and every
+     * fresh argument handle are rooted across the later allocations. */
+    size_t mark = j_root_mark(s);
+    size_t ri;
     JValue init = rnib_mod_fn(s, mod, "init");
     rnib_run0(s, init);
 
+    for (ri = 0; ri < 6; ++ri) {
+        results_out[ri] = j_value_null();
+        j_root_push(s, &results_out[ri]);
+    }
     results_out[0] = rnib_big_i64(s, 0);
     {
         JValue add = rnib_mod_fn(s, mod, "add");
         JValue args[2] = {rnib_big_i64(s, 2), rnib_big_i64(s, 3)};
         JValue out = rnib_sentinel();
+        size_t bmark = j_root_mark(s);
+        j_root_push(s, &args[0]);
+        j_root_push(s, &args[1]);
         CHECK(j_vm_run(s, add, args, 2, &out) == JR_OK);
         results_out[0] = out;
+        j_root_restore(s, bmark);
     }
     {
         JValue varfn = rnib_mod_fn(s, mod, "varfn");
         JValue args[3] = {rnib_big_i64(s, 1), rnib_big_i64(s, 2),
                           rnib_big_i64(s, 3)};
         JValue out = rnib_sentinel();
+        size_t bmark = j_root_mark(s);
+        j_root_push(s, &args[0]);
+        j_root_push(s, &args[1]);
+        j_root_push(s, &args[2]);
         CHECK(j_vm_run(s, varfn, args, 3, &out) == JR_OK);
         results_out[1] = out;
+        j_root_restore(s, bmark);
     }
     {
         JValue fib = rnib_mod_fn(s, mod, "fib");
         JValue args[1] = {rnib_big_i64(s, 10)};
         JValue out = rnib_sentinel();
+        size_t bmark = j_root_mark(s);
+        j_root_push(s, &args[0]);
         CHECK(j_vm_run(s, fib, args, 1, &out) == JR_OK);
         results_out[2] = out;
+        j_root_restore(s, bmark);
     }
     {
         JValue catcher = rnib_mod_fn(s, mod, "catcher");
@@ -1135,26 +1216,18 @@ static void rnib_exec_suite(JState* s, JValue mod, JValue results_out[6]) {
     }
     {
         /* mk_instance + bark through the loaded class/method table. */
-        uint32_t mk[3];
-        mk[0] = j_vm_encode_op(JO_NEW_OBJECT, 0);   /* const Dog */
-        mk[1] = j_vm_encode_op(JO_LOAD_CONST, 1);   /* const "rex" */
-        mk[2] = j_vm_encode_op(JO_RET, 0);
-        JValue dogc = rnib_mod_fn(s, mod, "speak_d");
-        (void)dogc;
-        /* Build via a module-level helper registered by the fixture:
-         * reuse NEW_OBJECT on the Dog class obtained from the module
-         * closure is not possible without a const, so use the speak_d
-         * fn's home module function "mkdog" if present; the fixture
-         * does not register one, so the barking suite only runs when
-         * `mkdog` exists (loaded module == fixture closure here). */
         JValue mkdog = j_vm_module_find_function(s, mod,
                                                  rnib_strz(s, "mkdog"));
         if (mkdog.tag == JV_BYTECODE_FN) {
+            size_t bmark = j_root_mark(s);
             JValue inst = rnib_run0(s, mkdog);
             JValue bark = rnib_mod_fn(s, mod, "bark");
             JValue args[1] = {inst};
             JValue out = rnib_sentinel();
-            JResult r = j_vm_run(s, bark, args, 1, &out);
+            JResult r;
+            j_root_push(s, &inst);
+            j_root_push(s, &bark);
+            r = j_vm_run(s, bark, args, 1, &out);
             if (r != JR_OK) {
                 JVmErrorInfo err;
                 j_vm_last_error(s, &err);
@@ -1253,6 +1326,11 @@ static void test_p14_execution_equivalence(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("rnib roundtrip: p05_scalars\n"); test_p05_scalars();
     printf("rnib roundtrip: p06_containers_cycles\n");

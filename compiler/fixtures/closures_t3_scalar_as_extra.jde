@@ -1,0 +1,63 @@
+# t3 extra: strict scalar `as` checks on `any` (int/float/bool/String and nullable),
+# including catchable TypeError on mismatch and null on nullable failure.
+# Expected stdout was measured with the Rust oracle (all lines are oracle-identical).
+
+func main() -> void:
+    var i: any = 7
+    var f: any = 2.5
+    var b: any = true
+    var s: any = "hi"
+    print(i as int)
+    print(f as float)
+    print(b as bool)
+    print(s as String)
+    print(i as int?)
+    var bad: any = "no"
+    print(bad as int?)
+    print(bad as float?)
+    print(bad as bool?)
+    print(bad as String?)
+    var fl: any = 2.5
+    print(fl as int?)
+    var bo: any = false
+    print(bo as int?)
+    var nn: any = null
+    print(nn as int?)
+    print(nn as float?)
+    print(nn as bool?)
+    print(nn as String?)
+    try:
+        var x1: int = bad as int
+        print(x1)
+    except TypeError:
+        print("caught-int")
+    try:
+        var x2: float = bad as float
+        print(x2)
+    except TypeError:
+        print("caught-float")
+    try:
+        var x3: bool = bad as bool
+        print(x3)
+    except TypeError:
+        print("caught-bool")
+    try:
+        var x4: String = nn as String
+        print(x4)
+    except TypeError:
+        print("caught-string")
+    try:
+        var x5: int = fl as int
+        print(x5)
+    except TypeError:
+        print("caught-float-int")
+    try:
+        var x6: float = i as float
+        print(x6)
+    except TypeError:
+        print("caught-int-float")
+    try:
+        var x7: int = nn as int
+        print(x7)
+    except TypeError:
+        print("caught-null-int")

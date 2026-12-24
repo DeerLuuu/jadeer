@@ -655,6 +655,8 @@ class CallExpr:
     extends Expr
     var callee: Expr? = null
     var args: Array[CallArg] = []
+    # 闭包批次（Sema 标注）：callee 静态类型为 Callable 的动态调用（结果静态类型 any）。
+    var is_dynamic_callable: bool = false
 
 class MemberExpr:
     extends Expr
@@ -673,6 +675,28 @@ class TypeApplyExpr:
     var base: Expr? = null
     var type_args: Array[TypeArg] = []
     var resolution: int = 0
+
+# ---------------------------------------------------------------------------
+# lambda / 匿名函数字面量（闭包批次，native v1 扩展）
+# ---------------------------------------------------------------------------
+# 语法：func (params) -> T : suite  或  func (params) -> T : expr。
+# 表达式体由 Parser 归一化为 Block([ReturnStmt(expr)])；is_expression_body 仅用于
+# 诊断/dump（Sema 据此允许 void 返回类型的表达式体）。ordinal 是模块内按 `func`
+# 记号源文本顺序 0-based 的序号（嵌套 lambda 也计入），用于合成函数名
+# `<module>$lambda$<ordinal>`。
+#
+# captures 是 Sema 写回的（传递）捕获变量名列表（按首次引用顺序；"self" 表示
+# 隐式捕获的接收者）；Lower 在 lambda 求值点按此顺序解析外层 local 并构造
+# HirLambdaExpr.capture_slots。旧程序不会出现 LambdaExpr，不受影响。
+class LambdaExpr:
+    extends Expr
+    var params: Array[Param] = []
+    var ret_ty: TypeExpr? = null
+    var body: Block = Block.new()
+    var is_expression_body: bool = false
+    var ordinal: int = -1
+    var captures: Array[String] = []
+    var params_validated: bool = false
 
 # 下标访问 `base[index]`。
 # 对应 Rust AST 的 Bracket 表达式形式（当前最小版只支持单个表达式下标）。

@@ -1,4 +1,4 @@
-/* Independent verification: JValue helpers (contract RN-A-P-01/02, RN-A-N-01).
+﻿/* Independent verification: JValue helpers (contract RN-A-P-01/02, RN-A-N-01).
  * Uses only the public API in include/jadeer_rt.h. */
 #include <math.h>
 #include <stdio.h>
@@ -109,6 +109,11 @@ static void test_bad_tag(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_construct_roundtrip();
     test_constructors_do_not_allocate();
     test_bad_tag();

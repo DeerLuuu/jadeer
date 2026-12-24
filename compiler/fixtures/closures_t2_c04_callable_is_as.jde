@@ -1,0 +1,25 @@
+func double(x: int) -> int:
+    return x * 2
+
+func triple(x: int) -> int:
+    return x * 3
+
+func add(a: int, b: int) -> int:
+    return a + b
+func main() -> void:
+    var f: Callable = double
+    var a: any = f
+    print(a is Callable)
+    print(a is not Callable)
+    var c: Callable = a as Callable
+    print(c(5))
+    print((a as Callable)(10))
+    var bad: any = 1
+    print(bad is Callable)
+    var as_bad: any = bad as Callable?
+    print(as_bad)
+    print(as_bad == null)
+    print(f as Callable)
+    var n: int = 5
+    var an: any = n
+    print(an is Callable)

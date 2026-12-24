@@ -1,0 +1,8 @@
+var factor: int = 2
+
+var mul: Callable = func(x: int) -> int: x * factor
+
+func main() -> void:
+    print(mul(5))
+    factor = 10
+    print(mul(5))

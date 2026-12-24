@@ -1,0 +1,9 @@
+func top(x: int) -> int:
+    return x
+
+class C:
+    static var s: Callable = top
+
+func main() -> void:
+    var c: C = C.new()
+    var f: Callable = c.s

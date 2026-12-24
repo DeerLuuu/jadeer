@@ -1,0 +1,5 @@
+abstract class A:
+    func m() -> int
+    func g() -> Callable:
+        var f: Callable = m
+        return f

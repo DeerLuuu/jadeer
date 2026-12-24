@@ -1,4 +1,4 @@
-/* Independent verification: RN-D GC integration — rooted throwable families,
+﻿/* Independent verification: RN-D GC integration 鈥?rooted throwable families,
  * stress-mode runs, pending exception / suspended return roots, reference
  * cycles and destroy/churn.
  *
@@ -595,6 +595,11 @@ static void test_gc5_churn(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     test_gc1_root_rule();
     test_gc2_stress_runs();
     test_gc3_pending_exception_root();

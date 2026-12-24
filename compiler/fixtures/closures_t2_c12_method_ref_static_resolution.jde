@@ -1,0 +1,24 @@
+class Base:
+    func m() -> int:
+        return 1
+    func via_self() -> Callable:
+        return self.m
+    func via_bare() -> Callable:
+        var f: Callable = m
+        return f
+
+class Sub:
+    extends Base
+    func m() -> int:
+        return 2
+
+func main() -> void:
+    var b: Base = Sub.new()
+    var f: Callable = b.m
+    print(f())
+    print(b.m())
+    var s: Sub = Sub.new()
+    var g: Callable = s.m
+    print(g())
+    print(Sub.new().via_self()())
+    print(Sub.new().via_bare()())

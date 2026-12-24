@@ -163,6 +163,10 @@ JResult j_vm_function_new(JState* s, JValue name, size_t arity,
         if (code_copy == NULL) j_rt_oom();
         memcpy(code_copy, code, code_len * sizeof(uint32_t));
     }
+    /* Byte accounting (contract section 4.3 / appendix B): the persistent
+     * constants and code buffers of the bytecode function. */
+    j_gc_account(s, const_count * sizeof(JValue) +
+                        code_len * sizeof(uint32_t));
 
     f->name = (JString*)name.as.ptr;
     f->arity = arity;
@@ -214,6 +218,8 @@ void j_vm_function_set_line_table(JState* s, JValue fn, const uint32_t* lines) {
         copy[0] = 0;
     }
     f->line_table = copy;
+    /* Byte accounting (contract section 4.3 / appendix B): slots x 4. */
+    j_gc_account(s, slots * sizeof(uint32_t));
 }
 
 void j_vm_function_set_ex_table(JState* s, JValue fn,
@@ -236,6 +242,9 @@ void j_vm_function_set_ex_table(JState* s, JValue fn,
     }
     f->ex_table = copy;
     f->ex_count = count;
+    /* Byte accounting (contract section 4.3 / appendix B): slots x
+     * sizeof(JVmExEntry). */
+    j_gc_account(s, slots * sizeof(JVmExEntry));
     /* The table participates in validation; force a fresh validation pass. */
     f->validated = false;
 }
@@ -284,6 +293,13 @@ JResult j_vm_validate(JState* s, JValue fn) {
         case JO_TUPLE_FROM_ARRAY:
         case JO_GET_PENDING:
             /* V2: operand-less opcodes must encode operand == 0. */
+            bad = (arg != 0);
+            break;
+        /* ---- Closures batch 6: operand-less opcodes (0x4B..0x4E) ---- */
+        case JO_IS_CALLABLE:
+        case JO_MAKE_CLOSURE:
+        case JO_CALLABLE_ARITY:
+        case JO_BIND_METHOD:
             bad = (arg != 0);
             break;
         case JO_END_FINALLY:
@@ -363,13 +379,15 @@ JResult j_vm_validate(JState* s, JValue fn) {
             break;
         case JO_IS_TAG:
             /* Match/case batch 4: selector 0 = Array, 1 = Tuple,
-             * 2 = Dictionary; anything else is an invalid encoding. */
-            bad = (arg > 2);
+             * 2 = Dictionary. Closures batch 6 appends 3 = int (BIGINT),
+             * 4 = float, 5 = bool, 6 = String; anything else is an
+             * invalid encoding. */
+            bad = (arg > 6);
             break;
         default:
             /* V1 (RN-I-A, Exceptions v1, call-syntax batch 3, match/case
-             * batch 4, with batch 5): opcode outside 0x00..0x4A
-             * (0x4B..0xFF reserved). */
+             * batch 4, with batch 5, closures batch 6): opcode outside
+             * 0x00..0x4E (0x4F..0xFF reserved). */
             bad = true;
             break;
         }
@@ -458,6 +476,7 @@ JResult j_vm_module_add_function(JState* s, JValue module, JValue fn) {
     }
 
     if (m->function_count == m->function_cap) {
+        size_t old_cap = m->function_cap;
         size_t new_cap = (m->function_cap == 0) ? 4 : m->function_cap * 2;
         if (new_cap <= m->function_cap) j_rt_oom();
         if (new_cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
@@ -466,6 +485,9 @@ JResult j_vm_module_add_function(JState* s, JValue module, JValue fn) {
         if (grown == NULL) j_rt_oom();
         m->functions = grown;
         m->function_cap = new_cap;
+        /* Byte accounting (contract section 4.3 / appendix B): growth of
+         * the persistent function table. */
+        j_gc_account(s, (new_cap - old_cap) * sizeof(JValue));
     }
     m->functions[m->function_count++] = fn;
     return JR_OK;
@@ -516,7 +538,6 @@ static uint64_t vm_effective_steps(const JVm* vm) {
  * the VM) when `need` exceeds the configured slot limit; allocation failure is
  * an OOM abort.  The buffer root registered for &vm->stack follows realloc. */
 static bool vm_stack_reserve(JState* s, JVm* vm, size_t need) {
-    (void)s;
     size_t limit = vm_effective_slots(vm);
     if (need > limit) return false;
     if (need <= vm->stack_cap) return true;
@@ -533,15 +554,20 @@ static bool vm_stack_reserve(JState* s, JVm* vm, size_t need) {
     if (cap < need) cap = need;
     if (cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
 
-    JValue* grown = (JValue*)realloc(vm->stack, cap * sizeof(JValue));
-    if (grown == NULL) j_rt_oom();
-    vm->stack = grown;
-    vm->stack_cap = cap;
+    {
+        size_t old_cap = vm->stack_cap;
+        JValue* grown = (JValue*)realloc(vm->stack, cap * sizeof(JValue));
+        if (grown == NULL) j_rt_oom();
+        vm->stack = grown;
+        vm->stack_cap = cap;
+        /* Byte accounting (contract section 4.3 / appendix B): growth of
+         * the persistent VM value stack (16 bytes per slot on x64). */
+        j_gc_account(s, (cap - old_cap) * sizeof(JValue));
+    }
     return true;
 }
 
 static void vm_frames_reserve(JState* s, JVm* vm, size_t need) {
-    (void)s;
     if (need <= vm->frame_cap) return;
     size_t cap = (vm->frame_cap == 0) ? 8u : vm->frame_cap;
     while (cap < need) {
@@ -552,25 +578,33 @@ static void vm_frames_reserve(JState* s, JVm* vm, size_t need) {
         cap *= 2;
     }
     if (cap > SIZE_MAX / sizeof(JVmFrame)) j_rt_oom();
-    JVmFrame* grown = (JVmFrame*)realloc(vm->frames, cap * sizeof(JVmFrame));
-    if (grown == NULL) j_rt_oom();
-    vm->frames = grown;
-    /* The two pending buffers grow in lockstep with the frame array. */
-    if (cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
-    JValue* ex = (JValue*)realloc(vm->pending_ex, cap * sizeof(JValue));
-    if (ex == NULL) j_rt_oom();
-    vm->pending_ex = ex;
-    JValue* ret = (JValue*)realloc(vm->pending_ret, cap * sizeof(JValue));
-    if (ret == NULL) j_rt_oom();
-    vm->pending_ret = ret;
-    for (size_t i = vm->frame_cap; i < cap; ++i) {
-        vm->frames[i].base = 0;
-        vm->frames[i].ip = 0;
-        vm->frames[i].ret_pending = false;
-        vm->pending_ex[i] = j_value_null();
-        vm->pending_ret[i] = j_value_null();
+    {
+        size_t old_cap = vm->frame_cap;
+        JVmFrame* grown = (JVmFrame*)realloc(vm->frames, cap * sizeof(JVmFrame));
+        if (grown == NULL) j_rt_oom();
+        vm->frames = grown;
+        /* The two pending buffers grow in lockstep with the frame array. */
+        if (cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
+        JValue* ex = (JValue*)realloc(vm->pending_ex, cap * sizeof(JValue));
+        if (ex == NULL) j_rt_oom();
+        vm->pending_ex = ex;
+        JValue* ret = (JValue*)realloc(vm->pending_ret, cap * sizeof(JValue));
+        if (ret == NULL) j_rt_oom();
+        vm->pending_ret = ret;
+        for (size_t i = vm->frame_cap; i < cap; ++i) {
+            vm->frames[i].base = 0;
+            vm->frames[i].ip = 0;
+            vm->frames[i].ret_pending = false;
+            vm->pending_ex[i] = j_value_null();
+            vm->pending_ret[i] = j_value_null();
+        }
+        vm->frame_cap = cap;
+        /* Byte accounting (contract section 4.3 / appendix B): growth of
+         * the three lockstep buffers (frames + pending_ex + pending_ret),
+         * i.e. growth x (sizeof(JVmFrame) + 2 x sizeof(JValue)). */
+        j_gc_account(s, (cap - old_cap) *
+                           (sizeof(JVmFrame) + 2 * sizeof(JValue)));
     }
-    vm->frame_cap = cap;
 }
 
 /* Hot-path sync of the VM stack buffer root.  j_root_buffer_set() validates
@@ -650,7 +684,6 @@ static size_t vm_finally_end(const JBytecodeFunction* wf, size_t handler) {
 }
 
 static void vm_act_reserve(JState* s, JVm* vm, size_t need) {
-    (void)s;
     if (need <= vm->act_cap) return;
     size_t cap = (vm->act_cap == 0) ? 8u : vm->act_cap;
     while (cap < need) {
@@ -661,15 +694,23 @@ static void vm_act_reserve(JState* s, JVm* vm, size_t need) {
         cap *= 2;
     }
     if (cap > SIZE_MAX / sizeof(JVmActivation)) j_rt_oom();
-    JVmActivation* grown =
-        (JVmActivation*)realloc(vm->acts, cap * sizeof(JVmActivation));
-    if (grown == NULL) j_rt_oom();
-    vm->acts = grown;
-    if (cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
-    JValue* vals = (JValue*)realloc(vm->act_values, cap * sizeof(JValue));
-    if (vals == NULL) j_rt_oom();
-    vm->act_values = vals;
-    vm->act_cap = cap;
+    {
+        size_t old_cap = vm->act_cap;
+        JVmActivation* grown =
+            (JVmActivation*)realloc(vm->acts, cap * sizeof(JVmActivation));
+        if (grown == NULL) j_rt_oom();
+        vm->acts = grown;
+        if (cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
+        JValue* vals = (JValue*)realloc(vm->act_values, cap * sizeof(JValue));
+        if (vals == NULL) j_rt_oom();
+        vm->act_values = vals;
+        vm->act_cap = cap;
+        /* Byte accounting (contract section 4.3 / appendix B): growth of
+         * the two lockstep buffers (acts + act_values), i.e. growth x
+         * (sizeof(JVmActivation) + sizeof(JValue)). */
+        j_gc_account(s, (cap - old_cap) *
+                           (sizeof(JVmActivation) + sizeof(JValue)));
+    }
 }
 
 static bool vm_act_top_for_frame(const JVm* vm, size_t frame, size_t* out_idx) {
@@ -1080,6 +1121,10 @@ static void vm_snapshot_take(JState* s, JTask* self) {
     if (self->snap != NULL) abort();
     JTaskSnapshot* snap = (JTaskSnapshot*)malloc(sizeof(JTaskSnapshot));
     if (snap == NULL) j_rt_oom();
+    /* Byte accounting (contract section 4.3 / appendix B): the snapshot
+     * shell only; its buffers were accounted as VM buffers while they grew
+     * and are not double-counted here. */
+    j_gc_account(s, sizeof(JTaskSnapshot));
     snap->stack = vm->stack;
     snap->stack_len = vm->stack_len;
     snap->stack_cap = vm->stack_cap;
@@ -1584,6 +1629,67 @@ static JResult vm_call_dispatch(JState* s, JValue caller, size_t ip,
             return JR_OK;
         }
         return vm_error(s, caller, ip, JR_ERR_BAD_TAG);
+    }
+
+    if (callee.tag == JV_OBJECT && callee.as.ptr != NULL &&
+        ((JGcObject*)callee.as.ptr)->kind == OBJ_CLOSURE) {
+        /* Closures batch 6: dynamic call of a closure value.
+         * Layout of the target lambda frame (frozen): locals[0..arity) are
+         * the declared parameters and locals[arity..arity+captures.len) are
+         * the capture cells copied from the closure's captures array.  The
+         * frame's fn slot receives cl->fn (JV_BYTECODE_FN) - vm_exec reads
+         * it as a JBytecodeFunction*, exactly like the bound-method branch
+         * passes bm->fn. */
+        JClosure* cl = (JClosure*)callee.as.ptr;
+        JValue fn = cl->fn;
+        if (!vm_handle_ok(fn)) {
+            return vm_error(s, caller, ip, JR_ERR_BAD_TAG);
+        }
+        JBytecodeFunction* cf = (JBytecodeFunction*)fn.as.ptr;
+        if (!cf->validated) {
+            JResult vr = j_vm_validate(s, fn);
+            if (vr != JR_OK) {
+                return vm_error(s, caller, ip, JR_ERR_BAD_ENCODING);
+            }
+        }
+        if (argc_logical != cf->arity) {
+            return vm_error(s, caller, ip, JR_ERR_ARITY);
+        }
+        if (cl->captures.tag != JV_ARRAY || cl->captures.as.ptr == NULL) {
+            return vm_error(s, caller, ip, JR_ERR_BAD_TAG);
+        }
+        JArray* caps = (JArray*)cl->captures.as.ptr;
+        if (cf->arity > cf->local_count ||
+            caps->len > cf->local_count - cf->arity) {
+            return vm_error(s, caller, ip, JR_ERR_BAD_TAG);
+        }
+        /* Keep the closure handle (and through it the captures array and
+         * every capture cell) rooted while vm_bind_bytecode_frame builds
+         * the new frame; the callee stack slot is overwritten with the
+         * plain fn handle by that call. */
+        size_t root_mark = j_root_mark(s);
+        JValue clo = callee;
+        j_root_push(s, &clo);
+        JResult br = vm_bind_bytecode_frame(s, caller, ip, cf, fn,
+                                            callee_index, NULL, 0, args,
+                                            argc_logical);
+        if (br != JR_OK) {
+            j_root_restore(s, root_mark);
+            return br;
+        }
+        /* vm_bind_bytecode_frame may have reallocated vm->stack: re-derive
+         * cl/caps from the rooted handle (GC objects never move). */
+        cl = (JClosure*)clo.as.ptr;
+        caps = (JArray*)cl->captures.as.ptr;
+        {
+            size_t cap_base = callee_index + 1 + cf->arity;
+            for (size_t i = 0; i < caps->len; ++i) {
+                vm->stack[cap_base + i] = caps->items[i];
+            }
+        }
+        j_root_restore(s, root_mark);
+        vm_sync_stack_root(s, vm);
+        return JR_OK;
     }
 
     if (callee.tag == JV_FUNCTION || callee.tag == JV_CALLABLE) {
@@ -2814,22 +2920,21 @@ static JResult vm_exec(JState* s, JValue* out) {
 
         case JO_IS_TAG: {
             /* Match/case batch 4: pure run-time tag predicate. Never fails
-             * on any value tag; allocates nothing and cannot throw. */
+             * on any value tag; allocates nothing and cannot throw.
+             * Closures batch 6 appends the scalar selectors 3 = int
+             * (JV_BIGINT), 4 = float (JV_FLOAT), 5 = bool (JV_BOOL),
+             * 6 = String (JV_STRING); 0..2 keep their original meaning. */
             if (!vm_operands_at_least(vm, op_base, 1)) {
                 return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
             }
             JValue v = vm->stack[vm->stack_len - 1];
-            JTag target;
-            if (arg == 0) {
-                target = JV_ARRAY;
-            } else if (arg == 1) {
-                target = JV_TUPLE;
-            } else if (arg == 2) {
-                target = JV_DICT;
-            } else {
+            static const JTag tags[7] = {
+                JV_ARRAY, JV_TUPLE, JV_DICT, JV_BIGINT,
+                JV_FLOAT, JV_BOOL, JV_STRING};
+            if (arg > 6) {
                 return vm_error(s, cur_val, ip, JR_ERR_BAD_ENCODING);
             }
-            vm->stack[vm->stack_len - 1] = j_value_bool(v.tag == target);
+            vm->stack[vm->stack_len - 1] = j_value_bool(v.tag == tags[arg]);
             break;
         }
 
@@ -2852,6 +2957,136 @@ static JResult vm_exec(JState* s, JValue* out) {
             if (!vm_push(s, vm, pending)) {
                 return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
             }
+            break;
+        }
+
+        /* ---- Closures batch 6 opcodes (append-only 0x4B..0x4E) ---- */
+
+        case JO_IS_CALLABLE: {
+            /* [v] -> [bool]. Pure predicate: allocates nothing and never
+             * fails on any value tag. true iff v is one of the three
+             * language callable representations. */
+            if (!vm_operands_at_least(vm, op_base, 1)) {
+                return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
+            }
+            JValue v = vm->stack[vm->stack_len - 1];
+            bool yes = false;
+            if (v.tag == JV_BYTECODE_FN) {
+                yes = true;
+            } else if (v.tag == JV_OBJECT && v.as.ptr != NULL) {
+                uint32_t kind = ((JGcObject*)v.as.ptr)->kind;
+                yes = (kind == OBJ_METHOD || kind == OBJ_CLOSURE);
+            }
+            vm->stack[vm->stack_len - 1] = j_value_bool(yes);
+            break;
+        }
+
+        case JO_MAKE_CLOSURE: {
+            /* [fn][caps_array] -> [closure]. */
+            if (!vm_operands_at_least(vm, op_base, 2)) {
+                return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
+            }
+            JValue fn = vm->stack[vm->stack_len - 2];
+            JValue caps = vm->stack[vm->stack_len - 1];
+            if (!vm_handle_ok(fn)) {
+                return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+            }
+            if (caps.tag != JV_ARRAY || caps.as.ptr == NULL) {
+                return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+            }
+            JBytecodeFunction* cf = (JBytecodeFunction*)fn.as.ptr;
+            if (!cf->validated) {
+                JResult vr = j_vm_validate(s, fn);
+                if (vr != JR_OK) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_ENCODING);
+                }
+            }
+            {
+                JArray* ca = (JArray*)caps.as.ptr;
+                /* Defensive frame-layout check (arity + cap_count must fit
+                 * into the lambda's local slots). */
+                if (cf->arity > cf->local_count ||
+                    ca->len > cf->local_count - cf->arity) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                }
+            }
+            /* Both operands stay on the stack (rooted) while
+             * gc_alloc_object may run a stress collection. */
+            JClosure* cl =
+                (JClosure*)gc_alloc_object(s, OBJ_CLOSURE, sizeof(JClosure));
+            cl->fn = fn;
+            cl->captures = caps;
+            {
+                JValue clo;
+                clo.tag = JV_OBJECT;
+                clo.as.ptr = cl;
+                vm->stack[vm->stack_len - 2] = clo;
+            }
+            vm->stack_len--;
+            vm_sync_stack_root(s, vm);
+            break;
+        }
+
+        case JO_CALLABLE_ARITY: {
+            /* [v] -> [int]: expected positional argument count for a
+             * dynamic call (a bound method does not count its receiver). */
+            if (!vm_operands_at_least(vm, op_base, 1)) {
+                return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
+            }
+            JValue v = vm->stack[vm->stack_len - 1];
+            size_t expected = 0;
+            bool ok = false;
+            if (v.tag == JV_BYTECODE_FN) {
+                if (vm_handle_ok(v)) {
+                    expected = ((JBytecodeFunction*)v.as.ptr)->arity;
+                    ok = true;
+                }
+            } else if (v.tag == JV_OBJECT && v.as.ptr != NULL) {
+                uint32_t kind = ((JGcObject*)v.as.ptr)->kind;
+                if (kind == OBJ_METHOD) {
+                    JBoundMethod* bm = (JBoundMethod*)v.as.ptr;
+                    if (bm->fn.tag == JV_BYTECODE_FN && vm_handle_ok(bm->fn)) {
+                        size_t a = ((JBytecodeFunction*)bm->fn.as.ptr)->arity;
+                        if (a > 0) {
+                            expected = a - 1;
+                            ok = true;
+                        }
+                    }
+                } else if (kind == OBJ_CLOSURE) {
+                    JClosure* cl = (JClosure*)v.as.ptr;
+                    if (cl->fn.tag == JV_BYTECODE_FN && vm_handle_ok(cl->fn)) {
+                        expected = ((JBytecodeFunction*)cl->fn.as.ptr)->arity;
+                        ok = true;
+                    }
+                }
+            }
+            if (!ok || expected > (size_t)INT64_MAX) {
+                return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+            }
+            /* j_bigint_from_i64 may allocate (GC stress): the tested value
+             * stays rooted in its stack slot meanwhile. */
+            JValue cnt = j_bigint_from_i64(s, (int64_t)expected);
+            vm->stack[vm->stack_len - 1] = cnt;
+            break;
+        }
+
+        case JO_BIND_METHOD: {
+            /* [receiver][fn] -> [bound method]. The statically resolved
+             * function handle is bound directly; no class-table lookup. */
+            if (!vm_operands_at_least(vm, op_base, 2)) {
+                return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
+            }
+            JValue receiver = vm->stack[vm->stack_len - 2];
+            JValue fn = vm->stack[vm->stack_len - 1];
+            if (!vm_handle_ok(fn) || receiver.tag == JV_NULL) {
+                return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+            }
+            /* j_lang_bound_method_new roots both inputs across its
+             * allocation while the stack slots above keep them alive. */
+            JValue bm = j_lang_bound_method_new(s, fn, receiver);
+            vm->stack[vm->stack_len - 2] = bm;
+            vm->stack_len--;
+            vm_sync_stack_root(s, vm);
             break;
         }
 

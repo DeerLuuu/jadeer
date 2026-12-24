@@ -772,6 +772,25 @@ static void host_render_string(JState* s, JValue v, int nested, HostBuf* b) {
     host_buf_putc(b, '\'');
 }
 
+/* Closures batch 6: in project mode the native function records carry the
+ * canonical module-qualified name ("lib::add", "lib::Player.make"). print
+ * renders the source-level name without that prefix (oracle program.function
+ * names / class names are unqualified): return the offset after the last
+ * "::" (0 when there is no qualifier). Lambda names ("lib$lambda$N") have
+ * no "::" and are unaffected. */
+static size_t host_callable_name_offset(const JString* name) {
+    size_t i;
+    size_t start = 0;
+    if (name == NULL || name->data == NULL) return 0;
+    for (i = 0; i + 1 < name->byte_len; ++i) {
+        if (name->data[i] == ':' && name->data[i + 1] == ':') {
+            start = i + 2;
+            i++; /* skip the second colon */
+        }
+    }
+    return start;
+}
+
 /* Returns 1 on success, 0 for an unsupported run-time value tag. */
 static int host_render_value(JState* s, JValue v, int nested, int depth,
                              HostBuf* b) {
@@ -868,6 +887,34 @@ static int host_render_value(JState* s, JValue v, int nested, int depth,
         host_buf_putc(b, '}');
         return 1;
     }
+    case JV_BYTECODE_FN: {
+        /* Closures batch 6: a bare function value renders like the oracle's
+         * print: names containing '.' are methods (Owner.name) and print as
+         * <static method NAME>, every other name as <function NAME>. */
+        const JBytecodeFunction* f;
+        size_t i;
+        size_t off;
+        size_t name_len;
+        int is_method = 0;
+        if (v.as.ptr == NULL ||
+            ((const JGcObject*)v.as.ptr)->kind != OBJ_BYTECODE_FN) {
+            return 0;
+        }
+        f = (const JBytecodeFunction*)v.as.ptr;
+        if (f->name == NULL) return 0;
+        off = host_callable_name_offset(f->name);
+        name_len = f->name->byte_len - off;
+        for (i = off; i < f->name->byte_len; ++i) {
+            if (f->name->data[i] == '.') {
+                is_method = 1;
+                break;
+            }
+        }
+        host_buf_puts(b, is_method ? "<static method " : "<function ");
+        host_buf_append(b, f->name->data + off, name_len);
+        host_buf_putc(b, '>');
+        return 1;
+    }
     case JV_OBJECT: {
         const JGcObject* hdr;
         if (v.as.ptr == NULL) return 0;
@@ -894,6 +941,43 @@ static int host_render_value(JState* s, JValue v, int nested, int depth,
             if (o->class == NULL || o->class->name == NULL) return 0;
             host_buf_putc(b, '<');
             host_buf_append(b, o->class->name->data, o->class->name->byte_len);
+            host_buf_putc(b, '>');
+            return 1;
+        }
+        if (hdr->kind == OBJ_METHOD) {
+            /* Closures batch 6: <bound method <target fn name>>. The target
+             * is a bytecode function for language bound methods; host
+             * function targets are also named for completeness. */
+            const JBoundMethod* bm = (const JBoundMethod*)v.as.ptr;
+            const JString* nm = NULL;
+            if (bm->fn.tag == JV_BYTECODE_FN && bm->fn.as.ptr != NULL &&
+                ((const JGcObject*)bm->fn.as.ptr)->kind == OBJ_BYTECODE_FN) {
+                nm = ((const JBytecodeFunction*)bm->fn.as.ptr)->name;
+            } else if (bm->fn.tag == JV_FUNCTION && bm->fn.as.ptr != NULL &&
+                       ((const JGcObject*)bm->fn.as.ptr)->kind == OBJ_FUNCTION) {
+                nm = ((const JFunction*)bm->fn.as.ptr)->name;
+            }
+            if (nm == NULL) return 0;
+            {
+                size_t off = host_callable_name_offset(nm);
+                host_buf_puts(b, "<bound method ");
+                host_buf_append(b, nm->data + off, nm->byte_len - off);
+                host_buf_putc(b, '>');
+            }
+            return 1;
+        }
+        if (hdr->kind == OBJ_CLOSURE) {
+            /* Closures batch 6: <closure <lambda fn name>>. */
+            const JClosure* cl = (const JClosure*)v.as.ptr;
+            const JBytecodeFunction* f;
+            if (cl->fn.tag != JV_BYTECODE_FN || cl->fn.as.ptr == NULL ||
+                ((const JGcObject*)cl->fn.as.ptr)->kind != OBJ_BYTECODE_FN) {
+                return 0;
+            }
+            f = (const JBytecodeFunction*)cl->fn.as.ptr;
+            if (f->name == NULL) return 0;
+            host_buf_puts(b, "<closure ");
+            host_buf_append(b, f->name->data, f->name->byte_len);
             host_buf_putc(b, '>');
             return 1;
         }
@@ -1118,6 +1202,82 @@ JValue j_host_u64_to_bigint(JState* s, uint64_t v) {
 /* Builtin implementations                                                   */
 /* ======================================================================== */
 
+/* ---- VM-provided Unicode scalar table (JADEER_UNICODE_RESOURCE_ADR, C') ----
+ *
+ * The self-hosted compiler's lexer lazily reads the repository-relative file
+ * "compiler/src/lexer/unicode_scalars.txt" the first time it decodes a \x, \u
+ * or \U string escape.  So that the three-file distribution (jadeer.exe,
+ * jadeer-vm.exe, stage1.jbc) works without any source tree, the VM treats
+ * exactly that path as a read-only virtual resource: when the real read_text
+ * fails with JR_ERR_NOT_FOUND, the table is synthesized here and returned as
+ * an ordinary GC string.  A real file always wins; every other error and
+ * every other builtin keeps its old behaviour.  No new builtin id, signature
+ * or opcode is involved. */
+
+#define J_UNICODE_SCALARS_PATH "compiler/src/lexer/unicode_scalars.txt"
+#define J_UNICODE_SCALARS_PATH_LEN (sizeof(J_UNICODE_SCALARS_PATH) - 1u)
+
+/* 0x80*1 + 0x780*2 + (0xD000+0x2000)*3 + 0x100000*4 = 128+1920+61440+1048576. */
+#define J_UNICODE_SCALARS_BYTES (0x80u * 1u + 0x780u * 2u + 0xF000u * 3u + 0x100000u * 4u)
+
+_Static_assert(J_UNICODE_SCALARS_PATH_LEN == 38u, "the virtual resource path is 38 bytes");
+_Static_assert(J_UNICODE_SCALARS_BYTES == 4382592u, "the scalar table is 4,382,592 bytes");
+
+/* True iff `path` is byte-for-byte the one virtualized resource path.  Length
+ * plus memcmp: Jadeer strings may contain embedded NULs, so no strcmp. */
+static bool host_is_unicode_scalars_path(const char* path, size_t plen) {
+    return plen == J_UNICODE_SCALARS_PATH_LEN &&
+           memcmp(path, J_UNICODE_SCALARS_PATH, J_UNICODE_SCALARS_PATH_LEN) == 0;
+}
+
+/* Write the UTF-8 encoding of every Unicode scalar value, in code point order
+ * (U+0000..U+D7FF, then U+E000..U+10FFFF), to `out`.  Returns the byte count.
+ * Pure integer C: no platform API, no locale, no dependency on Unicode data
+ * files or version.  The result is byte-identical to the repository file
+ * compiler/src/lexer/unicode_scalars.txt (SHA-256 e0a7693f...6847e). */
+static size_t host_unicode_scalars_generate(unsigned char* out) {
+    size_t n = 0;
+    uint32_t cp;
+    for (cp = 0; cp <= 0x10FFFFu; ++cp) {
+        if (cp >= 0xD800u && cp <= 0xDFFFu) {
+            continue; /* surrogates are not Unicode scalar values */
+        }
+        if (cp <= 0x7Fu) {
+            out[n++] = (unsigned char)cp;
+        } else if (cp <= 0x7FFu) {
+            out[n++] = (unsigned char)(0xC0u | (cp >> 6));
+            out[n++] = (unsigned char)(0x80u | (cp & 0x3Fu));
+        } else if (cp <= 0xFFFFu) {
+            out[n++] = (unsigned char)(0xE0u | (cp >> 12));
+            out[n++] = (unsigned char)(0x80u | ((cp >> 6) & 0x3Fu));
+            out[n++] = (unsigned char)(0x80u | (cp & 0x3Fu));
+        } else {
+            out[n++] = (unsigned char)(0xF0u | (cp >> 18));
+            out[n++] = (unsigned char)(0x80u | ((cp >> 12) & 0x3Fu));
+            out[n++] = (unsigned char)(0x80u | ((cp >> 6) & 0x3Fu));
+            out[n++] = (unsigned char)(0x80u | (cp & 0x3Fu));
+        }
+    }
+    return n;
+}
+
+/* The read_text fallback: a fresh, ordinary GC String per missing read, just
+ * like reading a real file would produce.  The synthesized bytes are copied
+ * into the GC heap by j_string_new; the temporary buffer is released here and
+ * never escapes.  No cache or global state is kept across calls/states. */
+static JResult host_unicode_scalars_fallback(JState* s, JValue* out) {
+    unsigned char* bytes = (unsigned char*)malloc(J_UNICODE_SCALARS_BYTES);
+    size_t len;
+    JResult rc;
+    if (bytes == NULL) {
+        j_rt_oom();
+    }
+    len = host_unicode_scalars_generate(bytes);
+    rc = j_string_new(s, (const char*)bytes, len, out);
+    free(bytes);
+    return rc;
+}
+
 /* Returns JR_OK with *out written, JR_ERR_BAD_TAG (internal channel, *out
  * untouched), or a recoverable failure code with *out untouched. */
 static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
@@ -1126,11 +1286,18 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
     case HB_FS_READ_TEXT: {
         const char* path;
         size_t plen;
+        JResult rc;
         if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
         path = j_string_data(s, args[0]);
         plen = j_string_len(s, args[0]);
         if (!host_text_key_valid(path, plen, false)) return JR_ERR_BAD_ARG;
-        return j_fs_read_string(s, path, plen, out);
+        rc = j_fs_read_string(s, path, plen, out);
+        /* Real file first: only a genuine "not found" on the exact path falls
+         * back to the synthesized table.  Other errors stay untouched. */
+        if (rc == JR_ERR_NOT_FOUND && host_is_unicode_scalars_path(path, plen)) {
+            return host_unicode_scalars_fallback(s, out);
+        }
+        return rc;
     }
     case HB_FS_WRITE_TEXT: {
         const char* path;

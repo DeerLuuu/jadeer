@@ -1,0 +1,15 @@
+func double(x: int) -> int:
+    return x * 2
+
+func triple(x: int) -> int:
+    return x * 3
+
+func add(a: int, b: int) -> int:
+    return a + b
+func main() -> void:
+    var f: Callable = add
+    try:
+        print(f(1))
+    except TypeError:
+        print("missing")
+    print(f(1, 2))

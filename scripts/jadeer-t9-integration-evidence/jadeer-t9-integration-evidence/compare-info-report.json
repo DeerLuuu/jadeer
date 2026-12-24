@@ -1,0 +1,107 @@
+{
+ "native": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer-t9\\fresh-release\\jadeer.exe",
+ "stage1": "S:\\jadeer\\build\\selfhost\\stage1.jbc",
+ "total": 7,
+ "passed": 7,
+ "failed": 0,
+ "cases": [
+  {
+   "id": "inf01_dynamic_call_argument_type_mismatch",
+   "group": "non_goals",
+   "native": "info",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "info": true,
+    "native_exit": 5,
+    "native_stdout": "BODY\n",
+    "native_stderr": "jadeer-vm: runtime error bad-tag at double:0\n"
+   }
+  },
+  {
+   "id": "inf02_dynamic_call_default_omission",
+   "group": "non_goals",
+   "native": "info",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "info": true,
+    "native_exit": 4,
+    "native_stdout": "",
+    "native_stderr": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer_closures_native_0p0zsirh\\main.jde:5:23: error[sema:UnsupportedCallableSignature]: 'add' cannot be used as a Callable target: only plain required parameters are supported in v1\njadeer: compilation failed: 1 error(s), 0 warning(s)\n"
+   }
+  },
+  {
+   "id": "inf03_dynamic_call_varargs_oracle",
+   "group": "non_goals",
+   "native": "info",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "info": true,
+    "native_exit": 4,
+    "native_stdout": "",
+    "native_stderr": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer_closures_native_llts0hx1\\main.jde:5:23: error[sema:UnsupportedCallableSignature]: 'collect' cannot be used as a Callable target: only plain required parameters are supported in v1\njadeer: compilation failed: 1 error(s), 0 warning(s)\n"
+   }
+  },
+  {
+   "id": "inf04_dynamic_call_out_target_oracle",
+   "group": "non_goals",
+   "native": "info",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "info": true,
+    "native_exit": 4,
+    "native_stdout": "",
+    "native_stderr": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer_closures_native_jnpxit1r\\main.jde:6:23: error[sema:UnsupportedCallableSignature]: 'compute' cannot be used as a Callable target: only plain required parameters are supported in v1\njadeer: compilation failed: 1 error(s), 0 warning(s)\n"
+   }
+  },
+  {
+   "id": "inf05_any_value_holding_callable_is_not_callable",
+   "group": "non_goals",
+   "native": "info",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "info": true,
+    "native_exit": 4,
+    "native_stdout": "",
+    "native_stderr": "error[emit:EmitError]: call has unsupported keyword/spread/out/default argument in minimal emitter\nerror[emit:EmitError]: print argument type '' is not supported by dynamic print (supported: String, int, bool, Null and their nullable String?/int?/bool? forms)\njadeer: compilation failed: 2 error(s), 0 warning(s)\n"
+   }
+  },
+  {
+   "id": "inf06_uncaught_dynamic_arity_error",
+   "group": "non_goals",
+   "native": "info",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "info": true,
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught TypeError: too many positional arguments\n  at main:0\n"
+   }
+  },
+  {
+   "id": "inf07_uncaught_callee_exception",
+   "group": "non_goals",
+   "native": "info",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "info": true,
+    "native_exit": 1,
+    "native_stdout": "",
+    "native_stderr": "Uncaught ValueError: bad\n  at boom:2\n"
+   }
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+class C:
+    func m(a: int, b: int = 2) -> int:
+        return a + b
+
+func main() -> void:
+    var c: C = C.new()
+    var f: Callable = c.m
+    print(f(1, 2))

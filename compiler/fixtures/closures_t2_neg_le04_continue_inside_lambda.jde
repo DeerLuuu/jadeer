@@ -1,0 +1,4 @@
+func main() -> void:
+    var f: Callable = func() -> int:
+        continue
+        return 1

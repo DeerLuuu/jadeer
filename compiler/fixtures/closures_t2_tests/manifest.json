@@ -1,0 +1,2478 @@
+{
+ "positives": 128,
+ "negatives": 74,
+ "cases": [
+  {
+   "fixture": "closures_t2_c01_function_ref_basic.jde",
+   "project": false,
+   "probe": "c01_function_ref_basic",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c02_callable_type_positions.jde",
+   "project": false,
+   "probe": "c02_callable_type_positions",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c03_callable_nullable_flow.jde",
+   "project": false,
+   "probe": "c03_callable_nullable_flow",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c04_callable_is_as.jde",
+   "project": false,
+   "probe": "c04_callable_is_as",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c05_callable_print_formats.jde",
+   "project": false,
+   "probe": "c05_callable_print_formats",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c06_callable_print_containers.jde",
+   "project": false,
+   "probe": "c06_callable_print_containers",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c07_callable_equality.jde",
+   "project": false,
+   "probe": "c07_callable_equality",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c08_callable_typed_field_and_static.jde",
+   "project": false,
+   "probe": "c08_callable_typed_field_and_static",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c09_container_callables_call.jde",
+   "project": false,
+   "probe": "c09_container_callables_call",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c25_dynamic_call_args_evaluated_before_binding_error.jde",
+   "project": false,
+   "probe": "c25_dynamic_call_args_evaluated_before_binding_error",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c26_is_callable_on_every_value_and_as_nullable.jde",
+   "project": false,
+   "probe": "c26_is_callable_on_every_value_and_as_nullable",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c10_instance_bound_method_ref.jde",
+   "project": false,
+   "probe": "c10_instance_bound_method_ref",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c11_static_method_ref.jde",
+   "project": false,
+   "probe": "c11_static_method_ref",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c12_method_ref_static_resolution.jde",
+   "project": false,
+   "probe": "c12_method_ref_static_resolution",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c13_method_ref_inherited_and_generic_class.jde",
+   "project": false,
+   "probe": "c13_method_ref_inherited_and_generic_class",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c14_trait_method_ref.jde",
+   "project": false,
+   "probe": "c14_trait_method_ref",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c15_generic_function_and_method_ref.jde",
+   "project": false,
+   "probe": "c15_generic_function_and_method_ref",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c16_bound_method_survives_scope.jde",
+   "project": false,
+   "probe": "c16_bound_method_survives_scope",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c17_dynamic_call_positional.jde",
+   "project": false,
+   "probe": "c17_dynamic_call_positional",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c18_dynamic_call_arity_too_many_caught.jde",
+   "project": false,
+   "probe": "c18_dynamic_call_arity_too_many_caught",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c19_dynamic_call_arity_missing_caught.jde",
+   "project": false,
+   "probe": "c19_dynamic_call_arity_missing_caught",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c20_dynamic_call_no_body_side_effects.jde",
+   "project": false,
+   "probe": "c20_dynamic_call_no_body_side_effects",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c21_dynamic_call_bound_method_arity.jde",
+   "project": false,
+   "probe": "c21_dynamic_call_bound_method_arity",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c22_dynamic_call_from_call_result.jde",
+   "project": false,
+   "probe": "c22_dynamic_call_from_call_result",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c23_dynamic_call_forwarding.jde",
+   "project": false,
+   "probe": "c23_dynamic_call_forwarding",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_c24_conditional_and_array_of_callables.jde",
+   "project": false,
+   "probe": "c24_conditional_and_array_of_callables",
+   "group": "callable",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce01_constructor_ref.jde",
+   "project": false,
+   "probe": "ce01_constructor_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L1",
+    "oracle_codes": [
+     "InvalidCallableTarget"
+    ],
+    "l1": [
+     {
+      "code": "InvalidCallableTarget",
+      "message": "a constructor cannot be used as a function reference",
+      "line": 10,
+      "col": 25,
+      "endCol": 28
+     }
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce02_builtin_ref.jde",
+   "project": false,
+   "probe": "ce02_builtin_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L1",
+    "oracle_codes": [
+     "InvalidCallableTarget"
+    ],
+    "l1": [
+     {
+      "code": "InvalidCallableTarget",
+      "message": "builtin function 'print' cannot be used as a function reference",
+      "line": 10,
+      "col": 23,
+      "endCol": 28
+     }
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce03_abstract_method_ref.jde",
+   "project": false,
+   "probe": "ce03_abstract_method_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L1",
+    "oracle_codes": [
+     "InvalidCallableTarget"
+    ],
+    "l1": [
+     {
+      "code": "InvalidCallableTarget",
+      "message": "'m' cannot be used as a function reference target",
+      "line": 11,
+      "col": 25,
+      "endCol": 26
+     }
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce04_interface_method_ref.jde",
+   "project": false,
+   "probe": "ce04_interface_method_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L1",
+    "oracle_codes": [
+     "UnknownMember"
+    ],
+    "l1": [
+     {
+      "code": "UnknownMember",
+      "message": "interface method 'm' cannot be used as a function reference",
+      "line": 10,
+      "col": 25,
+      "endCol": 26
+     }
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce05_nullable_callable_direct_call.jde",
+   "project": false,
+   "probe": "ce05_nullable_callable_direct_call",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L1",
+    "oracle_codes": [
+     "NullableAccess"
+    ],
+    "l1": [
+     {
+      "code": "NullableAccess",
+      "message": "nullable callable must be narrowed before it can be called",
+      "line": 5,
+      "col": 5,
+      "endCol": 9
+     }
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce06_dynamic_out_explicit.jde",
+   "project": false,
+   "probe": "ce06_dynamic_out_explicit",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L1",
+    "oracle_codes": [
+     "InvalidOutArgument"
+    ],
+    "l1": [
+     {
+      "code": "InvalidOutArgument",
+      "message": "dynamic calls do not support explicit 'out' arguments",
+      "line": 6,
+      "col": 7,
+      "endCol": 12
+     }
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce10_instance_method_via_class.jde",
+   "project": false,
+   "probe": "ce10_instance_method_via_class",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InstanceMemberViaClass"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce11_static_method_via_instance.jde",
+   "project": false,
+   "probe": "ce11_static_method_via_instance",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "StaticViaInstance"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce12_super_method_ref.jde",
+   "project": false,
+   "probe": "ce12_super_method_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InvalidSuperUse"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce13_bare_instance_in_static.jde",
+   "project": false,
+   "probe": "ce13_bare_instance_in_static",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InstanceMemberInStaticContext"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce14_explicit_interface_impl_ref.jde",
+   "project": false,
+   "probe": "ce14_explicit_interface_impl_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "UnknownMember"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce15_constructor_dunder_init_ref.jde",
+   "project": false,
+   "probe": "ce15_constructor_dunder_init_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "UnknownMember"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce16_trait_name_qualified_ref.jde",
+   "project": false,
+   "probe": "ce16_trait_name_qualified_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InvalidTraitUse"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce17_callable_type_argument.jde",
+   "project": false,
+   "probe": "ce17_callable_type_argument",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "TypeArgumentCount"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce18_const_callable.jde",
+   "project": false,
+   "probe": "ce18_const_callable",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "NotConstantExpression"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce19_case_callable_pattern.jde",
+   "project": false,
+   "probe": "ce19_case_callable_pattern",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InvalidClassPatternType"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce20_callable_eq_noncallable.jde",
+   "project": false,
+   "probe": "ce20_callable_eq_noncallable",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InvalidOperator"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce21_callable_condition.jde",
+   "project": false,
+   "probe": "ce21_callable_condition",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "ConditionMustBeBool"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce22_callable_dict_key.jde",
+   "project": false,
+   "probe": "ce22_callable_dict_key",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "UnhashableDictionaryKey"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce23_callable_set_element.jde",
+   "project": false,
+   "probe": "ce23_callable_set_element",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "UnhashableSetElement"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce24_any_to_callable_without_cast.jde",
+   "project": false,
+   "probe": "ce24_any_to_callable_without_cast",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "TypeMismatch"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce25_nullable_to_callable_without_narrow.jde",
+   "project": false,
+   "probe": "ce25_nullable_to_callable_without_narrow",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "TypeMismatch"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce26_null_literal_callable.jde",
+   "project": false,
+   "probe": "ce26_null_literal_callable",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "NullLiteralNotAllowed"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce27_match_literal_pattern_callable.jde",
+   "project": false,
+   "probe": "ce27_match_literal_pattern_callable",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "PatternTypeMismatch"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce28_callable_as_any_target.jde",
+   "project": false,
+   "probe": "ce28_callable_as_any_target",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InvalidTypeTest"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce29_callable_bare_value.jde",
+   "project": false,
+   "probe": "ce29_callable_bare_value",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "UndefinedName"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce30_abstract_bare_ref.jde",
+   "project": false,
+   "probe": "ce30_abstract_bare_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InvalidCallableTarget"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce31_static_field_via_instance_ref.jde",
+   "project": false,
+   "probe": "ce31_static_field_via_instance_ref",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "StaticViaInstance"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce32_callable_return_from_void.jde",
+   "project": false,
+   "probe": "ce32_callable_return_from_void",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "ReturnTypeMismatch"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce33_callable_in_arith.jde",
+   "project": false,
+   "probe": "ce33_callable_in_arith",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InvalidOperator"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce34_callable_return_value_typed.jde",
+   "project": false,
+   "probe": "ce34_callable_return_value_typed",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "TypeMismatch"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce35_nested_named_function.jde",
+   "project": false,
+   "probe": "ce35_nested_named_function",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L3",
+    "oracle_codes": [],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce36_callable_raise.jde",
+   "project": false,
+   "probe": "ce36_callable_raise",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InvalidRaiseOperand"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce37_int_as_callable.jde",
+   "project": false,
+   "probe": "ce37_int_as_callable",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "InvalidTypeTest"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ce38_callable_has_no_members.jde",
+   "project": false,
+   "probe": "ce38_callable_has_no_members",
+   "group": "errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "UnknownMember"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_i01_generic_function_takes_callable.jde",
+   "project": false,
+   "probe": "i01_generic_function_takes_callable",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i02_bounded_type_param_callable.jde",
+   "project": false,
+   "probe": "i02_bounded_type_param_callable",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i03_generic_class_with_callable_field.jde",
+   "project": false,
+   "probe": "i03_generic_class_with_callable_field",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i04_abstract_override_bound_ref.jde",
+   "project": false,
+   "probe": "i04_abstract_override_bound_ref",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i05_interface_method_call_with_callables.jde",
+   "project": false,
+   "probe": "i05_interface_method_call_with_callables",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i06_trait_method_call_with_callable.jde",
+   "project": false,
+   "probe": "i06_trait_method_call_with_callable",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i07_callee_exception_propagates_through_callable.jde",
+   "project": false,
+   "probe": "i07_callee_exception_propagates_through_callable",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i08_callable_call_in_try_finally.jde",
+   "project": false,
+   "probe": "i08_callable_call_in_try_finally",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i09_dynamic_arity_error_caught_by_except_else.jde",
+   "project": false,
+   "probe": "i09_dynamic_arity_error_caught_by_except_else",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i10_callable_in_match_arms.jde",
+   "project": false,
+   "probe": "i10_callable_in_match_arms",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i11_callable_with_body_and_with_manager.jde",
+   "project": false,
+   "probe": "i11_callable_with_body_and_with_manager",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i12_static_call_syntax_unchanged.jde",
+   "project": false,
+   "probe": "i12_static_call_syntax_unchanged",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i13_callable_passed_through_varargs_function.jde",
+   "project": false,
+   "probe": "i13_callable_passed_through_varargs_function",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i14_callable_in_tuple_and_dict_methods.jde",
+   "project": false,
+   "probe": "i14_callable_in_tuple_and_dict_methods",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i15_module_var_and_global_reads_from_callable.jde",
+   "project": false,
+   "probe": "i15_module_var_and_global_reads_from_callable",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_i16_super_direct_call_still_works.jde",
+   "project": false,
+   "probe": "i16_super_direct_call_still_works",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_cm01_from_import_function_ref/main.jde",
+   "project": true,
+   "probe": "cm01_from_import_function_ref",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_cm02_module_qualified_and_alias_ref/main.jde",
+   "project": true,
+   "probe": "cm02_module_qualified_and_alias_ref",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_cm03_imported_class_methods_ref/main.jde",
+   "project": true,
+   "probe": "cm03_imported_class_methods_ref",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_cm04_imported_generic_function_ref/main.jde",
+   "project": true,
+   "probe": "cm04_imported_generic_function_ref",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_cm05_lib_takes_and_returns_callables/main.jde",
+   "project": true,
+   "probe": "cm05_lib_takes_and_returns_callables",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_cm06_imported_module_var_callable/main.jde",
+   "project": true,
+   "probe": "cm06_imported_module_var_callable",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_cm07_lib_class_bound_method_outlives_call/main.jde",
+   "project": true,
+   "probe": "cm07_lib_class_bound_method_outlives_call",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_lg01_legacy_generics_and_interface.jde",
+   "project": false,
+   "probe": "lg01_legacy_generics_and_interface",
+   "group": "legacy_smoke",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_lg02_legacy_match_with.jde",
+   "project": false,
+   "probe": "lg02_legacy_match_with",
+   "group": "legacy_smoke",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_lg03_legacy_call_syntax.jde",
+   "project": false,
+   "probe": "lg03_legacy_call_syntax",
+   "group": "legacy_smoke",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_lg04_legacy_exceptions.jde",
+   "project": false,
+   "probe": "lg04_legacy_exceptions",
+   "group": "legacy_smoke",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ro01_dynamic_call_keyword.jde",
+   "project": false,
+   "probe": "ro01_dynamic_call_keyword",
+   "group": "reject_ok",
+   "kind": "negative",
+   "expect": {
+    "kind": "reject_ok",
+    "oracle_codes": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ro02_dynamic_call_star_spread.jde",
+   "project": false,
+   "probe": "ro02_dynamic_call_star_spread",
+   "group": "reject_ok",
+   "kind": "negative",
+   "expect": {
+    "kind": "reject_ok",
+    "oracle_codes": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ro03_dynamic_call_kwargs_spread.jde",
+   "project": false,
+   "probe": "ro03_dynamic_call_kwargs_spread",
+   "group": "reject_ok",
+   "kind": "negative",
+   "expect": {
+    "kind": "reject_ok",
+    "oracle_codes": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ro04_ref_function_with_default_param.jde",
+   "project": false,
+   "probe": "ro04_ref_function_with_default_param",
+   "group": "reject_ok",
+   "kind": "negative",
+   "expect": {
+    "kind": "reject_ok",
+    "oracle_codes": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ro05_ref_function_with_varargs.jde",
+   "project": false,
+   "probe": "ro05_ref_function_with_varargs",
+   "group": "reject_ok",
+   "kind": "negative",
+   "expect": {
+    "kind": "reject_ok",
+    "oracle_codes": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ro06_ref_function_with_kwargs.jde",
+   "project": false,
+   "probe": "ro06_ref_function_with_kwargs",
+   "group": "reject_ok",
+   "kind": "negative",
+   "expect": {
+    "kind": "reject_ok",
+    "oracle_codes": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ro07_ref_function_with_out_param.jde",
+   "project": false,
+   "probe": "ro07_ref_function_with_out_param",
+   "group": "reject_ok",
+   "kind": "negative",
+   "expect": {
+    "kind": "reject_ok",
+    "oracle_codes": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ro08_ref_method_with_default.jde",
+   "project": false,
+   "probe": "ro08_ref_method_with_default",
+   "group": "reject_ok",
+   "kind": "negative",
+   "expect": {
+    "kind": "reject_ok",
+    "oracle_codes": []
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_ro09_ref_static_with_varargs.jde",
+   "project": false,
+   "probe": "ro09_ref_static_with_varargs",
+   "group": "reject_ok",
+   "kind": "negative",
+   "expect": {
+    "kind": "reject_ok",
+    "oracle_codes": []
+   }
+  },
+  {
+   "fixture": "closures_t2_l01_expression_lambda_basic.jde",
+   "project": false,
+   "probe": "l01_expression_lambda_basic",
+   "group": "lambda_syntax",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l02_block_lambda_basic.jde",
+   "project": false,
+   "probe": "l02_block_lambda_basic",
+   "group": "lambda_syntax",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l03_zero_params_and_void.jde",
+   "project": false,
+   "probe": "l03_zero_params_and_void",
+   "group": "lambda_syntax",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l04_immediately_invoked_lambda.jde",
+   "project": false,
+   "probe": "l04_immediately_invoked_lambda",
+   "group": "lambda_syntax",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l05_lambda_as_call_argument.jde",
+   "project": false,
+   "probe": "l05_lambda_as_call_argument",
+   "group": "lambda_syntax",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l06_lambda_stored_in_field_and_returned.jde",
+   "project": false,
+   "probe": "l06_lambda_stored_in_field_and_returned",
+   "group": "lambda_syntax",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l07_module_level_lambda.jde",
+   "project": false,
+   "probe": "l07_module_level_lambda",
+   "group": "lambda_syntax",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l08_lambda_return_inside_block.jde",
+   "project": false,
+   "probe": "l08_lambda_return_inside_block",
+   "group": "lambda_syntax",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l09_lambda_param_arity_type_errors.jde",
+   "project": false,
+   "probe": "l09_lambda_param_arity_type_errors",
+   "group": "lambda_syntax",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l10_capture_local_by_reference_mutation.jde",
+   "project": false,
+   "probe": "l10_capture_local_by_reference_mutation",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l11_late_binding.jde",
+   "project": false,
+   "probe": "l11_late_binding",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l12_shared_cell_two_closures.jde",
+   "project": false,
+   "probe": "l12_shared_cell_two_closures",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l13_capture_parameter_via_counter.jde",
+   "project": false,
+   "probe": "l13_capture_parameter_via_counter",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l14_capture_parameter_readonly_use.jde",
+   "project": false,
+   "probe": "l14_capture_parameter_readonly_use",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l15_mutate_captured_parameter.jde",
+   "project": false,
+   "probe": "l15_mutate_captured_parameter",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l16_closure_escapes_into_array.jde",
+   "project": false,
+   "probe": "l16_closure_escapes_into_array",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l17_closure_escapes_into_object_field.jde",
+   "project": false,
+   "probe": "l17_closure_escapes_into_object_field",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l18_nested_lambda_transitive_capture.jde",
+   "project": false,
+   "probe": "l18_nested_lambda_transitive_capture",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l19_three_level_nesting_capture.jde",
+   "project": false,
+   "probe": "l19_three_level_nesting_capture",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l20_lambda_param_shadows_outer_local.jde",
+   "project": false,
+   "probe": "l20_lambda_param_shadows_outer_local",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l21_lambda_param_shadows_outer_param.jde",
+   "project": false,
+   "probe": "l21_lambda_param_shadows_outer_param",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l22_capture_for_loop_variable_per_iteration.jde",
+   "project": false,
+   "probe": "l22_capture_for_loop_variable_per_iteration",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l23_capture_loop_body_local_per_iteration.jde",
+   "project": false,
+   "probe": "l23_capture_loop_body_local_per_iteration",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l24_capture_while_body_local_per_iteration.jde",
+   "project": false,
+   "probe": "l24_capture_while_body_local_per_iteration",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l25_loop_variable_mutation_inside_closure.jde",
+   "project": false,
+   "probe": "l25_loop_variable_mutation_inside_closure",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l26_closure_survives_block_end.jde",
+   "project": false,
+   "probe": "l26_closure_survives_block_end",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l27_two_closures_mutate_same_param.jde",
+   "project": false,
+   "probe": "l27_two_closures_mutate_same_param",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l28_capture_self_in_method.jde",
+   "project": false,
+   "probe": "l28_capture_self_in_method",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l29_self_expression_lambda_in_method.jde",
+   "project": false,
+   "probe": "l29_self_expression_lambda_in_method",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l30_two_receivers_closure_independence.jde",
+   "project": false,
+   "probe": "l30_two_receivers_closure_independence",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l31_super_call_inside_lambda.jde",
+   "project": false,
+   "probe": "l31_super_call_inside_lambda",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l32_module_global_const_static_from_lambda.jde",
+   "project": false,
+   "probe": "l32_module_global_const_static_from_lambda",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l33_module_level_lambda_reads_global.jde",
+   "project": false,
+   "probe": "l33_module_level_lambda_reads_global",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l34_recursive_lambda_via_captured_nullable_cell.jde",
+   "project": false,
+   "probe": "l34_recursive_lambda_via_captured_nullable_cell",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l35_mutual_recursion_two_lambdas.jde",
+   "project": false,
+   "probe": "l35_mutual_recursion_two_lambdas",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l36_closure_identity_and_equality.jde",
+   "project": false,
+   "probe": "l36_closure_identity_and_equality",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l37_closure_print_in_containers.jde",
+   "project": false,
+   "probe": "l37_closure_print_in_containers",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l38_lambda_is_callable_as_callable.jde",
+   "project": false,
+   "probe": "l38_lambda_is_callable_as_callable",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l39_lambda_with_try_finally_return.jde",
+   "project": false,
+   "probe": "l39_lambda_with_try_finally_return",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l40_lambda_raises_and_catches.jde",
+   "project": false,
+   "probe": "l40_lambda_raises_and_catches",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l41_lambda_callee_raises_to_outer_handler.jde",
+   "project": false,
+   "probe": "l41_lambda_callee_raises_to_outer_handler",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l42_with_inside_lambda.jde",
+   "project": false,
+   "probe": "l42_with_inside_lambda",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l43_match_inside_lambda.jde",
+   "project": false,
+   "probe": "l43_match_inside_lambda",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l44_lambda_inside_match_arm_and_loop.jde",
+   "project": false,
+   "probe": "l44_lambda_inside_match_arm_and_loop",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l45_lambda_captures_container_mutation.jde",
+   "project": false,
+   "probe": "l45_lambda_captures_container_mutation",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l46_lambda_captures_string_and_uses_template.jde",
+   "project": false,
+   "probe": "l46_lambda_captures_string_and_uses_template",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l47_lambda_default_and_call_syntax_interactions.jde",
+   "project": false,
+   "probe": "l47_lambda_default_and_call_syntax_interactions",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l48_lambda_in_generic_context.jde",
+   "project": false,
+   "probe": "l48_lambda_in_generic_context",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l49_lambda_in_conditional_expression.jde",
+   "project": false,
+   "probe": "l49_lambda_in_conditional_expression",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l50_lambda_body_void_expression_mismatch_ok.jde",
+   "project": false,
+   "probe": "l50_lambda_body_void_expression_mismatch_ok",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l51_closure_cycle_with_array.jde",
+   "project": false,
+   "probe": "l51_closure_cycle_with_array",
+   "group": "gc",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l52_closure_self_reference_cycle.jde",
+   "project": false,
+   "probe": "l52_closure_self_reference_cycle",
+   "group": "gc",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l53_many_closures_stress.jde",
+   "project": false,
+   "probe": "l53_many_closures_stress",
+   "group": "gc",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l54_imported_lambda_returns_closure/main.jde",
+   "project": true,
+   "probe": "l54_imported_lambda_returns_closure",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l55_imported_closure_print_name/main.jde",
+   "project": true,
+   "probe": "l55_imported_closure_print_name",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l56_closure_from_lib_mutates_its_cell/main.jde",
+   "project": true,
+   "probe": "l56_closure_from_lib_mutates_its_cell",
+   "group": "cross_module",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le01_capture_not_initialized.jde",
+   "project": false,
+   "probe": "le01_capture_not_initialized",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "CaptureNotInitialized"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le02_capture_out_param.jde",
+   "project": false,
+   "probe": "le02_capture_out_param",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "CaptureOutParameter"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le03_break_inside_lambda.jde",
+   "project": false,
+   "probe": "le03_break_inside_lambda",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "BreakOutsideLoop"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le04_continue_inside_lambda.jde",
+   "project": false,
+   "probe": "le04_continue_inside_lambda",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "ContinueOutsideLoop"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le05_missing_return.jde",
+   "project": false,
+   "probe": "le05_missing_return",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "MissingReturn"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le06_return_type_mismatch.jde",
+   "project": false,
+   "probe": "le06_return_type_mismatch",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "ReturnTypeMismatch"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le07_lambda_expression_body_type_mismatch.jde",
+   "project": false,
+   "probe": "le07_lambda_expression_body_type_mismatch",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "ReturnTypeMismatch"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le08_void_lambda_returns_value.jde",
+   "project": false,
+   "probe": "le08_void_lambda_returns_value",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "ReturnTypeMismatch"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le09_self_in_module_level_lambda.jde",
+   "project": false,
+   "probe": "le09_self_in_module_level_lambda",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "InvalidSelfUse"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le10_self_in_static_method_lambda.jde",
+   "project": false,
+   "probe": "le10_self_in_static_method_lambda",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "InvalidSelfUse"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le11_write_captured_with_alias.jde",
+   "project": false,
+   "probe": "le11_write_captured_with_alias",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "AssignToConst"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le12_lambda_param_default.jde",
+   "project": false,
+   "probe": "le12_lambda_param_default",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le13_lambda_varargs.jde",
+   "project": false,
+   "probe": "le13_lambda_varargs",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le14_lambda_kwargs.jde",
+   "project": false,
+   "probe": "le14_lambda_kwargs",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le15_block_lambda_inside_call_parens.jde",
+   "project": false,
+   "probe": "le15_block_lambda_inside_call_parens",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le16_inline_return_statement_body.jde",
+   "project": false,
+   "probe": "le16_inline_return_statement_body",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le17_lambda_missing_return_type.jde",
+   "project": false,
+   "probe": "le17_lambda_missing_return_type",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le18_lambda_missing_param_type.jde",
+   "project": false,
+   "probe": "le18_lambda_missing_param_type",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le19_lambda_type_params.jde",
+   "project": false,
+   "probe": "le19_lambda_type_params",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le20_async_lambda.jde",
+   "project": false,
+   "probe": "le20_async_lambda",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le21_lambda_in_const_initializer.jde",
+   "project": false,
+   "probe": "le21_lambda_in_const_initializer",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "NotConstantExpression"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le22_lambda_in_default_param.jde",
+   "project": false,
+   "probe": "le22_lambda_in_default_param",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "NotConstantExpression"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le23_lambda_capture_before_declaration.jde",
+   "project": false,
+   "probe": "le23_lambda_capture_before_declaration",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "UndefinedName"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le24_lambda_out_param.jde",
+   "project": false,
+   "probe": "le24_lambda_out_param",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_le25_duplicate_lambda_param.jde",
+   "project": false,
+   "probe": "le25_duplicate_lambda_param",
+   "group": "lambda_errors",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "DuplicateDeclaration",
+     "DuplicateParameter",
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_l57_interface_method_returns_capturing_lambda.jde",
+   "project": false,
+   "probe": "l57_interface_method_returns_capturing_lambda",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l58_abstract_method_returns_lambda_capturing_self.jde",
+   "project": false,
+   "probe": "l58_abstract_method_returns_lambda_capturing_self",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l59_any_value_holding_closure_prints_and_casts.jde",
+   "project": false,
+   "probe": "l59_any_value_holding_closure_prints_and_casts",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l60_trait_method_body_returns_lambda.jde",
+   "project": false,
+   "probe": "l60_trait_method_body_returns_lambda",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l61_void_lambda_pass_only.jde",
+   "project": false,
+   "probe": "l61_void_lambda_pass_only",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l62_lambda_calls_generic_function_with_explicit_type_args.jde",
+   "project": false,
+   "probe": "l62_lambda_calls_generic_function_with_explicit_type_args",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l63_lambda_captures_many_variables.jde",
+   "project": false,
+   "probe": "l63_lambda_captures_many_variables",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_l64_two_lambdas_in_one_expression_capture_order.jde",
+   "project": false,
+   "probe": "l64_two_lambdas_in_one_expression_capture_order",
+   "group": "capture",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_mx01_callable_deep_equality_and_membership.jde",
+   "project": false,
+   "probe": "mx01_callable_deep_equality_and_membership",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_mx02_conditional_expression_call.jde",
+   "project": false,
+   "probe": "mx02_conditional_expression_call",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_mx03_callable_nullable_field_not_narrowed.jde",
+   "project": false,
+   "probe": "mx03_callable_nullable_field_not_narrowed",
+   "group": "interactions",
+   "kind": "negative",
+   "expect": {
+    "kind": "parity_negative",
+    "level": "L2",
+    "oracle_codes": [
+     "NullableAccess"
+    ],
+    "l1": []
+   }
+  },
+  {
+   "fixture": "closures_t2_mx04_callable_nullable_local_narrowed_by_early_return.jde",
+   "project": false,
+   "probe": "mx04_callable_nullable_local_narrowed_by_early_return",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_mx05_capture_with_alias_read_only_escape.jde",
+   "project": false,
+   "probe": "mx05_capture_with_alias_read_only_escape",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_mx06_capture_prefers_innermost_lexical_binding.jde",
+   "project": false,
+   "probe": "mx06_capture_prefers_innermost_lexical_binding",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_mx07_capture_shadowed_after_lambda_uses_original.jde",
+   "project": false,
+   "probe": "mx07_capture_shadowed_after_lambda_uses_original",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_mx08_closure_via_with_and_match_bindings.jde",
+   "project": false,
+   "probe": "mx08_closure_via_with_and_match_bindings",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_mx09_lambda_void_expression_body_call_result.jde",
+   "project": false,
+   "probe": "mx09_lambda_void_expression_body_call_result",
+   "group": "interactions",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_lambda_shadow_outer_param.jde",
+   "project": false,
+   "probe": "extra_l21_shadow_outer_param",
+   "group": "extra",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_capture_shadow_after_inner.jde",
+   "project": false,
+   "probe": "extra_capture_shadow_after_inner",
+   "group": "extra",
+   "kind": "positive",
+   "expect": {
+    "kind": "ext",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_function_ref_conditional.jde",
+   "project": false,
+   "probe": "extra_function_ref_conditional",
+   "group": "extra",
+   "kind": "positive",
+   "expect": {
+    "kind": "parity",
+    "mode": "run"
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_lambda_reserved_underscore.jde",
+   "project": false,
+   "probe": "extra_lambda_reserved_underscore",
+   "group": "extra",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "ReservedName"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_lambda_void_param.jde",
+   "project": false,
+   "probe": "extra_lambda_void_param",
+   "group": "extra",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "VoidTypeNotAllowed"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_lambda_param_trailing_comma.jde",
+   "project": false,
+   "probe": "extra_lambda_param_trailing_comma",
+   "group": "extra",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "*"
+    ]
+   }
+  },
+  {
+   "fixture": "closures_t2_neg_function_ref_condition.jde",
+   "project": false,
+   "probe": "extra_function_ref_condition",
+   "group": "extra",
+   "kind": "negative",
+   "expect": {
+    "kind": "ext_reject",
+    "codes": [
+     "ConditionMustBeBool"
+    ]
+   }
+  }
+ ]
+}

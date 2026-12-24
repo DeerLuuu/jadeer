@@ -1,0 +1,19 @@
+abstract class Base:
+    func make(k: int) -> Callable
+    func tag() -> String:
+        return "base"
+
+class Impl:
+    extends Base
+    var bump: int = 0
+    func make(k: int) -> Callable:
+        return func(x: int) -> int:
+            self.bump = self.bump + k
+            return x + self.bump
+
+func main() -> void:
+    var i: Impl = Impl.new()
+    var b: Base = i
+    var f: Callable = b.make(2)
+    print(f(10), f(10))
+    print(i.bump)

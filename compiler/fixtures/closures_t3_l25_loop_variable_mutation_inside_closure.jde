@@ -1,0 +1,9 @@
+func main() -> void:
+    var fs: Array[Callable] = []
+    for i in range(2):
+        var bump: Callable = func() -> int:
+            i = i + 1
+            return i
+        fs.append(bump)
+    for f in fs:
+        print(f())

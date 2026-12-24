@@ -1,0 +1,11 @@
+func main() -> void:
+    var a: int = 1
+    var b: int = 2
+    var c: int = 3
+    var d: int = 4
+    var e: int = 5
+    var f0: int = 6
+    var g: Callable = func() -> int: a + b + c + d + e + f0
+    print(g())
+    a = 100
+    print(g())

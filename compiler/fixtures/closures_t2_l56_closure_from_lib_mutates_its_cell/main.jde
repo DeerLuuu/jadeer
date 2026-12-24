@@ -1,0 +1,8 @@
+from lib import make_counter
+
+func main() -> void:
+    var c: Callable = make_counter(100)
+    print(c())
+    print(c())
+    var d: Callable = make_counter(0)
+    print(d(), c())

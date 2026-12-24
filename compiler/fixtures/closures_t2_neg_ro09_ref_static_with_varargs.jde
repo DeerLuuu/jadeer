@@ -1,0 +1,7 @@
+class C:
+    static func m(a: int, *rest: int) -> int:
+        return a + len(rest)
+
+func main() -> void:
+    var f: Callable = C.m
+    print(f(1))

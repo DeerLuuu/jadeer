@@ -1,0 +1,19 @@
+class Res:
+    var tag: String = ""
+    func _init(tag: String) -> void:
+        self.tag = tag
+    func _enter() -> String:
+        print("enter", self.tag)
+        return self.tag
+    func _exit(error: BaseException?) -> bool:
+        print("exit", self.tag)
+        return false
+
+func double(x: int) -> int:
+    return x * 2
+
+func main() -> void:
+    var f: Callable = double
+    with Res.new("r") as r:
+        print(r, f(4))
+    print("done")

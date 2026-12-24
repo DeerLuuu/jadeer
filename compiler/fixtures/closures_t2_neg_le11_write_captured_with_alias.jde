@@ -1,0 +1,11 @@
+class Res:
+    func _enter() -> int:
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        return false
+
+func main() -> void:
+    with Res.new() as r:
+        var f: Callable = func() -> void:
+            r = r + 1
+        f()

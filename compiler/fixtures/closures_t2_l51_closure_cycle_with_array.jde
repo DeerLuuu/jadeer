@@ -1,0 +1,10 @@
+func main() -> void:
+    var i: int = 0
+    while i < 20:
+        var holder: Array[Callable?] = [null]
+        var f: Callable = func() -> Callable?:
+            return holder[0]
+        holder[0] = f
+        var r: Callable? = holder[0]
+        i = i + 1
+    print("cycles-ok")

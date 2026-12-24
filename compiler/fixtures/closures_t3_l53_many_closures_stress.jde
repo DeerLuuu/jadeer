@@ -1,0 +1,9 @@
+func main() -> void:
+    var n: int = 0
+    var i: int = 0
+    while i < 500:
+        var k: int = i
+        var f: Callable = func() -> int: k
+        n = n + (f() as int)
+        i = i + 1
+    print(n)

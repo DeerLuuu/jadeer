@@ -1,0 +1,16 @@
+func main() -> void:
+    var even: Callable? = null
+    var odd: Callable? = null
+    even = func(n: int) -> bool:
+        if n == 0:
+            return true
+        var o: Callable = odd as Callable
+        return o(n - 1) as bool
+    odd = func(n: int) -> bool:
+        if n == 0:
+            return false
+        var e: Callable = even as Callable
+        return e(n - 1) as bool
+    var ev: Callable = even as Callable
+    var od: Callable = odd as Callable
+    print(ev(4), ev(5), od(3), od(6))

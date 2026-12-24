@@ -1,0 +1,2 @@
+func main() -> void:
+    var f: Callable = func(*xs: Array[int]) -> int: 1

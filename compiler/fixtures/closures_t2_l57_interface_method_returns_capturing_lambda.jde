@@ -1,0 +1,15 @@
+interface Factory:
+    func make(k: int) -> Callable
+
+class Adder:
+    implements Factory
+    var base: int = 0
+    func _init(b: int) -> void:
+        self.base = b
+    func make(k: int) -> Callable:
+        return func(x: int) -> int: self.base + x + k
+
+func main() -> void:
+    var a: Factory = Adder.new(100)
+    var f: Callable = a.make(10)
+    print(f(1))

@@ -1,0 +1,9 @@
+func main() -> void:
+    var f: Callable = func(x: int) -> int: x + 1
+    print(f)
+    var arr: Array[Callable] = [f]
+    print(arr)
+    var d: Dictionary[String, Callable] = {"a": f}
+    print(d)
+    var t: Tuple[Callable, int] = (f, 1)
+    print(t)

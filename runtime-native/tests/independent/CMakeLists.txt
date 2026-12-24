@@ -39,6 +39,18 @@ set(RT_SOURCES
 add_library(jadeer_rt_ind STATIC ${RT_SOURCES})
 target_include_directories(jadeer_rt_ind PUBLIC ../../include)
 
+# ---- JADEER_AUTO_GC_CONTRACT v1: swept-node free lists (R-PERF-1/R-PERF-2)
+# Same default as the root project: ON except Debug configurations.
+option(JADEER_GC_REUSE
+    "GC core: recycle swept object nodes through per-kind free lists (R-PERF-1). Default ON except Debug configurations (R-PERF-2)."
+    ON)
+if(JADEER_GC_REUSE)
+    set(JADEER_GC_REUSE_DEF $<IF:$<CONFIG:Debug>,0,1>)
+else()
+    set(JADEER_GC_REUSE_DEF 0)
+endif()
+target_compile_definitions(jadeer_rt_ind PRIVATE JADEER_GC_REUSE=${JADEER_GC_REUSE_DEF})
+
 
 foreach(t test_rna_value test_rna_bigint test_rna_string test_rna_gc
           test_rnb_hash test_rnb_array test_rnb_tuple test_rnb_dict

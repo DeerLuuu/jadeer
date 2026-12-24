@@ -155,31 +155,61 @@ static inline uint32_t rnia_u(JOp op, uint32_t operand) {
     return j_vm_encode_op(op, operand);
 }
 
-/* Build a bytecode function (the raw-array authoring channel). */
+/* Build a bytecode function (the raw-array authoring channel).
+ * Host rooting discipline (JADEER_AUTO_GC_CONTRACT GC-S-1/S-3): the
+ * helper roots the caller's constant slots and its own fresh name across
+ * every internal allocation safe point.  The caller must still root the
+ * returned handle before its next allocation. */
 static inline JValue rnia_fn(JState* s, const char* name, size_t arity,
                              size_t local_count, const JValue* constants,
                              size_t const_count, const uint32_t* code,
                              size_t code_len) {
-    JValue nm = rnia_strz(s, name);
+    size_t mark = j_root_mark(s);
+    size_t ci;
+    JValue nm;
     JValue fn;
+    for (ci = 0; ci < const_count; ++ci) {
+        j_root_push(s, (JValue*)&constants[ci]);
+    }
+    nm = rnia_strz(s, name);
+    j_root_push(s, &nm);
     CHECK(j_vm_function_new(s, nm, arity, local_count, constants, const_count,
                             code, code_len, &fn) == JR_OK);
     CHECK(fn.tag == JV_BYTECODE_FN);
+    j_root_restore(s, mark);
     return fn;
 }
 
 static inline JValue rnia_native(JState* s, const char* name, size_t arity,
                                  JNativeFn fn) {
-    JValue f = j_function_new(s, rnia_strz(s, name), arity, false, fn);
+    size_t mark = j_root_mark(s);
+    JValue nm = rnia_strz(s, name);
+    JValue f;
+    j_root_push(s, &nm);
+    f = j_function_new(s, nm, arity, false, fn);
     CHECK(f.tag == JV_FUNCTION);
+    j_root_restore(s, mark);
     return f;
 }
 
 static inline JValue rnia_class(JState* s, const char* name, JValue base,
                                 const JValue* fields, size_t n) {
-    JValue c = j_class_new(s, rnia_strz(s, name), base, fields, n);
+    size_t mark = j_root_mark(s);
+    size_t fi;
+    JValue nm;
+    JValue c;
+    if (!j_value_is_null(base)) {
+        j_root_push(s, &base);
+    }
+    for (fi = 0; fi < n; ++fi) {
+        j_root_push(s, (JValue*)&fields[fi]);
+    }
+    nm = rnia_strz(s, name);
+    j_root_push(s, &nm);
+    c = j_class_new(s, nm, base, fields, n);
     CHECK(c.tag == JV_OBJECT);
     CHECK(((JGcObject*)c.as.ptr)->kind == (uint32_t)OBJ_CLASS);
+    j_root_restore(s, mark);
     return c;
 }
 

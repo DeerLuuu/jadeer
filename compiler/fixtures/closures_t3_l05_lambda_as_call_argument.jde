@@ -1,0 +1,11 @@
+func apply(f: Callable, x: int) -> int:
+    return f(x) as int
+
+func main() -> void:
+    print(apply(func(x: int) -> int: x * 3, 4))
+    var g: Callable = func(x: int) -> int: x + 10
+    print(apply(g, 1))
+    var arr: Array[Callable] = [func(x: int) -> int: x - 1]
+    print(arr[0](10))
+    var d: Dictionary[String, Callable] = {"k": func(x: int) -> int: x + 100}
+    print(d["k"](1))

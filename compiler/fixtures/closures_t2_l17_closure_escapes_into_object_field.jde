@@ -1,0 +1,15 @@
+func inc1(x: int) -> int:
+    return x + 1
+
+class Box:
+    var cb: Callable = inc1
+    func _init(c: Callable) -> void:
+        self.cb = c
+
+func make(x: int) -> Callable:
+    return func(k: int) -> int: x + k
+
+func main() -> void:
+    var b: Box = Box.new(make(100))
+    print(b.cb(5))
+    print(b.cb(6))

@@ -869,6 +869,16 @@ func dump_expr(expr: Expr, level: int) -> String:
                 var brace_bare: Expr = brace_entry.value as Expr
                 result_brace = result_brace + "\n" + indent_text(level + 1) + "Value:\n" + dump_expr(brace_bare, level + 2)
         return result_brace
+    if expr is LambdaExpr:
+        var lam_d: LambdaExpr = expr as LambdaExpr
+        var result_lam: String = indent_text(level) + "LambdaExpr(ordinal=" + int_text(lam_d.ordinal) + ", expression_body=" + bool_text(lam_d.is_expression_body) + ", params=" + int_text(len(lam_d.params)) + ")"
+        for lp_d in lam_d.params:
+            result_lam = result_lam + "\n" + dump_param(lp_d, level + 1)
+        if lam_d.ret_ty != null:
+            var lret_d: TypeExpr = lam_d.ret_ty as TypeExpr
+            result_lam = result_lam + "\n" + indent_text(level + 1) + "return_type:\n" + dump_type(lret_d, level + 2)
+        result_lam = result_lam + "\n" + indent_text(level + 1) + "body:\n" + dump_block(lam_d.body, level + 2)
+        return result_lam
     if expr is ErrorExpr:
         var err_e: ErrorExpr = expr as ErrorExpr
         return indent_text(level) + "ErrorExpr(message=" + quote_text(err_e.message) + ")"

@@ -1,0 +1,11 @@
+func make_counter(start: int) -> Callable:
+    var n: int = start
+    return func() -> int:
+        n = n + 1
+        return n
+
+func main() -> void:
+    var c: Callable = make_counter(10)
+    print(c(), c(), c())
+    var d: Callable = make_counter(100)
+    print(d(), c())

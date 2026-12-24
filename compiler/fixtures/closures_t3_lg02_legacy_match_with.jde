@@ -1,0 +1,19 @@
+class Guard:
+    func _enter() -> int:
+        print("enter")
+        return 1
+    func _exit(error: BaseException?) -> bool:
+        print("exit")
+        return false
+
+func main() -> void:
+    var n: int = 2
+    match n:
+        case 1:
+            print("one")
+        case 2:
+            print("two")
+        case _:
+            print("other")
+    with Guard.new() as g:
+        print("body", g)

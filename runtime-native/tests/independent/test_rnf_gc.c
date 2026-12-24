@@ -1,4 +1,4 @@
-/* Independent verification: RN-F GC integration — snapshot roots under
+﻿/* Independent verification: RN-F GC integration 鈥?snapshot roots under
  * stress (GC1), wake-outcome rooting after the target dies (GC2), wait
  * graph / container cycles sweeping as a unit (GC3), the full suspend
  * lifecycle under stress collections (GC4), and churn plus destroy-time
@@ -675,6 +675,11 @@ static void test_gc5_churn_and_destroy(void) {
 }
 
 int main(int argc, char** argv) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     (void)argc;
     (void)argv;
     test_gc1_snapshot_roots();

@@ -97,6 +97,9 @@ void j_class_set_method_table(JState* s, JValue cls, const JValue* names,
         nn[i] = (JString*)names[i].as.ptr;
         ff[i] = fns[i];
     }
+    /* Byte accounting (contract section 4.3 / appendix B): slots x (8+16)
+     * for the two persistent method-table buffers. */
+    j_gc_account(s, slots * sizeof(JString*) + slots * sizeof(JValue));
     /* Keep the non-NULL marker even for an empty table so a second call can
      * be detected as a programming error. */
     if (count == 0) {
@@ -125,6 +128,9 @@ void j_class_set_static_table(JState* s, JValue cls, const JValue* names,
         nn[i] = (JString*)names[i].as.ptr;
         vv[i] = j_value_null();
     }
+    /* Byte accounting (contract section 4.3 / appendix B): slots x (8+16)
+     * for the two persistent static-table buffers. */
+    j_gc_account(s, slots * sizeof(JString*) + slots * sizeof(JValue));
     if (count == 0) {
         nn[0] = NULL;
         vv[0] = j_value_null();
@@ -150,6 +156,8 @@ void j_class_set_trait_names(JState* s, JValue cls, const JValue* names,
     if (count == 0) nn[0] = NULL;
     c->trait_names = nn;
     c->trait_count = count;
+    /* Byte accounting (contract section 4.3 / appendix B): slots x 8. */
+    j_gc_account(s, slots * sizeof(JString*));
 }
 
 void j_class_set_interfaces(JState* s, JValue cls, const JValue* ifaces,
@@ -175,6 +183,8 @@ void j_class_set_interfaces(JState* s, JValue cls, const JValue* ifaces,
     if (count == 0) copy[0] = NULL;
     c->interfaces = copy;
     c->interface_count = count;
+    /* Byte accounting (contract section 4.3 / appendix B): slots x 8. */
+    j_gc_account(s, slots * sizeof(JClass*));
 }
 
 void j_class_set_abstract(JState* s, JValue cls) {
@@ -298,6 +308,7 @@ void j_vm_module_add_global(JState* s, JValue module, JValue name,
         if (j_string_equal(s, name, existing)) abort();
     }
     if (m->global_count == m->global_cap) {
+        size_t old_cap = m->global_cap;
         size_t new_cap = (m->global_cap == 0) ? 4 : m->global_cap * 2;
         if (new_cap <= m->global_cap) j_rt_oom();
         if (new_cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
@@ -310,6 +321,10 @@ void j_vm_module_add_global(JState* s, JValue module, JValue name,
         if (names == NULL) j_rt_oom();
         m->global_names = names;
         m->global_cap = new_cap;
+        /* Byte accounting (contract section 4.3 / appendix B): growth of
+         * the two parallel buffers, sizeof(JValue) + sizeof(JString*). */
+        j_gc_account(s, (new_cap - old_cap) *
+                           (sizeof(JValue) + sizeof(JString*)));
     }
     size_t slot = m->global_count;
     m->globals[slot] = j_value_null();
@@ -585,9 +600,28 @@ JResult j_lang_value_eq(JState* s, JValue a, JValue b, size_t depth,
         *out = true;
         return JR_OK;
     }
+    case JV_OBJECT: {
+        /* Closures batch 6: two bound methods are equal when their target
+         * function handles are equal and their receivers are equal (the
+         * tag-sensitive identity channel - never a deep structural compare
+         * for object receivers). Every other object pair (including
+         * closures, plain instances, class/module/throwable handles) keeps
+         * the pre-existing pointer-identity rule. */
+        if (a.as.ptr != NULL && b.as.ptr != NULL &&
+            ((JGcObject*)a.as.ptr)->kind == OBJ_METHOD &&
+            ((JGcObject*)b.as.ptr)->kind == OBJ_METHOD) {
+            const JBoundMethod* x = (const JBoundMethod*)a.as.ptr;
+            const JBoundMethod* y = (const JBoundMethod*)b.as.ptr;
+            *out = j_value_equal(s, x->fn, y->fn) &&
+                   j_value_equal(s, x->receiver, y->receiver);
+            return JR_OK;
+        }
+        *out = (a.as.ptr == b.as.ptr);
+        return JR_OK;
+    }
     default:
-        /* Everything else (objects of any internal kind, functions,
-         * callables, tasks, bytecode functions, JV_INT): pointer identity. */
+        /* Everything else (functions, callables, tasks, bytecode functions,
+         * JV_INT): pointer identity. */
         *out = (a.as.ptr == b.as.ptr);
         return JR_OK;
     }

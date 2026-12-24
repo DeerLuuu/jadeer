@@ -1,0 +1,8 @@
+func main() -> void:
+    var x: int = 10
+    var outer: Callable = func(y: int) -> Callable:
+        return func(z: int) -> int: x + y + z
+    var inner: Callable = outer(5) as Callable
+    print(inner(1))
+    var inner2: Callable = outer(100) as Callable
+    print(inner2(2), inner(3))

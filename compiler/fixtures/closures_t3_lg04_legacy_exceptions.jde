@@ -1,0 +1,12 @@
+func fail(x: int) -> int:
+    if x < 0:
+        raise ValueError.new("neg")
+    return x
+
+func main() -> void:
+    try:
+        print(fail(-1))
+    except ValueError as e:
+        print("caught", e.message)
+    finally:
+        print("fin")

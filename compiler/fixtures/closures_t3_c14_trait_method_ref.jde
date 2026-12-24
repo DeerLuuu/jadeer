@@ -1,0 +1,23 @@
+trait T:
+    func greet() -> String:
+        return "hi"
+    func via_self() -> Callable:
+        return self.greet
+
+class Base:
+    uses T
+
+class C:
+    uses T
+    func greet() -> String:
+        return "class"
+
+func main() -> void:
+    var b: Base = Base.new()
+    var f: Callable = b.greet
+    print(f())
+    var c: C = C.new()
+    var g: Callable = c.greet
+    print(g())
+    var h: Callable = c.via_self()
+    print(h())

@@ -1,10 +1,12 @@
 /* Match/case batch 4 native tests: JO_IS_TAG (0x49) and the appended
- * print.render(Throwable) path.
+ * print.render(Throwable) path.  Closures batch 6 extends the JO_IS_TAG
+ * selector range to 0..6 (3 = int, 4 = float, 5 = bool, 6 = String) and
+ * moves the first reserved opcode to 0x4F.
  *
  * Contract: docs/JADEER_MATCH_CASE_CONTRACT.md section 6.4.
  * Covers: opcode value/append-only placement, selector validation
- * (0/1/2 valid, 3 and larger rejected), [v] -> [bool] for containers and
- * every non-container tag (never an error), stack underflow, GC stress,
+ * (0..6 valid, 7 and larger rejected), [v] -> [bool] for containers/scalars
+ * and every other tag (never an error), stack underflow, GC stress,
  * v2 image save/load roundtrip, and print.render on throwables. */
 #include "runtime_internal.h"
 #include "host_builtins.h"
@@ -78,14 +80,14 @@ static void test_validate(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
     unsigned sel;
-    for (sel = 0; sel < 3; ++sel) {
+    for (sel = 0; sel < 7; ++sel) {
         uint32_t ok[2] = {U(JO_IS_TAG, (uint32_t)sel), U(JO_RET, 0)};
         JValue fn = mkfn(s, "ok", 0, 0, NULL, 0, ok, 2);
         CHECK(j_vm_validate(s, fn) == JR_OK);
     }
     {
-        uint32_t bad[2] = {U(JO_IS_TAG, 3), U(JO_RET, 0)};
-        JValue fn = mkfn(s, "bad-sel-3", 0, 0, NULL, 0, bad, 2);
+        uint32_t bad[2] = {U(JO_IS_TAG, 7), U(JO_RET, 0)};
+        JValue fn = mkfn(s, "bad-sel-7", 0, 0, NULL, 0, bad, 2);
         CHECK(j_vm_validate(s, fn) == JR_ERR_BAD_ENCODING);
     }
     {
@@ -111,8 +113,8 @@ static void test_validate(void) {
         CHECK(j_vm_validate(s, bfn) == JR_ERR_BAD_ENCODING);
     }
     {
-        /* 0x4B remains the first reserved opcode. */
-        uint32_t bad[2] = {U((JOp)0x4B, 0), U(JO_RET, 0)};
+        /* 0x4F is the first reserved opcode (0x4B..0x4E are closures batch 6). */
+        uint32_t bad[2] = {U((JOp)0x4F, 0), U(JO_RET, 0)};
         JValue fn = mkfn(s, "reserved", 0, 0, NULL, 0, bad, 2);
         CHECK(j_vm_validate(s, fn) == JR_ERR_BAD_ENCODING);
     }
@@ -177,9 +179,13 @@ static void test_exec(void) {
 
     for (size_t i = 0; i < n; ++i) {
         JTag tag = cases[i].v.tag;
-        for (unsigned sel = 0; sel < 3; ++sel) {
+        for (unsigned sel = 0; sel < 7; ++sel) {
             JTag want = (sel == 0) ? JV_ARRAY
                        : ((sel == 1) ? JV_TUPLE : JV_DICT);
+            if (sel == 3) want = JV_BIGINT;
+            if (sel == 4) want = JV_FLOAT;
+            if (sel == 5) want = JV_BOOL;
+            if (sel == 6) want = JV_STRING;
             JValue out = run_is_tag(s, cases[i].v, sel);
             CHECK(out.as.b == (tag == want));
             /* The tested value is untouched. */

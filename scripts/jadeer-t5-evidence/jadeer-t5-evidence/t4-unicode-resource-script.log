@@ -1,0 +1,38 @@
+jadeer  : C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\iso\jadeer.exe
+jadeer-vm: C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\iso\jadeer-vm.exe
+stage1  : C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\iso\stage1.jbc  sha256=52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9  bytes=1235294
+jadeer-jbc: C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\build\jadeer-jbc.exe
+old vm  : S:\jadeer\build\Release\jadeer-vm.exe
+scratch : C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\full2\jadeer-t5-verify-e4213aae\impl-scripts\t4\jadeer-unicode-63b18e75
+
+[PASS] U-00 preflight: iso holds only the three files, no source root among its ancestors
+[PASS] U-01 isolated check/run of a source with a \u escape (cwd = iso)
+[PASS] U-02 arbitrary cwd = elsewhere: check/run/build by absolute path and run the built image
+[PASS] U-03 three-file toolchain: jadeer new demo, jadeer run, jadeer init
+[PASS] U-04 multi-module project (--sema-root) with a \u escape in a dependency
+[PASS] U-05 direct jadeer-vm invocation from cwd = iso (no compiler/src needed)
+[PASS] U-06 real file takes precedence over the synthesized table
+[PASS] U-07 a directory at the real path is an error, never the synthesized table
+[PASS] U-08 program-level read_text of the virtual resource: length + FNV-1a 64
+[PASS] U-09 \u / \U / \x / \u0000 string escapes compile and run with no source root
+[PASS] U-10 legacy layout still works: JADEER_SOURCE_ROOT points at the repository
+[PASS] U-11 new jadeer.exe + OLD jadeer-vm.exe without source root fails explicitly (conditional)
+[PASS] U-12 explicit invalid configuration still fails cleanly (env validation unchanged)
+    SKIP: test_host_builtins.exe not built next to the candidate: C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\iso\test_host_builtins.exe
+    SKIP: test_jadeer_cli_integration.exe / test_jadeer_fake_vm.exe not built next to the candidate: C:\Users\17359\AppData\Local\Temp\jadeer-t5-867dfaf6\iso
+[SKIP] U-13 C-level tests: host builtin resource tests and no-source-root cwd integration
+[PASS] U-14 jadeer-jbc validate of stage1 and old images; old fixture still builds
+    stage1.jbc: bytes=1235294 sha256=52d22269189ed492eb3971635353ed4a2598ebd9a71f10fe1e682661f52ed1d9
+    candidate jadeer-vm.exe: bytes=162304 sha256=c20d95188039621310aeaddef24293ff3e5716fae6929997a096c829f277fcf9
+    candidate jadeer.exe   : bytes=74752 sha256=3957801e4b4c1cc203d97aa3c211f5106e4ca449008f6b0f52fc1e0764d5c311
+    candidate jadeer-jbc.exe: bytes=162816
+[PASS] U-17 sizes and the frozen stage1 hash (no .jbc or compiler/src change)
+[PASS] U-01..U-05 left iso and scratch free of new compiler/ files
+    iso (synthesized) check ms: 81.8, 66.5, 45.1, 54.5, 69.2  median=66.5
+    legacy (real file) check ms: 68.2, 69.8, 54.5, 48.8, 68.0  median=68.0
+[PASS] U-17 timing: 5x check uni.jde in iso (synthesized) vs legacy source root (real file)
+
+test-jadeer-unicode-resource: passed=140 failed=0 skipped=2
+U-15 (static diff scope), U-16 (unless -SelfCompile), and the full ctest run are
+covered separately by the documented commands in the t4 report.
+test-jadeer-unicode-resource: RESULT PASS

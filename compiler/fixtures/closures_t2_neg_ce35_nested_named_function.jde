@@ -1,0 +1,6 @@
+func outer() -> void:
+    func inner() -> void:
+        pass
+
+func main() -> void:
+    outer()

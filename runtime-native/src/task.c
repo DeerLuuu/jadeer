@@ -39,6 +39,7 @@ void task_enqueue_ready(JState* s, JValue task) {
         q->root = j_root_buffer(s, &q->items, q->len);
     }
     if (q->len == q->cap) {
+        size_t old_cap = q->cap;
         size_t new_cap = (q->cap == 0) ? 4 : q->cap * 2;
         if (new_cap <= q->cap) j_rt_oom();
         if (new_cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
@@ -46,6 +47,9 @@ void task_enqueue_ready(JState* s, JValue task) {
         if (grown == NULL) j_rt_oom();
         q->items = grown;
         q->cap = new_cap;
+        /* Byte accounting (contract section 4.3 / appendix B): growth of
+         * the persistent ready-FIFO buffer. */
+        j_gc_account(s, (new_cap - old_cap) * sizeof(JValue));
     }
     q->items[q->len++] = task;
     j_root_buffer_set(s, q->root, q->len);
@@ -72,6 +76,7 @@ void task_waiter_append(JState* s, JValue target, JValue waiter) {
         s->buffers[t->waiter_root - 1].owner = &t->header;
     }
     if (t->waiter_len == t->waiter_cap) {
+        size_t old_cap = t->waiter_cap;
         size_t new_cap = (t->waiter_cap == 0) ? 4 : t->waiter_cap * 2;
         if (new_cap <= t->waiter_cap) j_rt_oom();
         if (new_cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
@@ -79,6 +84,9 @@ void task_waiter_append(JState* s, JValue target, JValue waiter) {
         if (grown == NULL) j_rt_oom();
         t->waiters = grown;
         t->waiter_cap = new_cap;
+        /* Byte accounting (contract section 4.3 / appendix B): growth of
+         * the persistent waiter buffer. */
+        j_gc_account(s, (new_cap - old_cap) * sizeof(JValue));
     }
     t->waiters[t->waiter_len++] = waiter;
     j_root_buffer_set(s, t->waiter_root, t->waiter_len);
@@ -208,6 +216,7 @@ JResult j_task_new(JState* s, JValue fn, const JValue* args, size_t argc,
         arg_copy = (JValue*)malloc(argc * sizeof(JValue));
         if (arg_copy == NULL) j_rt_oom();
         memcpy(arg_copy, args, argc * sizeof(JValue));
+        j_gc_account(s, argc * sizeof(JValue));
     }
     t->fn = f;
     t->args = arg_copy;

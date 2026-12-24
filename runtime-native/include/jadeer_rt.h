@@ -99,6 +99,43 @@ void j_gc_set_stress(JState* s, bool enabled);
 /* Number of GC objects currently on the object list. */
 size_t j_gc_object_count(const JState* s);
 
+/* ---- Automatic garbage collection (JADEER_AUTO_GC_CONTRACT v1) ---- */
+/* Default object-threshold floor.  Errata (t8, measured): lowered from
+ * 2^18 to 2^16 so the worst churn pause at live<=100K stays inside the
+ * GC-P-6 hard gate of 20 ms with margin; the floor semantics (GC-B-6,
+ * GC-C-2.2) and everything else are unchanged. */
+#define J_GC_DEFAULT_MIN_THRESHOLD ((size_t)1 << 16)   /* 65536 objects */
+#define J_GC_DEFAULT_MIN_BYTES     ((size_t)1 << 28)   /* 256 MiB */
+#define J_GC_GROWTH_FACTOR         2.0                 /* fixed in v1 */
+
+typedef struct JGcStats {
+    uint64_t collections;         /* every completed collection: auto + stress + explicit */
+    uint64_t auto_collections;    /* subset triggered by the automatic policy */
+    uint64_t stress_collections;  /* subset triggered by j_gc_set_stress */
+    uint64_t explicit_collections;/* subset triggered by j_gc_collect */
+    uint64_t objects_allocated;   /* gc_alloc_object calls since j_rt_new */
+    uint64_t bytes_allocated;     /* accounted bytes since j_rt_new (headers + payload hooks) */
+    uint64_t total_pause_ms;      /* sum of collection wall times (j_time_monotonic_ms) */
+    uint64_t max_pause_ms;        /* longest single collection */
+    size_t   live_objects;        /* survivors of the last collection (0 before the first) */
+    size_t   live_bytes;          /* estimated header + payload bytes of live_objects */
+    size_t   peak_live_objects;   /* max live_objects over all collections */
+    size_t   peak_live_bytes;     /* max live_bytes over all collections */
+    size_t   threshold_objects;   /* current automatic trigger (objects) */
+    size_t   threshold_bytes;     /* current automatic trigger (bytes) */
+    bool     auto_enabled;        /* automatic policy on */
+    bool     stress;              /* stress option on */
+} JGcStats;
+
+/* Enable/disable the automatic policy. Counters and thresholds are kept. */
+void j_gc_set_auto(JState* s, bool enabled);
+/* Lower bounds of the adaptive thresholds; 0 restores the default. The
+ * current thresholds become max(new floor, GF * last live set). */
+void j_gc_set_threshold(JState* s, size_t min_objects);
+void j_gc_set_byte_threshold(JState* s, size_t min_bytes);
+/* Copy the statistics block. s == NULL or out == NULL aborts. */
+void j_gc_stats(const JState* s, JGcStats* out);
+
 /* Minimal array API used to exercise the garbage collector. */
 JValue j_array_new(JState* s);
 void j_array_push(JState* s, JValue array, JValue value);
@@ -430,14 +467,34 @@ typedef enum JOp {
      * must be 0). Non-array tag -> JR_ERR_BAD_TAG. */
     JO_TUPLE_FROM_ARRAY = 0x48,
     /* Match/case batch 4: [value] -> [bool], operand selects the runtime
-     * tag: 0 = Array, 1 = Tuple, 2 = Dictionary. Never fails on any value
-     * tag; any other operand is rejected by structural validation. */
+     * tag: 0 = Array, 1 = Tuple, 2 = Dictionary.
+     * Closures batch 6 (errata: selector range extended to 0..6):
+     * 3 = int (JV_BIGINT), 4 = float (JV_FLOAT), 5 = bool (JV_BOOL),
+     * 6 = String (JV_STRING). Never fails on any value tag; any other
+     * operand is rejected by structural validation. */
     JO_IS_TAG = 0x49,
     /* With/resource-cleanup batch 5: push the current frame's pending
      * exception (or JV_NULL when there is none / only a pending return).
      * Read-only: never clears or changes the pending state; operand must
      * be 0; exactly one step; allocates nothing. appended after JO_IS_TAG. */
-    JO_GET_PENDING = 0x4A
+    JO_GET_PENDING = 0x4A,
+    /* ---- Closures batch 6 (append-only 0x4B..0x4E; operand must be 0) ----
+     * See docs/JADEER_CLOSURES_CONTRACT.md section 6.2. */
+    /* [v] -> [bool]: true iff v is a language callable representation
+     * (JV_BYTECODE_FN, or JV_OBJECT of kind OBJ_METHOD / OBJ_CLOSURE).
+     * Allocates nothing; never fails on any value. */
+    JO_IS_CALLABLE = 0x4B,
+    /* [fn][captures_array] -> [closure]: allocate one OBJ_CLOSURE holding a
+     * JV_BYTECODE_FN and a JV_ARRAY of capture cells (single-element
+     * Arrays). fn must be a valid bytecode-function handle. */
+    JO_MAKE_CLOSURE = 0x4C,
+    /* [v] -> [int]: expected positional argument count of a dynamic call:
+     * bytecode fn -> arity; bound method -> arity - 1 (receiver not
+     * counted); closure -> its fn's arity. Other values -> JR_ERR_BAD_TAG. */
+    JO_CALLABLE_ARITY = 0x4D,
+    /* [receiver][fn] -> [bound method]: bind a statically resolved bytecode
+     * function handle to a non-null receiver (no runtime class lookup). */
+    JO_BIND_METHOD = 0x4E
 } JOp;
 
 typedef struct JVmErrorInfo {
@@ -492,7 +549,20 @@ JValue j_vm_module_find_function(JState* s, JValue module, JValue name);
 size_t j_vm_module_function_count(JState* s, JValue module);
 JValue j_vm_module_function_at(JState* s, JValue module, size_t i);
 
-/* VM entry point, persistent limits and last-run diagnostics. */
+/* VM entry point, persistent limits and last-run diagnostics.
+ *
+ * Host rule H-1 (JADEER_AUTO_GC_CONTRACT section 6.1 GC-S-7): after
+ * j_vm_run (or j_vm_task_slice) returns anything other than JR_OK, the
+ * failing function handle recorded for j_vm_last_error is NOT rooted by
+ * the runtime any more.  The host must not allocate (directly or
+ * indirectly through any jadeer_rt API) until it has read
+ * j_vm_last_error: with the automatic garbage collection enabled by
+ * default, an allocation could trigger a collection that sweeps the
+ * recorded handle while it is still unread, leaving info.fn dangling.
+ * The same rule applies to *out on JR_ERR_UNCAUGHT: treat it like an
+ * unrooted handle until it has been stored in a rooted location.
+ * tools/vm_runner.c follows this rule by reading j_vm_last_error before
+ * any further allocation. */
 JResult j_vm_run(JState* s, JValue fn, const JValue* args, size_t argc,
                  JValue* out);
 void j_vm_set_limits(JState* s, uint64_t max_steps, size_t max_depth,

@@ -1,0 +1,7 @@
+func log2(x: int) -> void:
+    print("log", x)
+
+func main() -> void:
+    var f: Callable = func(x: int) -> void: log2(x)
+    f(1)
+    f(2)

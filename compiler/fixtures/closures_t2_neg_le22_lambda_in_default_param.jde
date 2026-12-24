@@ -1,0 +1,5 @@
+func g(f: Callable = func() -> int: 1) -> int:
+    return f() as int
+
+func main() -> void:
+    print(g())

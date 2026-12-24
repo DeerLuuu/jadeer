@@ -544,10 +544,14 @@ static void test_rnc_churn(void) {
 /* RN-C-P-GC3 (j_rt_free path): leave many fully-built objects live on the
  * list without collecting, then destroy the runtime: every OBJ_CLASS
  * own_field_names buffer and every OBJ_OBJECT fields buffer must be freed
- * exactly once by j_rt_free's sweep. */
+ * exactly once by j_rt_free's sweep.
+ * The test counts unrooted garbage, so the automatic policy is turned off
+ * here (this exercises the pre-auto-GC behavior, JADEER_AUTO_GC_CONTRACT
+ * GC-T-E1); everything else in this file roots what it holds. */
 static void test_rnc_bulk_free_without_collect(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
+    j_gc_set_auto(s, false);
 
     for (int round = 0; round < 300; ++round) {
         JValue cname = make_string(s, "BulkClass");

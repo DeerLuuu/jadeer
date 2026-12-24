@@ -331,6 +331,11 @@ static void test_deep_class_chain(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("rnib deep: tuple_chain\n"); test_deep_tuple_chain();
     printf("rnib deep: throwable_chain\n"); test_deep_throwable_chain();

@@ -1,0 +1,13 @@
+func main() -> void:
+    var f: Callable = func(a: int, b: String) -> String: b
+    print(f(1, "x"))
+    try:
+        var r: any = f(1)
+        print(r)
+    except TypeError:
+        print("missing")
+    try:
+        var r: any = f(1, "x", 3)
+        print(r)
+    except TypeError:
+        print("extra")

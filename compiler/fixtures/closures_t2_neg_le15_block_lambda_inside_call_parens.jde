@@ -1,0 +1,6 @@
+func apply(f: Callable) -> int:
+    return f(1) as int
+
+func main() -> void:
+    print(apply(func(x: int) -> int:
+        return x + 1))

@@ -134,6 +134,8 @@ JResult j_string_new(JState* s, const char* bytes, size_t len, JValue* out) {
     str->data = data;
     str->cp_count = J_STRING_CP_UNKNOWN;
     str->cp_offsets = NULL;
+    /* Byte accounting (contract section 4.3 / appendix B): len + 1. */
+    j_gc_account(s, len + 1);
 
     JValue v;
     v.tag = JV_STRING;
@@ -182,6 +184,7 @@ const uint32_t* j_string_scalar_offsets(JState* s, JValue v, size_t* out_count) 
         if (offsets == NULL) {
             j_rt_oom();
         }
+        j_gc_account(s, (count + 1) * sizeof(uint32_t));
         size_t off = 0;
         size_t i = 0;
         while (off < str->byte_len) {
@@ -262,6 +265,8 @@ JValue j_string_concat(JState* s, JValue av, JValue bv) {
     str->data = data;
     str->cp_count = J_STRING_CP_UNKNOWN;
     str->cp_offsets = NULL;
+    /* Byte accounting (contract section 4.3 / appendix B): total + 1. */
+    j_gc_account(s, total + 1);
 
     JValue v;
     v.tag = JV_STRING;

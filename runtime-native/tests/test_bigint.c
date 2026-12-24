@@ -132,7 +132,9 @@ static void test_from_i64_roundtrip(void) {
 
     for (size_t i = 0; i < sizeof values / sizeof values[0]; ++i) {
         int64_t value = values[i];
+        size_t mark = j_root_mark(s);
         JValue v = j_bigint_from_i64(s, value);
+        j_root_push(s, &v);
         CHECK(v.tag == JV_BIGINT);
         CHECK(j_value_is_bigint(v));
         CHECK(!j_value_is_string(v));
@@ -146,6 +148,7 @@ static void test_from_i64_roundtrip(void) {
         JValue round = parse_ok(s, expected);
         CHECK(j_bigint_cmp(s, v, round) == 0);
         expect_str(s, round, expected);
+        j_root_restore(s, mark);
     }
 
     /* Explicit INT64_MIN / INT64_MAX assertions. */
@@ -275,15 +278,21 @@ static void test_add_sub_combinations(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
     JValue zero = i64(s, 0);
+    j_root_push(s, &zero);
 
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         const struct AddSubCase* c = &cases[i];
+        size_t mark = j_root_mark(s);
         JValue a = parse_ok(s, c->a);
+        j_root_push(s, &a);
         JValue b = parse_ok(s, c->b);
+        j_root_push(s, &b);
 
         JValue sum = j_bigint_add(s, a, b);
+        j_root_push(s, &sum);
         expect_str(s, sum, c->sum);
         JValue diff = j_bigint_sub(s, a, b);
+        j_root_push(s, &diff);
         expect_str(s, diff, c->diff);
 
         /* Operands are not modified. */
@@ -292,13 +301,16 @@ static void test_add_sub_combinations(void) {
 
         /* Addition is commutative and matches the parsed expected sum. */
         JValue sum2 = j_bigint_add(s, b, a);
+        j_root_push(s, &sum2);
         CHECK(j_bigint_cmp(s, sum, sum2) == 0);
         CHECK(j_bigint_cmp(s, sum, parse_ok(s, c->sum)) == 0);
         CHECK(j_bigint_cmp(s, diff, parse_ok(s, c->diff)) == 0);
 
         /* sub(a, b) == add(a, -b) where -b = sub(0, b). */
         JValue neg_b = j_bigint_sub(s, zero, b);
+        j_root_push(s, &neg_b);
         JValue alt = j_bigint_add(s, a, neg_b);
+        j_root_push(s, &alt);
         expect_str(s, alt, c->diff);
         CHECK(j_bigint_cmp(s, alt, diff) == 0);
 
@@ -311,56 +323,141 @@ static void test_add_sub_combinations(void) {
         /* a + (-a) and a - a both produce canonical +0. */
         expect_str(s, j_bigint_sub(s, a, a), "0");
         JValue neg_a = j_bigint_sub(s, zero, a);
+        j_root_push(s, &neg_a);
         expect_str(s, j_bigint_add(s, a, neg_a), "0");
         expect_str(s, j_bigint_sub(s, b, b), "0");
+        j_root_restore(s, mark);
     }
 
     j_rt_free(s);
 }
 
+/* Rooted operand wrapper for the big add/sub tables: the automatic policy
+ * may collect at every allocation safe point, so operands and the result
+ * stay rooted until the expectation has run.  a/b are the caller's local
+ * copies; rooting their addresses here is valid until restore. */
+static void rooted_binary_str(JState* s, JValue a, JValue b, bool add,
+                              const char* want) {
+    size_t mark = j_root_mark(s);
+    JValue r;
+    j_root_push(s, &a);
+    j_root_push(s, &b);
+    r = add ? j_bigint_add(s, a, b) : j_bigint_sub(s, a, b);
+    j_root_push(s, &r);
+    expect_str(s, r, want);
+    j_root_restore(s, mark);
+}
+
 static void test_add_sub_carry_borrow(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
+    size_t mark = j_root_mark(s);
     JValue one = i64(s, 1);
+    j_root_push(s, &one);
 
     /* Carries. */
-    expect_str(s, j_bigint_add(s, parse_ok(s, "999999999"), one), "1000000000");
-    expect_str(s, j_bigint_add(s, parse_ok(s, "4294967295"), one), "4294967296");
-    expect_str(s, j_bigint_add(s, parse_ok(s, M64), one), M64_P1);
-    expect_str(s, j_bigint_add(s, parse_ok(s, M128), one), M128_P1);
-    expect_str(s, j_bigint_add(s, parse_ok(s, P2_100_M1), one), P2_100);
-    expect_str(s, j_bigint_add(s, parse_ok(s, P2_256_M1), one), P2_256);
-    expect_str(s, j_bigint_add(s, parse_ok(s, "999999999999999999"),
-                              parse_ok(s, "1")), "1000000000000000000");
+    {
+        JValue x = parse_ok(s, "999999999");
+        rooted_binary_str(s, x, one, true, "1000000000");
+    }
+    {
+        JValue x = parse_ok(s, "4294967295");
+        rooted_binary_str(s, x, one, true, "4294967296");
+    }
+    {
+        JValue x = parse_ok(s, M64);
+        rooted_binary_str(s, x, one, true, M64_P1);
+    }
+    {
+        JValue x = parse_ok(s, M128);
+        rooted_binary_str(s, x, one, true, M128_P1);
+    }
+    {
+        JValue x = parse_ok(s, P2_100_M1);
+        rooted_binary_str(s, x, one, true, P2_100);
+    }
+    {
+        JValue x = parse_ok(s, P2_256_M1);
+        rooted_binary_str(s, x, one, true, P2_256);
+    }
+    {
+        size_t m = j_root_mark(s);
+        JValue x = parse_ok(s, "999999999999999999");
+        j_root_push(s, &x);
+        JValue y = parse_ok(s, "1");
+        rooted_binary_str(s, x, y, true, "1000000000000000000");
+        j_root_restore(s, m);
+    }
 
     /* Borrows, including multi-limb borrow chains through zero limbs. */
-    expect_str(s, j_bigint_sub(s, parse_ok(s, "1000000000"),
-                              parse_ok(s, "1")), "999999999");
-    expect_str(s, j_bigint_sub(s, parse_ok(s, "100000000000000000000"),
-                              parse_ok(s, "1")), "99999999999999999999");
-    expect_str(s, j_bigint_sub(s, parse_ok(s, "4294967296"),
-                              parse_ok(s, "1")), "4294967295");
-    expect_str(s, j_bigint_sub(s, parse_ok(s, M64_P1),
-                              parse_ok(s, "1")), M64);
-    expect_str(s, j_bigint_sub(s, parse_ok(s, M128_P1),
-                              parse_ok(s, "1")), M128);
-    expect_str(s, j_bigint_sub(s, parse_ok(s, P2_100),
-                              parse_ok(s, "1")), P2_100_M1);
-    expect_str(s, j_bigint_sub(s, parse_ok(s, P2_256),
-                              parse_ok(s, "1")), P2_256_M1);
-    expect_str(s, j_bigint_sub(s, parse_ok(s, BIG60_P1),
-                              parse_ok(s, "1")), BIG60);
+    {
+        JValue x = parse_ok(s, "1000000000");
+        rooted_binary_str(s, x, one, false, "999999999");
+    }
+    {
+        JValue x = parse_ok(s, "100000000000000000000");
+        rooted_binary_str(s, x, one, false, "99999999999999999999");
+    }
+    {
+        JValue x = parse_ok(s, "4294967296");
+        rooted_binary_str(s, x, one, false, "4294967295");
+    }
+    {
+        JValue x = parse_ok(s, M64_P1);
+        rooted_binary_str(s, x, one, false, M64);
+    }
+    {
+        JValue x = parse_ok(s, M128_P1);
+        rooted_binary_str(s, x, one, false, M128);
+    }
+    {
+        JValue x = parse_ok(s, P2_100);
+        rooted_binary_str(s, x, one, false, P2_100_M1);
+    }
+    {
+        JValue x = parse_ok(s, P2_256);
+        rooted_binary_str(s, x, one, false, P2_256_M1);
+    }
+    {
+        JValue x = parse_ok(s, BIG60_P1);
+        rooted_binary_str(s, x, one, false, BIG60);
+    }
 
     /* Negative carry/borrow cases. */
-    expect_str(s, j_bigint_add(s, parse_ok(s, NEG_M128),
-                              parse_ok(s, "-1")), NEG_M128_P1);
-    expect_str(s, j_bigint_sub(s, parse_ok(s, NEG_M128),
-                              parse_ok(s, "1")), NEG_M128_P1);
-    expect_str(s, j_bigint_sub(s, parse_ok(s, NEG_M128_P1),
-                              parse_ok(s, "-1")), NEG_M128);
-    expect_str(s, j_bigint_add(s, parse_ok(s, NEG_M128_P1),
-                              parse_ok(s, "1")), NEG_M128);
+    {
+        size_t m = j_root_mark(s);
+        JValue x = parse_ok(s, NEG_M128);
+        j_root_push(s, &x);
+        JValue y = parse_ok(s, "-1");
+        rooted_binary_str(s, x, y, true, NEG_M128_P1);
+        j_root_restore(s, m);
+    }
+    {
+        size_t m = j_root_mark(s);
+        JValue x = parse_ok(s, NEG_M128);
+        j_root_push(s, &x);
+        JValue y = parse_ok(s, "1");
+        rooted_binary_str(s, x, y, false, NEG_M128_P1);
+        j_root_restore(s, m);
+    }
+    {
+        size_t m = j_root_mark(s);
+        JValue x = parse_ok(s, NEG_M128_P1);
+        j_root_push(s, &x);
+        JValue y = parse_ok(s, "-1");
+        rooted_binary_str(s, x, y, false, NEG_M128);
+        j_root_restore(s, m);
+    }
+    {
+        size_t m = j_root_mark(s);
+        JValue x = parse_ok(s, NEG_M128_P1);
+        j_root_push(s, &x);
+        JValue y = parse_ok(s, "1");
+        rooted_binary_str(s, x, y, true, NEG_M128);
+        j_root_restore(s, m);
+    }
 
+    j_root_restore(s, mark);
     j_rt_free(s);
 }
 
@@ -411,25 +508,42 @@ static void test_mul_cases(void) {
 
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         const struct MulCase* c = &cases[i];
+        size_t mark = j_root_mark(s);
         JValue a = parse_ok(s, c->a);
+        j_root_push(s, &a);
         JValue b = parse_ok(s, c->b);
+        j_root_push(s, &b);
 
         JValue product = j_bigint_mul(s, a, b);
+        j_root_push(s, &product);
         expect_str(s, product, c->product);
 
         /* Operands are unchanged and multiplication commutes. */
         expect_str(s, a, c->a);
         expect_str(s, b, c->b);
         JValue swapped = j_bigint_mul(s, b, a);
+        j_root_push(s, &swapped);
         CHECK(j_bigint_cmp(s, product, swapped) == 0);
         CHECK(j_bigint_cmp(s, product, parse_ok(s, c->product)) == 0);
+        j_root_restore(s, mark);
     }
 
     /* A zero product is canonical positive zero even when operands are signed. */
-    JValue zero_product = j_bigint_mul(s, parse_ok(s, NEG_BIG_A), i64(s, 0));
-    expect_str(s, zero_product, "0");
-    const JBigInt* zb = (const JBigInt*)zero_product.as.ptr;
-    CHECK(zb->sign == 0 && zb->nlimbs == 1 && zb->limbs[0] == 0);
+    {
+        size_t mark = j_root_mark(s);
+        JValue x = parse_ok(s, NEG_BIG_A);
+        j_root_push(s, &x);
+        JValue z = i64(s, 0);
+        j_root_push(s, &z);
+        JValue zero_product = j_bigint_mul(s, x, z);
+        j_root_push(s, &zero_product);
+        expect_str(s, zero_product, "0");
+        {
+            const JBigInt* zb = (const JBigInt*)zero_product.as.ptr;
+            CHECK(zb->sign == 0 && zb->nlimbs == 1 && zb->limbs[0] == 0);
+        }
+        j_root_restore(s, mark);
+    }
 
     j_rt_free(s);
 }
@@ -483,8 +597,11 @@ static void test_cmp_cases(void) {
 
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         const struct CmpCase* c = &cases[i];
+        size_t mark = j_root_mark(s);
         JValue a = parse_ok(s, c->a);
+        j_root_push(s, &a);
         JValue b = parse_ok(s, c->b);
+        j_root_push(s, &b);
         int ab = j_bigint_cmp(s, a, b);
         CHECK(ab == c->expected);
         int ba = j_bigint_cmp(s, b, a);
@@ -493,35 +610,57 @@ static void test_cmp_cases(void) {
         CHECK(aa == 0);
         expect_str(s, a, c->a);
         expect_str(s, b, c->b);
+        j_root_restore(s, mark);
     }
 
     /* Comparison is unaffected by how the values were produced. */
-    JValue a = parse_ok(s, M128);
-    JValue zero = i64(s, 0);
-    JValue one = i64(s, 1);
-    JValue via_add = j_bigint_add(s, a, zero);
-    JValue via_sub = j_bigint_sub(s, a, zero);
-    JValue via_mul = j_bigint_mul(s, a, one);
-    CHECK(j_bigint_cmp(s, a, via_add) == 0);
-    CHECK(j_bigint_cmp(s, a, via_sub) == 0);
-    CHECK(j_bigint_cmp(s, a, via_mul) == 0);
-    CHECK(j_bigint_cmp(s, via_add, via_sub) == 0);
-    CHECK(j_bigint_cmp(s, via_sub, via_mul) == 0);
-    expect_str(s, via_add, M128);
-    expect_str(s, via_sub, M128);
-    expect_str(s, via_mul, M128);
+    {
+        size_t mark = j_root_mark(s);
+        JValue a = parse_ok(s, M128);
+        j_root_push(s, &a);
+        JValue zero = i64(s, 0);
+        j_root_push(s, &zero);
+        JValue one = i64(s, 1);
+        j_root_push(s, &one);
+        JValue via_add = j_bigint_add(s, a, zero);
+        j_root_push(s, &via_add);
+        JValue via_sub = j_bigint_sub(s, a, zero);
+        j_root_push(s, &via_sub);
+        JValue via_mul = j_bigint_mul(s, a, one);
+        j_root_push(s, &via_mul);
+        CHECK(j_bigint_cmp(s, a, via_add) == 0);
+        CHECK(j_bigint_cmp(s, a, via_sub) == 0);
+        CHECK(j_bigint_cmp(s, a, via_mul) == 0);
+        CHECK(j_bigint_cmp(s, via_add, via_sub) == 0);
+        CHECK(j_bigint_cmp(s, via_sub, via_mul) == 0);
+        expect_str(s, via_add, M128);
+        expect_str(s, via_sub, M128);
+        expect_str(s, via_mul, M128);
 
-    /* a - a is canonical +0 and compares equal to literal zero. */
-    JValue zero_a = j_bigint_sub(s, a, a);
-    expect_str(s, zero_a, "0");
-    CHECK(j_bigint_cmp(s, zero_a, zero) == 0);
-    const JBigInt* zb = (const JBigInt*)zero_a.as.ptr;
-    CHECK(zb->sign == 0 && zb->nlimbs == 1 && zb->limbs[0] == 0);
+        /* a - a is canonical +0 and compares equal to literal zero. */
+        {
+            JValue zero_a = j_bigint_sub(s, a, a);
+            j_root_push(s, &zero_a);
+            expect_str(s, zero_a, "0");
+            CHECK(j_bigint_cmp(s, zero_a, zero) == 0);
+            {
+                const JBigInt* zb = (const JBigInt*)zero_a.as.ptr;
+                CHECK(zb->sign == 0 && zb->nlimbs == 1 && zb->limbs[0] == 0);
+            }
+        }
 
-    JValue neg_a = j_bigint_sub(s, zero, a);
-    expect_str(s, neg_a, NEG_M128);
-    CHECK(j_bigint_cmp(s, neg_a, zero) == -1);
-    expect_str(s, j_bigint_add(s, a, neg_a), "0");
+        {
+            JValue neg_a = j_bigint_sub(s, zero, a);
+            j_root_push(s, &neg_a);
+            expect_str(s, neg_a, NEG_M128);
+            CHECK(j_bigint_cmp(s, neg_a, zero) == -1);
+            {
+                JValue plus = j_bigint_add(s, a, neg_a);
+                expect_str(s, plus, "0");
+            }
+        }
+        j_root_restore(s, mark);
+    }
 
     j_rt_free(s);
 }
@@ -603,12 +742,15 @@ static void test_to_str_sizes_and_errors(void) {
 static void test_parse_to_str_large_roundtrip(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
+    size_t mark = j_root_mark(s);
 
     JValue big = parse_ok(s, P2_1024);
+    j_root_push(s, &big);
     CHECK(j_bigint_to_str_size(s, big) == 310);
     expect_str(s, big, P2_1024);
 
     JValue neg = parse_ok(s, "-" P2_1024);
+    j_root_push(s, &neg);
     expect_str(s, neg, "-" P2_1024);
 
     /* Leading zeros before an arbitrarily long number are allowed. */
@@ -616,25 +758,35 @@ static void test_parse_to_str_large_roundtrip(void) {
     int wrote = snprintf(padded, sizeof padded, "000000000000%s", P2_1024);
     CHECK(wrote > 0 && (size_t)wrote < sizeof padded);
     JValue padded_v = parse_ok(s, padded);
+    j_root_push(s, &padded_v);
     CHECK(j_bigint_cmp(s, padded_v, big) == 0);
     expect_str(s, padded_v, P2_1024);
 
     wrote = snprintf(padded, sizeof padded, "-000000%s", P2_1024);
     CHECK(wrote > 0 && (size_t)wrote < sizeof padded);
     JValue padded_neg = parse_ok(s, padded);
+    j_root_push(s, &padded_neg);
     CHECK(j_bigint_cmp(s, padded_neg, neg) == 0);
     expect_str(s, padded_neg, "-" P2_1024);
 
     /* Arithmetic around 2^1024 keeps the decimal output exact. */
     JValue one = i64(s, 1);
+    j_root_push(s, &one);
     JValue minus_one = j_bigint_sub(s, big, one);
+    j_root_push(s, &minus_one);
     JValue round = j_bigint_add(s, minus_one, one);
+    j_root_push(s, &round);
     expect_str(s, round, P2_1024);
     CHECK(j_bigint_cmp(s, round, big) == 0);
     JValue back = j_bigint_sub(s, round, one);
+    j_root_push(s, &back);
     CHECK(j_bigint_cmp(s, back, minus_one) == 0);
-    expect_str(s, j_bigint_add(s, back, one), P2_1024);
+    {
+        JValue plus = j_bigint_add(s, back, one);
+        expect_str(s, plus, P2_1024);
+    }
 
+    j_root_restore(s, mark);
     j_rt_free(s);
 }
 

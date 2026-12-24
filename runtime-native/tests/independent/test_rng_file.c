@@ -1,4 +1,4 @@
-/* Independent RN-G verification: file API (j_fs_read_string / j_fs_write_file
+﻿/* Independent RN-G verification: file API (j_fs_read_string / j_fs_write_file
  * / j_fs_exists / j_fs_is_dir) -- contract matrix RN-G-P-01..RN-G-P-06.
  *
  * Contract: docs/RUNTIME_NATIVE_PLATFORM_CONTRACT.md (frozen round 1).
@@ -377,6 +377,11 @@ static void p06_relative_cwd(JState* s) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     JState* s;
     setvbuf(stdout, NULL, _IONBF, 0);
     rng_tmp_root_create();

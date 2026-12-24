@@ -1,4 +1,4 @@
-/* Independent verification: GC integration for RN-A value types
+﻿/* Independent verification: GC integration for RN-A value types
  * (contract section 4): destruction of limbs/data, root survival for
  * JV_BIGINT, repeated collects, mass churn, j_rt_free with live objects. */
 #include <stdio.h>
@@ -21,7 +21,7 @@
 static int g_checks = 0;
 #define CHECK_C(cond) do { CHECK(cond); g_checks++; } while (0)
 
-/* White-box: headers use the right OBJ_* kinds (contract 4.1/§2.1/§3.1). */
+/* White-box: headers use the right OBJ_* kinds (contract 4.1/搂2.1/搂3.1). */
 static void check_kinds(void) {
     CHECK_C((int)OBJ_BIGINT == 1 && (int)OBJ_STRING == 2);
     CHECK_C(sizeof(JGcObject) == 24);                /* x64: 8+4+4+1+pad */
@@ -162,6 +162,11 @@ static void test_arrays_and_rt_free(void) {
 }
 
 int main(void) {
+#if defined(_MSC_VER)
+    /* A debug-CRT abort would otherwise open a modal dialog and stall CI
+     * under the automatic-GC configurations (JADEER_AUTO_GC GC-T-D3). */
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     check_kinds();
     test_repeated_collect();
     test_mass_churn();

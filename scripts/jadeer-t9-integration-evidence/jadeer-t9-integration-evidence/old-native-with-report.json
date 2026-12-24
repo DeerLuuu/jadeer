@@ -1,0 +1,3995 @@
+{
+ "native": "C:\\Users\\17359\\AppData\\Local\\Temp\\jadeer-t9\\fresh-release\\jadeer.exe",
+ "stage1": "S:\\jadeer\\build\\selfhost\\stage1.jbc",
+ "total": 214,
+ "passed": 214,
+ "failed": 0,
+ "cases": [
+  {
+   "id": "syn01_basic_with_as",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn02_bare_with_no_as",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn03_two_managers",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nenter b\nbody v-a v-b\nexit b null\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn04_three_mixed_as",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nenter b\nenter c\nbody v-a v-c\nexit c null\nexit b null\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn05_comment_after_colon",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn06_multiple_statements_and_blank_lines",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\none v-a\ntwo\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn07_pass_suite",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn08_nested_with",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nouter body v-a\nenter b\ninner body v-a v-b\nexit b null\nouter again v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn09_nested_inside_if_else",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter t\nthen v-t\nexit t null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn10_with_inside_while",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter w\niter 1 v-w\nexit w null\nenter w\niter 2 v-w\nexit w null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn11_paren_subject",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter p\nbody v-p\nexit p null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn12_conditional_subject",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn13_call_subject",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "make m\nenter m\nbody v-m\nexit m null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn14_static_call_subject",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "make s\nenter s\nbody s\nexit s\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn15_multiline_parenthesized_subject",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter m\nbody v-m\nexit m null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn16_multiline_paren_subject_conditional",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter b\nbody v-b\nexit b null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn17_binding_named_like_class",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nshadow class name v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn18_binding_named_underscore_prefix",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn19_binding_named_context_and_with_ident",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "body b\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn20_no_as_then_as",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nenter b\nbody v-b\nexit b null\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn21_calls_in_body_after_enter",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nlen v-a\nagain v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn22_with_in_for_loop",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter f\niter 1 v-f\nexit f null\nenter f\niter 2 v-f\nexit f null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn23_deep_nesting_if_with_while_with",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nenter b\nbody v-a v-b\nexit b null\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn24_blank_line_between_item_and_colon_not_allowed_here",
+   "group": "syntax",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nx\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn30_single_line_suite",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_cm_8pinv\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedBlock\",\"message\":\"expected an indented block on the following line\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_cm_8pinv\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":27,\"endLine\":18,\"endColumn\":32}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn31_trailing_comma",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ehr1gh0u\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected a context manager expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ehr1gh0u\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":26,\"endLine\":18,\"endColumn\":27}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn32_empty_with",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_udhy2gd3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected a context manager expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_udhy2gd3\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":9,\"endLine\":18,\"endColumn\":10}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn33_missing_colon",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_agv8tri8\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected ',' or ':' after a with item\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_agv8tri8\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":25,\"endLine\":19,\"endColumn\":1}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected ':' after with items\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_agv8tri8\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":25,\"endLine\":19,\"endColumn\":1}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn34_as_missing_name",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_cl68q17w\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedIdentifier\",\"message\":\"expected a binding name after 'as'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_cl68q17w\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":23,\"endLine\":18,\"endColumn\":24}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn35_keyword_as_binding",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_pn263r7l\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":7,\"warnings\":0,\"notes\":0,\"total\":7},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedBlock\",\"message\":\"expected an indented block on the following line\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_pn263r7l\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":24,\"endLine\":18,\"endColumn\":26}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedIdentifier\",\"message\":\"expected a binding name after 'as'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_pn263r7l\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":24,\"endLine\":18,\"endColumn\":26}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected ',' or ':' after a with item\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_pn263r7l\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":24,\"endLine\":18,\"endColumn\":26}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected ':' after with items\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_pn263r7l\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":24,\"endLine\":18,\"endColumn\":26}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn36_binding_type_annotation",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_yg59hcor\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":4,\"warnings\":0,\"notes\":0,\"total\":4},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedBlock\",\"message\":\"expected an indented block on the following line\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_yg59hcor\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":27,\"endLine\":18,\"endColumn\":30}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_yg59hcor\\\\main.jde\",\"span\":{\"startLine\":19,\"startColumn\":9,\"endLine\":19,\"endColumn\":9}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_yg59hcor\\\\main.jde\",\"span\":{\"startLine\":20,\"startColumn\":1,\"endLine\":20,\"endColumn\":1}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"unexpected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_yg59hcor\\\\main.jde\",\"span\":{\"startLine\":20,\"startColumn\":1,\"endLine\":20,\"endColumn\":1}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn37_multiline_item_list",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ipjaro4r\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":5,\"warnings\":0,\"notes\":0,\"total\":5},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected a context manager expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ipjaro4r\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":26,\"endLine\":19,\"endColumn\":1}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected ',' or ':' after a with item\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ipjaro4r\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":26,\"endLine\":19,\"endColumn\":1}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected ':' after with items\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ipjaro4r\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":26,\"endLine\":19,\"endColumn\":1}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ipjaro4r\\\\main.jde\",\"span\":{\"startLine\":19,\"startColumn\":25,\"endLine\":19,\"endColumn\":26}},{\"severity\":\"error\",\"phase\":\"lex\",\"code\":\"InconsistentDedent\",\"message\":\"unindent does not match any outer indentation level\",\"module\":\"main\",\"file\":\"C:\\\\",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn38_top_level_with",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_kjtc6sno\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":18,\"warnings\":0,\"notes\":0,\"total\":18},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_kjtc6sno\\\\main.jde\",\"span\":{\"startLine\":17,\"startColumn\":1,\"endLine\":17,\"endColumn\":5}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_kjtc6sno\\\\main.jde\",\"span\":{\"startLine\":17,\"startColumn\":6,\"endLine\":17,\"endColumn\":7}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_kjtc6sno\\\\main.jde\",\"span\":{\"startLine\":17,\"startColumn\":7,\"endLine\":17,\"endColumn\":8}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_kjtc6sno\\\\main.jde\",\"span\":{\"startLine\":17,\"startColumn\":8,\"endLine\":17,\"endColumn\":11}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_kjt",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn39_with_in_expression_position",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_tbt7o5s0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_tbt7o5s0\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":18,\"endLine\":18,\"endColumn\":22}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn40_empty_suite",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_1aslh8xk\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedBlock\",\"message\":\"expected an indented block on the following line\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_1aslh8xk\\\\main.jde\",\"span\":{\"startLine\":19,\"startColumn\":1,\"endLine\":19,\"endColumn\":1}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn41_with_else",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6epcncej\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":5,\"warnings\":0,\"notes\":0,\"total\":5},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6epcncej\\\\main.jde\",\"span\":{\"startLine\":20,\"startColumn\":5,\"endLine\":20,\"endColumn\":9}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6epcncej\\\\main.jde\",\"span\":{\"startLine\":20,\"startColumn\":9,\"endLine\":20,\"endColumn\":10}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6epcncej\\\\main.jde\",\"span\":{\"startLine\":21,\"startColumn\":9,\"endLine\":21,\"endColumn\":9}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6epcncej\\\\main.jde\",\"span\":{\"startLine\":22,\"startColumn\":1,\"endLine\":22,\"endColumn\":1}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"UnexpectedToken\",\"message\":\"unexpected token\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6epcncej\\\\main.jde\"",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn42_double_as",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_xp2_eps0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":6,\"warnings\":0,\"notes\":0,\"total\":6},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedBlock\",\"message\":\"expected an indented block on the following line\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_xp2_eps0\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":26,\"endLine\":18,\"endColumn\":28}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected ',' or ':' after a with item\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_xp2_eps0\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":26,\"endLine\":18,\"endColumn\":28}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedToken\",\"message\":\"expected ':' after with items\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_xp2_eps0\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":26,\"endLine\":18,\"endColumn\":28}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_xp2_eps0\\\\main.jde\",\"span\":{\"startLine\":19,\"startColumn\":9,\"endLine\":19,\"endColumn\":9}},{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedDeclaration\",\"message\":\"expected declaration\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn43_colon_only",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_llga42ey\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected a context manager expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_llga42ey\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":10,\"endLine\":18,\"endColumn\":11}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn44_with_no_suite_at_eof",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_0cqc3rv2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedBlock\",\"message\":\"expected an indented block on the following line\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_0cqc3rv2\\\\main.jde\",\"span\":{\"startLine\":19,\"startColumn\":1,\"endLine\":19,\"endColumn\":1}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn45_as_comma",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8vgxtc7e\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected a context manager expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8vgxtc7e\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":27,\"endLine\":18,\"endColumn\":28}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "syn46_with_as_pattern_name_after_comma",
+   "group": "syntax",
+   "native": "with",
+   "level": "L3",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_qef8_wpe\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"parse\",\"code\":\"ExpectedExpression\",\"message\":\"expected a context manager expression\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_qef8_wpe\\\\main.jde\",\"span\":{\"startLine\":18,\"startColumn\":27,\"endLine\":18,\"endColumn\":29}}]}\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro01_enter_return_binds_alias",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\n7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro02_enter_returns_class_instance",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\n6\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro03_enter_void_without_alias",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\nbody\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro04_enter_nullable_alias",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\nbody\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro05_enter_any_alias",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro06_inherited_hooks_from_base",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "base enter\nbody 3\nbase exit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro07_hooks_from_grandparent",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "body 1\nA exit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro08_virtual_override_dispatch",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "sub enter\nbody 2\nsub exit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro09_trait_provides_hooks",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "trait enter\nbody 4\ntrait exit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro10_interface_plain_methods",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "iface enter\nbody 3\niface exit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro11_abstract_class_typed_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "sub enter\nbody 2\nbase exit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro12_generic_class_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\n3\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro13_generic_method_local_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro14_bounded_typeparam_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\n1\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro15_nullable_narrowed_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\n1\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro16_exit_param_name_irrelevant",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "body\nexit true\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro17_trait_hooks_and_override",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "trait enter\n9\ntrait exit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro20_int_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_591v2qfh\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_591v2qfh\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro21_string_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_h9_gq9qf\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_h9_gq9qf\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro22_array_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_vctquj53\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_vctquj53\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":10,\"endLine\":3,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      3,
+      10,
+      3,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      3,
+      10,
+      3,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro23_nullable_class_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8ier9q5z\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8ier9q5z\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":10,\"endLine\":9,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      9,
+      10,
+      9,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      9,
+      10,
+      9,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro24_interface_typed_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_nbq_hz4t\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_nbq_hz4t\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      5,
+      10,
+      5,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      5,
+      10,
+      5,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro25_void_call_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_3z6upzhn\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_3z6upzhn\\\\main.jde\",\"span\":{\"startLine\":11,\"startColumn\":10,\"endLine\":11,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      11,
+      10,
+      11,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      11,
+      10,
+      11,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro26_enum_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_zcsz97hd\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_zcsz97hd\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      4,
+      10,
+      4,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      4,
+      10,
+      4,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro27_builtin_exception_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8_1t04dx\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8_1t04dx\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":29}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      29
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      29
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro28_tuple_parenthesized_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_u83pozpa\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_u83pozpa\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":10,\"endLine\":8,\"endColumn\":28}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      8,
+      10,
+      8,
+      28
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      8,
+      10,
+      8,
+      28
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro29_unbounded_typeparam_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_rsywf251\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_rsywf251\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      11
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      11
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro30_static_call_result_abstract_instantiation",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_d2qs2w2u\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InstantiateAbstractClass\",\"message\":\"an abstract class cannot be instantiated\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_d2qs2w2u\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":10,\"endLine\":8,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InstantiateAbstractClass"
+    ],
+    "l2_got_codes": [
+     "InstantiateAbstractClass"
+    ]
+   }
+  },
+  {
+   "id": "pro31_null_literal_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_oeb_5sfa\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"NullLiteralNotAllowed\",\"message\":\"null literal requires a nullable expected type\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_oeb_5sfa\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "NullLiteralNotAllowed"
+    ],
+    "l2_got_codes": [
+     "NullLiteralNotAllowed"
+    ]
+   }
+  },
+  {
+   "id": "pro32_missing_enter",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_3u6asqe3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"context manager has no '_enter' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_3u6asqe3\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":10,\"endLine\":7,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      7,
+      10,
+      7,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      7,
+      10,
+      7,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro33_missing_exit",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_elhqprvr\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"context manager has no '_exit' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_elhqprvr\\\\main.jde\",\"span\":{\"startLine\":6,\"startColumn\":10,\"endLine\":6,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      6,
+      10,
+      6,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      6,
+      10,
+      6,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro34_missing_both",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_q8av6nkl\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"context manager has no '_enter' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_q8av6nkl\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":17}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"context manager has no '_exit' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_q8av6nkl\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      5,
+      10,
+      5,
+      17
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      5,
+      10,
+      5,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      5,
+      10,
+      5,
+      17
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      5,
+      10,
+      5,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro35_enter_with_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_wxftw_1q\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_wxftw_1q\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro36_enter_with_default_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_o24akge4\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_o24akge4\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro37_enter_with_varargs",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_jt4iv8ah\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_jt4iv8ah\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro38_enter_with_kwargs",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_c0272r6c\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_c0272r6c\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro39_enter_static",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8kslvq1_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8kslvq1_\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":17,\"endLine\":2,\"endColumn\":23}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      17,
+      2,
+      23
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      17,
+      2,
+      23
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro40_enter_instance_field",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_iy0_46jk\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_iy0_46jk\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":9,\"endLine\":2,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_iy0_46jk\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      9,
+      2,
+      15
+     ],
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      3,
+      9,
+      3,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      9,
+      2,
+      15
+     ],
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      3,
+      9,
+      3,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro41_enter_static_field",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_xwy71bch\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_xwy71bch\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":16,\"endLine\":2,\"endColumn\":22}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_xwy71bch\\\\main.jde\",\"span\":{\"startLine\":3,\"startColumn\":9,\"endLine\":3,\"endColumn\":14}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      16,
+      2,
+      22
+     ],
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      3,
+      9,
+      3,
+      14
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      16,
+      2,
+      22
+     ],
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      3,
+      9,
+      3,
+      14
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro42_enter_void_with_alias",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_h5sfu9_x\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' returns void and cannot be bound with 'as'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_h5sfu9_x\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":21,\"endLine\":8,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' returns void and cannot be bound with 'as'",
+      8,
+      21,
+      8,
+      22
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' returns void and cannot be bound with 'as'",
+      8,
+      21,
+      8,
+      22
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro43_enter_wrong_owner_field_and_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_jgeto9r_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_jgeto9r_\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":16}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_jgeto9r_\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ],
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ],
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro44_exit_no_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_k2971aed\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_k2971aed\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro45_exit_two_params",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ra1mrlc2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ra1mrlc2\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro46_exit_exception_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_psmf36i0\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_psmf36i0\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro47_exit_nonnullable_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_k85ikpw1\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_k85ikpw1\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro48_exit_any_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_pqijh5d3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_pqijh5d3\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro49_exit_void_return",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_jhxudwgj\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_jhxudwgj\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro50_exit_nullable_bool_return",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_1j05j50x\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_1j05j50x\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro51_exit_int_return",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_t4pj5zry\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_t4pj5zry\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro52_exit_default_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_vbgcjqk7\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_vbgcjqk7\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro53_exit_out_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8o13xspb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8o13xspb\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro54_exit_varargs",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_qc4hycr3\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_qc4hycr3\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro55_exit_static",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_7ioy2xmb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_7ioy2xmb\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":17,\"endLine\":4,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      17,
+      4,
+      22
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      17,
+      4,
+      22
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro56_exit_static_field_only",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8x14hesl\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_8x14hesl\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":16,\"endLine\":4,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      16,
+      4,
+      21
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      16,
+      4,
+      21
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro57_explicit_interface_implementation_not_found",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6wi_iduz\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"context manager has no '_enter' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6wi_iduz\\\\main.jde\",\"span\":{\"startLine\":13,\"startColumn\":10,\"endLine\":13,\"endColumn\":17}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"context manager has no '_exit' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6wi_iduz\\\\main.jde\",\"span\":{\"startLine\":13,\"startColumn\":10,\"endLine\":13,\"endColumn\":17}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      13,
+      10,
+      13,
+      17
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      13,
+      10,
+      13,
+      17
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      13,
+      10,
+      13,
+      17
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      13,
+      10,
+      13,
+      17
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro58_user_exception_class_manager",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_5ltsl6ln\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"context manager has no '_enter' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_5ltsl6ln\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":24}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"context manager has no '_exit' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_5ltsl6ln\\\\main.jde\",\"span\":{\"startLine\":5,\"startColumn\":10,\"endLine\":5,\"endColumn\":24}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      5,
+      10,
+      5,
+      24
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      5,
+      10,
+      5,
+      24
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      5,
+      10,
+      5,
+      24
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      5,
+      10,
+      5,
+      24
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro59_duplicate_shape_per_item",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_s4s_tvom\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":4,\"warnings\":0,\"notes\":0,\"total\":4},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_s4s_tvom\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_s4s_tvom\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' returns void and cannot be bound with 'as'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_s4s_tvom\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":21,\"endLine\":8,\"endColumn\":22}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' returns void and cannot be bound with 'as'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_s4s_tvom\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":35,\"endLine\":8,\"endColumn\":36}}]}",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ],
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ],
+     [
+      "InvalidEnterHook",
+      "'_enter' returns void and cannot be bound with 'as'",
+      8,
+      21,
+      8,
+      22
+     ],
+     [
+      "InvalidEnterHook",
+      "'_enter' returns void and cannot be bound with 'as'",
+      8,
+      35,
+      8,
+      36
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ],
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ],
+     [
+      "InvalidEnterHook",
+      "'_enter' returns void and cannot be bound with 'as'",
+      8,
+      21,
+      8,
+      22
+     ],
+     [
+      "InvalidEnterHook",
+      "'_enter' returns void and cannot be bound with 'as'",
+      8,
+      35,
+      8,
+      36
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro60_multi_item_order_1",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_enr32b8s\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidContextManager\",\"message\":\"expression is not a context manager\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_enr32b8s\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":11}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"context manager has no '_exit' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_enr32b8s\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":18,\"endLine\":2,\"endColumn\":25}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      11
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      2,
+      18,
+      2,
+      25
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidContextManager",
+      "expression is not a context manager",
+      2,
+      10,
+      2,
+      11
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      2,
+      18,
+      2,
+      25
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro61_multi_item_order_2",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_rkk57zui\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_rkk57zui\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":16}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"context manager has no '_exit' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_rkk57zui\\\\main.jde\",\"span\":{\"startLine\":12,\"startColumn\":24,\"endLine\":12,\"endColumn\":31}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      12,
+      24,
+      12,
+      31
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      12,
+      24,
+      12,
+      31
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro62_enter_missing_exit_malformed",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_tcd84th2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_tcd84th2\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro63_valid_then_invalid_item",
+   "group": "protocol",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_euzo7x2z\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"context manager has no '_exit' instance method\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_euzo7x2z\\\\main.jde\",\"span\":{\"startLine\":12,\"startColumn\":27,\"endLine\":12,\"endColumn\":36}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      12,
+      27,
+      12,
+      36
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      12,
+      27,
+      12,
+      36
+     ]
+    ]
+   }
+  },
+  {
+   "id": "pro70_binding_underscore",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_qlo_wovb\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ReservedName\",\"message\":\"'_' is a reserved name and cannot be a with binding\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_qlo_wovb\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":21,\"endLine\":8,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "ReservedName"
+    ],
+    "l2_got_codes": [
+     "ReservedName"
+    ]
+   }
+  },
+  {
+   "id": "pro71_duplicate_binding_across_items",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_qcey74b2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"DuplicateDeclaration\",\"message\":\"duplicate declaration 'x'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_qcey74b2\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":35,\"endLine\":8,\"endColumn\":36}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "DuplicateDeclaration"
+    ],
+    "l2_got_codes": [
+     "DuplicateDeclaration"
+    ]
+   }
+  },
+  {
+   "id": "pro72_binding_type_mismatch",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_mqluzh7b\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"TypeMismatch\",\"message\":\"cannot assign int to String\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_mqluzh7b\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":9,\"endLine\":9,\"endColumn\":26}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "TypeMismatch"
+    ],
+    "l2_got_codes": [
+     "TypeMismatch"
+    ]
+   }
+  },
+  {
+   "id": "pro73_unknown_member_on_alias",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6919kwk2\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownMember\",\"message\":\"type int has no member 'nope'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_6919kwk2\\\\main.jde\",\"span\":{\"startLine\":9,\"startColumn\":17,\"endLine\":9,\"endColumn\":21}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownMember"
+    ],
+    "l2_got_codes": [
+     "UnknownMember"
+    ]
+   }
+  },
+  {
+   "id": "pro74_binding_not_visible_after_with",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_33my1ztt\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UndefinedName\",\"message\":\"undefined name 'c'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_33my1ztt\\\\main.jde\",\"span\":{\"startLine\":12,\"startColumn\":11,\"endLine\":12,\"endColumn\":12}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UndefinedName"
+    ],
+    "l2_got_codes": [
+     "UndefinedName"
+    ]
+   }
+  },
+  {
+   "id": "pro75_both_aliases_visible_in_body",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\nenter\n1 1\nexit\nexit\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro76_second_item_references_first_binding",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_h23wjc_5\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UndefinedName\",\"message\":\"undefined name 'a'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_h23wjc_5\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":29,\"endLine\":8,\"endColumn\":30}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UndefinedName"
+    ],
+    "l2_got_codes": [
+     "UndefinedName"
+    ]
+   }
+  },
+  {
+   "id": "pro77_void_enter_alias_underscore",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_d5bramyp\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' returns void and cannot be bound with 'as'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_d5bramyp\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":21,\"endLine\":8,\"endColumn\":22}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"ReservedName\",\"message\":\"'_' is a reserved name and cannot be a with binding\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_d5bramyp\\\\main.jde\",\"span\":{\"startLine\":8,\"startColumn\":21,\"endLine\":8,\"endColumn\":22}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidEnterHook",
+     "ReservedName"
+    ],
+    "l2_got_codes": [
+     "InvalidEnterHook",
+     "ReservedName"
+    ]
+   }
+  },
+  {
+   "id": "pro78_undefined_manager_name",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_3lu3rwee\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UndefinedName\",\"message\":\"undefined name 'missing_thing'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_3lu3rwee\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":23}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UndefinedName"
+    ],
+    "l2_got_codes": [
+     "UndefinedName"
+    ]
+   }
+  },
+  {
+   "id": "pro79_alias_read_twice_and_used_as_argument",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "1\n2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro80_narrowing_does_not_escape_with",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_0vnvh2_d\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidOperator\",\"message\":\"operator cannot be applied to nullable operands\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_0vnvh2_d\\\\main.jde\",\"span\":{\"startLine\":12,\"startColumn\":11,\"endLine\":12,\"endColumn\":18}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "InvalidOperator"
+    ],
+    "l2_got_codes": [
+     "InvalidOperator"
+    ]
+   }
+  },
+  {
+   "id": "pro81_da_from_body_flows_out",
+   "group": "protocol",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "pro82_missing_return_after_with_body",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_yrr1itcl\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"MissingReturn\",\"message\":\"function 'f' may fall through without returning a value\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_yrr1itcl\\\\main.jde\",\"span\":{\"startLine\":7,\"startColumn\":6,\"endLine\":7,\"endColumn\":7}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "MissingReturn"
+    ],
+    "l2_got_codes": [
+     "MissingReturn"
+    ]
+   }
+  },
+  {
+   "id": "pro83_poison_enter_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_gae9jte_\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownType\",\"message\":\"unknown type 'Unknown'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_gae9jte_\\\\main.jde\",\"span\":{\"startLine\":2,\"startColumn\":20,\"endLine\":2,\"endColumn\":27}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownType"
+    ],
+    "l2_got_codes": [
+     "UnknownType"
+    ]
+   }
+  },
+  {
+   "id": "pro84_poison_exit_param",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native__1gs9r5n\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownType\",\"message\":\"unknown type 'Unknown'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native__1gs9r5n\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":23,\"endLine\":4,\"endColumn\":30}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownType"
+    ],
+    "l2_got_codes": [
+     "UnknownType"
+    ]
+   }
+  },
+  {
+   "id": "pro85_poison_exit_return",
+   "group": "protocol",
+   "native": "with",
+   "level": "L2",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_74ts17hc\\\\main.jde\",\"mode\":\"single\",\"semaRoot\":null,\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"UnknownType\",\"message\":\"unknown type 'Unknown'\",\"module\":\"main\",\"file\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_74ts17hc\\\\main.jde\",\"span\":{\"startLine\":4,\"startColumn\":42,\"endLine\":4,\"endColumn\":49}}]}\n",
+    "native_stderr": "",
+    "l2_want_codes": [
+     "UnknownType"
+    ],
+    "l2_got_codes": [
+     "UnknownType"
+    ]
+   }
+  },
+  {
+   "id": "sem01_normal_enter_body_exit",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem02_multi_manager_reverse_order",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nenter b\nenter c\nbody v-a v-b\nexit c null\nexit b null\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem03_eval_interleaved_with_enter",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "make a\nenter a\nmake b\nenter b\nbody v-a v-b\nexit b null\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem04_nested_with_order",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nouter body\nenter b\ninner body\nexit b null\nouter again\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem05_nested_inner_suppresses_then_outer_sees_null",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\ninner body\nexit inner err boom\nafter inner\nexit outer null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem06_return_calls_exit_with_null",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nexit a null\ngot 7\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem07_break_calls_exit_with_null",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody 1\nexit a null\nenter a\nbody 2\nexit a null\ndone 2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem08_continue_calls_exit_with_null",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nexit a null\nenter a\nbody 2\nexit a null\nenter a\nbody 3\nexit a null\ndone 3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem09_exit_true_ignored_on_return",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nexit a null\ngot 5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem10_exit_true_ignored_on_break",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nexit a null\ndone 1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem11_exit_true_ignored_on_continue",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nexit a null\nenter a\nexit a null\ndone 2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem12_exit_true_ignored_on_normal",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nexit a null\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem13_raise_propagates_when_exit_false",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nexit a err boom\ncaught boom\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem14_raise_suppressed_when_exit_true",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nexit a err boom\nafter with\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem15_inner_true_outer_false_still_suppressed",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\nexit inner err boom\nexit outer err boom\nafter with\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem16_inner_false_outer_true_suppressed",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\nexit inner err boom\nexit outer err boom\nafter with\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem17_exit_raising_on_normal_path",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nexit a null\ncaught exit-a\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem18_exit_raising_replaces_exception",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\nexit inner err boom\nexit outer err exit-inner\ncaught exit-inner\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem19_inner_suppresses_then_outer_raises",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\nexit inner err boom\nexit outer err boom\ncaught exit-outer\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem20_inner_raises_outer_suppresses_new_exception",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\nexit inner err boom\nexit outer err exit-inner\nafter with\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem21_enter_failure_calls_previous_exits",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\nexit outer err enter-inner\ncaught enter-inner\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem22_enter_failure_suppressed_by_previous_exit",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\nexit outer err enter-inner\nafter with\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem23_second_manager_expr_raises_cleanup",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nexit outer err make-boom\ncaught make-boom\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem24_first_enter_raises_no_exit",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter first\ncaught enter-first\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem25_exception_caught_inside_body",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\ncaught inside inner\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem26_finally_inside_body_runs_before_exit",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\ninner finally\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem27_exit_sees_exception_type",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "is ValueError\nis BaseException\ncaught boom\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem28_exit_inspects_message_and_suppresses_selectively",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "exit saw quiet\nafter quiet\nexit saw loud\ncaught loud\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem29_nested_return_exits_inner_then_outer",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\nbody\nexit inner null\nexit outer null\ngot 3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem30_break_only_leaves_inner_loop",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\ni 1\nafter loop 2\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem31_continue_inner_loop_does_not_leave_with",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\ni 1\ni 3\nafter loop 3\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem32_alias_shadows_outer_then_restores",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\ninner x v-a\nexit a null\nouter x 5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem33_manager_evaluated_once_enter_once_exit_once",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "make a\nenter a\nread 1 v-a\nread 2 v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem34_exception_message_in_exit",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nexit a err boom\ncaught boom\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem35_with_in_loop_fresh_enter_exit",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody 1\nexit a null\nenter a\nbody 2\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem36_try_finally_return_order",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nexit a null\nfinally\ngot 5\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem37_suppressed_exception_then_outer_finally",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nexit a err boom\nfinally\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem38_three_managers_third_enter_fails",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter m1\nenter m2\nenter m3\nexit m2 err enter-m3\nexit m1 err enter-m3\ncaught enter-m3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem39_three_managers_suppressed_in_middle",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter m1\nenter m2\nenter m3\nexit m3 err boom\nexit m2 err boom\nexit m1 err boom\nafter with\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem40_bare_raise_inside_with_in_handler",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nin handler\nexit a err boom\nouter caught boom\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem41_manager_expr_raises_no_enter_exit",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "caught make-boom\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem42_nested_inner_exit_raises_outer_sees_it",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter outer\nenter inner\nbody\nexit inner null\nexit outer err exit-inner\ncaught exit-inner\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem43_return_from_with_in_loop",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\niter 1\nexit a null\nenter a\niter 2\nexit a null\ngot 42\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem44_multiple_managers_normal_no_as_mixed",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nenter b\nbody v-b\nexit b null\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "sem45_exit_does_not_see_return_value",
+   "group": "semantics",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbefore return\nexit a null\nvalue 8\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix01_with_inside_try_catches_propagated",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nexit a err boom\ncaught boom\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix02_with_inside_except_handler",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "handler first\nenter h\nbody v-h\nexit h null\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix03_with_inside_finally",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "try\nenter f\nin finally v-f\nexit f null\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix04_with_inside_try_else",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "try\nenter e\nelse v-e\nexit e null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix05_try_except_finally_inside_with_body",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\ncaught inner\ninner finally\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix06_match_inside_with_body",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\ntwo v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix07_with_inside_match_arm",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\ntwo v-a\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix08_with_alias_used_in_match_guard",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nguard matched\nexit a null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix09_nullable_narrowing_inside_body",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "hi!\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix10_any_narrowed_by_is_used_as_manager",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\nbody 3\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix11_default_parameter_call_manager",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "make def\nenter def\nbody v-def\nexit def null\nmake kw\nenter kw\nbody2 v-kw\nexit kw null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix12_varargs_and_spread_call_manager",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "count 2\nenter a\nbody v-a\nexit a null\ncount 1\nenter s\nspread body v-s\nexit s null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix13_out_argument_call_manager",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter out\nbody v-out 4\nexit out null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix14_exit_calls_helper_with_default_and_keyword",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\nbody 1\nexit sum 13\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix15_static_method_uses_with",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter 1\nbody 1\nexit 1\ncalls 1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix16_static_field_passed_to_manager_expression",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "body 6\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix17_super_exit_in_override",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter s\nbody v-s\nsub exit\nexit s null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix18_super_enter_in_override",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "sub enter\nbase enter\nbody 11\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix19_module_const_in_manager_expression",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "K 3\nenter c\nbody 1\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix20_module_global_state_across_with",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter 10\nbody 10\nexit 11\ncounter 11\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix21_with_inside_init",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "D init\nenter field\nin init v-field\nexit field null\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix22_user_exception_suppressed_by_exit",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "suppress MyErr\nafter\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix23_nested_loops_break_continue_with",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter w\nt 1 j 1\nexit w null\nenter w\nt 2 j 1\nexit w null\nend 2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix24_alias_shadows_parameter_then_restores",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\ninner v-a\nexit a null\nouter 3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix25_match_binding_as_manager",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter m\nbody v-m\nexit m null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix26_with_inside_match_arm_breaks_loop",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "one\nenter m\ntwo v-m\nexit m null\nend 2\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix27_exit_exception_then_outer_finally",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nexit a null\nfinally\ncaught exit-a\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix28_return_inner_finally_then_exit",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody\nfinally\nexit a null\ngot 4\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "ix29_exception_in_suite_after_enter_visible_to_try_outside",
+   "group": "interactions",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nexit a err k\ncaught k\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm01_from_import_class_manager",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter lib\nbody v-lib\nexit lib null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm02_import_alias_function_manager",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter alias\nbody v-alias\nexit alias null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm03_imported_factory_default_keyword_args",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter d\nbody v-d\nexit d null\nenter kw\nbody2 v-kw\nexit kw null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm04_with_inside_imported_function",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter in-lib\nbody v-in-lib\nexit in-lib null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm05_alias_import_class",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter alias\nbody v-alias\nexit alias null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm06_wildcard_import_class",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter star\nbody v-star\nexit star null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm07_cross_module_function_returns_imported_alias_type",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter a\nbody v-a\nexit a null\ngot 1\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm08_missing_hooks_diag_at_main_use_site_L1",
+   "group": "cross_module",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ocb1r9yk\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_ocb1r9yk\",\"module\":\"main\",\"summary\":{\"errors\":2,\"warnings\":0,\"notes\":0,\"total\":2},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"context manager has no '_enter' instance method\",\"module\":\"main\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_with_native_ocb1r9yk/main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":19}},{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"context manager has no '_exit' instance method\",\"module\":\"main\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_with_native_ocb1r9yk/main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      4,
+      10,
+      4,
+      19
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      4,
+      10,
+      4,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "context manager has no '_enter' instance method",
+      4,
+      10,
+      4,
+      19
+     ],
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      4,
+      10,
+      4,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "cm09_missing_exit_diag_inside_lib_L1",
+   "group": "cross_module",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_u3gd391o\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_u3gd391o\",\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"context manager has no '_exit' instance method\",\"module\":\"lib\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_with_native_u3gd391o/lib.jde\",\"span\":{\"startLine\":6,\"startColumn\":10,\"endLine\":6,\"endColumn\":19}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      6,
+      10,
+      6,
+      19
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "context manager has no '_exit' instance method",
+      6,
+      10,
+      6,
+      19
+     ]
+    ]
+   }
+  },
+  {
+   "id": "cm10_malformed_enter_diag_inside_lib_L1",
+   "group": "cross_module",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_rxatxmsr\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_rxatxmsr\",\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidEnterHook\",\"message\":\"'_enter' must be an instance method with zero explicit parameters\",\"module\":\"lib\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_with_native_rxatxmsr/lib.jde\",\"span\":{\"startLine\":2,\"startColumn\":10,\"endLine\":2,\"endColumn\":16}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidEnterHook",
+      "'_enter' must be an instance method with zero explicit parameters",
+      2,
+      10,
+      2,
+      16
+     ]
+    ]
+   }
+  },
+  {
+   "id": "cm11_imported_generic_class_manager",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter\nbody 7\nexit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm12_imported_user_exception_seen_by_exit",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "is LibError from-lib\ncaught from-lib\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm13_imported_class_static_with",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "enter static\nbody v-static\nexit static null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm14_imported_abstract_base_factory_virtual_dispatch",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "sub enter\nbody 2\nbase exit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm15_malformed_exit_param_diag_inside_lib_L1",
+   "group": "cross_module",
+   "native": "with",
+   "level": "L1",
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 4,
+    "native_stdout": "{\"schemaVersion\":1,\"ok\":false,\"entry\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_d8v2dv7q\\\\main.jde\",\"mode\":\"project\",\"semaRoot\":\"C:\\\\Users\\\\17359\\\\AppData\\\\Local\\\\Temp\\\\jadeer_with_native_d8v2dv7q\",\"module\":\"main\",\"summary\":{\"errors\":1,\"warnings\":0,\"notes\":0,\"total\":1},\"diagnostics\":[{\"severity\":\"error\",\"phase\":\"sema\",\"code\":\"InvalidExitHook\",\"message\":\"'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool\",\"module\":\"main\",\"file\":\"C:/Users/17359/AppData/Local/Temp/jadeer_with_native_d8v2dv7q/main.jde\",\"span\":{\"startLine\":4,\"startColumn\":10,\"endLine\":4,\"endColumn\":15}}]}\n",
+    "native_stderr": "",
+    "l1_want": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ],
+    "l1_got": [
+     [
+      "InvalidExitHook",
+      "'_exit' must be an instance method taking one 'BaseException?' parameter and returning bool",
+      4,
+      10,
+      4,
+      15
+     ]
+    ]
+   }
+  },
+  {
+   "id": "cm16_imported_varargs_factory_manager",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "count 2\nenter a\nbody v-a\nexit a null\ncount 1\nenter s\nspread v-s\nexit s null\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm17_imported_subclass_inherits_hooks_from_unimported_base",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "sub enter\nbody sub-value\nbase exit null\nsub enter\nleaf sub-value\nbase exit null\nsub enter\nbase exit err boom\ncaught boom\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "cm18_imported_subclass_with_base_imported_unchanged",
+   "group": "cross_module",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "sub enter\n2\nbase exit\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg01_functions_and_control_flow",
+   "group": "legacy_smoke",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "0\n1\n1\n2\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg02_classes_inheritance_super",
+   "group": "legacy_smoke",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "30\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg03_enums_equality_containers",
+   "group": "legacy_smoke",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "true\ntrue\n[1, 2, 3]\n{'b': 2, 'a': 1}\n3\n",
+    "native_stderr": ""
+   }
+  },
+  {
+   "id": "lg04_generics_interface_exceptions",
+   "group": "legacy_smoke",
+   "native": "with",
+   "level": null,
+   "ok": true,
+   "reasons": [],
+   "detail": {
+    "native_exit": 0,
+    "native_stdout": "3\nhello\ncaught v\n",
+    "native_stderr": ""
+   }
+  }
+ ]
+}

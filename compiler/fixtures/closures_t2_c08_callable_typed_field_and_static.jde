@@ -1,0 +1,21 @@
+func double(x: int) -> int:
+    return x * 2
+
+class Holder:
+    var cb: Callable = double
+    static var scb: Callable = double
+    func _init(c: Callable) -> void:
+        self.cb = c
+    func call_it(x: int) -> int:
+        return self.cb(x) as int
+    static func call_static(x: int) -> int:
+        return Holder.scb(x) as int
+
+func main() -> void:
+    var h: Holder = Holder.new(double)
+    print(h.cb(4))
+    print(h.call_it(5))
+    print(Holder.scb(6))
+    print(Holder.call_static(7))
+    h.cb = double
+    print(h.cb(8))

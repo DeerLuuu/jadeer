@@ -1,0 +1,9 @@
+func top(x: int) -> int:
+    return x + 1
+func main() -> void:
+    var f: Callable = top
+    match f:
+        case 1:
+            pass
+        case _:
+            pass

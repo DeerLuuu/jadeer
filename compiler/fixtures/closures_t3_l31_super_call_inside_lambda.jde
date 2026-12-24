@@ -1,0 +1,23 @@
+class A:
+    func m() -> int:
+        return 1
+    func t() -> String:
+        return "A"
+
+class B:
+    extends A
+    func m() -> int:
+        return 10
+    func make() -> Callable:
+        return func() -> int:
+            return super.m() + 5
+    func make_t() -> Callable:
+        return func() -> String: super.t() + "B"
+
+func main() -> void:
+    var b: B = B.new()
+    var f: Callable = b.make()
+    print(f())
+    print(b.m())
+    var g: Callable = b.make_t()
+    print(g())
