@@ -16,7 +16,7 @@ typedef struct JHostBuiltinDesc {
     uint32_t    caps;      /* capability bit mask (descriptive only) */
 } JHostBuiltinDesc;
 
-/* The core table, 96 rows in final Appendix A id order (defined in
+/* The core table, 100 rows in final Appendix A id order (defined in
  * host_builtins.c; the row index + 1 is the frozen id):
  *   ids 1..38   the frozen RN-J rows in their original order (RN-J 1..14,
  *               raw-byte FS 15..16, string/format 17..22, byte/float bits
@@ -31,8 +31,10 @@ typedef struct JHostBuiltinDesc {
  *   ids 90..96  t6 std.io rows: io.write_line, io.write_err_line,
  *               io.write_bytes, io.write_err_bytes, io.read_line,
  *               io.read_all, io.read_all_bytes.
+ *   ids 97..100 signal batch v1 (append-only): signal.connect,
+ *               signal.disconnect, signal.is_connected, signal.snapshot.
  * Binding is always by name; ids are the frozen registry/record ids. */
-extern const JHostBuiltinDesc j_host_core_table[96];
+extern const JHostBuiltinDesc j_host_core_table[100];
 
 /* The Host exception class names, base class first (9 rows; AssertionError
  * appended as index 8 for batch 1). */

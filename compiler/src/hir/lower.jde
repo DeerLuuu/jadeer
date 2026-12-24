@@ -4645,6 +4645,47 @@ class Lowerer:
     func lower_call(call: CallExpr) -> HirExpr:
         var hc: HirCallExpr = HirCallExpr.new()
         hc.span = call.span
+        # signal 批次 v1（契约 §5.4/§11.1.4）：Sema 标注的 signal 四操作直接调用
+        # → HirSignalOpExpr（emitter 内联展开；host builtin 原语由 t4 提供）。
+        # 求值顺序（§4.5）：receiver 一次 → 实参自左向右各一次；emit 的 snapshot
+        # 由 emitter 在全部实参之后发射。关键字/spread/out 已由 Sema 拒绝（防御标记）。
+        if call.signal_op != "":
+            var sop: HirSignalOpExpr = HirSignalOpExpr.new()
+            sop.span = call.span
+            sop.op = call.signal_op
+            sop.signal_name = call.signal_name
+            if call.signal_receiver_self:
+                sop.receiver = self.implicit_self_expr(call.span)
+            elif call.callee is MemberExpr:
+                var sig_op_me: MemberExpr = call.callee as MemberExpr
+                if sig_op_me.object is MemberExpr:
+                    # op 链是 `r.sig.<op>`：接收者是内层 `r.sig` 的对象 r（只求值一次）。
+                    var sig_me_l: MemberExpr = sig_op_me.object as MemberExpr
+                    if sig_me_l.object != null:
+                        var sig_recv_e: Expr = sig_me_l.object as Expr
+                        sop.receiver = self.lower_expr(sig_recv_e)
+            var sop_is_emit: bool = call.signal_op == "emit"
+            var ai_s: int = 0
+            while ai_s < len(call.args):
+                var sa: CallArg = call.args[ai_s]
+                if sa.name != null or sa.is_spread or sa.is_keyword_spread or sa.is_out:
+                    sop.unsupported_args = true
+                if sa.value != null:
+                    var sve: Expr = sa.value as Expr
+                    if sop_is_emit and ai_s < len(call.signal_param_types):
+                        sop.args.append(self.lower_expr_expected(sve, call.signal_param_types[ai_s]))
+                    elif not sop_is_emit:
+                        sop.args.append(self.lower_expr_expected(sve, "Callable"))
+                    else:
+                        sop.args.append(self.lower_expr(sve))
+                ai_s = ai_s + 1
+            if call.signal_op == "is_connected":
+                sop.type_name = "bool"
+            else:
+                sop.type_name = "void"
+            # 守卫路径会构造/抛出可捕获 TypeError：程序按使用异常特性发射。
+            self.program.uses_exceptions = true
+            return sop
         # 闭包批次：callee 静态类型 Callable 的动态调用。Sema 已把结果标为 any，且
         # 关键字/spread/out 已拒绝；实参按源码位置顺序保留（D-01/D-03）。
         if call.callee != null:

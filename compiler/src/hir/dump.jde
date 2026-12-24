@@ -228,6 +228,16 @@ func dump_hir_expr(expr: HirExpr, level: int) -> String:
         for hb_arg in hb_call.args:
             result_hb = result_hb + "\n" + indent_text(level + 1) + "arg:\n" + dump_hir_expr(hb_arg, level + 2)
         return result_hb
+    if expr is HirSignalOpExpr:
+        # signal 批次 v1：四操作调用在 HIR dump 中可表示（SIG-A08）。
+        var sig_op_e: HirSignalOpExpr = expr as HirSignalOpExpr
+        var result_sig_op: String = indent_text(level) + "SignalOp(op=" + quote_text(sig_op_e.op) + ", signal=" + quote_text(sig_op_e.signal_name) + ", type=" + quote_text(sig_op_e.type_name) + ", unsupported_args=" + bool_text(sig_op_e.unsupported_args) + ")"
+        if sig_op_e.receiver != null:
+            var sig_recv_e: HirExpr = sig_op_e.receiver as HirExpr
+            result_sig_op = result_sig_op + "\n" + indent_text(level + 1) + "receiver:\n" + dump_hir_expr(sig_recv_e, level + 2)
+        for sig_arg in sig_op_e.args:
+            result_sig_op = result_sig_op + "\n" + indent_text(level + 1) + "arg:\n" + dump_hir_expr(sig_arg, level + 2)
+        return result_sig_op
     if expr is HirMemberExpr:
         var me: HirMemberExpr = expr as HirMemberExpr
         var result_m: String = indent_text(level) + "Member(name=" + quote_text(me.member_name) + ")"

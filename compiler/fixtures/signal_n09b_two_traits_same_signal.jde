@@ -1,0 +1,13 @@
+# SIG-N09b：两个 trait 提供同名 signal → TraitMemberConflict @ 后来源。
+trait T1:
+    signal ping(n: int)
+
+trait T2:
+    signal ping(n: int)
+
+class C:
+    uses T1
+    uses T2
+
+func main() -> void:
+    var c: C = C.new()

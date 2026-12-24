@@ -1,0 +1,17 @@
+# SIG-N09a：trait signal 与使用类的继承 signal 同名 → TraitMemberConflict。
+class Base:
+    signal ping(n: int)
+
+trait Extra:
+    signal ping(n: int)
+
+    func fire() -> void:
+        ping.emit(1)
+
+class Sub:
+    extends Base
+    uses Extra
+
+func main() -> void:
+    var s: Sub = Sub.new()
+    s.fire()

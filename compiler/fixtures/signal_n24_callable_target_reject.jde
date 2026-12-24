@@ -1,0 +1,13 @@
+# SIG-N24：静态 handler 是不可作 Callable 的目标（内建/构造器）→ 既有
+# InvalidCallableTarget 族。
+class C:
+    signal s(x: int)
+
+    func _init() -> void:
+        pass
+
+func main() -> void:
+    var c: C = C.new()
+    c.s.connect(print)
+    c.s.connect(c._init)
+    c.s.connect(len)

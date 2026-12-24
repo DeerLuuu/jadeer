@@ -191,7 +191,7 @@ static void test_core_table_anchors(void) {
         size_t arity;
         bool variadic;
         uint32_t caps;
-    } want[96] = {
+    } want[100] = {
         {"fs.read_text", 1u, 1, false, J_HOST_CAP_FS},
         {"fs.write_text", 2u, 2, false, J_HOST_CAP_FS},
         {"fs.list_dir", 3u, 1, false, J_HOST_CAP_FS},
@@ -287,7 +287,11 @@ static void test_core_table_anchors(void) {
         {"io.write_err_bytes", 93u, 1, false, J_HOST_CAP_IO},
         {"io.read_line", 94u, 0, false, J_HOST_CAP_IO},
         {"io.read_all", 95u, 0, false, J_HOST_CAP_IO},
-        {"io.read_all_bytes", 96u, 0, false, J_HOST_CAP_IO}
+        {"io.read_all_bytes", 96u, 0, false, J_HOST_CAP_IO},
+        {"signal.connect", 97u, 3, false, J_HOST_CAP_SIGNAL},
+        {"signal.disconnect", 98u, 3, false, J_HOST_CAP_SIGNAL},
+        {"signal.is_connected", 99u, 3, false, J_HOST_CAP_SIGNAL},
+        {"signal.snapshot", 100u, 2, false, J_HOST_CAP_SIGNAL}
     };
     static const char* const want_classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg",
@@ -295,10 +299,10 @@ static void test_core_table_anchors(void) {
         "AssertionError"
     };
     size_t i;
-    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 96);
+    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 100);
     CHECK_C((size_t)J_HOST_CLASS_COUNT == 9);
-    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 105);
-    for (i = 0; i < 96; ++i) {
+    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 109);
+    for (i = 0; i < 100; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK_C(d->name != NULL);
         CHECK_C(strlen(d->name) == strlen(want[i].name));
@@ -317,7 +321,7 @@ static void test_core_table_anchors(void) {
 /* ---- RN-J-P-01: registry semantics ------------------------------------------ */
 
 static void test_registry(void) {
-    static const char* const names[96] = {
+    static const char* const names[100] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -341,7 +345,9 @@ static void test_registry(void) {
         "arr.sort", "arr.duplicate", "dict.size", "dict.is_empty",
         "dict.has", "dict.erase", "dict.clear", "dict.merge",
         "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
-        "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes"
+        "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes",
+        "signal.connect", "signal.disconnect", "signal.is_connected",
+        "signal.snapshot"
     };
     JState* s;
     size_t i;
@@ -357,7 +363,7 @@ static void test_registry(void) {
 
     s = j_rt_new();
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 96; ++i) {
+    for (i = 0; i < 100; ++i) {
         JValue h1 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue h2 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue nm;
@@ -1602,7 +1608,7 @@ static void test_gc1_stress(void) {
 
 static void test_gc2_registry_root(void) {
     JState* s = j_rt_new();
-    static const char* const names[96] = {
+    static const char* const names[100] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -1626,20 +1632,22 @@ static void test_gc2_registry_root(void) {
         "arr.sort", "arr.duplicate", "dict.size", "dict.is_empty",
         "dict.has", "dict.erase", "dict.clear", "dict.merge",
         "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
-        "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes"
+        "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes",
+        "signal.connect", "signal.disconnect", "signal.is_connected",
+        "signal.snapshot"
     };
     static const char* const classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
         "HostInvalidUtf8", "HostBadState", "HostUnserializable",
         "AssertionError"
     };
-    JValue handles[96];
+    JValue handles[100];
     JValue cls[9];
     size_t count_before;
     size_t count_after;
     size_t i;
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 96; ++i) {
+    for (i = 0; i < 100; ++i) {
         handles[i] = j_host_builtin(s, names[i], strlen(names[i]));
     }
     for (i = 0; i < 9; ++i) {
@@ -1660,7 +1668,7 @@ static void test_gc2_registry_root(void) {
     j_gc_collect(s);
     count_after = j_gc_object_count(s);
     CHECK_C(count_before == count_after); /* only registry objects remain */
-    for (i = 0; i < 96; ++i) {
+    for (i = 0; i < 100; ++i) {
         CHECK_C(j_host_builtin(s, names[i], strlen(names[i])).as.ptr ==
                 handles[i].as.ptr);
     }

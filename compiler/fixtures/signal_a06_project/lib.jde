@@ -1,0 +1,33 @@
+# lib 模块：声明 class / trait / interface 的 signal，供 main 跨模块使用。
+class Emitter:
+    signal fired(count: int)
+
+    var started: int = 0
+
+    func fire() -> void:
+        self.started = self.started + 1
+        self.fired.emit(self.started)
+
+trait Loggable:
+    signal logged(msg: String)
+
+    func log(msg: String) -> void:
+        logged.emit(msg)
+
+interface Producer:
+    signal produced(n: int)
+
+class Factory:
+    uses Loggable
+    implements Producer
+    signal produced(n: int)
+
+    var total: int = 0
+
+    func produce() -> void:
+        self.total = self.total + 1
+        self.produced.emit(self.total)
+
+    func produce_logged() -> void:
+        self.produce()
+        self.log("done")

@@ -34,6 +34,7 @@ set(RT_SOURCES
     ../../src/lang_ops.c
     ../../src/bc_format.c
     ../../src/host_builtins.c
+    ../../src/signal.c
 )
 
 add_library(jadeer_rt_ind STATIC ${RT_SOURCES})

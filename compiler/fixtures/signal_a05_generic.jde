@@ -1,0 +1,33 @@
+# SIG-A05：泛型类/泛型接口的 signal；参数类型引用类型参数；替换后静态检查。
+class Box[T]:
+    signal changed(x: T)
+    signal touched()
+
+    func set_v(next: T) -> void:
+        self.changed.emit(next)
+        self.touched.emit()
+
+interface Watcher[T]:
+    signal tick(n: T)
+
+class IntWatcher:
+    implements Watcher[int]
+    signal tick(n: int)
+
+func on_int(x: int) -> void:
+    print("int", x)
+
+func on_str(x: String) -> void:
+    print("str", x)
+
+func main() -> void:
+    var bi: Box[int] = Box[int].new()
+    bi.changed.connect(on_int)
+    bi.set_v(2)
+    # 泛型实例的 signal 静态按替换后类型检查。
+    var bs: Box[String] = Box[String].new()
+    bs.changed.connect(on_str)
+    bs.set_v("b")
+    var w: Watcher[int] = IntWatcher.new()
+    w.tick.connect(on_int)
+    w.tick.emit(5)

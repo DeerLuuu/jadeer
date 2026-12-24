@@ -376,6 +376,13 @@ func dump_member(member: Member, level: int) -> String:
     if member is ErrorMember:
         var em: ErrorMember = member as ErrorMember
         return indent_text(level) + "ErrorMember(message=" + quote_text(em.message) + ")"
+    if member is SignalMember:
+        # signal 批次 v1：signal 成员在 AST dump 中可表示（SIG-A08）。
+        var sm: SignalMember = member as SignalMember
+        var result_sig: String = indent_text(level) + "SignalMember(name=" + ident_text(sm.decl.name) + ")"
+        for sig_param in sm.decl.params:
+            result_sig = result_sig + "\n" + dump_param(sig_param, level + 1)
+        return result_sig
     return indent_text(level) + "Member"
 
 func dump_enum_variant(variant: EnumVariant, level: int) -> String:
@@ -419,6 +426,13 @@ func dump_interface_member(member: InterfaceMember, level: int) -> String:
     if member is InterfaceMethodMember:
         var im: InterfaceMethodMember = member as InterfaceMethodMember
         return indent_text(level) + "InterfaceMethodMember\n" + dump_func_decl(im.decl, level + 1)
+    if member is InterfaceSignalMember:
+        # signal 批次 v1：interface 的 signal 要求在 AST dump 中可表示（SIG-A08）。
+        var ism_d: InterfaceSignalMember = member as InterfaceSignalMember
+        var result_isig: String = indent_text(level) + "InterfaceSignalMember(name=" + ident_text(ism_d.decl.name) + ")"
+        for isig_param in ism_d.decl.params:
+            result_isig = result_isig + "\n" + dump_param(isig_param, level + 1)
+        return result_isig
     return indent_text(level) + "InterfaceMember"
 
 func dump_interface_decl(decl: InterfaceDecl, level: int) -> String:

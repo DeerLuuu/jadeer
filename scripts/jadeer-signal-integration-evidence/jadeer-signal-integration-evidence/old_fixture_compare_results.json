@@ -1,0 +1,10 @@
+{
+ "cases": 899,
+ "compiles": 1798,
+ "seconds": 19.0,
+ "old_image": "S:\\jadeer\\build\\t7-signal-integration\\old-selfhost\\stage1.jbc",
+ "new_image": "S:\\jadeer\\build\\selfhost\\stage1.jbc",
+ "old_image_sha256": "510117EB27F7E0626A40E6C350928180D1346E9E1C90B868573D2F74DDF44EC3",
+ "new_image_sha256": "225E678E81FE6BA4A57AAD63A0A34AAB6ABDE37E8CEB16062CB2A0E8C215E301",
+ "differences": []
+}

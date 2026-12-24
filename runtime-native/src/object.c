@@ -59,6 +59,10 @@ JValue j_object_new(JState* s, JValue cls) {
     JObject* obj = (JObject*)gc_alloc_object(s, OBJ_OBJECT, sizeof(JObject));
     obj->class = c;
     obj->fields = fields;
+    /* signal batch v1: a freshly created (or free-list recycled) object owns
+     * no signal connections.  gc_alloc_object already zeroes the node; this
+     * explicit reset documents the invariant for both allocation paths. */
+    obj->signals = NULL;
 
     j_root_restore(s, mark);
 

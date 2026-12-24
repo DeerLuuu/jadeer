@@ -72,12 +72,13 @@ _Static_assert(J_HOST_CAP_BC == (1u << 4), "J_HOST_CAP_BC");
 _Static_assert(J_HOST_CAP_STR == (1u << 5), "J_HOST_CAP_STR");
 _Static_assert(J_HOST_CAP_NUM == (1u << 6), "J_HOST_CAP_NUM");
 _Static_assert(J_HOST_CAP_BYTES == (1u << 7), "J_HOST_CAP_BYTES");
+_Static_assert(J_HOST_CAP_SIGNAL == (1u << 8), "J_HOST_CAP_SIGNAL");
 _Static_assert(J_BC_FORMAT_VERSION == 1u, "v1 format version unchanged");
 _Static_assert(J_BC_FORMAT_VERSION_2 == 2u, "v2 format version");
-_Static_assert(J_HOST_BUILTIN_COUNT == 96u,
-               "core table size (38 + 7 t4 Range + 19 t5 String + 13 t6 std + 19 t7 collections rows)");
+_Static_assert(J_HOST_BUILTIN_COUNT == 100u,
+               "core table size (96 rows + 4 signal batch v1 rows)");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "Host class count");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 105u, "registry slots (96 + 9)");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 109u, "registry slots (100 + 9)");
 
 /* ---- Process helper ---- */
 
@@ -460,7 +461,7 @@ static void make_host_image(TBuf* b, unsigned version, int is_class,
 /* RN-J-P-01: registry / frozen core table / lazy binding                    */
 /* ======================================================================== */
 
-static const char* const k_builtin_names[96] = {
+static const char* const k_builtin_names[100] = {
     "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
     "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
     "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -484,17 +485,20 @@ static const char* const k_builtin_names[96] = {
     "arr.sort", "arr.duplicate", "dict.size", "dict.is_empty",
     "dict.has", "dict.erase", "dict.clear", "dict.merge",
     "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
-    "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes"
+    "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes",
+    "signal.connect", "signal.disconnect", "signal.is_connected",
+    "signal.snapshot"
 };
-static const size_t k_builtin_arity[96] = {
+static const size_t k_builtin_arity[100] = {
     1, 2, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 2, 1,
     1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2,
     2, 1, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 2, 1, 1, 1,
     2, 2, 2, 3, 2, 2, 2, 3, 1, 1, 3, 2, 2, 2, 2, 3,
     1, 1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 2, 2, 3, 1,
-    1, 1, 1, 1, 2, 2, 1, 3, 1, 1, 1, 1, 1, 0, 0, 0
+    1, 1, 1, 1, 2, 2, 1, 3, 1, 1, 1, 1, 1, 0, 0, 0,
+    3, 3, 3, 2
 };
-static const uint32_t k_builtin_caps[96] = {
+static const uint32_t k_builtin_caps[100] = {
     J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS,
     J_HOST_CAP_FS, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
     J_HOST_CAP_IO, J_HOST_CAP_PROC, J_HOST_CAP_PROC, J_HOST_CAP_TIME,
@@ -518,9 +522,10 @@ static const uint32_t k_builtin_caps[96] = {
     J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
     J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
     J_HOST_CAP_NUM, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
-    J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO
+    J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
+    J_HOST_CAP_SIGNAL, J_HOST_CAP_SIGNAL, J_HOST_CAP_SIGNAL, J_HOST_CAP_SIGNAL
 };
-static const bool k_builtin_variadic[96] = {
+static const bool k_builtin_variadic[100] = {
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
@@ -530,7 +535,8 @@ static const bool k_builtin_variadic[96] = {
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
-    false, false, false, false, false, false
+    false, false, false, false, false, false,
+    false, false, false, false
 };
 static const char* const k_class_names[9] = {
     "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
@@ -543,7 +549,7 @@ static void test_registry_table(void) {
     JValue sentinel;
 
     /* Frozen table rows: id/name/arity/variadic/caps. */
-    for (i = 0; i < 96; ++i) {
+    for (i = 0; i < 100; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK(d->id == (uint32_t)(i + 1u));
         CHECK(strcmp(d->name, k_builtin_names[i]) == 0);
@@ -567,9 +573,9 @@ static void test_registry_table(void) {
     CHECK(j_host_builtin(s, "proc.args", 9).tag == JV_NULL);
     j_rt_free(s);
 
-    /* CORE: 96 names hit, JV_FUNCTION, arity/variadic/name, identity stable. */
+    /* CORE: 100 names hit, JV_FUNCTION, arity/variadic/name, identity stable. */
     s = new_core_state();
-    for (i = 0; i < 96; ++i) {
+    for (i = 0; i < 100; ++i) {
         JValue h = j_host_builtin(s, k_builtin_names[i],
                                   strlen(k_builtin_names[i]));
         JValue h2;

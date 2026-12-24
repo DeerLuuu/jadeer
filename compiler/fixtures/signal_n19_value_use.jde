@@ -1,0 +1,15 @@
+# SIG-N19：signal 出现在值位置 → InvalidSignalUse @ signal 名 span（每处一条）。
+class C:
+    signal s(x: int)
+
+func take_callable(h: Callable) -> void:
+    print(h is Callable)
+
+func main() -> void:
+    var c2: C = C.new()
+    var x = c2.s
+    x = c2.s
+    take_callable(c2.s)
+    print(c2.s == 1)
+    print(c2.s)
+    var callable_v: Callable = c2.s

@@ -1,0 +1,9 @@
+# SIG-N16：emit / connect 使用展开实参 → InvalidSpreadArgument。
+class C:
+    signal ping(n: int)
+
+func main() -> void:
+    var c: C = C.new()
+    var arr: Array[int] = [1]
+    c.ping.emit(*arr)
+    c.ping.connect(*arr)

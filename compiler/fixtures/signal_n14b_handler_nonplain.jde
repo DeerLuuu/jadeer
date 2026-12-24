@@ -1,0 +1,19 @@
+# SIG-N14b（t8 F-2）：out/默认值/varargs handler 目标在引用点只报既有
+# UnsupportedCallableSignature，不额外报 SignalHandlerMismatch（契约 §4.3(1)）。
+class C:
+    signal s(x: int)
+
+func h_out(out x: int) -> void:
+    x = 1
+
+func h_default(x: int = 1) -> void:
+    pass
+
+func h_varargs(*xs: int) -> void:
+    pass
+
+func main() -> void:
+    var c: C = C.new()
+    c.s.connect(h_out)
+    c.s.connect(h_default)
+    c.s.connect(h_varargs)

@@ -1,0 +1,12 @@
+# SIG-N08b：子类方法与继承 signal 同名 → DuplicateMember @ 方法名 span。
+class Base:
+    signal ping(n: int)
+
+class Sub:
+    extends Base
+    func ping(n: int) -> void:
+        print(n)
+
+func main() -> void:
+    var s: Sub = Sub.new()
+    s.ping.emit(1)

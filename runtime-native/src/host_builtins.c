@@ -118,10 +118,15 @@ enum {
     HB_IO_WRITE_ERR_BYTES,
     HB_IO_READ_LINE,
     HB_IO_READ_ALL,
-    HB_IO_READ_ALL_BYTES
+    HB_IO_READ_ALL_BYTES,
+    /* ---- signal batch v1: Appendix A ids 97..100 (append-only) ---- */
+    HB_SIGNAL_CONNECT,
+    HB_SIGNAL_DISCONNECT,
+    HB_SIGNAL_IS_CONNECTED,
+    HB_SIGNAL_SNAPSHOT
 };
 
-const JHostBuiltinDesc j_host_core_table[96] = {
+const JHostBuiltinDesc j_host_core_table[100] = {
     {"fs.read_text", 1u, 1u, false, J_HOST_CAP_FS},
     {"fs.write_text", 2u, 2u, false, J_HOST_CAP_FS},
     {"fs.list_dir", 3u, 1u, false, J_HOST_CAP_FS},
@@ -224,6 +229,14 @@ const JHostBuiltinDesc j_host_core_table[96] = {
     {"io.read_line", 94u, 0u, false, J_HOST_CAP_IO},
     {"io.read_all", 95u, 0u, false, J_HOST_CAP_IO},
     {"io.read_all_bytes", 96u, 0u, false, J_HOST_CAP_IO},
+    /* signal batch v1 rows: Appendix A ids 97..100 (append-only; id order
+     * frozen by docs/JADEER_SIGNAL_CONTRACT.md section 8.3).  The rows are
+     * bound by name through the existing v2 HOST_BUILTIN record; the
+     * emitter is the only user-visible entry point. */
+    {"signal.connect", 97u, 3u, false, J_HOST_CAP_SIGNAL},
+    {"signal.disconnect", 98u, 3u, false, J_HOST_CAP_SIGNAL},
+    {"signal.is_connected", 99u, 3u, false, J_HOST_CAP_SIGNAL},
+    {"signal.snapshot", 100u, 2u, false, J_HOST_CAP_SIGNAL},
 };
 
 const char* const j_host_class_names[9] = {
@@ -3123,6 +3136,27 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         *out = j_dict_clone(s, args[0]);
         return JR_OK;
     }
+    /* ---- signal batch v1 (frozen contract sections 5.1-5.3 and 8.3) ----
+     * The four append-only primitives live in signal.c.  Tag/shape
+     * validation is defensive only (the emitter already guards Callable
+     * handlers); a non-callable handler is JR_ERR_BAD_ARG with no side
+     * effect, a bad object/name handle is JR_ERR_BAD_TAG.  Host bridge maps
+     * BAD_ARG to the existing HostBadArg exception and leaves BAD_TAG on the
+     * existing internal error channel. */
+    case HB_SIGNAL_CONNECT: {
+        JResult rc = j_signal_connect(s, args[0], args[1], args[2]);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_SIGNAL_DISCONNECT: {
+        JResult rc = j_signal_disconnect(s, args[0], args[1], args[2]);
+        if (rc == JR_OK) *out = j_value_null();
+        return rc;
+    }
+    case HB_SIGNAL_IS_CONNECTED:
+        return j_signal_is_connected(s, args[0], args[1], args[2], out);
+    case HB_SIGNAL_SNAPSHOT:
+        return j_signal_snapshot(s, args[0], args[1], out);
     default:
         abort();
     }
@@ -3331,8 +3365,13 @@ HOST_DEFINE_THUNK(92)
 HOST_DEFINE_THUNK(93)
 HOST_DEFINE_THUNK(94)
 HOST_DEFINE_THUNK(95)
+/* signal batch v1: append-only thunks for ids 97..100 (0-based 96..99). */
+HOST_DEFINE_THUNK(96)
+HOST_DEFINE_THUNK(97)
+HOST_DEFINE_THUNK(98)
+HOST_DEFINE_THUNK(99)
 
-static const JNativeFn host_thunk_table[96] = {
+static const JNativeFn host_thunk_table[100] = {
     host_thunk_0, host_thunk_1, host_thunk_2, host_thunk_3,
     host_thunk_4, host_thunk_5, host_thunk_6, host_thunk_7,
     host_thunk_8, host_thunk_9, host_thunk_10, host_thunk_11,
@@ -3356,7 +3395,8 @@ static const JNativeFn host_thunk_table[96] = {
     host_thunk_80, host_thunk_81, host_thunk_82, host_thunk_83,
     host_thunk_84, host_thunk_85, host_thunk_86, host_thunk_87,
     host_thunk_88, host_thunk_89, host_thunk_90, host_thunk_91,
-    host_thunk_92, host_thunk_93, host_thunk_94, host_thunk_95
+    host_thunk_92, host_thunk_93, host_thunk_94, host_thunk_95,
+    host_thunk_96, host_thunk_97, host_thunk_98, host_thunk_99
 };
 
 /* Compile-time guard: the thunk table must stay parallel to the core table,

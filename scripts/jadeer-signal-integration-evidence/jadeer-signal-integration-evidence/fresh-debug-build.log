@@ -1,0 +1,148 @@
+[1/105] Building C object CMakeFiles\jadeer_rt.dir\src\value.c.obj
+[2/105] Building C object CMakeFiles\jadeer_rt.dir\src\throwable.c.obj
+[3/105] Building C object CMakeFiles\jadeer_rt.dir\src\value_hash.c.obj
+[4/105] Building C object CMakeFiles\jadeer_rt.dir\src\task.c.obj
+[5/105] Building C object CMakeFiles\jadeer_rt.dir\src\gc.c.obj
+[6/105] Building C object CMakeFiles\jadeer_rt.dir\src\object.c.obj
+[7/105] Building C object CMakeFiles\jadeer_rt.dir\src\signal.c.obj
+[8/105] Building C object CMakeFiles\jadeer_rt.dir\src\dict.c.obj
+[9/105] Building C object CMakeFiles\jadeer_rt.dir\src\function.c.obj
+[10/105] Building C object CMakeFiles\jadeer_rt.dir\src\string.c.obj
+[11/105] Building C object CMakeFiles\jadeer_rt.dir\src\set.c.obj
+[12/105] Building C object CMakeFiles\jadeer_rt.dir\src\tuple.c.obj
+[13/105] Building C object CMakeFiles\jadeer_rt.dir\src\class.c.obj
+[14/105] Building C object CMakeFiles\test_bigint.dir\tests\test_bigint.c.obj
+[15/105] Building C object CMakeFiles\jadeer_rt.dir\src\bc_format.c.obj
+[16/105] Building C object CMakeFiles\jadeer_rt.dir\src\lang_ops.c.obj
+[17/105] Building C object CMakeFiles\jadeer_rt.dir\src\array.c.obj
+[18/105] Building C object CMakeFiles\test_gc_auto.dir\tests\test_gc_auto.c.obj
+[19/105] Building C object CMakeFiles\test_gc_vm_integration.dir\tests\test_gc_vm_integration.c.obj
+[20/105] Building C object CMakeFiles\test_objects.dir\tests\test_objects.c.obj
+[21/105] Building C object CMakeFiles\test_values.dir\tests\test_values.c.obj
+[22/105] Building C object CMakeFiles\test_gc.dir\tests\test_gc.c.obj
+[23/105] Building C object CMakeFiles\jadeer_rt.dir\src\bigint.c.obj
+[24/105] Building C object CMakeFiles\test_callable.dir\tests\test_callable.c.obj
+[25/105] Building C object CMakeFiles\test_exceptions_v1.dir\tests\test_exceptions_v1.c.obj
+[26/105] Building C object CMakeFiles\test_tasks.dir\tests\test_tasks.c.obj
+[27/105] Building C object CMakeFiles\test_bigint_arithmetic.dir\tests\test_bigint_arithmetic.c.obj
+[28/105] Building C object CMakeFiles\jadeer_rt.dir\src\vm.c.obj
+[29/105] Building C object CMakeFiles\test_vm.dir\tests\test_vm.c.obj
+[30/105] Building C object CMakeFiles\test_bytecode_format.dir\tests\test_bytecode_format.c.obj
+[31/105] Building C object CMakeFiles\test_exceptions.dir\tests\test_exceptions.c.obj
+[32/105] Building C object CMakeFiles\test_collections.dir\tests\test_collections.c.obj
+S:\jadeer\runtime-native\tests\test_collections.c(467): warning C4456: “big”的声明隐藏了上一个本地声明
+S:\jadeer\runtime-native\tests\test_collections.c(361): note: 参见“big”的声明
+[33/105] Building C object CMakeFiles\test_vm_language.dir\tests\test_vm_language.c.obj
+[34/105] Building C object CMakeFiles\jadeer_rt.dir\src\host_builtins.c.obj
+[35/105] Building C object CMakeFiles\test_suspend.dir\tests\test_suspend.c.obj
+[36/105] Building C object CMakeFiles\test_tuple_from_array.dir\tests\test_tuple_from_array.c.obj
+[37/105] Building C object CMakeFiles\test_is_callable.dir\tests\test_is_callable.c.obj
+[38/105] Building C object CMakeFiles\test_is_tag.dir\tests\test_is_tag.c.obj
+[39/105] Building C object CMakeFiles\test_get_pending.dir\tests\test_get_pending.c.obj
+[40/105] Building C object CMakeFiles\test_bind_method.dir\tests\test_bind_method.c.obj
+[41/105] Building C object CMakeFiles\test_callable_arity.dir\tests\test_callable_arity.c.obj
+[42/105] Building C object CMakeFiles\test_closure_call.dir\tests\test_closure_call.c.obj
+[43/105] Building C object CMakeFiles\test_make_closure.dir\tests\test_make_closure.c.obj
+[44/105] Building C object CMakeFiles\test_small_int.dir\tests\test_small_int.c.obj
+[45/105] Building C object CMakeFiles\test_jadeer_fake_vm.dir\tests\fake_vm_for_cli.c.obj
+[46/105] Building C object CMakeFiles\test_range.dir\tests\test_range.c.obj
+S:\jadeer\runtime-native\tests\test_range.c(477): warning C4101: “out”: 未引用的局部变量
+[47/105] Building C object CMakeFiles\test_small_int_ops.dir\tests\test_small_int_ops.c.obj
+S:\jadeer\runtime-native\tests\test_small_int_ops.c(251): warning C4456: “rs”的声明隐藏了上一个本地声明
+S:\jadeer\runtime-native\tests\test_small_int_ops.c(204): note: 参见“rs”的声明
+[48/105] Building C object CMakeFiles\jadeer-vm.dir\tools\vm_runner.c.obj
+[49/105] Building C object CMakeFiles\test_std_fs_io.dir\tests\test_std_fs_io.c.obj
+S:\jadeer\runtime-native\tests\test_std_fs_io.c(313): warning C4996: 'freopen': This function or variable may be unsafe. Consider using freopen_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+S:\jadeer\runtime-native\tests\test_std_fs_io.c(467): warning C4996: 'freopen': This function or variable may be unsafe. Consider using freopen_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+[50/105] Building C object CMakeFiles\jadeer_rt.dir\src\platform.c.obj
+[51/105] Building C object CMakeFiles\test_string_methods.dir\tests\test_string_methods.c.obj
+S:\jadeer\runtime-native\tests\test_string_methods.c(78): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(78): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(79): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(79): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(80): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(81): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(81): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(82): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(83): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(83): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(83): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(84): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(84): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(84): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(85): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(86): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(86): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(177): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(177): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(177): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(664): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(665): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(668): warning C4310: 类型强制转换截断常量值
+S:\jadeer\runtime-native\tests\test_string_methods.c(669): warning C4310: 类型强制转换截断常量值
+[52/105] Building C object CMakeFiles\test_signal.dir\tests\test_signal.c.obj
+S:\jadeer\runtime-native\tests\test_signal.c(368): warning C4127: 条件表达式是常量
+S:\jadeer\runtime-native\tests\test_signal.c(369): warning C4127: 条件表达式是常量
+S:\jadeer\runtime-native\tests\test_signal.c(370): warning C4127: 条件表达式是常量
+S:\jadeer\runtime-native\tests\test_signal.c(371): warning C4127: 条件表达式是常量
+S:\jadeer\runtime-native\tests\test_signal.c(372): warning C4127: 条件表达式是常量
+[53/105] Building C object CMakeFiles\test_jadeer_cli_integration.dir\tests\test_jadeer_cli_integration.c.obj
+[54/105] Building C object CMakeFiles\jadeer.dir\tools\jadeer.c.obj
+[55/105] Building C object CMakeFiles\test_vm_runner.dir\tests\test_vm_runner.c.obj
+[56/105] Building C object CMakeFiles\jadeer-jbc.dir\tools\jbc_tool.c.obj
+[57/105] Building C object CMakeFiles\test_platform.dir\tests\test_platform.c.obj
+[58/105] Building C object CMakeFiles\test_jadeer_project_commands.dir\S_\jadeer\tests\test_jadeer_project_commands.c.obj
+[59/105] Building C object CMakeFiles\test_jbc_tool.dir\tests\test_jbc_tool.c.obj
+S:\jadeer\runtime-native\tests\test_jbc_tool.c(3484): warning C4189: “mark”: 局部变量已初始化但不引用
+S:\jadeer\runtime-native\tests\test_jbc_tool.c(3556): warning C4189: “mark”: 局部变量已初始化但不引用
+S:\jadeer\runtime-native\tests\test_jbc_tool.c(3628): warning C4189: “mark”: 局部变量已初始化但不引用
+[60/105] Building C object CMakeFiles\test_jadeer_cli.dir\tests\test_jadeer_cli.c.obj
+[61/105] Building C object CMakeFiles\test_collection_methods.dir\tests\test_collection_methods.c.obj
+S:\jadeer\runtime-native\tests\test_collection_methods.c(233): warning C4127: 条件表达式是常量
+S:\jadeer\runtime-native\tests\test_collection_methods.c(234): warning C4127: 条件表达式是常量
+S:\jadeer\runtime-native\tests\test_collection_methods.c(235): warning C4127: 条件表达式是常量
+S:\jadeer\runtime-native\tests\test_collection_methods.c(236): warning C4127: 条件表达式是常量
+[62/105] Building C object CMakeFiles\test_host_builtins.dir\tests\test_host_builtins.c.obj
+[63/105] Linking C static library jadeer_rt.lib
+[64/105] Linking C executable test_jadeer_cli.exe
+[65/105] Linking C executable test_gc_vm_integration.exe
+[66/105] Linking C executable jadeer.exe
+[67/105] Linking C executable test_jadeer_fake_vm.exe
+[68/105] Linking C executable test_jadeer_project_commands.exe
+[69/105] Linking C executable test_gc.exe
+[70/105] Linking C executable test_jadeer_cli_integration.exe
+[71/105] Linking C executable test_gc_auto.exe
+[72/105] Linking C executable test_exceptions.exe
+[73/105] Linking C executable test_suspend.exe
+[74/105] Linking C executable test_objects.exe
+[75/105] Linking C executable test_bigint_arithmetic.exe
+[76/105] Linking C executable test_callable.exe
+[77/105] Linking C executable test_bigint.exe
+[78/105] Linking C executable test_values.exe
+[79/105] Linking C executable test_collections.exe
+[80/105] Linking C executable test_vm.exe
+[81/105] Linking C executable test_vm_language.exe
+[82/105] Linking C executable test_platform.exe
+[83/105] Linking C executable test_exceptions_v1.exe
+[84/105] Linking C executable test_tasks.exe
+[85/105] Linking C executable test_get_pending.exe
+[86/105] Linking C executable test_make_closure.exe
+[87/105] Linking C executable test_small_int_ops.exe
+[88/105] Linking C executable test_is_callable.exe
+[89/105] Linking C executable test_callable_arity.exe
+[90/105] Linking C executable test_is_tag.exe
+[91/105] Linking C executable test_closure_call.exe
+[92/105] Linking C executable test_small_int.exe
+[93/105] Linking C executable test_bytecode_format.exe
+[94/105] Linking C executable test_bind_method.exe
+[95/105] Linking C executable test_tuple_from_array.exe
+[96/105] Linking C executable test_vm_runner.exe
+[97/105] Linking C executable jadeer-vm.exe
+[98/105] Linking C executable jadeer-jbc.exe
+[99/105] Linking C executable test_range.exe
+[100/105] Linking C executable test_jbc_tool.exe
+[101/105] Linking C executable test_host_builtins.exe
+[102/105] Linking C executable test_signal.exe
+[103/105] Linking C executable test_collection_methods.exe
+[104/105] Linking C executable test_std_fs_io.exe
+[105/105] Linking C executable test_string_methods.exe

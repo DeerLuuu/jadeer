@@ -1,0 +1,31 @@
+# SIG-A02：abstract class 声明 signal；具体子类实例使用。
+abstract class Sensor:
+    signal reading(value: float)
+
+    func poll() -> void:
+        self.reading.emit(self.measure())
+
+    func measure() -> float:
+        return 0.0
+
+class Thermometer:
+    extends Sensor
+    var base: float = 20.0
+
+    func measure() -> float:
+        return self.base + 1.5
+
+func log_reading(v: float) -> void:
+    print("reading", v)
+
+func main() -> void:
+    var t: Thermometer = Thermometer.new()
+    t.reading.connect(log_reading)
+    # 子类实例经基类引用操作同一 signal（SIG-P11 前端）。
+    var s: Sensor = t
+    s.reading.connect(log_reading)
+    print(t.reading.is_connected(log_reading))
+    s.poll()
+    t.reading.disconnect(log_reading)
+    print(t.reading.is_connected(log_reading))
+    t.poll()

@@ -1,0 +1,9 @@
+# SIG-N07b：signal 与同类方法同名（signal 在后）→ DuplicateMember @ signal 名。
+class C:
+    func s(x: int) -> void:
+        print(x)
+    signal s(y: String)
+
+func main() -> void:
+    var c: C = C.new()
+    c.s.emit("a")

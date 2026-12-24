@@ -1,9 +1,10 @@
-﻿t10 perf/stdlib fixed-point rebuild (fresh out-of-tree Release, 2026-12-24)
-fresh build dir: S:\jadeer\build\t10-integration\release
-binaries: jadeer.exe 7c0e25521d8bab0b1053e26acd7ad1d1d129596391c7409724390ee697bfa2c3 ; jadeer-vm.exe 8b38523199b0ed9a7b77f4bc7857bb6627c5a0bf6a82fb95948a7ba82c71def9 ; jadeer-jbc.exe 13e531a4fc9d8d96d465510eed1e7c241dc7e17c55b8fcda2826a9bbd226339c
-previous seed: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c bytes=1279731
-stage1: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3 bytes=1310181 (from previous seed, 45.58 s)
-stage2: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3 bytes=1310181 (44.41 s)
-stage3: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3 bytes=1310181 (42.61 s)
+t7 signal batch fixed-point rebuild (fresh out-of-tree Release, 2026-12-25)
+fresh build dir: S:\jadeer\build\t7-signal-integration\release
+binaries: jadeer.exe db1092045dff0cd5d09b38c5ccb85014b72620671730cd747e043cc3df831678 (74752) ; jadeer-vm.exe 5170b8685297c805f485ed7f406beea55e58fd993da07f5eec9dd6b7bd6f200a (216576) ; jadeer-jbc.exe a4490242c6a6ad514f21258def942c3d4e1f661449a4e13f5d738fec3ab0b942 (215552)
+previous seed: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3 bytes=1310181 (previous batch fixed point; old tracked stage1@102f90c)
+stage1: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (from previous seed, 47.1 s)
+stage2: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (47.07 s)
+stage3: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (47.20 s)
 fixed_point: True (stage1 == stage2 == stage3 byte-identical)
 validate: stage1=valid stage2=valid stage3=valid previous_seed=valid (exit 0)
+candidate_anchor: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 (matches t5 attempt-2 / t6 anchor)

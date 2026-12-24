@@ -236,7 +236,7 @@ int main(int argc, char** argv) {
     /* ---- GC2: registry rooting + identity across churn ---- */
     {
         JState* a = j_rt_new();
-        static const char* const names[96] = {
+        static const char* const names[100] = {
             "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
             "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
             "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -260,13 +260,15 @@ int main(int argc, char** argv) {
             "arr.sort", "arr.duplicate", "dict.size", "dict.is_empty",
             "dict.has", "dict.erase", "dict.clear", "dict.merge",
             "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
-            "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes"
+            "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes",
+            "signal.connect", "signal.disconnect", "signal.is_connected",
+            "signal.snapshot"
         };
-        JValue handles[96];
+        JValue handles[100];
         size_t before;
         size_t after;
         j_host_builtins_set(a, J_HOST_SET_CORE);
-        for (i = 0; i < 96; ++i) {
+        for (i = 0; i < 100; ++i) {
             handles[i] = rnj_bind(a, names[i]);
         }
         for (i = 0; i < 50; ++i) {
@@ -278,7 +280,7 @@ int main(int argc, char** argv) {
         j_gc_collect(a);
         after = j_gc_object_count(a);
         CHECK_C(before == after); /* only registry objects remain */
-        for (i = 0; i < 96; ++i) {
+        for (i = 0; i < 100; ++i) {
             CHECK_C(rnj_bind(a, names[i]).as.ptr == handles[i].as.ptr);
         }
         j_rt_free(a);

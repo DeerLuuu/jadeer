@@ -333,6 +333,26 @@ static void gc_push_children(JState* s, JGcObject* obj) {
                 gc_push_value(s, inst->fields[i]);
             }
         }
+        /* signal batch v1: the object-owned connection table is an exact
+         * child edge of its owner.  Each entry contributes the GC-managed
+         * signal-name string and the language-callable handler value; the
+         * handler's own kind branch (OBJ_METHOD -> fn + receiver,
+         * OBJ_CLOSURE -> fn + captures, JV_BYTECODE_FN -> constants/home)
+         * then keeps bound receivers and closure captures alive.  The table
+         * is only reached from this (already marked) object, so it is never
+         * a root and an unreachable owner lets the whole component be swept;
+         * cycles through handler -> receiver/cell -> owner are closed by the
+         * epoch mark and reclaimed. */
+        if (inst->signals != NULL) {
+            const JSignalTable* table = inst->signals;
+            for (i = 0; i < table->len; ++i) {
+                JValue sname;
+                sname.tag = JV_STRING;
+                sname.as.ptr = table->entries[i].name;
+                gc_push_value(s, sname);
+                gc_push_value(s, table->entries[i].handler);
+            }
+        }
         break;
     }
     case OBJ_FUNCTION: {
@@ -581,8 +601,18 @@ static size_t gc_payload_estimate(const JGcObject* obj) {
     }
     case OBJ_OBJECT: {
         const JObject* inst = (const JObject*)obj;
-        if (inst->class == NULL) return 0;
-        return gc_sat_mul(inst->class->field_count, sizeof(JValue));
+        size_t bytes = 0;
+        if (inst->class != NULL) {
+            bytes = gc_sat_mul(inst->class->field_count, sizeof(JValue));
+        }
+        /* signal batch v1: optional accounting of the object-owned table
+         * storage (never affects object counts or the frozen GC policy). */
+        if (inst->signals != NULL) {
+            bytes = gc_sat_add(bytes, sizeof(JSignalTable));
+            bytes = gc_sat_add(
+                bytes, gc_sat_mul(inst->signals->cap, sizeof(JSignalEntry)));
+        }
+        return bytes;
     }
     case OBJ_CLASS: {
         const JClass* cls = (const JClass*)obj;
@@ -703,6 +733,10 @@ static void gc_destroy_payload(JState* s, JGcObject* obj) {
     }
     case OBJ_OBJECT: {
         JObject* inst = (JObject*)obj;
+        /* signal batch v1: release the object-owned connection table (its
+         * handler values are GC objects destroyed through their own list
+         * entries; only the malloc table and entry buffer are freed here). */
+        j_signal_table_destroy(inst);
         free(inst->fields);
         break;
     }

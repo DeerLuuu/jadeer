@@ -1,0 +1,11 @@
+# SIG-N12：实现 signal 同名但参数不同 → InterfaceImplementationMismatch @ 实现
+# signal 名 span。
+interface Producer:
+    signal produced(n: int)
+
+class WrongParams:
+    implements Producer
+    signal produced(msg: String)
+
+func main() -> void:
+    var c: WrongParams = WrongParams.new()

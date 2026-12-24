@@ -1,0 +1,10 @@
+# SIG-N20：signal 名作类型 → UnknownType @ 类型名 span。
+class C:
+    signal s(x: int)
+
+func main() -> void:
+    var c: C = C.new()
+    var x: s = 3
+    var y: s? = null
+    var arr: Array[s] = []
+    print(c is s)

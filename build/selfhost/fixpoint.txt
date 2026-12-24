@@ -1,25 +1,29 @@
-﻿# Jadeer bootstrap fixed point - rebuilt 2026-12-24 by t10 (architect) on the final perf/stdlib batch tree.
-# (batch: t1/t2 contracts -> t3 small-int immediate fast path -> t4 Range/for String/Range -> t5 String methods -> t6 std.fs/env/io/time -> t7 Array/Dictionary methods -> t8 independent verification (attempt 2, PASS) -> t9/t14 GLM 5.4 final review/repair rounds (PASS, t13 repairs) -> t10 integration.)
-# fresh out-of-tree Release build dir: S:/jadeer/build/t10-integration/release (cmake 3.31.6-msvc6; VS 2022; Windows 10.0.26300 x64; Intel64 Family 6 Model 183)
-# toolchain: unified native jadeer + jadeer-vm + jadeer-jbc; automatic GC ON by default (T_min=53000 objects / B_min=256 MiB / GF=2.0; t8 perf repair t11; see docs/JADEER_AUTO_GC_CONTRACT.md errata)
+# Jadeer bootstrap fixed point - rebuilt 2026-12-25 by t7 (architect) on the signal batch tree.
+# (batch: t1 emitter.jde comment/dead-line cleanup -> t2 signal contract (oracle audit + frozen v1) -> t3 signal frontend/sema/HIR/emitter + 38 signal fixtures -> t4 signal runtime/GC (signal.c + host builtins 97..100) -> t5 independent verification (attempt 2, PASS) -> t6 GLM 5.4 final review (PASS) -> t7 integration.)
+# fresh out-of-tree Release build dir: S:/jadeer/build/t7-signal-integration/release (cmake 3.31.6-msvc6; VS 2022 / MSVC 14.44.35207; Windows 10.0.26300 x64; 13th Gen Intel(R) Core(TM) i9-13900HX)
+# toolchain: unified native jadeer + jadeer-vm + jadeer-jbc; automatic GC ON by default (T_min=53000 objects / B_min=256 MiB / GF=2.0; unchanged from the previous batch)
 # compile invocation: jadeer-vm <previous-stage.jbc> --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- compiler/src/main.jde --emit-jbc <out.jbc> --sema-root compiler/src ; all JADEER_* env cleared (JADEER_STAGE1/JADEER_GC_DEBUG unset)
-# previous seed: HEAD 189962a build/selfhost/stage1.jbc (previous batch fixed point; closures/Callable batch 6)
+# previous seed: previous batch fixed point build/selfhost/stage1.jbc (old tree HEAD 102f90c, 1,310,181 B / 510117EB27F7E0626A40E6C350928180D1346E9E1C90B868573D2F74DDF44EC3)
 # fresh release hashes:
-#   jadeer.exe     74752 B sha256 7c0e25521d8bab0b1053e26acd7ad1d1d129596391c7409724390ee697bfa2c3
-#   jadeer-vm.exe 212480 B sha256 8b38523199b0ed9a7b77f4bc7857bb6627c5a0bf6a82fb95948a7ba82c71def9
-#   jadeer-jbc.exe 212480 B sha256 13e531a4fc9d8d96d465510eed1e7c241dc7e17c55b8fcda2826a9bbd226339c
-previous_seed bytes: 1279731
-previous_seed sha256: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
-stage1.jbc bytes: 1310181
-stage1.jbc sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-stage2.jbc bytes: 1310181
-stage2.jbc sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-stage3.jbc bytes: 1310181
-stage3.jbc sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
+#   jadeer.exe     db1092045dff0cd5d09b38c5ccb85014b72620671730cd747e043cc3df831678 74752 B
+#   jadeer-vm.exe  5170b8685297c805f485ed7f406beea55e58fd993da07f5eec9dd6b7bd6f200a 216576 B
+#   jadeer-jbc.exe a4490242c6a6ad514f21258def942c3d4e1f661449a4e13f5d738fec3ab0b942 215552 B
+previous_seed bytes: 1310181
+previous_seed sha256: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
+stage1.jbc bytes: 1378183
+stage1.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
+stage2.jbc bytes: 1378183
+stage2.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
+stage3.jbc bytes: 1378183
+stage3.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
 fixed_point: True
 validate: stage1=valid stage2=valid stage3=valid previous_seed=valid (exit 0)
-build_seconds: stage1(previous-seed->stage1)=45.58 stage1->stage2=44.41 stage2->stage3=42.61
+build_seconds: stage1(previous_seed->stage1)=47.1 stage1->stage2=47.07 stage2->stage3=47.20 (total 142.3; wall-clock from pwsh bootstrap timestamps)
 same_as_previous_seed: False
 self_contained_build: True (jadeer-vm + previous/stage jbc; cwd=repo root; no JADEER_* env)
-runtime_changes_in_batch: JV_INT i64 immediate + BigInt promotion; Range value type; for String/Range; String methods; std.fs/env/io/time; Array/Dictionary methods; GC default threshold 65536->53000; Array/Dictionary initial capacity slimming (array cap 1, dict entries 1/index 4)
-compiler_changes_in_batch: Range type + for String/Range + new methods/std modules lowering (compiler/src 3 files)
+runtime_changes_in_batch: per-object signal connection table (JObject tail `signals` field, OBJ_OBJECT GC tracing/sweep), 4 append-only host builtins id 97..100 (signal.connect/disconnect/is_connected/snapshot), J_HOST_CAP_SIGNAL=1u<<8, host counts J_HOST_BUILTIN_COUNT=100 / J_HOST_CLASS_COUNT=9 / J_HOST_REGISTRY_SLOTS=109, J_HOST_ABI_VERSION=1 unchanged; no new opcode/JTag/JObjKind/.jbc record tag
+compiler_changes_in_batch: SignalDecl/SignalMember/InterfaceSignalMember AST + parser, sema signal symbols/trait/interface/generic/cross-module rules + 2 new diagnostics (SignalHandlerMismatch, InvalidSignalUse), HirSignalOpExpr + hir/link relink, emitter emit inline loop (existing opcodes) + host_builtin_arity rows 97..100, 38 signal fixtures; emitter.jde t1 comment/dead-line cleanup
+signal_fixtures: compiler/fixtures/signal_*.jde (+ signal_a06_project/, signal_a07_cross_module_handlers/); runtime-native/tests/test_signal.c; ctests 37 -> 38
+contract: docs/JADEER_SIGNAL_CONTRACT.md (SHA256 CADA3955B82C6C8653C26909A97A36ACBC78F67030EAFBD77E877F5048D12CD2, 93,729 B)
+integration_report: docs/JADEER_SIGNAL_INTEGRATION_REPORT_2026-12-25.md
+evidence: scripts/jadeer-signal-integration-evidence/ and build/selfhost/logs/

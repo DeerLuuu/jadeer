@@ -23,13 +23,19 @@ from .tuple_index import TupleIndexResult, TupleIndexEnv, eval_tuple_index_expr
 
 enum SymbolKind {
     Variable, Constant, Function, Parameter, Class, Interface, Enum, EnumVariant,
-    Field, Method, Builtin, Unknown, Trait
+    Field, Method, Builtin, Unknown, Trait,
+    # signal 批次 v1：类/trait/interface 成员命名空间里的 signal 声明符号。
+    Signal
 }
 
 enum TypeKind {
     Unknown, Error, Int, Float, String, Bool, Void, Null, Any,
     Class, Interface, Enum, Array, Dictionary, Tuple, Set, Task, Function, TypeParam,
-    Callable, Range
+    Callable, Range,
+    # signal 批次 v1：check_member 在“直接调用链”里为 `r.sig` 返回的内部标记类型
+    #（携带 signal_sym/signal_span/signal_recv_type/signal_self_recv）。
+    # 它不会成为任何表达式的对外静态类型（四操作调用在 check_call 消费）。
+    Signal
 }
 
 # ---------------------------------------------------------------------------
@@ -65,6 +71,11 @@ class SemaType:
     var return_type: SemaType? = null
     # 标准库冻结签名没有 out 参数：带 out 的实参报 InvalidOutArgument。
     var rejects_out: bool = false
+    # signal 批次 v1：TypeKind.Signal 标记类型的附加信息（只在该 kind 下读取）。
+    var signal_sym: Symbol? = null
+    var signal_span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var signal_recv_type: SemaType? = null
+    var signal_self_recv: bool = false
     # 容器/String/Array 的冻结内建方法签名（make_method_type）：诊断文案按 oracle 的
     # "method expects N positional argument(s)"/"argument i has type ..." 形式。
     var is_builtin_method: bool = false
@@ -274,6 +285,21 @@ class LambdaCtx:
     var frame_id: int = 0
     var captures: Array[CaptureInfo] = []
 
+# signal 批次 v1：一次 signal 四操作直接调用的静态解析结果。check_member 在
+# callee 链上解析出 `r.sig.<op>` 时填入 pending_signal_op，紧随其后的 check_call
+# 消费它完成实参/签名检查并标注 CallExpr 供 Lower 使用。
+class SignalOpContext:
+    # "emit" / "connect" / "disconnect" / "is_connected"
+    var op: String = ""
+    var sig_sym: Symbol? = null
+    # 接收者静态类型（类/接口实例化；trait 视图时为 trait 自身类型）。
+    var recv_ty: SemaType = SemaType.new()
+    # 接收者是隐式 self（方法体内的裸名 `sig.op(...)`）。
+    var recv_is_self: bool = false
+    # 信号成员名 span（诊断 §9.1 InvalidSignalUse 的主 span）。
+    var name_span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # 操作名（emit/connect/...）的 span。
+    var op_span: Span = Span.new(0, 0, 1, 1, 1, 1)
 # ---------------------------------------------------------------------------
 # 模块路径 / 导入目标工具（供 Sema 与 ProjectSema 共用）
 # ---------------------------------------------------------------------------
@@ -510,6 +536,20 @@ class Sema:
     # 引用目标诊断（泛型/抽象/接口/内建/构造器规则）。
     var callee_pending: bool = false
     var callee_current: bool = false
+    # signal 批次 v1：check_member 在 callee 链上解析出 signal 四操作时写入，
+    # 由下一次 check_call 立即消费（其余读位置不产生 pending）。
+    var pending_signal_op: SignalOpContext? = null
+    # signal 批次 v1（§3.3）：最近一次对象求值为静态 any 的成员访问记录（§3.3 规定
+    # `a.sig.<op>(...)` 的 any 接收者必须编译期拒绝）。任意对象求值都会重写该标记；
+    # 只有紧随其后的成员访问是四操作名且处于 callee 位置时才据此报 UnknownMember。
+    var last_any_member_ready: bool = false
+    var last_any_member_span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var last_any_member_name: String = ""
+    # signal 批次 v1：成员访问对象求值期间的“signal 链消费”深度。check_member 把
+    # `r.sig` 解析成 TypeKind.Signal 标记类型返回；check_expr_expected 的包装层据此
+    # 判定该标记是否被紧随的成员访问消费（深度 > 0 → 延后到操作分派），否则按
+    # §3.3 报 InvalidSignalUse（signal 不是值）。
+    var signal_chain_depth: int = 0
 
     func _init(module: Module) -> void:
         self.module = module
@@ -3858,6 +3898,17 @@ class Sema:
             return cand.is_static == own.is_static and self.same_structural_type(cand.type, own.type)
         if cand.kind == SymbolKind.EnumVariant and own.kind == SymbolKind.EnumVariant:
             return cand.type.name == own.type.name
+        # signal 批次 v1（§3.5）：同名 signal 参数列表逐位相同 → 兼容（自身声明优先，
+        # 跳过 trait 的 signal）；参数不同 → 冲突。
+        if cand.kind == SymbolKind.Signal and own.kind == SymbolKind.Signal:
+            if len(cand.type.params) != len(own.type.params):
+                return false
+            var sig_i: int = 0
+            while sig_i < len(cand.type.params):
+                if not self.same_structural_type(cand.type.params[sig_i], own.type.params[sig_i]):
+                    return false
+                sig_i = sig_i + 1
+            return true
         return false
 
     # t16：双方均为 const、static 相同、类型严格相同，但至少一方尚未求值
@@ -4096,6 +4147,27 @@ class Sema:
                     self.add_generic_error("DuplicateMember", "duplicate member '" + fmsym.name + "'", fmsym.span)
                 else:
                     own_syms.append(fmsym)
+            elif member is SignalMember:
+                # signal 批次 v1（§3.5）：trait 可声明 signal；随 uses 复制到每个使用类。
+                var tsm: SignalMember = member as SignalMember
+                var tsd: SignalDecl = tsm.decl
+                if tsd.name.name == "_init":
+                    self.add_generic_error("InvalidConstructor", "'_init' is reserved for constructors and cannot name a signal", tsd.name.span)
+                elif self.is_reserved_member_name(tsd.name.name):
+                    self.add_generic_error("ReservedName", "'" + tsd.name.name + "' is a reserved member name", tsd.name.span)
+                self.validate_signal_params(tsd)
+                var tssty: SemaType = self.make_signal_member_type(tsd)
+                var tssym: Symbol = self.make_symbol(tsd.name.name, SymbolKind.Signal, tssty, tsd.name.span)
+                tssym.member_pos = mi
+                tssym.owner_class = tsym.name
+                tssym.module_name = tsym.module_name
+                tssym.origin_trait = tsym.name
+                tssym.origin_pos = mi
+                tssym.trait_member_node = member
+                if self.find_symbol_in_list(own_syms, tssym.name) != null:
+                    self.add_generic_error("DuplicateMember", "duplicate member '" + tssym.name + "'", tssym.span)
+                else:
+                    own_syms.append(tssym)
             mi = mi + 1
         # 3) 合并：自身优先（兼容→跳过 trait 成员；不兼容→冲突），两 trait 同名→后来源冲突。
         var accepted: Array[Symbol] = []
@@ -4364,6 +4436,10 @@ class Sema:
                     else:
                         self.add_generic_error("TraitMemberConflict", "trait method '" + cand.name + "' is incompatible with the inherited method", cand.span)
                     continue
+                # signal 批次 v1（§3.5）：trait signal 与使用类的继承 signal 同名 → 冲突。
+                if cand.kind == SymbolKind.Signal:
+                    self.add_generic_error("TraitMemberConflict", "trait signal '" + cand.name + "' conflicts with an inherited signal", cand.span)
+                    continue
                 if b_is_field:
                     self.add_generic_error("TraitMemberConflict", "trait member '" + cand.name + "' conflicts with an inherited field", cand.span)
                 else:
@@ -4405,6 +4481,9 @@ class Sema:
             return not m.is_static and not m.is_const_member
         if m.kind == SymbolKind.Method:
             return not m.is_static
+        # signal 批次 v1：signal 是实例成员（只能经实例/隐式 self 的四操作访问）。
+        if m.kind == SymbolKind.Signal:
+            return true
         return false
 
     # `C.member` 的 receiver 是否“类型名”形态（类名未被局部/参数/类成员/全局遮蔽）。
@@ -4928,6 +5007,30 @@ class Sema:
                                 if not is_abs:
                                     self.add_generic_error("InterfaceNotSatisfied", "class '" + class_sym.name + "' does not satisfy an interface method requirement", class_sym.span)
                             continue
+                        if imem.kind == SymbolKind.Signal:
+                            # signal 批次 v1（§3.6）：实现类闭包存在同名且参数逐位相同
+                            #（替换后结构相等）的 signal → 满足；缺失 → InterfaceNotSatisfied
+                            # @ 类名 span；同名参数不符 → InterfaceImplementationMismatch
+                            # @ 实现 signal 名 span。抽象类延迟满足（与既有规则一致）。
+                            var sig_cand_opt: Symbol? = self.find_member_inherited(class_sym, imem.name)
+                            if sig_cand_opt == null:
+                                if not is_abs:
+                                    self.add_generic_error("InterfaceNotSatisfied", "class '" + class_sym.name + "' does not satisfy an interface signal requirement", class_sym.span)
+                                continue
+                            var sig_cand: Symbol = sig_cand_opt as Symbol
+                            if sig_cand.kind != SymbolKind.Signal:
+                                if not is_abs:
+                                    self.add_generic_error("InterfaceNotSatisfied", "class '" + class_sym.name + "' does not satisfy an interface signal requirement", class_sym.span)
+                                continue
+                            var sig_ok: bool = len(sig_cand.type.params) == len(req_ty.params)
+                            var sig_pi: int = 0
+                            while sig_ok and sig_pi < len(req_ty.params):
+                                if not self.same_structural_type(sig_cand.type.params[sig_pi], req_ty.params[sig_pi]):
+                                    sig_ok = false
+                                sig_pi = sig_pi + 1
+                            if not sig_ok and not is_abs:
+                                self.add_generic_error("InterfaceImplementationMismatch", "signal '" + sig_cand.name + "' has incompatible parameters for interface '" + inst.name + "'", sig_cand.span)
+                            continue
                         # 属性要求：公开实例字段、同型（结构完全相同）。
                         var fld_opt: Symbol? = self.find_member_inherited(class_sym, imem.name)
                         if fld_opt == null:
@@ -5306,6 +5409,21 @@ class Sema:
                                     self.add_generic_error("InvalidAbstractMethod", "abstract methods must be instance methods and cannot be '_init'", fm.decl.name.span)
                                 fmsym.is_abstract = true
                             self.add_member(class_sym, fmsym)
+                    elif member is SignalMember:
+                        # signal 批次 v1（§3.1/§3.2/§9.2）：signal 成员登记（与字段/方法/
+                        # const/enum 共享命名空间；参数按 signal 规则校验）。
+                        var sm: SignalMember = member as SignalMember
+                        var sd: SignalDecl = sm.decl
+                        if sd.name.name == "_init":
+                            self.add_error("InvalidConstructor", "'_init' is reserved for constructors and cannot name a signal", sd.name.span)
+                        elif self.is_reserved_member_name(sd.name.name):
+                            self.add_error("ReservedName", "'" + sd.name.name + "' is a reserved member name", sd.name.span)
+                        self.validate_signal_params(sd)
+                        var ssty: SemaType = self.make_signal_member_type(sd)
+                        var ssym: Symbol = self.make_symbol(sd.name.name, SymbolKind.Signal, ssty, sd.name.span)
+                        ssym.member_pos = member_i
+                        ssym.owner_class = class_sym.name
+                        self.add_member(class_sym, ssym)
                     elif member is ErrorMember:
                         pass
                     member_i = member_i + 1
@@ -5366,6 +5484,17 @@ class Sema:
                         imsym.owner_class = isym.name
                         imsym.member_pos = ipos
                         self.add_member(isym, imsym)
+                    elif member is InterfaceSignalMember:
+                        # signal 批次 v1（§3.6）：interface 的 signal 要求登记（不是实现；
+                        # 满足性在 check_interface_satisfaction 检查）。
+                        var ifsm: InterfaceSignalMember = member as InterfaceSignalMember
+                        var ifsd: SignalDecl = ifsm.decl
+                        self.validate_signal_params(ifsd)
+                        var ifsty: SemaType = self.make_signal_member_type(ifsd)
+                        var ifssym: Symbol = self.make_symbol(ifsd.name.name, SymbolKind.Signal, ifsty, ifsd.name.span)
+                        ifssym.owner_class = isym.name
+                        ifssym.member_pos = ipos
+                        self.add_member(isym, ifssym)
                     ipos = ipos + 1
                 self.set_active_type_params(prev_active_if, prev_bounds_if)
                 self.in_static_member = prev_static_flag_if
@@ -5811,6 +5940,19 @@ class Sema:
                 var dcall_exp: SemaType = expected as SemaType
                 if dcall_exp.kind != TypeKind.Any and not self.is_errorish(dcall_exp):
                     self.add_error("TypeMismatch", "cannot initialize a value of type " + self.type_name(dcall_exp) + " with any", expr.span)
+        # signal 批次 v1（§3.3）：signal 标记类型逃出表达式检查 → 值位置使用。
+        # 被紧随的成员访问消费时（signal_chain_depth > 0）延后到 check_signal_member_op。
+        if wrapped_t.kind == TypeKind.Signal:
+            if self.signal_chain_depth > 0:
+                pass
+            else:
+                var sig_esc_sym: Symbol? = wrapped_t.signal_sym
+                var sig_esc_name: String = "signal"
+                if sig_esc_sym != null:
+                    var sig_esc_s: Symbol = sig_esc_sym as Symbol
+                    sig_esc_name = sig_esc_s.name
+                self.add_error("InvalidSignalUse", "signal '" + sig_esc_name + "' cannot be used as a value", wrapped_t.signal_span)
+                wrapped_t = self.type_error
         if not self.suppress_diag:
             if wrapped_t.kind == TypeKind.Function:
                 expr.sema_type = ""
@@ -5890,6 +6032,18 @@ class Sema:
                     # 闭包批次：lambda 内裸用实例成员（方法/字段）隐式访问 self → 捕获接收者。
                     if self.member_is_instance(scm) and self.in_instance_method:
                         self.note_self_capture(ne.name.span)
+                    # signal 批次 v1（§3.3）：裸 signal 名只允许作为四操作直接调用的接收者
+                    #（`sig.emit(...)` 等；trait 方法体同样按 trait 视图在此解析）。
+                    # 统一返回标记类型：被紧随的成员访问消费 → 操作分派；逃出表达式
+                    # 检查 → 包装层报 InvalidSignalUse。
+                    if scm.kind == SymbolKind.Signal:
+                        var sig_bare_marker: SemaType = SemaType.new()
+                        sig_bare_marker.kind = TypeKind.Signal
+                        sig_bare_marker.signal_sym = scm
+                        sig_bare_marker.signal_span = ne.name.span
+                        sig_bare_marker.signal_recv_type = self.clone_type(scls.type)
+                        sig_bare_marker.signal_self_recv = true
+                        return sig_bare_marker
                     # 函数/方法引用（非直接调用目标）：拒绝抽象方法引用，并做 D-02 签名收窄。
                     if scm.kind == SymbolKind.Method and not node_is_callee:
                         if scm.is_abstract:
@@ -6421,6 +6575,13 @@ class Sema:
             # callee 位置：check_expr_expected 消费此标记（仅影响函数值引用的目标诊断）。
             self.callee_pending = true
             callee_t = self.check_expr(ce)
+        # signal 批次 v1（§4.2/§4.3/§9）：callee 链是 `r.sig.<四操作>` 的直接调用。
+        # check_member 在 callee 链上写入了 pending_signal_op；在此完成实参/签名检查
+        # 并把解析结果标注到 CallExpr 供 Lower 使用。
+        if self.pending_signal_op != null:
+            var sig_ctx: SignalOpContext = self.pending_signal_op as SignalOpContext
+            self.pending_signal_op = null
+            return self.check_signal_op_call(call, sig_ctx)
         # 闭包批次：动态 Callable 调用（静态类型 Callable，含 [T: Callable] 上界视图）。
         var callee_view: SemaType = self.view_type(callee_t)
         if callee_view.kind == TypeKind.Callable:
@@ -6826,6 +6987,207 @@ class Sema:
         if not first_numeric:
             return self.type_int
         return first_type
+
+    # ------------------------------------------------------------------ signal 批次 v1（契约 §3-§5/§9）
+
+    # signal 形参表校验（§3.1/§9.2）：仅普通必填位置参数、显式类型；默认值/out/*args/
+    # **kwargs → InvalidParameterList @ 形参 span；缺类型 → MissingType @ 形参 span。
+    # 其余既有码（保留名/重复名/void 形参）沿用既有文案。
+    func validate_signal_params(sd: SignalDecl) -> void:
+        var seen_names: Array[String] = []
+        for p in sd.params:
+            var invalid: bool = false
+            if p.kind != ParamKind.Normal or p.is_out:
+                invalid = true
+            elif p.default != null:
+                invalid = true
+            if invalid:
+                self.add_error("InvalidParameterList", "invalid parameter list: signal parameters must be plain required positional parameters without defaults, 'out', '*args' or '**kwargs'", p.span)
+            if p.ty == null:
+                self.add_error("MissingType", "signal parameters require an explicit type", p.span)
+            elif not self.is_errorish(self.resolve_type(p.ty as TypeExpr)):
+                var pty_sig: TypeExpr = p.ty as TypeExpr
+                if pty_sig is NamedType:
+                    var pnt_sig: NamedType = pty_sig as NamedType
+                    if len(pnt_sig.name.segments) == 1 and pnt_sig.name.segments[0].name == "void":
+                        self.add_error("VoidTypeNotAllowed", "type 'void' is only allowed as a function return type", pty_sig.span)
+            if p.name.name == "_" or p.name.name == "prompt":
+                self.add_error("ReservedName", "'" + p.name.name + "' is a reserved name", p.name.span)
+            if self.str_list_index(seen_names, p.name.name) >= 0:
+                self.add_error("DuplicateDeclaration", "duplicate parameter '" + p.name.name + "'", p.name.span)
+            else:
+                seen_names.append(p.name.name)
+
+    # signal 声明符号的静态签名：Function 视图（全普通形参、返回 void），供
+    # interface 满足性/handler 匹配比较与 member_type_for_receiver 的泛型替换。
+    func make_signal_member_type(sd: SignalDecl) -> SemaType:
+        var ft: SemaType = SemaType.new()
+        ft.kind = TypeKind.Function
+        ft.required_params = 0
+        for p in sd.params:
+            var pt: SemaType = self.type_unknown
+            if p.ty != null:
+                var pty_m: TypeExpr = p.ty as TypeExpr
+                pt = self.resolve_type(pty_m)
+            ft.params.append(pt)
+            ft.param_names.append(p.name.name)
+            ft.param_kinds.append("normal")
+            ft.param_has_default.append(false)
+            ft.required_params = ft.required_params + 1
+        ft.return_type = self.type_void
+        return ft
+
+    func is_signal_op_name(name: String) -> bool:
+        return name == "emit" or name == "connect" or name == "disconnect" or name == "is_connected"
+
+    # `r.sig.<op>` 在 callee 链上的四操作分派（§4.2）；marker 是 check_member 为
+    # `r.sig` 生成的 TypeKind.Signal 标记类型。结果写 pending_signal_op，
+    # 由随后的 check_call 消费完成实参/签名检查。
+    func check_signal_member_op(member: MemberExpr, marker: SemaType, node_is_callee: bool) -> SemaType:
+        var sig_sym_opt: Symbol? = marker.signal_sym
+        if sig_sym_opt == null:
+            return self.type_error
+        var sig_sym: Symbol = sig_sym_opt as Symbol
+        var op: String = member.member.name
+        # §3.3 表/§9.2：`sig.<未知名>`（读或调用，非四操作名）→ UnknownMember @ 成员名。
+        if not self.is_signal_op_name(op):
+            self.add_error("UnknownMember", "signal '" + sig_sym.name + "' has no member '" + op + "'", member.member.span)
+            return self.type_error
+        # 四操作名仅能作直接调用：读取（emit/connect/disconnect/is_connected 非调用）
+        # → InvalidSignalUse @ 信号名。
+        if not node_is_callee:
+            self.add_error("InvalidSignalUse", "signal '" + sig_sym.name + "' cannot be used as a value", marker.signal_span)
+            return self.type_error
+        var ctx: SignalOpContext = SignalOpContext.new()
+        ctx.op = op
+        ctx.sig_sym = sig_sym
+        if marker.signal_recv_type != null:
+            ctx.recv_ty = marker.signal_recv_type as SemaType
+        ctx.recv_is_self = marker.signal_self_recv
+        ctx.name_span = marker.signal_span
+        ctx.op_span = member.member.span
+        self.pending_signal_op = ctx
+        return self.type_void
+
+    # 静态可解析 handler 的签名匹配（§4.3）：个数相等、逐位结构相等、全普通形参、返回 void。
+    # 带 out/默认/varargs/kwargs 的目标通常已在引用点被 D-02/InvalidCallableTarget 拒绝；
+    # 这里防御性复查。接口/抽象方法/内建/构造器引用同理已在引用点报错。
+    func signal_handler_matches(sig_ft: SemaType, handler_ft: SemaType) -> bool:
+        if handler_ft.kind != TypeKind.Function:
+            return false
+        if not self.is_plain_callable_signature(handler_ft):
+            return false
+        if self.sig_has_out(handler_ft):
+            return false
+        if len(handler_ft.params) != len(sig_ft.params):
+            return false
+        var i: int = 0
+        while i < len(sig_ft.params):
+            if not self.same_structural_type(handler_ft.params[i], sig_ft.params[i]):
+                return false
+            i = i + 1
+        if handler_ft.return_type == null:
+            return false
+        var rt: SemaType = handler_ft.return_type as SemaType
+        return rt.kind == TypeKind.Void or self.is_errorish(rt)
+
+    # signal 四操作调用的实参/签名检查与 CallExpr 标注（§4.2/§4.3/§5/§9）。
+    # 由 check_call 在 callee 检查消费 pending_signal_op 后调用；接收者与四操作名
+    # 已由 check_member/check_signal_member_op 解析。
+    func check_signal_op_call(call: CallExpr, ctx: SignalOpContext) -> SemaType:
+        var sig_sym_opt: Symbol? = ctx.sig_sym
+        if sig_sym_opt == null:
+            return self.type_error
+        var sig_sym: Symbol = sig_sym_opt as Symbol
+        # 泛型类/接口按接收者实例化替换后的 signal 签名。
+        var sig_ft: SemaType = self.member_type_for_receiver(ctx.recv_ty, sig_sym)
+        var is_emit: bool = ctx.op == "emit"
+        var had_error: bool = false
+        # 实参形态 + 类型（全部实参各求值检查一次；期望类型 = 对应 signal 形参/Callable）。
+        var arg_tys: Array[SemaType] = []
+        var ai: int = 0
+        while ai < len(call.args):
+            var arg: CallArg = call.args[ai]
+            if arg.name != null:
+                var kn: Ident = arg.name as Ident
+                self.add_error("UnknownKeywordArgument", "unknown keyword argument '" + kn.name + "'", kn.span)
+                had_error = true
+            elif arg.is_spread or arg.is_keyword_spread:
+                self.add_error("InvalidSpreadArgument", "this callee does not accept spread arguments", arg.span)
+                had_error = true
+            elif arg.is_out:
+                self.add_error("InvalidOutArgument", "this callee does not accept 'out' arguments", arg.span)
+                had_error = true
+            var at: SemaType = self.type_unknown
+            if arg.value != null:
+                var ve: Expr = arg.value as Expr
+                if is_emit:
+                    if ai < len(sig_ft.params):
+                        at = self.check_expr_expected(ve, sig_ft.params[ai])
+                    else:
+                        at = self.check_expr(ve)
+                else:
+                    at = self.check_expr_expected(ve, self.type_callable)
+            arg_tys.append(at)
+            ai = ai + 1
+        var want: int = len(sig_ft.params)
+        if is_emit:
+            # 个数：恰好 n 个（§4.2）。
+            if len(call.args) != want:
+                self.add_error("CallArgumentCount", "signal emit expects " + sema_int_text(want) + " positional argument(s), found " + sema_int_text(len(call.args)), call.span)
+                had_error = true
+            # 类型：第 i 个实参可赋给 Ti（普通调用实参可赋性）。
+            var ti: int = 0
+            while ti < len(call.args) and ti < want:
+                var at2: SemaType = arg_tys[ti]
+                var pt: SemaType = sig_ft.params[ti]
+                if not self.is_errorish(at2) and not self.is_errorish(pt) and not self.call_assignable(at2, pt):
+                    self.add_error("CallArgumentType", "argument " + sema_int_text(ti + 1) + " has type " + self.oracle_ty_name(at2) + " but the signal parameter expects " + self.oracle_ty_name(pt), call.args[ti].span)
+                    had_error = true
+                ti = ti + 1
+        else:
+            # handler：恰好 1 个位置实参（§4.2）。
+            if len(call.args) != 1:
+                self.add_error("CallArgumentCount", "signal " + ctx.op + " expects exactly 1 positional argument (the handler), found " + sema_int_text(len(call.args)), call.span)
+                had_error = true
+            else:
+                var h_arg: CallArg = call.args[0]
+                var h_ty: SemaType = arg_tys[0]
+                if not self.is_errorish(h_ty):
+                    var h_view: SemaType = h_ty
+                    if h_view.kind == TypeKind.Function:
+                        h_view = self.type_callable
+                    if h_view.is_nullable:
+                        # Callable? 须先收窄（§4.2/§9.2）。
+                        self.add_error("NullableAccess", "nullable callable must be narrowed before it can be used as a signal handler", h_arg.span)
+                        had_error = true
+                    elif h_view.kind != TypeKind.Callable:
+                        self.add_error("CallArgumentType", "argument 1 has type " + self.oracle_ty_name(h_ty) + " but the signal handler expects Callable", h_arg.span)
+                        had_error = true
+                    elif h_ty.kind == TypeKind.Function:
+                        # 静态可解析引用（§4.3）：connect/disconnect/is_connected 三处都检查。
+                        # §4.3(1)：带 out/默认/varargs/kwargs 的非 plain 目标在引用点已被
+                        # 既有 UnsupportedCallableSignature 拒绝，不再额外报 SignalHandlerMismatch；
+                        # plain 目标的个数/逐位类型/返回不符 → SignalHandlerMismatch（t8 F-2）。
+                        if self.is_plain_callable_signature(h_ty) and not self.sig_has_out(h_ty):
+                            if not self.signal_handler_matches(sig_ft, h_ty):
+                                self.add_error("SignalHandlerMismatch", "signal handler signature does not match the signal's parameters", h_arg.span)
+                                had_error = true
+        if not self.suppress_diag:
+            # 标注 CallExpr 供 HIR lowering 使用（擦除后参数类型文本）。
+            call.signal_op = ctx.op
+            call.signal_name = sig_sym.name
+            call.signal_receiver_self = ctx.recv_is_self
+            call.signal_param_types = []
+            var pi: int = 0
+            while pi < len(sig_ft.params):
+                call.signal_param_types.append(self.semantic_type_text(sig_ft.params[pi]))
+                pi = pi + 1
+        if had_error:
+            return self.type_error
+        if ctx.op == "is_connected":
+            return self.type_bool
+        return self.type_void
 
     # ------------------------------------------------------------------ out 左值 / 可写位置（batch 3）
 
@@ -7824,6 +8186,10 @@ class Sema:
         var msym_opt: Symbol? = self.find_member_inherited(csym, mname)
         if msym_opt != null:
             var ms: Symbol = msym_opt as Symbol
+            # signal 批次 v1（§3.4）：`C.sig` 不是合法 signal 访问（signal 是实例成员）。
+            if ms.kind == SymbolKind.Signal:
+                self.add_error("InstanceMemberViaClass", "instance signal '" + mname + "' cannot be accessed through the class name", member.member.span)
+                return self.type_error
             if ms.kind == SymbolKind.Field and not ms.is_static and not ms.is_const_member:
                 self.add_error("InstanceMemberViaClass", "instance field '" + mname + "' cannot be accessed through the class name", member.member.span)
                 return self.type_error
@@ -7900,6 +8266,10 @@ class Sema:
         var msym_opt: Symbol? = self.find_member_inherited(csym, mname)
         if msym_opt != null:
             var ms: Symbol = msym_opt as Symbol
+            # signal 批次 v1（§3.4）：`C[int].sig` 同样是经类名访问实例 signal。
+            if ms.kind == SymbolKind.Signal:
+                self.add_error("InstanceMemberViaClass", "instance signal '" + mname + "' cannot be accessed through the class name", member.member.span)
+                return self.type_error
             if ms.kind == SymbolKind.Field and not ms.is_static and not ms.is_const_member:
                 self.add_error("InstanceMemberViaClass", "instance field '" + mname + "' cannot be accessed through the class name", member.member.span)
                 return self.type_error
@@ -7969,7 +8339,22 @@ class Sema:
         if member.object != null:
             var oe: Expr = member.object as Expr
             obj_span = oe.span
+            # signal 批次 v1：对象求值重置 any 接收者标记（只对紧随的成员访问生效）。
+            self.last_any_member_ready = false
+            # signal 链消费深度：对象求值返回 TypeKind.Signal 标记时，表示“将作为
+            # 本成员访问的接收者被消费”（§3.3 的值位置拒绝在包装层据此延后）。
+            self.signal_chain_depth = self.signal_chain_depth + 1
             obj_t = self.check_expr(oe)
+            self.signal_chain_depth = self.signal_chain_depth - 1
+            # §3.3：静态 any 接收者的 `a.<名>.<四操作>(...)` 三段调用链编译期拒绝
+            #（既有 UnknownMember @ 成员名；v1 只支持静态类/接口/抽象类类型接收者）。
+            if self.last_any_member_ready and node_is_callee and self.is_signal_op_name(member.member.name):
+                self.add_error("UnknownMember", "unknown member '" + self.last_any_member_name + "' on a value of type any", self.last_any_member_span)
+                self.last_any_member_ready = false
+                return self.type_error
+            # signal 批次 v1：obj 是 `r.sig` 的标记类型 → 四操作分派（§4.2）。
+            if obj_t.kind == TypeKind.Signal:
+                return self.check_signal_member_op(member, obj_t, node_is_callee)
         if obj_t.is_nullable:
             # oracle: nullable 成员访问（含容器内建方法）必须先收窄，返回 Error。
             self.add_error("NullableAccess", "nullable value must be narrowed before member access", obj_span)
@@ -8001,6 +8386,17 @@ class Sema:
                     msym = self.find_iface_member_symbol(csym, member.member.name)
                 if msym != null:
                     var ms: Symbol = msym as Symbol
+                    # signal 批次 v1（§3.3/§3.4）：signal 成员只能作为四操作直接调用的
+                    # 接收者。这里统一返回标记类型：被紧随的成员访问消费 → 操作分派；
+                    # 逃出表达式检查（值位置/直接调用）→ 包装层按 §3.3 报 InvalidSignalUse。
+                    if ms.kind == SymbolKind.Signal:
+                        var sig_marker: SemaType = SemaType.new()
+                        sig_marker.kind = TypeKind.Signal
+                        sig_marker.signal_sym = ms
+                        sig_marker.signal_span = member.member.span
+                        sig_marker.signal_recv_type = self.clone_type(obj_t)
+                        sig_marker.signal_self_recv = false
+                        return sig_marker
                     # 经实例访问 static var / static func / 类 const → StaticViaInstance（L1）。
                     if ms.is_const_member or (ms.kind == SymbolKind.Method and ms.is_static) or (ms.kind == SymbolKind.Field and ms.is_static):
                         if ms.kind == SymbolKind.Field and not ms.is_const_member:
@@ -8050,6 +8446,13 @@ class Sema:
             self.add_error("UnknownMember", "enum '" + obj_t.name + "' has no member '" + member.member.name + "'", member.member.span)
             return self.type_unknown
         if obj_t.kind == TypeKind.Any or self.is_errorish(obj_t):
+            # signal 批次 v1（§3.3）：静态 any 接收者的 `a.<名>.<四操作>(...)` 三段调用
+            # 链不在 v1 静态接受面。这里记录“对象是 any”的标记，由紧随其后的操作名
+            # 访问（callee 位置 + 四操作名）以既有 UnknownMember 拒绝；其余成员访问
+            # 保持既有 any 动态成员行为不变。
+            self.last_any_member_ready = obj_t.kind == TypeKind.Any
+            self.last_any_member_span = member.member.span
+            self.last_any_member_name = member.member.name
             return self.type_unknown
         if obj_t.kind == TypeKind.String:
             var sig_s: SemaType? = self.builtin_method_type(obj_t, member.member.name)

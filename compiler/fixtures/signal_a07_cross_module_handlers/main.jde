@@ -1,0 +1,28 @@
+# t4 signal 跨模块 handler 引用（SIG-A06/INT16/P17）：
+# 从 lib 导入顶层函数 lib_handler、静态方法 Source.static_handler、绑定实例方法
+# k.on 作为 handler；emit 顺序、is_connected/disconnect 的相等与内容名字匹配。
+# 期望 stdout:
+#   lib-handler 1
+#   static 1
+#   sink k 1
+#   true
+#   true
+#   true
+#   false
+#   static 2
+#   sink k 2
+from lib import Source, Sink, lib_handler
+
+func main() -> void:
+    var s: Source = Source.new()
+    var k: Sink = Sink.new("k")
+    s.fired.connect(lib_handler)
+    s.fired.connect(Source.static_handler)
+    s.fired.connect(k.on)
+    s.fire()
+    print(s.fired.is_connected(lib_handler))
+    print(s.fired.is_connected(Source.static_handler))
+    print(s.fired.is_connected(k.on))
+    s.fired.disconnect(lib_handler)
+    print(s.fired.is_connected(lib_handler))
+    s.fire()

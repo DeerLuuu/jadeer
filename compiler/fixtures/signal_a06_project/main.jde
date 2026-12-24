@@ -1,0 +1,25 @@
+# SIG-A06/SIG-INT16：跨模块使用导入类/trait/interface 的 signal。
+from lib import Emitter, Factory, Producer
+
+func on_fired(count: int) -> void:
+    print("fired", count)
+
+func on_produced(n: int) -> void:
+    print("produced", n)
+
+func on_logged(msg: String) -> void:
+    print("logged", msg)
+
+func main() -> void:
+    var e: Emitter = Emitter.new()
+    e.fired.connect(on_fired)
+    e.fire()
+    print(e.fired.is_connected(on_fired))
+    e.fired.disconnect(on_fired)
+    print(e.fired.is_connected(on_fired))
+    var f: Factory = Factory.new()
+    var via_iface: Producer = f
+    via_iface.produced.connect(on_produced)
+    # trait 复制的 signal 经导入类实例使用。
+    f.produce_logged()
+    print(via_iface.produced.is_connected(on_produced))

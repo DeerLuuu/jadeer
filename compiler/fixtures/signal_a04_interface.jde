@@ -1,0 +1,47 @@
+# SIG-A04：interface 的 signal 要求；由自身声明 / trait 复制满足；接口类型接收者
+# 上的四操作。（类头子句顺序冻结：extends → uses → implements。）
+interface Clickable:
+    signal clicked(name: String)
+
+interface NamedClick:
+    extends Clickable
+    signal renamed(old: String, new: String)
+
+trait WithRename:
+    signal renamed(old: String, new: String)
+
+    func rename(old: String, new: String) -> void:
+        renamed.emit(old, new)
+
+class Key:
+    implements NamedClick
+    var label: String = "key"
+    signal clicked(name: String)
+    signal renamed(old: String, new: String)
+
+class Pad:
+    uses WithRename
+    implements NamedClick
+    signal clicked(name: String)
+
+func on_click(name: String) -> void:
+    print("click", name)
+
+func on_renamed(old: String, new: String) -> void:
+    print("renamed", old, new)
+
+func main() -> void:
+    var k: Key = Key.new()
+    var via_named: NamedClick = k
+    var via_clickable: Clickable = k
+    via_named.clicked.connect(on_click)
+    print(via_clickable.clicked.is_connected(on_click))
+    via_clickable.clicked.emit("space")
+    via_named.clicked.disconnect(on_click)
+    print(via_named.clicked.is_connected(on_click))
+    # trait 复制满足 interface 要求：Pad 的 renamed 来自 uses WithRename。
+    var p: Pad = Pad.new()
+    var pad_named: NamedClick = p
+    pad_named.renamed.connect(on_renamed)
+    print(pad_named.renamed.is_connected(on_renamed))
+    p.rename("a", "b")

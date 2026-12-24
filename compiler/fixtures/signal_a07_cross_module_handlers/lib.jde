@@ -1,0 +1,27 @@
+# t4 signal 跨模块 handler 引用 fixture 的库模块（SIG-A06/INT16 的运行期补充）：
+# 声明 class signal、导入顶层函数 handler、静态方法 handler、绑定实例方法
+# handler 的目标（main 通过 from lib import 引用它们——HirSignalOpExpr 的
+# receiver/args 必须在 hir/link.jde 项目合并时重定位）。
+class Source:
+    signal fired(n: int)
+
+    var total: int = 0
+
+    func fire() -> void:
+        self.total = self.total + 1
+        self.fired.emit(self.total)
+
+    static func static_handler(n: int) -> void:
+        print("static", n)
+
+func lib_handler(n: int) -> void:
+    print("lib-handler", n)
+
+class Sink:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func on(n: int) -> void:
+        print("sink", self.tag, n)

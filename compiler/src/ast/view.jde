@@ -496,6 +496,13 @@ class AstView:
         if member is ErrorMember:
             var em: ErrorMember = member as ErrorMember
             return self.node("ErrorMember", "decl", em.message, member.span, field_row("message", em.message), "")
+        if member is SignalMember:
+            # signal 批次 v1：signal 成员在 AST view 中可表示（SIG-A08）。
+            var sm_v: SignalMember = member as SignalMember
+            var sig_children: String = self.ident_node(sm_v.decl.name)
+            for sig_p in sm_v.decl.params:
+                sig_children = sig_children + "\n" + self.param_node(sig_p)
+            return self.node("SignalMember", "decl", "name=" + sm_v.decl.name.name, member.span, field_row("name", sm_v.decl.name.name), sig_children)
         return self.node("Member", "decl", "", member.span, "", "")
 
     func enum_variant_node(variant: EnumVariant) -> String:
@@ -549,6 +556,13 @@ class AstView:
         if member is InterfaceMethodMember:
             var im: InterfaceMethodMember = member as InterfaceMethodMember
             return self.node("InterfaceMethodMember", "decl", "name=" + im.decl.name.name, member.span, "", self.func_decl_node(im.decl))
+        if member is InterfaceSignalMember:
+            # signal 批次 v1：interface 的 signal 要求在 AST view 中可表示（SIG-A08）。
+            var ism_v: InterfaceSignalMember = member as InterfaceSignalMember
+            var isig_children: String = self.ident_node(ism_v.decl.name)
+            for isig_p in ism_v.decl.params:
+                isig_children = isig_children + "\n" + self.param_node(isig_p)
+            return self.node("InterfaceSignalMember", "decl", "name=" + ism_v.decl.name.name, member.span, field_row("name", ism_v.decl.name.name), isig_children)
         return self.node("InterfaceMember", "decl", "", member.span, "", "")
 
     func interface_decl_node(decl: InterfaceDecl) -> String:

@@ -1,0 +1,9 @@
+# SIG-N21：`sig.foo()` 未知操作 → UnknownMember @ foo；读取 `sig.emit`（非调用）
+# → InvalidSignalUse @ 信号名。
+class C:
+    signal s(x: int)
+
+func main() -> void:
+    var c: C = C.new()
+    c.s.foo(1)
+    var read_op = c.s.emit

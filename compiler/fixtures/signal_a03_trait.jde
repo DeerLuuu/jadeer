@@ -1,0 +1,43 @@
+# SIG-A03：trait 声明 signal；trait 方法内裸 `sig.emit`；类内裸 `sig.emit` 与
+# `self.sig.emit` 等价；trait signal 随 uses 复制到每个使用类。
+trait Clickable:
+    signal clicked(name: String)
+
+    func click(name: String) -> void:
+        clicked.emit(name)
+
+    func click_self(name: String) -> void:
+        self.clicked.emit(name)
+
+class ButtonA:
+    uses Clickable
+    var tag: String = "A"
+
+    func fire() -> void:
+        clicked.emit(self.tag)
+
+class ButtonB:
+    uses Clickable
+    var tag: String = "B"
+
+    func fire() -> void:
+        self.clicked.emit(self.tag)
+
+func log_a(name: String) -> void:
+    print("A", name)
+
+func log_b(name: String) -> void:
+    print("B", name)
+
+func main() -> void:
+    var a: ButtonA = ButtonA.new()
+    var b: ButtonB = ButtonB.new()
+    a.clicked.connect(log_a)
+    b.clicked.connect(log_b)
+    a.click("x")
+    a.click_self("y")
+    b.click("z")
+    a.fire()
+    b.fire()
+    print(a.clicked.is_connected(log_a))
+    print(b.clicked.is_connected(log_a))

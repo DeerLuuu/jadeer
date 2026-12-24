@@ -37,13 +37,19 @@ _Static_assert(offsetof(JObject, class) == sizeof(JGcObject),
                "JObject.class offset");
 _Static_assert(offsetof(JObject, fields) == sizeof(JGcObject) + sizeof(void*),
                "JObject.fields offset");
+/* signal batch v1: append-only internal field after the frozen fields; the
+ * existing JObject offsets above stay unchanged (the runtime-internal layout
+ * is not part of the public header). */
+_Static_assert(offsetof(JObject, signals) == sizeof(JGcObject) + 2 * sizeof(void*),
+               "JObject.signals offset (append-only signal batch v1)");
 _Static_assert(offsetof(JFunction, name) == sizeof(JGcObject),
                "JFunction.name offset");
 _Static_assert(offsetof(JCallable, fn) == sizeof(JGcObject),
                "JCallable.fn offset");
 #if defined(_WIN64)
 _Static_assert(sizeof(JClass) == 160, "JClass size on x64 (RN-I-A appended)");
-_Static_assert(sizeof(JObject) == 40, "JObject size on x64");
+_Static_assert(sizeof(JObject) == 48,
+               "JObject size on x64 (RN-I-A 40 + appended signals pointer)");
 _Static_assert(sizeof(JFunction) == 56, "JFunction size on x64");
 _Static_assert(sizeof(JCallable) == 48, "JCallable size on x64");
 _Static_assert(offsetof(JClass, field_count) == 40, "JClass.field_count offset");

@@ -231,9 +231,9 @@ static void test_registry(void) {
     JState* s = new_state();
     int i;
     CHECK(J_HOST_ABI_VERSION == 1u);
-    CHECK(J_HOST_BUILTIN_COUNT == 96u);
+    CHECK(J_HOST_BUILTIN_COUNT == 100u);
     CHECK(J_HOST_CLASS_COUNT == 9u);
-    CHECK(J_HOST_REGISTRY_SLOTS == 105u);
+    CHECK(J_HOST_REGISTRY_SLOTS == 109u);
     for (i = 0; i < 19; ++i) {
         JValue h = bind_name(s, rows[i].name);
         const JHostBuiltinDesc* d = &j_host_core_table[70 + i];
@@ -267,6 +267,15 @@ static void test_registry(void) {
     CHECK(strcmp(j_host_core_table[38].name, "fs.is_file") == 0);
     CHECK(j_host_core_table[95].id == 96u);
     CHECK(strcmp(j_host_core_table[95].name, "io.read_all_bytes") == 0);
+    /* signal batch v1: appended rows 97..100 keep the earlier 96 rows intact. */
+    CHECK(j_host_core_table[96].id == 97u);
+    CHECK(strcmp(j_host_core_table[96].name, "signal.connect") == 0);
+    CHECK(j_host_core_table[97].id == 98u);
+    CHECK(strcmp(j_host_core_table[97].name, "signal.disconnect") == 0);
+    CHECK(j_host_core_table[98].id == 99u);
+    CHECK(strcmp(j_host_core_table[98].name, "signal.is_connected") == 0);
+    CHECK(j_host_core_table[99].id == 100u);
+    CHECK(strcmp(j_host_core_table[99].name, "signal.snapshot") == 0);
     j_rt_free(s);
     printf("t7 registry: OK\n");
 }

@@ -1,23 +1,33 @@
-﻿t10 perf/stdlib fixed-point rebuild (fresh out-of-tree Release, 2026-12-24)
+﻿t7 signal batch fixed-point rebuild (fresh out-of-tree Release, 2026-12-25)
 repo: S:\jadeer
-fresh build dir: S:\jadeer\build\t10-integration\release
-compiler: cmake 3.31.6-msvc6, Visual Studio 17 2022, Windows 10.0.26300 x64, Intel64 Family 6 Model 183
-binaries: jadeer.exe 7c0e25521d8bab0b1053e26acd7ad1d1d129596391c7409724390ee697bfa2c3 (74752); jadeer-vm.exe 8b38523199b0ed9a7b77f4bc7857bb6627c5a0bf6a82fb95948a7ba82c71def9 (212480); jadeer-jbc.exe 13e531a4fc9d8d96d465510eed1e7c241dc7e17c55b8fcda2826a9bbd226339c (212480)
-command: jadeer-vm <input.jbc> --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- compiler/src/main.jde --emit-jbc <output.jbc> --sema-root compiler/src
-cwd: repo root; JADEER_STAGE1 and JADEER_GC_DEBUG unset; automatic GC default (T_min=53000 objects, B_min=256 MiB, GF=2.0)
-previous seed: 596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c bytes=1279731
+fresh build dir: S:\jadeer\build\t7-signal-integration\release
+compiler: cmake 3.31.6-msvc6, Visual Studio 17 2022 (MSVC 14.44.35207), Windows 10.0.26300 x64, 13th Gen Intel(R) Core(TM) i9-13900HX
+command: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\selfhost-bootstrap.ps1 -OutDir build\t7-signal-integration\fixedpoint -Stage0Jbc build\selfhost\stage1.jbc -Vm build\t7-signal-integration\release\jadeer-vm.exe
+compile invocation: jadeer-vm <input.jbc> --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- compiler/src/main.jde --emit-jbc <output.jbc> --sema-root compiler/src
+cwd: repo root; JADEER_* env unset; automatic GC defaults unchanged (T_min=53000 objects, B_min=256 MiB, GF=2.0)
+previous seed: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3 bytes=1310181 (previous batch fixed point; old tracked stage1@102f90c)
+fresh binaries: jadeer.exe db1092045dff0cd5d09b38c5ccb85014b72620671730cd747e043cc3df831678 74752; jadeer-vm.exe 5170b8685297c805f485ed7f406beea55e58fd993da07f5eec9dd6b7bd6f200a 216576; jadeer-jbc.exe a4490242c6a6ad514f21258def942c3d4e1f661449a4e13f5d738fec3ab0b942 215552
 
-[stage1] input=previous_seed_stage1.jbc(189962a) exit=0 ms=45580 bytes=1310181 sha256=510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-  stdout=file: compiler/src/main.jde / chars: 15025 tokens: 2576 errors: 0 / comments: 20 / SEMA: diagnostics 0 / JBC: wrote ... bytes 1310181 modules 19 functions 919 classes 234 enums 10 entry main
-  validate_exit=0 out=valid build/selfhost/stage1.jbc
-[stage2] input=stage1.jbc exit=0 ms=44410 bytes=1310181 sha256=510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-  validate_exit=0 out=valid build/selfhost/stage2.jbc
-[stage3] input=stage2.jbc exit=0 ms=42610 bytes=1310181 sha256=510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-  validate_exit=0 out=valid build/selfhost/stage3.jbc
-
-fixed_point=True
-stage1_sha256=510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-stage2_sha256=510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-stage3_sha256=510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3
-previous_seed_sha256=596a433d9de0a0737c43210f24ef7e6b8b19d95ac81adaaa38b5220b7067073c
-previous_seed_valid=True
+file: compiler/src/main.jde
+chars: 15025 tokens: 2576 errors: 0
+comments: 20
+SEMA: diagnostics 0
+JBC: wrote S:\jadeer\build\t7-signal-integration\fixedpoint\stage1.jbc bytes 1378183 modules 19 functions 927 classes 239 enums 10 entry main
+[stage2]
+file: compiler/src/main.jde
+chars: 15025 tokens: 2576 errors: 0
+comments: 20
+SEMA: diagnostics 0
+JBC: wrote S:\jadeer\build\t7-signal-integration\fixedpoint\stage2.jbc bytes 1378183 modules 19 functions 927 classes 239 enums 10 entry main
+[stage3]
+file: compiler/src/main.jde
+chars: 15025 tokens: 2576 errors: 0
+comments: 20
+SEMA: diagnostics 0
+JBC: wrote S:\jadeer\build\t7-signal-integration\fixedpoint\stage3.jbc bytes 1378183 modules 19 functions 927 classes 239 enums 10 entry main
+[fixpoint comparison]
+stage2.jbc bytes: 1378183
+stage2.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
+stage3.jbc bytes: 1378183
+stage3.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
+fixed_point: TRUE

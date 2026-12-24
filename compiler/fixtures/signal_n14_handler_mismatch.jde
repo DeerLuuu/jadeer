@@ -1,0 +1,25 @@
+# SIG-N14：静态 handler 签名不符 → SignalHandlerMismatch @ handler 实参表达式 span。
+# 同一文件覆盖 connect / disconnect / is_connected 三处。
+class C:
+    signal ping(n: int)
+
+func bad_type(x: String) -> void:
+    print(x)
+
+func bad_count() -> void:
+    print("no args")
+
+func bad_return(x: int) -> int:
+    return x
+
+func good_handler(x: int) -> void:
+    print(x)
+
+func main() -> void:
+    var c: C = C.new()
+    c.ping.connect(bad_type)
+    c.ping.connect(bad_count)
+    c.ping.connect(bad_return)
+    c.ping.connect(good_handler)
+    c.ping.disconnect(bad_type)
+    print(c.ping.is_connected(bad_type))

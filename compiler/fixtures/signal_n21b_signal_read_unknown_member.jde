@@ -1,0 +1,11 @@
+# SIG-N21b（t8 F-1）：非四操作名成员读取 → UnknownMember @ 成员名 span；
+# 四操作名非调用读取 → InvalidSignalUse @ 信号名 span。
+class C:
+    signal s(x: int)
+
+func main() -> void:
+    var c: C = C.new()
+    var a = c.s.foo
+    var b = c.s.name
+    var d = c.s.emit
+    var e = c.s.connect

@@ -1,0 +1,225 @@
+# t4 signal 运行时补充（SIG-INT02/03/04/05/13/14、SIG-P08/P09）：
+# emit 中 disconnect 后续 handler / 自身；handler 内 is_connected 读当前表；
+# 真实递归 emit（内层完整执行后外层继续）；不透明 Callable handler 的
+# 运行期个数检查（missing / too many → 可捕获 TypeError，后续 handler 中止）；
+# emit 实参表达式抛异常 → 不取快照、不调用 handler；receiver / args 求值顺序；
+# 实参求值期间的 connect 先于 snapshot 生效。
+class Emitter:
+    signal ping(n: int)
+    signal two(a: int, b: int)
+
+    var total: int = 0
+
+    func bump() -> int:
+        self.total = self.total + 1
+        return self.total
+
+# ---- INT02：handler 在 emit 中 disconnect 尚未被调用的后续 handler ----
+var target: Emitter = Emitter.new()
+
+func late(n: int) -> void:
+    print("late", n)
+
+func cut_late(n: int) -> void:
+    print("cut", n)
+    target.ping.disconnect(late)
+
+# ---- INT03：handler 自 disconnect（已调用）----
+var self_box: Emitter = Emitter.new()
+
+func drop_self(n: int) -> void:
+    print("self", n)
+    self_box.ping.disconnect(drop_self)
+
+func after_self(n: int) -> void:
+    print("after", n)
+
+# ---- INT04：handler 内 is_connected 反映当前表 ----
+var probe_box: Emitter = Emitter.new()
+
+func probe(n: int) -> void:
+    print("probe", n, probe_box.ping.is_connected(probe), probe_box.ping.is_connected(never))
+
+func never(n: int) -> void:
+    print("never", n)
+
+# ---- INT05：真实递归 emit（同一对象同一信号）----
+var rec_box: Emitter = Emitter.new()
+
+func recur(n: int) -> void:
+    print("recur", n)
+    if n > 0:
+        rec_box.ping.emit(n - 1)
+
+func tail(n: int) -> void:
+    print("tail", n)
+
+# ---- INT13：不透明 Callable handler 的运行期个数检查 ----
+func noarg() -> void:
+    print("NOARG SHOULD NOT")
+
+func twoarg(a: int, b: int) -> void:
+    print("TWOARG SHOULD NOT", a, b)
+
+func good(n: int) -> void:
+    print("good", n)
+
+func after_arity(n: int) -> void:
+    print("after-arity", n)
+
+# ---- INT14 / P08 / P09：实参抛异常、求值顺序、实参里的 connect ----
+var boom_box: Emitter = Emitter.new()
+
+func arg_boom(n: int) -> int:
+    raise ValueError.new("arg-boom")
+
+func should_not(n: int) -> void:
+    print("SHOULD NOT", n)
+
+func trace_arg(v: int) -> int:
+    print("arg", v)
+    return v
+
+func get_box() -> Emitter:
+    print("receiver-once")
+    return boom_box
+
+func pair_handler(a: int, b: int) -> void:
+    print("pair", a, b)
+
+func late_two(a: int, b: int) -> void:
+    print("late-two", a, b)
+
+func side_connect(v: int) -> int:
+    print("side", v)
+    boom_box.two.connect(late_two)
+    return v
+
+# ---- SIG-P18：_init 内 connect/emit ----
+func boot_ready(n: int) -> void:
+    print("ready", n)
+
+class Boot:
+    signal ready(n: int)
+
+    func _init() -> void:
+        self.ready.connect(boot_ready)
+        self.ready.emit(11)
+
+# ---- handler 返回值丢弃（不透明 Callable 指向非 void 函数）----
+func ret_value(n: int) -> int:
+    print("ret", n)
+    return n * 2
+
+# ---- handler 的 receiver 在求值 handler 表达式时绑定 ----
+class Sink:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func on(n: int) -> void:
+        print("sink", self.tag, n)
+
+var binding_box: Emitter = Emitter.new()
+
+func main() -> void:
+    # INT02: disconnect(late) during emit does not stop the already snapshotted
+    # late in this emit; the next emit no longer calls it.
+    target.ping.connect(cut_late)
+    target.ping.connect(late)
+    target.ping.emit(1)
+    print("late-connected=", target.ping.is_connected(late))
+    target.ping.emit(2)
+
+    # INT03: self-disconnect; the rest of this emit still runs.
+    self_box.ping.connect(drop_self)
+    self_box.ping.connect(after_self)
+    print("self-connected=", self_box.ping.is_connected(drop_self))
+    self_box.ping.emit(5)
+    print("self-connected=", self_box.ping.is_connected(drop_self))
+    self_box.ping.emit(6)
+
+    # INT04: is_connected inside a handler reads the current table.
+    probe_box.ping.connect(probe)
+    probe_box.ping.connect(never)
+    probe_box.ping.emit(9)
+
+    # INT05: nested emit completes the inner emit before the outer continues:
+    # recur 2 -> recur 1 -> recur 0 -> tail 0 -> tail 1 -> tail 2.
+    rec_box.ping.connect(recur)
+    rec_box.ping.connect(tail)
+    rec_box.ping.emit(2)
+
+    # INT13: an opaque Callable handler with the wrong arity connects fine
+    # (no static signature check), then fails at emit with a catchable
+    # TypeError; the rest of the snapshot is aborted; the table keeps state.
+    var opaque_bad: Callable = noarg
+    var opaque_more: Callable = twoarg
+    boom_box.ping.connect(good)
+    boom_box.ping.connect(opaque_bad)
+    boom_box.ping.connect(after_arity)
+    var got_missing: bool = false
+    try:
+        boom_box.ping.emit(7)
+    except TypeError as e:
+        got_missing = true
+        print("missing-caught")
+    print("missing-caught=", got_missing)
+    print("bad-still-connected=", boom_box.ping.is_connected(opaque_bad))
+    boom_box.ping.disconnect(opaque_bad)
+    boom_box.ping.emit(8)
+    boom_box.ping.connect(opaque_more)
+    var got_more: bool = false
+    try:
+        boom_box.ping.emit(9)
+    except TypeError as e:
+        got_more = true
+        print("more-caught")
+    print("more-caught=", got_more)
+    boom_box.ping.disconnect(opaque_more)
+    boom_box.ping.emit(10)
+
+    # INT14: an exception while evaluating an emit argument happens before
+    # the snapshot: no handler runs and the table is unchanged.
+    boom_box.two.connect(pair_handler)
+    var arg_caught: bool = false
+    try:
+        boom_box.two.emit(arg_boom(1), 2)
+    except ValueError as e:
+        arg_caught = true
+        print("arg-caught", e.message)
+    print("arg-caught=", arg_caught)
+
+    # P08 receiver once, args left-to-right, then the snapshot/call.
+    get_box().two.emit(trace_arg(3), trace_arg(4))
+
+    # P09: a connect performed while evaluating an argument is visible to
+    # the snapshot taken after all arguments (late_two is called in this emit).
+    boom_box.two.emit(side_connect(5), 6)
+    # The same handler stays connected for the following emit.
+    boom_box.two.emit(7, 8)
+
+    # SIG-P18: connect/emit inside _init (self is usable during construction).
+    var boot: Boot = Boot.new()
+    boot.ready.emit(12)
+
+    # An opaque handler with a matching arity but a non-void return type is
+    # allowed (closures D-03: only arity is checked at run time); its return
+    # value is discarded by emit.
+    var opaque_ret: Callable = ret_value
+    boom_box.ping.connect(opaque_ret)
+    boom_box.ping.emit(11)
+    boom_box.ping.disconnect(opaque_ret)
+
+    # The receiver of a bound-method handler is captured when the handler
+    # expression is evaluated (here at connect time); rebinding the variable
+    # afterwards does not change the entry.
+    var first: Sink = Sink.new("first")
+    var second: Sink = Sink.new("second")
+    var holder: Sink = first
+    binding_box.ping.connect(holder.on)
+    holder = second
+    binding_box.ping.emit(12)
+    print("first-still=", binding_box.ping.is_connected(first.on))
+    print("second-connected=", binding_box.ping.is_connected(second.on))

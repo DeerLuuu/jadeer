@@ -1,0 +1,7 @@
+# SIG-N05：signal 形参缺显式类型 → MissingType @ 形参 span。
+class C:
+    signal s(x)
+
+func main() -> void:
+    var c: C = C.new()
+    c.s.emit(1)

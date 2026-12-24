@@ -862,6 +862,10 @@ JResult j_bc_load_file(JState* s, const char* path, size_t path_len,
 #define J_HOST_CAP_STR  (1u << 5)   /* pure string / formatting helpers (no I/O) */
 #define J_HOST_CAP_NUM  (1u << 6)   /* pure numeric helpers (no I/O) */
 #define J_HOST_CAP_BYTES (1u << 7)  /* pure byte-sequence helpers (no I/O) */
+/* signal batch v1 (append-only metadata bit): the four signal.* host
+ * builtin rows ids 97..100 (descriptive only, not an enforcement
+ * mechanism).  Every earlier cap bit and J_HOST_ABI_VERSION stay unchanged. */
+#define J_HOST_CAP_SIGNAL (1u << 8)
 
 /* Second accepted .jbc format version (v1 stays J_BC_FORMAT_VERSION). */
 #define J_BC_FORMAT_VERSION_2 2u

@@ -1,0 +1,13 @@
+# SIG-N22：接收者没有该 signal / `C.sig`（类名）/ trait 名作接收者 → 既有诊断族。
+class C:
+    signal s(x: int)
+
+trait T:
+    func f() -> void:
+        pass
+
+func main() -> void:
+    var c: C = C.new()
+    c.other.emit(1)
+    C.s.emit(1)
+    print(T.sig)

@@ -1,0 +1,99 @@
+# SIG-P08/P09/SIG-INT01-INT07/INT11/INT12：求值顺序、emit 快照、重入、递归、
+# 异常中止与传播、异常后连接表保留。
+class Counter:
+    signal step(n: int)
+
+    var total: int = 0
+
+    func bump() -> int:
+        self.total = self.total + 1
+        return self.total
+
+class Box:
+    signal step(n: int)
+    signal aux(n: int)
+
+func trace(v: int) -> void:
+    print("h", v)
+
+func throwing(v: int) -> void:
+    print("h", v)
+    if v == 2:
+        raise ValueError.new("boom")
+
+func first(v: int) -> void:
+    print("first", v)
+
+func second(v: int) -> void:
+    print("second", v)
+
+# INT01：本次 emit 快照内 connect 的新 handler 不被调用；下一次 emit 调用。
+func connect_during(v: int) -> void:
+    print("connect-during", v)
+    the_box.step.connect(second)
+
+# INT06：handler 内 emit 另一信号。
+func cross_emit(v: int) -> void:
+    print("cross", v)
+    other_box.aux.emit(v)
+
+func aux_handler(v: int) -> void:
+    print("aux", v)
+
+# INT05：递归 emit（内层完整执行后外层继续）。
+func recursive(v: int) -> void:
+    print("recur", v)
+    if v > 0:
+        var box: Box = Box.new()
+        box.step.emit(v - 1)
+
+# 全局接收者（INT01 的 connect 目标）。
+var the_box: Box = Box.new()
+var other_box: Box = Box.new()
+
+# INT12：同一 handler 连接两次、中间条目 disconnect 一次 → 本次快照仍调用全部、
+# 下一次只剩未断开的条目。
+var dbox: Box = Box.new()
+
+func disconnect_once(v: int) -> void:
+    print("disc", v)
+    dbox.step.disconnect(trace)
+
+func main() -> void:
+    # P08：receiver/args 各求值一次、自左向右（emit(c.bump()) 两次 emit 各取新值）。
+    var c: Counter = Counter.new()
+    c.step.connect(trace)
+    c.step.emit(c.bump())
+    c.step.emit(c.bump())
+    # INT01。
+    the_box.step.connect(first)
+    the_box.step.connect(connect_during)
+    the_box.step.emit(0)
+    the_box.step.emit(0)
+    # INT06：两个信号互不干扰的嵌套 emit。
+    other_box.step.connect(cross_emit)
+    other_box.aux.connect(aux_handler)
+    other_box.step.emit(3)
+    # INT05：递归 emit。
+    var rbox: Box = Box.new()
+    rbox.step.connect(recursive)
+    rbox.step.emit(2)
+    # INT07/INT08/INT11：异常中止剩余 handler 并可捕获；异常前变化保留。
+    var ebox: Box = Box.new()
+    ebox.step.connect(trace)
+    ebox.step.connect(throwing)
+    ebox.step.connect(first)
+    var caught: bool = false
+    try:
+        ebox.step.emit(2)
+    except ValueError as e:
+        caught = true
+        print("caught", e.message)
+    print("caught=", caught)
+    # INT12。
+    dbox.step.connect(trace)
+    dbox.step.connect(disconnect_once)
+    dbox.step.connect(trace)
+    print("connected2=", dbox.step.is_connected(trace))
+    dbox.step.emit(0)
+    print("after=", dbox.step.is_connected(trace))

@@ -1,0 +1,56 @@
+# SIG-A01/P01-P05：class 内 signal 声明（0/1/多参、多类型）与四操作基础语义。
+class Button:
+    signal clicked()
+    signal changed(x: int)
+    signal moved(x: int, name: String, tag: Array[int])
+
+    var presses: int = 0
+
+    func _init() -> void:
+        pass
+
+    func press() -> void:
+        self.presses = self.presses + 1
+        self.changed.emit(self.presses)
+        self.moved.emit(self.presses, "press", [1, 2])
+        self.clicked.emit()
+
+func on_click() -> void:
+    print("click")
+
+func on_changed(x: int) -> void:
+    print("changed", x)
+
+func on_moved(x: int, name: String, tag: Array[int]) -> void:
+    print("moved", x, name, len(tag))
+
+# 从未连接的同签名 handler（SIG-P07 disconnect 未连接 handler 用）。
+func on_never(x: int) -> void:
+    print("never", x)
+
+func main() -> void:
+    var b: Button = Button.new()
+    # 无 handler 的 emit（SIG-P01）。
+    b.changed.emit(1)
+    b.clicked.emit()
+    # 连接两个顶层函数 handler，emit 带参数（SIG-P02/P03）。
+    b.clicked.connect(on_click)
+    b.changed.connect(on_changed)
+    b.moved.connect(on_moved)
+    print(b.clicked.is_connected(on_click))
+    print(b.changed.is_connected(on_changed))
+    b.press()
+    # 重复 connect（SIG-P05）；disconnect 移除最先匹配（SIG-P06）。
+    b.clicked.connect(on_click)
+    b.clicked.connect(on_click)
+    print(b.clicked.is_connected(on_click))
+    b.clicked.disconnect(on_click)
+    print(b.clicked.is_connected(on_click))
+    b.clicked.disconnect(on_click)
+    b.clicked.disconnect(on_click)
+    print(b.clicked.is_connected(on_click))
+    # disconnect 未连接的 handler：静默 no-op（SIG-P07）。
+    b.changed.disconnect(on_never)
+    # emit 返回 void、语句位置（SIG-P04）。
+    b.changed.emit(2)
+    b.clicked.emit()

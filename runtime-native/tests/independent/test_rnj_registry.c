@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
         size_t arity;
         bool variadic;
         uint32_t caps;
-    } want[96] = {
+    } want[100] = {
         {"fs.read_text", 1u, 1, false, J_HOST_CAP_FS},
         {"fs.write_text", 2u, 2, false, J_HOST_CAP_FS},
         {"fs.list_dir", 3u, 1, false, J_HOST_CAP_FS},
@@ -119,7 +119,11 @@ int main(int argc, char** argv) {
         {"io.write_err_bytes", 93u, 1, false, J_HOST_CAP_IO},
         {"io.read_line", 94u, 0, false, J_HOST_CAP_IO},
         {"io.read_all", 95u, 0, false, J_HOST_CAP_IO},
-        {"io.read_all_bytes", 96u, 0, false, J_HOST_CAP_IO}
+        {"io.read_all_bytes", 96u, 0, false, J_HOST_CAP_IO},
+        {"signal.connect", 97u, 3, false, J_HOST_CAP_SIGNAL},
+        {"signal.disconnect", 98u, 3, false, J_HOST_CAP_SIGNAL},
+        {"signal.is_connected", 99u, 3, false, J_HOST_CAP_SIGNAL},
+        {"signal.snapshot", 100u, 2, false, J_HOST_CAP_SIGNAL}
     };
     static const char* const cls_names[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
@@ -137,7 +141,7 @@ int main(int argc, char** argv) {
 #endif
 
     /* per-field core table anchors (strings cannot be static-asserted) */
-    for (i = 0; i < 96; ++i) {
+    for (i = 0; i < 100; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK_C(d->name != NULL);
         CHECK_C(strlen(d->name) == strlen(want[i].name));
@@ -168,7 +172,7 @@ int main(int argc, char** argv) {
     {
         JState* other = j_rt_new();
         j_host_builtins_set(other, J_HOST_SET_CORE);
-        for (i = 0; i < 96; ++i) {
+        for (i = 0; i < 100; ++i) {
             JValue h1 = rnj_bind(s, want[i].name);
             JValue h2 = rnj_bind(s, want[i].name);
             JValue nm;

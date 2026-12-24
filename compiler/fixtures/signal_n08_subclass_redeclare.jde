@@ -1,0 +1,11 @@
+# SIG-N08：子类重声明父类 signal → DuplicateMember @ 子类 signal 名 span。
+class Base:
+    signal ping(n: int)
+
+class Sub:
+    extends Base
+    signal ping(n: int)
+
+func main() -> void:
+    var s: Sub = Sub.new()
+    s.ping.emit(1)

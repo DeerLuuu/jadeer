@@ -1,0 +1,8 @@
+# SIG-N06：同类两个同名 signal → DuplicateMember @ 后者名 span。
+class C:
+    signal s(x: int)
+    signal s(y: String)
+
+func main() -> void:
+    var c: C = C.new()
+    c.s.emit(1)

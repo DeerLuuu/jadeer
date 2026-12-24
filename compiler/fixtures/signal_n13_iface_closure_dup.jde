@@ -1,0 +1,14 @@
+# SIG-N13：interface 闭包内同名 signal（extends 两侧都声明）→ InterfaceMemberConflict。
+interface P1:
+    signal produced(n: int)
+
+interface P2:
+    extends P1
+    signal produced(n: int)
+
+class Impl:
+    implements P2
+    signal produced(n: int)
+
+func main() -> void:
+    var c: Impl = Impl.new()

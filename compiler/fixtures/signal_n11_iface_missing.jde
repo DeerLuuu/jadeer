@@ -1,0 +1,9 @@
+# SIG-N11：interface signal 要求缺失 → InterfaceNotSatisfied @ 类名 span。
+interface Producer:
+    signal produced(n: int)
+
+class NoSignal:
+    implements Producer
+
+func main() -> void:
+    var c: NoSignal = NoSignal.new()

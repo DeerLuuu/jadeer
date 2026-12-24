@@ -1,0 +1,14 @@
+# SIG-N17：emit / connect 使用关键字实参 / out 实参 → UnknownKeywordArgument /
+# InvalidOutArgument。
+class C:
+    signal ping(n: int)
+
+func on_ping(n: int) -> void:
+    print(n)
+
+func main() -> void:
+    var c: C = C.new()
+    c.ping.emit(n=1)
+    var box: Array[int] = [0]
+    c.ping.emit(out box)
+    c.ping.connect(handler=on_ping)

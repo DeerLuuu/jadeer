@@ -1,0 +1,9 @@
+# SIG-N15：emit 实参个数/类型不符 → CallArgumentCount / CallArgumentType。
+class C:
+    signal ping(n: int)
+
+func main() -> void:
+    var c: C = C.new()
+    c.ping.emit()
+    c.ping.emit(1, 2)
+    c.ping.emit("x")

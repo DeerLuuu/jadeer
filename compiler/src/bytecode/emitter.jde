@@ -3133,6 +3133,9 @@ class BytecodeEmitter:
         if expr is HirHostBuiltinCallExpr:
             self.emit_host_builtin_call(expr as HirHostBuiltinCallExpr)
             return
+        if expr is HirSignalOpExpr:
+            self.emit_signal_op(expr as HirSignalOpExpr)
+            return
         if expr is HirMemberExpr:
             self.errors.append("member expression not supported in minimal emitter")
             self.emit_op(0x01, 0)
@@ -3574,8 +3577,8 @@ class BytecodeEmitter:
             return 2
         if name == "range.start" or name == "range.stop" or name == "range.step" or name == "range.size" or name == "range.is_empty":
             return 1
-        # t5: String methods (current table tail 46..64; final Appendix A
-        # ids 45..63; bound by name; receiver included in the arity).
+        # t5: String methods (final Appendix A ids 45..63; bound by name;
+        # receiver included in the arity).
         if name == "str.split":
             return 2
         if name == "str.trim" or name == "str.trim_start" or name == "str.trim_end" or name == "str.to_upper" or name == "str.to_lower":
@@ -3584,8 +3587,8 @@ class BytecodeEmitter:
             return 2
         if name == "str.strip_edges" or name == "str.replace" or name == "str.substr":
             return 3
-        # t6: std.fs / std.env / std.io rows (current table tail 65..77; final
-        # Appendix A ids 39..44 + 90..96; bound by name; receiver included).
+        # t6: std.fs / std.env / std.io rows (final Appendix A ids 39..44 +
+        # 90..96; bound by name; receiver included).
         if name == "fs.list_dir" or name == "fs.exists" or name == "fs.is_dir" or name == "fs.is_file" or name == "fs.remove" or name == "proc.env" or name == "proc.env_has" or name == "stdout.write" or name == "stderr.write" or name == "io.write_line" or name == "io.write_err_line" or name == "io.write_bytes" or name == "io.write_err_bytes":
             return 1
         if name == "fs.mkdir" or name == "fs.rename" or name == "proc.env_or":
@@ -3596,16 +3599,20 @@ class BytecodeEmitter:
             return 1
         if name == "fs.write_text" or name == "str.at" or name == "str.starts_with" or name == "str.ends_with":
             return 2
-        # t7: Array / Dictionary method rows (current table tail 78..96; final
-        # Appendix A ids 71..89; bound by name; the receiver is argument 1).
+        # t7: Array / Dictionary method rows (final Appendix A ids 71..89;
+        # bound by name; the receiver is argument 1).
         if name == "arr.size" or name == "arr.is_empty" or name == "arr.clear" or name == "arr.reverse" or name == "arr.sort" or name == "arr.duplicate" or name == "dict.size" or name == "dict.is_empty" or name == "dict.clear" or name == "dict.duplicate":
             return 1
         if name == "arr.erase" or name == "arr.pop_at" or name == "arr.has" or name == "arr.find" or name == "dict.has" or name == "dict.erase":
             return 2
         if name == "arr.insert" or name == "arr.slice" or name == "dict.merge":
             return 3
-        if name == "proc.args":
-            return 0
+        # signal 批次 v1（契约 §8.3）：append-only 4 行（id 97..100，按名绑定；
+        # arity 含全部实参）。旧名返回值不变；只有使用 signal 的程序才进入常量池。
+        if name == "signal.connect" or name == "signal.disconnect" or name == "signal.is_connected":
+            return 3
+        if name == "signal.snapshot":
+            return 2
         return -1
 
     # HOST_BUILTIN 通用发射：[LOAD callee][args...] → JO_CALL arity。
@@ -3627,6 +3634,154 @@ class BytecodeEmitter:
         for arg in call.args:
             self.emit_expr(arg)
         self.emit_op(0x13, arity)
+
+    # signal 批次 v1（契约 §5.4）：四操作发射模板。不新增 opcode/JTag/JObjKind；
+    # 全部临时值都在 alloc_temp_local 的帧局部槽（VM 帧局部是 GC 根，跨过 snapshot
+    # 的 Array 分配与 handler 调用）。守卫失败抛可捕获 TypeError（既有异常通道）。
+    #   emit:            receiver → args 自左向右 → signal.snapshot(obj, "name")
+    #                    → JO_LEN → 循环 { ARRAY_GET; IS_CALLABLE 守卫;
+    #                    CALLABLE_ARITY 编号检查; CALL n; POP 丢弃返回值 }
+    #   connect/...:     receiver → handler → IS_CALLABLE 守卫 → HOST_BUILTIN(97/98/99)
+    #                    + CALL 3(obj, name 常量, handler)。结果 void（JV_NULL）/bool。
+    func emit_signal_op(e: HirSignalOpExpr) -> void:
+        if e.span.start_line > 0:
+            self.cur_line = e.span.start_line
+        if e.unsupported_args:
+            self.errors.append("signal " + e.op + " is positional-only (keyword/spread/out argument unsupported by the bootstrap emitter)")
+            self.emit_op(0x01, 0)
+            return
+        if e.receiver == null:
+            self.errors.append("signal op has no receiver in HIR: " + e.op)
+            self.emit_op(0x01, 0)
+            return
+        var recv_h: HirExpr = e.receiver as HirExpr
+        var obj_tmp: int = self.alloc_temp_local()
+        # 接收者求值一次（§4.5）。
+        self.emit_expr(recv_h)
+        self.emit_op(0x08, obj_tmp)
+        if e.op == "emit":
+            var expected_arity: int = len(e.args)
+            # 实参自左向右各一次，存临时帧槽（§4.5/§6.3）。
+            var arg_temps: Array[int] = []
+            var ei: int = 0
+            while ei < len(e.args):
+                self.emit_expr(e.args[ei])
+                var at_s: int = self.alloc_temp_local()
+                self.emit_op(0x08, at_s)
+                arg_temps.append(at_s)
+                ei = ei + 1
+            # t_snap = signal.snapshot(t_obj, "<signal-name>")（HOST_BUILTIN 100 + CALL 2）。
+            var snap_tmp: int = self.alloc_temp_local()
+            self.load_const_ref(self.intern_builtin("signal.snapshot"))
+            self.emit_op(0x07, obj_tmp)
+            self.load_const_ref(self.intern_string(e.signal_name))
+            self.emit_op(0x13, 2)
+            self.emit_op(0x08, snap_tmp)
+            # t_len = JO_LEN(t_snap)（既有 opcode）。
+            var len_tmp: int = self.alloc_temp_local()
+            self.emit_op(0x07, snap_tmp)
+            self.emit_op(0x2D, 0)
+            self.emit_op(0x08, len_tmp)
+            # t_i = 0
+            var i_tmp: int = self.alloc_temp_local()
+            self.emit_int_value(0)
+            self.emit_op(0x08, i_tmp)
+            # 循环体复用的临时槽（帧槽）。
+            var h_tmp: int = self.alloc_temp_local()
+            var k_tmp: int = self.alloc_temp_local()
+            var loop_start: int = len(self.code)
+            # if not (t_i < t_len) goto end
+            self.emit_op(0x07, i_tmp)
+            self.emit_op(0x07, len_tmp)
+            self.emit_op(0x10, 0)
+            var loop_end: int = self.emit_jump(0x0A)
+            # t_h = JO_ARRAY_GET(t_snap, t_i)
+            self.emit_op(0x07, snap_tmp)
+            self.emit_op(0x07, i_tmp)
+            self.emit_op(0x1C, 0)
+            self.emit_op(0x08, h_tmp)
+            # 可调用性守卫（必须，防御）：非语言 Callable → 可捕获 TypeError。
+            self.emit_op(0x07, h_tmp)
+            self.emit_op(0x4B, 0)
+            var callable_ok: int = self.emit_jump(0x0B)
+            if e.span.start_line > 0:
+                self.cur_line = e.span.start_line
+            self.emit_throw_typeerror_literal("signal handler is not callable")
+            self.patch_jump(callable_ok, len(self.code))
+            # 动态编号检查（必须，用于不透明 handler；closures D-03 只查个数）。
+            self.emit_op(0x07, h_tmp)
+            self.emit_op(0x4D, 0)
+            self.emit_op(0x08, k_tmp)
+            self.emit_op(0x07, k_tmp)
+            self.emit_int_value(expected_arity)
+            self.emit_op(0x0F, 0)
+            var arity_ok: int = self.emit_jump(0x0B)
+            self.emit_op(0x07, k_tmp)
+            self.emit_int_value(expected_arity)
+            self.emit_op(0x10, 0)
+            var too_many_jump: int = self.emit_jump(0x0A)
+            if e.span.start_line > 0:
+                self.cur_line = e.span.start_line
+            self.emit_throw_typeerror_literal("missing required argument")
+            self.patch_jump(too_many_jump, len(self.code))
+            if e.span.start_line > 0:
+                self.cur_line = e.span.start_line
+            self.emit_throw_typeerror_literal("too many positional arguments")
+            self.patch_jump(arity_ok, len(self.code))
+            # 同步调用（JO_CALL n），返回值 JO_POP 丢弃。
+            self.emit_op(0x07, h_tmp)
+            var ci: int = 0
+            while ci < len(arg_temps):
+                self.emit_op(0x07, arg_temps[ci])
+                ci = ci + 1
+            if e.span.start_line > 0:
+                self.cur_line = e.span.start_line
+            self.emit_op(0x13, expected_arity)
+            self.emit_op(0x05, 0)
+            # t_i = t_i + 1; goto loop
+            self.emit_op(0x07, i_tmp)
+            self.emit_int_value(1)
+            self.emit_op(0x0C, 0)
+            self.emit_op(0x08, i_tmp)
+            self.emit_op(0x09, loop_start)
+            self.patch_jump(loop_end, len(self.code))
+            # end: 结果 void（语句位置被丢弃；值位置由既有 void 规则约束）。
+            self.emit_op(0x01, 0)
+            return
+        # connect / disconnect / is_connected
+        if e.op != "connect" and e.op != "disconnect" and e.op != "is_connected":
+            self.errors.append("unknown signal op in HIR: " + e.op)
+            self.emit_op(0x01, 0)
+            return
+        if len(e.args) != 1:
+            self.errors.append("signal " + e.op + " expects exactly 1 handler argument in HIR")
+            self.emit_op(0x01, 0)
+            return
+        var builtin_name_s: String = "signal.connect"
+        if e.op == "disconnect":
+            builtin_name_s = "signal.disconnect"
+        elif e.op == "is_connected":
+            builtin_name_s = "signal.is_connected"
+        var h_tmp2: int = self.alloc_temp_local()
+        # handler 求值一次（§4.5）。
+        self.emit_expr(e.args[0])
+        self.emit_op(0x08, h_tmp2)
+        # 守卫：非语言 Callable → 可捕获 TypeError @ 调用 span，且无副作用（不调 builtin）。
+        self.emit_op(0x07, h_tmp2)
+        self.emit_op(0x4B, 0)
+        var guard_ok: int = self.emit_jump(0x0B)
+        if e.span.start_line > 0:
+            self.cur_line = e.span.start_line
+        self.emit_throw_typeerror_literal("signal handler is not callable")
+        self.patch_jump(guard_ok, len(self.code))
+        # HOST_BUILTIN(97/98/99) + CALL 3(obj, name 常量, handler)。
+        self.load_const_ref(self.intern_builtin(builtin_name_s))
+        self.emit_op(0x07, obj_tmp)
+        self.load_const_ref(self.intern_string(e.signal_name))
+        self.emit_op(0x07, h_tmp2)
+        if e.span.start_line > 0:
+            self.cur_line = e.span.start_line
+        self.emit_op(0x13, 3)
 
     # and/or 短路求值：
     #   and: 左 false → 直接 false（跳过 RHS）；左 true → 求值 RHS 作为结果。

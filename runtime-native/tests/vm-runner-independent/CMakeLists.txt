@@ -40,6 +40,7 @@ set(RT_SOURCES
     # RN-J: bc_format.c's load-time builtin binding check requires the
     # host builtin registry (t2 note: verifier adds host_builtins.c).
     ../../src/host_builtins.c
+    ../../src/signal.c
 )
 
 add_library(jadeer_rt_vmri STATIC ${RT_SOURCES})

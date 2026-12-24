@@ -44,6 +44,8 @@ runtime-native/.vs/
 !scripts/jadeer-t9-integration-evidence/**
 # t7 (automatic GC batch, 2026-12-24): fixed-point/performance/gate evidence.
 !scripts/jadeer-autogc-integration-evidence/**
+# t7 (signal batch, 2026-12-25): fixed-point/gate evidence (logs/scripts) are deliverables.
+!scripts/jadeer-signal-integration-evidence/**
 # t7: the bootstrap fixed-point rebuild evidence lives next to the images.
 !/build/selfhost/logs/
 !/build/selfhost/logs/**

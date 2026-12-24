@@ -40,6 +40,7 @@ set(RT_SOURCES
     # RN-J: the tool gate injects j_host_builtins_set(CORE) and
     # bc_format.c performs load-time binding (verifier adds the source).
     ../../src/host_builtins.c
+    ../../src/signal.c
 )
 
 add_library(jadeer_rt_jci STATIC ${RT_SOURCES})

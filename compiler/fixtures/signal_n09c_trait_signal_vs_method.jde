@@ -1,0 +1,23 @@
+# SIG-N09c：trait signal 与 trait 自身方法同名 → DuplicateMember；
+# SIG-N10：使用类自身声明兼容（参数相同）signal → 自身优先，不报错。
+# 本文件分两部分：第一个类验证 N09c（负例），第二个类验证 N10（正例，文件仍以
+# N09c 失败收场——单独的正例在 signal_n10_trait_own_compatible.jde）。
+trait BadTrait:
+    signal ping(n: int)
+
+    func ping(n: int) -> void:
+        print(n)
+
+class OkOwnCompatible:
+    uses GoodTrait
+    signal ping(n: int)
+
+trait GoodTrait:
+    signal ping(n: int)
+
+    func fire() -> void:
+        ping.emit(1)
+
+func main() -> void:
+    var ok: OkOwnCompatible = OkOwnCompatible.new()
+    ok.ping.emit(1)

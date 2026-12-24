@@ -1,0 +1,80 @@
+# SIG-H01-H10/SIG-P08/P10/P16：handler 种类（顶层函数/静态方法/绑定方法/继承方法/
+# trait 方法引用/lambda/不透明 Callable）、相等与断开、求值顺序、每实例独立。
+class Ctx:
+    var tag: String = ""
+
+    func _init(tag: String) -> void:
+        self.tag = tag
+
+    func on(x: int) -> void:
+        print("ctx", self.tag, x)
+
+    func release(x: int) -> void:
+        print("release", self.tag, x)
+
+class Base:
+    signal ping(n: int)
+
+    func base_on(x: int) -> void:
+        print("base", x)
+
+class Sub:
+    extends Base
+
+    func sub_on(x: int) -> void:
+        print("sub", x)
+
+    static func static_on(x: int) -> void:
+        print("static", x)
+
+trait Extra:
+    func extra_on(x: int) -> void:
+        print("extra", x)
+
+class Mixed:
+    extends Sub
+    uses Extra
+
+    func fire_all() -> void:
+        self.ping.emit(7)
+
+func top_on(x: int) -> void:
+    print("top", x)
+
+func main() -> void:
+    var m: Mixed = Mixed.new()
+    # H01 顶层函数。
+    m.ping.connect(top_on)
+    # H02 静态方法。
+    m.ping.connect(Mixed.static_on)
+    # H03 绑定实例方法（self 对象）。
+    m.ping.connect(m.sub_on)
+    # H04 继承方法引用。
+    m.ping.connect(m.base_on)
+    # H05 trait 复制方法引用。
+    m.ping.connect(m.extra_on)
+    # H06 lambda（表达式体、捕获局部）。
+    var factor: int = 3
+    m.ping.connect(func (x: int) -> void : print("lambda", x * factor))
+    m.fire_all()
+    # H07 不透明 Callable（变量指向顶层函数；个数正确 → 运行正常）。
+    var opaque: Callable = top_on
+    m.ping.connect(opaque)
+    m.ping.emit(1)
+    # H09/H10 相等与断开。
+    print(m.ping.is_connected(m.sub_on))
+    var c: Ctx = Ctx.new("c1")
+    var c2: Ctx = Ctx.new("c2")
+    m.ping.connect(c.on)
+    m.ping.connect(c2.on)
+    print(m.ping.is_connected(c.on))
+    print(m.ping.is_connected(c2.on))
+    m.ping.disconnect(c.on)
+    print(m.ping.is_connected(c.on))
+    print(m.ping.is_connected(c2.on))
+    # P16 同一 handler 连接两个不同 signal/对象。
+    var m2: Mixed = Mixed.new()
+    m2.ping.connect(top_on)
+    print(m2.ping.is_connected(top_on))
+    # P10 每实例独立：m2 的连接不影响 m（m 的 top_on 仍连接）。
+    print(m.ping.is_connected(top_on))

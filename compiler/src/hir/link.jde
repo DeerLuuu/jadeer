@@ -374,6 +374,19 @@ class ProjectLinker:
             for arg in hbc.args:
                 self.relink_expr(arg)
             return
+        # signal 批次 v1（t4 最小修正）：HirSignalOpExpr 的接收者与实参同样是
+        # 模块内下标空间里的表达式——跨模块项目里 handler 实参（HirFunctionRefExpr /
+        # HirMethodRefExpr / lambda / global）与 emit 实参都必须随 link 重定位；
+        # 此前漏掉该分支会把入口模块的函数引用留在模块内下标（如 on_fired index=0）
+        # 而被发射成合并程序里别的模块的同下标函数。signal_name 是字符串，不重定位。
+        if expr is HirSignalOpExpr:
+            var hso: HirSignalOpExpr = expr as HirSignalOpExpr
+            if hso.receiver != null:
+                var hso_recv: HirExpr = hso.receiver as HirExpr
+                self.relink_expr(hso_recv)
+            for hso_arg in hso.args:
+                self.relink_expr(hso_arg)
+            return
         if expr is HirMemberExpr:
             var me: HirMemberExpr = expr as HirMemberExpr
             if me.object != null:

@@ -252,6 +252,18 @@ class ErrorMember:
     extends Member
     var message: String = ""
 
+# signal 声明（signal 批次 v1）：`signal name(p1: T1, ..., pn: Tn)`。
+# 只允许出现在 class/abstract class/trait/interface 的成员位置；signal 不是类型、
+# 不是值（契约 §3.1/§3.3）。参数显式类型、无默认/out/varargs（Sema 按契约 §9.2 检查）。
+class SignalDecl:
+    extends Decl
+    var name: Ident = Ident.new()
+    var params: Array[Param] = []
+
+class SignalMember:
+    extends Member
+    var decl: SignalDecl = SignalDecl.new()
+
 # 枚举声明：顶层或（后续）类成员均可使用。
 class EnumVariant:
     var name: Ident = Ident.new()
@@ -296,6 +308,12 @@ class InterfacePropertyMember:
 class InterfaceMethodMember:
     extends InterfaceMember
     var decl: FuncDecl = FuncDecl.new()
+
+# interface 的 signal 要求（signal 批次 v1）：`signal name(params)`。
+# 是实现要求（同名 + 参数逐位相同满足），不是实现（契约 §3.6）。
+class InterfaceSignalMember:
+    extends InterfaceMember
+    var decl: SignalDecl = SignalDecl.new()
 
 class InterfaceDecl:
     extends Decl
@@ -657,6 +675,14 @@ class CallExpr:
     var args: Array[CallArg] = []
     # 闭包批次（Sema 标注）：callee 静态类型为 Callable 的动态调用（结果静态类型 any）。
     var is_dynamic_callable: bool = false
+    # signal 批次 v1（Sema 标注）：该调用是 signal 四操作 emit/connect/disconnect/
+    # is_connected 的直接调用。空串 = 非 signal 调用（旧程序恒为空串）。
+    # signal_name 是信号成员名；signal_receiver_self=true 时接收者是隐式 self（裸名）；
+    # signal_param_types 是替换后的 signal 参数类型文本（emit 实参期望类型；其它 op 为空）。
+    var signal_op: String = ""
+    var signal_name: String = ""
+    var signal_receiver_self: bool = false
+    var signal_param_types: Array[String] = []
 
 class MemberExpr:
     extends Expr

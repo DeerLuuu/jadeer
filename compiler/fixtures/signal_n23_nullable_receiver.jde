@@ -1,0 +1,7 @@
+# SIG-N23：nullable 接收者未收窄 → NullableAccess；`Callable?` handler 未收窄同前。
+class C:
+    signal s(x: int)
+
+func main() -> void:
+    var c: C? = C.new()
+    c.s.emit(1)

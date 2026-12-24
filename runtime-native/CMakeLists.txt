@@ -25,6 +25,7 @@ add_library(jadeer_rt STATIC
     src/bc_format.c
     src/platform.c
     src/host_builtins.c
+    src/signal.c
 )
 
 target_include_directories(jadeer_rt
@@ -416,4 +417,19 @@ if (MSVC)
     target_compile_options(test_collection_methods PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(test_collection_methods PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- signal batch v1 (t4) runtime tests (append-only target) ---------------
+
+add_executable(test_signal tests/test_signal.c)
+target_link_libraries(test_signal PRIVATE jadeer_rt)
+if (NOT MSVC)
+    target_link_libraries(test_signal PRIVATE m)
+endif()
+target_include_directories(test_signal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_signal COMMAND test_signal)
+if (MSVC)
+    target_compile_options(test_signal PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(test_signal PRIVATE -Wall -Wextra -Wpedantic)
 endif()

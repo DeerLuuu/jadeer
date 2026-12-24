@@ -422,6 +422,15 @@ class Parser:
             fm.decl = fd
             fm.span = start_tok.span.merge(self.previous().span)
             return fm
+        if self.accept(TokenKind.Signal):
+            # signal 批次 v1：`signal` 成员不接受 static/async 修饰符（契约 §3.1）。
+            if is_static or is_async:
+                self.add_error("UnexpectedToken", "a 'signal' member cannot be 'static' or 'async'", start_tok)
+            var sd: SignalDecl = self.parse_signal_decl(start_tok)
+            var sm: SignalMember = SignalMember.new()
+            sm.decl = sd
+            sm.span = start_tok.span.merge(self.previous().span)
+            return sm
 
         var bad: Token = self.current()
         self.add_error("ExpectedMember", "expected class member", bad)
@@ -431,6 +440,35 @@ class Parser:
         em.message = "expected class member"
         em.span = start_tok.span.merge(self.previous().span)
         return em
+
+    # signal 成员声明（signal 批次 v1 契约 §3.1）：
+    #   signal_decl = "signal" IDENT "(" signal_params? ")" NEWLINE
+    # 参数复用 parse_param（默认值/out/varargs/缺类型由 Sema 按契约 §9.2 拒绝）；
+    # 无返回类型语法（`-> T` 是解析错误）；无函数体。
+    func parse_signal_decl(start_tok: Token) -> SignalDecl:
+        var decl: SignalDecl = SignalDecl.new()
+        decl.name = self.parse_ident()
+        if decl.name.name == "_init":
+            self.add_error_span("UnexpectedToken", "'_init' is reserved for constructors and cannot name a signal", decl.name.span)
+        self.expect(TokenKind.LParen)
+        if not self.check(TokenKind.RParen) and not self.check(TokenKind.Eof):
+            var more: bool = true
+            while more and not self.check(TokenKind.Eof):
+                decl.params.append(self.parse_param())
+                if not self.accept(TokenKind.Comma):
+                    more = false
+        self.expect(TokenKind.RParen)
+        if self.accept(TokenKind.Arrow):
+            self.add_error("UnexpectedToken", "signal declarations cannot have a return type", self.previous())
+            var bad_ret: TypeExpr = self.parse_type()
+            decl.span = start_tok.span.merge(bad_ret.span)
+            return decl
+        if self.accept(TokenKind.Colon):
+            self.add_error("UnexpectedToken", "signal declarations cannot have a body", self.current())
+            while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
+                self.advance()
+        decl.span = start_tok.span.merge(self.previous().span)
+        return decl
 
     func parse_enum_after_keyword(start_tok: Token) -> EnumDecl:
         var decl: EnumDecl = EnumDecl.new()
@@ -517,7 +555,14 @@ class Parser:
                         self.advance()
                 prop.span = mstart.span.merge(self.previous().span)
                 iface.members.append(prop)
-            elif self.check(TokenKind.Const) or self.check(TokenKind.Static) or self.check(TokenKind.Uses) or self.check(TokenKind.Implements) or self.check(TokenKind.Enum) or self.check(TokenKind.Signal):
+            elif self.accept(TokenKind.Signal):
+                # signal 批次 v1：interface 的 signal 要求（契约 §3.6）。
+                var isd: SignalDecl = self.parse_signal_decl(mstart)
+                var ism: InterfaceSignalMember = InterfaceSignalMember.new()
+                ism.decl = isd
+                ism.span = isd.span
+                iface.members.append(ism)
+            elif self.check(TokenKind.Const) or self.check(TokenKind.Static) or self.check(TokenKind.Uses) or self.check(TokenKind.Implements) or self.check(TokenKind.Enum):
                 self.add_error("UnexpectedToken", "this member is not allowed in an interface", self.current())
                 while not self.check(TokenKind.Newline) and not self.check(TokenKind.Dedent) and not self.check(TokenKind.Eof):
                     self.advance()

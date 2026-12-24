@@ -1,0 +1,13 @@
+# SIG-N18：handler 实参非 Callable（int / any / 未收窄 Callable?）→
+# CallArgumentType / NullableAccess。
+class C:
+    signal ping(n: int)
+
+func main() -> void:
+    var c: C = C.new()
+    var i: int = 3
+    c.ping.connect(i)
+    var a: any = 1
+    c.ping.connect(a)
+    var maybe: Callable? = null
+    c.ping.connect(maybe)

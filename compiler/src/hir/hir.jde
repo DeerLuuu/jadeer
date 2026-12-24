@@ -586,6 +586,22 @@ class HirHostBuiltinCallExpr:
     # 关键字 / spread / out 实参：Sema 已诊断；发射器遇到也拒绝输出。
     var unsupported_args: bool = false
 
+# signal 批次 v1：signal 四操作 emit/connect/disconnect/is_connected 的 lowering 结果。
+# emitter 按契约 §5.4 用既有 opcode + 4 个 append-only host builtin（97..100）内联展开；
+# 不新增 opcode/JTag/JObjKind。signal_name 以 String 常量发射；type_name 为
+# "void"（emit/connect/disconnect）或 "bool"（is_connected）。
+# args：emit 的全部实参（按源码顺序）；connect/disconnect/is_connected 的
+# args[0] 是 handler 表达式。receiver 只求值一次。
+class HirSignalOpExpr:
+    extends HirExpr
+    # "emit" / "connect" / "disconnect" / "is_connected"
+    var op: String = ""
+    var receiver: HirExpr? = null
+    var signal_name: String = ""
+    var args: Array[HirExpr] = []
+    # 关键字 / spread / out 实参：Sema 已诊断；发射器遇到也拒绝输出。
+    var unsupported_args: bool = false
+
 class HirMemberExpr:
     extends HirExpr
     var object: HirExpr? = null

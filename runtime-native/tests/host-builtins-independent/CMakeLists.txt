@@ -44,6 +44,7 @@ set(RT_SOURCES
     ../../src/bc_format.c
     ../../src/platform.c
     ../../src/host_builtins.c
+    ../../src/signal.c
 )
 
 add_library(jadeer_rt_hbi STATIC ${RT_SOURCES})

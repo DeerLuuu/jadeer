@@ -1,0 +1,7 @@
+# SIG-N03：signal 形参 out → InvalidParameterList @ 形参 span。
+class C:
+    signal s(out x: int)
+
+func main() -> void:
+    var c: C = C.new()
+    c.s.emit(1)

@@ -1,0 +1,8 @@
+# SIG-N07：signal 与同类 var 同名（var 在后）→ DuplicateMember。
+class C:
+    signal s(x: int)
+    var s: int = 0
+
+func main() -> void:
+    var c: C = C.new()
+    c.s.emit(1)

@@ -1,0 +1,19 @@
+# SIG-N10：使用类自身声明同名且参数逐位相同的 signal → 自身优先，跳过 trait
+# 的 signal，不报错（正例）。
+trait GoodTrait:
+    signal ping(n: int)
+
+    func fire() -> void:
+        ping.emit(1)
+
+class C:
+    uses GoodTrait
+    signal ping(n: int)
+
+func on_ping(n: int) -> void:
+    print("ping", n)
+
+func main() -> void:
+    var c: C = C.new()
+    c.ping.connect(on_ping)
+    c.fire()

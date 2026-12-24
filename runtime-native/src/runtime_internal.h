@@ -157,12 +157,40 @@ typedef struct JClass {
     bool      is_interface;    /* interface declaration: NEW_OBJECT refused */
 } JClass;
 
+/* ---- signal batch v1 (t4; docs/JADEER_SIGNAL_CONTRACT.md section 6) ----
+ * Per-object signal connection storage.  The table is an internal, non-GC
+ * allocation owned exclusively by its JObject: NULL until the first
+ * successful connect, never registered as a root, and released exactly once
+ * by the object's GC payload destructor (sweep or j_rt_free).
+ *
+ * entries[0..len) keep the order in which connections were made.  Each entry
+ * pairs the GC-managed signal-name string (looked up by content with
+ * j_string_equal, so separately interned constants for the same name hit the
+ * same list) with the language-callable handler value.  The GC traces both
+ * fields from OBJ_OBJECT, so a live owner keeps its handlers (and, through
+ * them, bound receivers and closure captures) alive; an unreachable owner
+ * takes the whole table and every handler edge with it. */
+typedef struct JSignalEntry {
+    JString* name;      /* signal-name string (JV_STRING, OBJ_STRING) */
+    JValue   handler;   /* JV_BYTECODE_FN / OBJ_METHOD / OBJ_CLOSURE handle */
+} JSignalEntry;
+
+typedef struct JSignalTable {
+    JSignalEntry* entries;  /* malloc buffer, entries[0..len) in connect order */
+    size_t        len;      /* live entry count */
+    size_t        cap;      /* 0 -> 4 -> x2 */
+} JSignalTable;
+
 /* Instance of a JClass (RN-C). fields is a malloc buffer of
  * class->field_count JValue slots, all JV_NULL at creation. */
 typedef struct JObject {
     JGcObject header;   /* must be first; kind == OBJ_OBJECT */
     JClass*   class;    /* owning class; never NULL */
     JValue*   fields;   /* malloc buffer of class->field_count slots */
+    /* ---- signal batch v1 appended (after fields; existing offsets stay) ----
+     * Object-owned signal connection table; NULL until the first successful
+     * connect.  Never a GC object and never a root by itself. */
+    JSignalTable* signals;
 } JObject;
 
 /* Native function description (RN-C). */
@@ -415,7 +443,7 @@ typedef struct JPlatform {
  * Zero-initialization by calloc is the valid "never configured" state.
  * slots[0..J_HOST_BUILTIN_COUNT-1] hold the lazily created JV_FUNCTION
  * bindings of the core builtin table in the final Appendix A id order
- * (J_HOST_BUILTIN_COUNT == 96):
+ * (J_HOST_BUILTIN_COUNT == 100):
  *   rows  1..38  the frozen RN-J rows plus the appended builtins of the
  *                earlier batches (raw-byte FS 15..16, string/format 17..22,
  *                UTF-8-bytes/float-bits 23..24, byte-sequence 25..26,
@@ -430,9 +458,11 @@ typedef struct JPlatform {
  *   rows 90..96  t6 std.io: io.write_line, io.write_err_line, io.write_bytes,
  *                io.write_err_bytes, io.read_line, io.read_all,
  *                io.read_all_bytes.
+ *   rows 97..100 signal batch v1 (append-only): signal.connect,
+ *                signal.disconnect, signal.is_connected, signal.snapshot.
  * The slots after the builtins hold the lazily created Host class handles.
  * slots is rooted through the buffer-root registry (base == &slots). */
-#define J_HOST_BUILTIN_COUNT 96u
+#define J_HOST_BUILTIN_COUNT 100u
 #define J_HOST_CLASS_COUNT 9u
 #define J_HOST_REGISTRY_SLOTS (J_HOST_BUILTIN_COUNT + J_HOST_CLASS_COUNT)
 
@@ -645,5 +675,44 @@ JResult j_dict_merge(JState* s, JValue dict, JValue other, bool overwrite);
  * insertion order).  `dict` must be a JV_DICT (abort otherwise, like the
  * other complete JDict helpers). */
 JValue j_dict_clone(JState* s, JValue dict);
+
+/* ---- signal batch v1 (t4): object-owned connection tables ----
+ * Implemented in signal.c.  All four operations validate their operands
+ * defensively and never abort on bad handles:
+ *   obj must be a JV_OBJECT handle of kind OBJ_OBJECT,
+ *   name must be a JV_STRING handle of kind OBJ_STRING,
+ *   handler must be one of the three language callable representations
+ *   (JV_BYTECODE_FN, OBJ_METHOD, OBJ_CLOSURE) - the same predicate as
+ *   JO_IS_CALLABLE.
+ * A bad obj/name yields JR_ERR_BAD_TAG; a non-callable handler yields
+ * JR_ERR_BAD_ARG with no side effect; the host bridge maps non-OK codes to
+ * its existing defensive error channel.  Names compare by content
+ * (j_string_equal).  Equality of handlers is the closures-contract identity
+ * equality (j_lang_value_eq): bytecode function identity, bound-method
+ * (fn, receiver identity), closure identity, never equal across kinds. */
+
+/* Append (name, handler) at the tail of obj's connection list. */
+JResult j_signal_connect(JState* s, JValue obj, JValue name, JValue handler);
+
+/* Remove the first entry (in connect order) whose name matches by content
+ * and whose handler equals `handler`; no match is a silent JR_OK no-op. */
+JResult j_signal_disconnect(JState* s, JValue obj, JValue name,
+                            JValue handler);
+
+/* *out = JV_BOOL whether any entry matches (name content, handler equality).
+ * *out is written only on JR_OK. */
+JResult j_signal_is_connected(JState* s, JValue obj, JValue name,
+                              JValue handler, JValue* out);
+
+/* *out = a fresh JV_ARRAY holding the matching handlers in connect order
+ * (a snapshot copy; empty when no entry matches).  Allocates one GC Array
+ * and roots it while it is filled, so the allocation is stress-GC safe.
+ * *out is written only on JR_OK. */
+JResult j_signal_snapshot(JState* s, JValue obj, JValue name, JValue* out);
+
+/* Release obj's connection table and its entry buffer (exactly once; safe on
+ * a NULL table).  Called only from the GC payload destructor (sweep and
+ * j_rt_free); never touches any GC object. */
+void j_signal_table_destroy(JObject* obj);
 
 #endif /* JADEER_RUNTIME_INTERNAL_H */

@@ -1,0 +1,5 @@
+# SIG-N01：模块顶层 signal 声明 → 解析错误（不产出 .jbc）。
+signal top_level_signal()
+
+func main() -> void:
+    print("ok")
