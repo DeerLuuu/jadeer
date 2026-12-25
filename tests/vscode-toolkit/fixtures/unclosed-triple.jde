@@ -1,0 +1,7 @@
+var s: String = """
+this triple-quoted string never closes
+func main() -> void:
+    print(1)
+    std.fs.read_text("x")
+# not a real comment any more
+'''

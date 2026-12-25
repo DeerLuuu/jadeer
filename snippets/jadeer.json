@@ -1,0 +1,138 @@
+{
+  "Jadeer main": {
+    "prefix": "main",
+    "body": [
+      "func main() -> void:",
+      "    $0"
+    ],
+    "description": "Jadeer program entry"
+  },
+  "Jadeer function": {
+    "prefix": "func",
+    "body": [
+      "func ${1:name}(${2:args}) -> ${3:void}:",
+      "    $0"
+    ],
+    "description": "Jadeer function declaration"
+  },
+  "Jadeer async function": {
+    "prefix": "asyncfunc",
+    "body": [
+      "async func ${1:name}(${2:args}) -> ${3:void}:",
+      "    $0"
+    ],
+    "description": "Jadeer async function declaration"
+  },
+  "Jadeer class": {
+    "prefix": "class",
+    "body": [
+      "class ${1:Name}:",
+      "    $0"
+    ],
+    "description": "Jadeer class declaration"
+  },
+  "Jadeer class extends": {
+    "prefix": "classext",
+    "body": [
+      "class ${1:Name} extends ${2:Base}:",
+      "    $0"
+    ],
+    "description": "Jadeer class with base class"
+  },
+  "Jadeer trait": {
+    "prefix": "trait",
+    "body": [
+      "trait ${1:Name}:",
+      "    $0"
+    ],
+    "description": "Jadeer trait declaration"
+  },
+  "Jadeer interface": {
+    "prefix": "interface",
+    "body": [
+      "interface ${1:Name}:",
+      "    $0"
+    ],
+    "description": "Jadeer interface declaration"
+  },
+  "Jadeer try/except": {
+    "prefix": "try",
+    "body": [
+      "try:",
+      "    ${1:pass}",
+      "except ${2:Exception} as ${3:e}:",
+      "    $0"
+    ],
+    "description": "Jadeer try/except block"
+  },
+  "Jadeer await": {
+    "prefix": "await",
+    "body": [
+      "await ${1:task}"
+    ],
+    "description": "Jadeer await expression"
+  },
+  "Jadeer for loop": {
+    "prefix": "for",
+    "body": [
+      "for ${1:item} in ${2:items}:",
+      "    $0"
+    ],
+    "description": "Jadeer for-in loop"
+  },
+  "Import std.fs read/write": {
+    "prefix": "import-fs",
+    "body": [
+      "from std.fs import read_text, write_text"
+    ],
+    "description": "Import Jadeer std.fs text APIs"
+  },
+  "Import std.env args": {
+    "prefix": "import-env",
+    "body": [
+      "from std.env import args"
+    ],
+    "description": "Import Jadeer std.env.args"
+  },
+  "Jadeer dictionary literal": {
+    "prefix": "dict",
+    "body": [
+      "var ${1:d}: Dictionary[${2:String}, ${3:int}] = {${4:\"key\"}: ${5:1}}"
+    ],
+    "description": "Jadeer Dictionary literal"
+  },
+  "Jadeer set literal": {
+    "prefix": "set",
+    "body": [
+      "var ${1:s}: Set[${2:int}] = {${3:1}, ${4:2}}"
+    ],
+    "description": "Jadeer Set literal"
+  },
+  "Jadeer tuple literal": {
+    "prefix": "tuple",
+    "body": [
+      "var ${1:t}: Tuple[${2:int}, ${3:int}] = (${4:1}, ${5:2})"
+    ],
+    "description": "Jadeer Tuple literal"
+  },
+  "Jadeer @tool function": {
+    "prefix": "toolfunc",
+    "body": [
+      "## Doc line",
+      "## @param x: desc",
+      "## @return: desc",
+      "@tool",
+      "func ${1:name}(${2:x: int}) -> ${3:int}:",
+      "    $0"
+    ],
+    "description": "Jadeer @tool function with doc comments"
+  },
+  "Jadeer @export field": {
+    "prefix": "exportfield",
+    "body": [
+      "@export",
+      "var ${1:field}: ${2:int} = ${3:0}"
+    ],
+    "description": "Jadeer @export field"
+  }
+}

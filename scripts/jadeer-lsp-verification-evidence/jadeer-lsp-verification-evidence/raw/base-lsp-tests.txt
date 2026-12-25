@@ -1,0 +1,337 @@
+
+===== lsp/tests/config.test.js =====
+✔ frozen hard-limit and default constants (1.8141ms)
+✔ normalizeInitializationOptions: missing / wrong-typed / non-object input falls back to defaults (0.2617ms)
+✔ normalizeInitializationOptions: numbers are floored and clamped to the allowed ranges (0.2172ms)
+✔ normalizeInitializationOptions: NaN / Infinity are invalid (defaults); whitespace-only cliPath defaults (0.1437ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9.7354
+===== config.test.js: PASS (130 ms) =====
+
+===== lsp/tests/diagnostics.test.js =====
+✔ D13: didOpen spawns immediately (no debounce); rapid didChanges spawn only the latest; didSave is immediate (1131.8476ms)
+✔ D13b: didChange debounces with a long window; didClose cancels the pending timer (259.8585ms)
+✔ D14: timeout with an unresponsive child → kill + grace force-settle → publish [] (latest only); next check recovers (2510.6548ms)
+✔ D15: downgrade matrix — each failure clears diagnostics with the current version, then a good result recovers (58.7932ms)
+✔ D16/D25: exit 4 is a normal diagnostic result; severity/source/code/message/data/range mapping; warning+note exit 0 (13.6374ms)
+✔ D17: a superseded in-flight check is killed; its old version is never published; only the latest publishes (206.4531ms)
+✔ D18: didClose while in flight kills the child, publishes an empty array without version, and drops late results (111.9529ms)
+✔ D19: five documents checked at once → at most 2 concurrent children, FIFO queue, all publish latest results (237.4247ms)
+✔ D20: enableDiagnostics=false — no spawn, no publish on open/change/save/close; feature requests still answered (237.6009ms)
+✔ D21: documents over maxDocumentChars are stored, never spawn, and publish [] with the current version (19.6898ms)
+✔ D22: diagnostics without file/span get the deterministic fallback range 0:0–0:1 (or zero-width for an empty first line) (12.0372ms)
+✔ D23: only diagnostics attributed to the triggering document are published (other files are dropped) (12.9203ms)
+✔ D24: span boundary mapping (cross-line, overflows, reversed, zero-width) follows §5.3 clamping (13.0899ms)
+✔ D27 (fake CLI): dirty project buffers are checked in a shadow workspace (overlays apply) while the user tree stays byte-identical (95.9595ms)
+✔ D28: project paths with spaces/non-ASCII/&/;/( ) are passed as single literal argv elements (shell:false) (7.7225ms)
+✔ D29 (Windows): diagnostic file with forward slashes / different case still belongs to the triggering document (12.0898ms)
+✔ D30: shutdown/exit with an in-flight check kills the child and publishes nothing afterwards (149.1079ms)
+✔ D32: didSave with an unchanged version triggers a fresh check and publish every time (11.9531ms)
+✔ D33: two dirty documents of the same project are checked in separate temp workspaces without cross-contamination (91.8019ms)
+✔ D35: relative diagnostic file paths are resolved against the run mode root (inside → kept, outside → dropped) (6.1031ms)
+✔ D07/D08/D12/D36: project-root argv matrix through the scheduler + spawn audit; clean project runs directly (no temp dir) (34.7208ms)
+✔ PF-F (server): 50 didChange bursts in <1s spawn exactly one CLI child and publish only the latest version (307.3028ms)
+✔ D08/D27 (shadow audit): every spawn in shadow/isolated modes passes the audit and temp dirs live under os.tmpdir() (25.4788ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10575.937
+===== diagnostics.test.js: PASS (10703 ms) =====
+
+===== lsp/tests/documents.test.js =====
+✔ didOpen: stores only jadeer documents, verbatim text, and validates fields (1.4107ms)
+✔ didOpen for an already-open uri replaces the document and logs a line (0.2348ms)
+✔ didChange: replaces text/version, bumps generation; unknown/invalid ignored (0.1943ms)
+✔ didSave: bumps generation only (same version/text) (0.1735ms)
+✔ didClose: removes the document; get returns null afterwards (0.7247ms)
+✔ entries/values/all expose snapshots; mutations of the store do not change old snapshots (0.2389ms)
+✔ re-exported position helpers work on stored documents (UTF-16 code units) (0.3865ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11.424
+===== documents.test.js: PASS (90 ms) =====
+
+===== lsp/tests/entry.test.js =====
+✔ --version prints exactly "jadeer-lsp 1.0.0\n" on stdout and exits 0 (141.6044ms)
+✔ --help prints usage on stdout and exits 0 (no stderr) (108.5717ms)
+✔ invalid usage: no args / unknown args / extra args / --stdio with --version or --help → exit 2, usage on stderr, stdout empty (1106.484ms)
+✔ --stdio with an immediate exit notification exits 1 (no initialize/shutdown) (101.5225ms)
+✔ --stdio with a full initialize→shutdown→exit handshake exits 0 and writes only frames (120.2395ms)
+✔ require("lsp/server.js") has no side effects (no stdin read, no stdout output, no timers) (85.2094ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1910.8889
+===== entry.test.js: PASS (2008 ms) =====
+
+===== lsp/tests/features.test.js =====
+✔ F-IFACE features module exports the frozen five handlers + lifecycle hooks (1.3114ms)
+✔ F-IFACE direct handler calls with mock ctx: empty shapes for unknown/oversize docs, LSP shapes otherwise (8.348ms)
+✔ F-IFACE server invokes the optional features.onDocumentClosed on didClose; a throwing hook stays fail-soft (70.2558ms)
+✔ P01: top-level completion on an empty line returns keywords/types/builtins/std APIs/module locals (≤300), equal to the reference mapping (11.8914ms)
+✔ P02: member completion for std. / std.fs. / self. equals the reference mapping (7.1147ms)
+✔ P03: annotation completion after @ keeps the @ in label, strips it in insertText with insertTextFormat 2 (1.7326ms)
+✔ P04: import-list completion — `from std.fs import` yields std.fs APIs, `from lib.util import` yields module-level locals (5.3796ms)
+✔ P05: no completion inside strings/comments or on whitespace-only documents (4.3962ms)
+✔ P06: every CompletionItem follows the §7.2 field table; minimal and full key sets are exact (2.3784ms)
+✔ P07: hover on local symbol / builtin / annotation / keyword equals the reference mapping (5.4611ms)
+✔ P08: hover is null inside strings/comments/numbers/whitespace/EOF (3.1856ms)
+✔ P09: definition — reference, declaration itself, container member; null for unknown/string/comment/imported names (4.2726ms)
+✔ P10: documentSymbol recursive tree equals the reference mapping; kinds/containment/no-detail verified (2.9462ms)
+✔ P11: foldingRange covers indent blocks/comment runs/imports/triple-quote strings and equals the reference mapping (2.1774ms)
+✔ P12: didChange is reflected immediately; didClose/unopened documents yield empty shapes (4.536ms)
+✔ P13: non-jadeer languageId is ignored entirely (no store entry, five requests empty) (1.8306ms)
+✔ P14: maxDocumentChars=64 with a longer document → five requests empty (1.9303ms)
+✔ P15: out-of-range/line-end/CRLF-line-end positions are clamped and answered without crashing (4.7184ms)
+✔ P16/POS13: emoji lines — hover/definition/documentSymbol ranges are UTF-16 (emoji adds 2 per pair) (3.2621ms)
+✔ P17: feature requests never spawn the native CLI and never read the disk (buffer-only) (12.0454ms)
+✔ P18: empty result shapes for a fresh server (unopened uri) are exactly [] / null (0.3914ms)
+✔ P19: interleaved requests + didChange with out-of-order ids — responses match the buffer at processing time (1.1737ms)
+✔ P20: large documents — symbol/fold caps honored, completion keeps ≤300 with locals-first truncation (49.9234ms)
+✔ P21: CJK identifiers complete/hover/define with UTF-16 ranges (BMP, 1 unit per char) (8.4531ms)
+✔ POS13: feature ranges on emoji lines match the independent §5.2 conversion (covered with P16 above) (0.1082ms)
+✔ POS14: documentSymbol ranges/selectionRanges on a CRLF document (no \r in characters, containment holds) (3.9936ms)
+✔ N02-feature: an incremental-looking didChange is ignored — feature requests keep serving the old buffer (32.2402ms)
+✔ PERF PF-B: 100k document — each of the five feature requests answers within the 1000 ms hard budget (37.3655ms)
+✔ PERF PF-C: ~400k document — each feature request answers within the 4000 ms hard budget; caps enforced (142.2697ms)
+✔ stdio: real `node lsp/server.js --stdio` process serves the five features over Content-Length frames (237.6046ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5445.4385
+===== features.test.js: PASS (5593 ms) =====
+
+===== lsp/tests/jsonrpc.test.js =====
+✔ encodeFrame: Content-Length is the UTF-8 byte length (not charCount); frame round-trips (1.7242ms)
+✔ decoder: byte-by-byte split frames, many frames in one chunk, and assorted chunk sizes (3.2811ms)
+✔ decoder: several frames in one chunk are delivered in order without swallowing bytes (0.3019ms)
+✔ decoder: Content-Length 0 delivers an empty body (parse error happens one layer up) (0.4364ms)
+✔ decoder: header names are case-insensitive, other headers are ignored, spaces around the value allowed (0.2544ms)
+✔ decoder: non-ASCII header bytes are fatal (0.4484ms)
+✔ decoder fatal table (§4.9): missing/duplicate/non-numeric/negative/oversize Content-Length, oversized or LF-only headers (2.1155ms)
+✔ parseHeaderBlock: exact Content-Length bounds and duplicates (0.6321ms)
+✔ classifyMessage: request / notification / response / invalid according to §4.8 (0.5706ms)
+✔ constructors & frozen error codes (1.1328ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18.2194
+===== jsonrpc.test.js: PASS (124 ms) =====
+
+===== lsp/tests/native.test.js =====
+✔ D01 (real): clean hello.jde → publishDiagnostics [] with version, single-file argv, no sema-root (130.9211ms)
+✔ D02 (real): sema_undefined.jde exit 4 → exact Diagnostic fields and UTF-16 range (PF-K timing included) (74.7641ms)
+✔ D03 (real): emoji fixture → native 2:16–2:30 maps to (1,16)–(1,30), not 15..29 (65.237ms)
+✔ D04 (real): CRLF fixture → range (1,10)–(1,24), line unaffected by \r (50.8325ms)
+✔ D05 (real): proj/app/main.jde → --sema-root proj (import resolution), diag in lib.util filtered → [] (53.5735ms)
+✔ D06 (real): proj/lib/util.jde publishes its own UndefinedName at (1,11)–(1,22) (61.4826ms)
+✔ D09 (real): untitled document is checked in an isolated temp workspace and published on the untitled uri (116.8778ms)
+✔ D10 (real): unsaved buffer text is diagnosed; the disk file and tree stay byte-identical; temp workspace cleaned (192.8271ms)
+✔ D11 (real): dirty lib overlay in a project shadow produces a TypeMismatch diagnostic in app/main while both disk files stay unchanged (326.7676ms)
+✔ D28 (real): paths with spaces/non-ASCII/&/;/( ) work end-to-end through the native CLI (65.2323ms)
+✔ D31 (real): nonexistent cliPath → cleared diagnostics + log; a fresh server with a valid cliPath recovers (93.4768ms)
+✔ D26 (real control): without --sema-root the app/lib fixture yields pseudo EmitError diagnostics — why the server always resolves a root (101.2986ms)
+✔ D08 (real): every native spawn satisfies the argv/options audit; D01–D06 used no --diagnostics-json/-o (261.2535ms)
+✔ BOOT/PF-A/PF-J/RESTART (real child): initialize round-trip < 1.5s, idle 300ms spawns nothing, shutdown+exit prompt (399.6146ms)
+✔ D27/invariant: native fixture trees are untouched by all real-CLI tests (no .jbc, no buffer write-back) (53.8998ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6995.5492
+===== native.test.js: PASS (7094 ms) =====
+
+===== lsp/tests/nativeCheck.test.js =====
+✔ buildArgv: frozen shapes; --json last; no forbidden flags (2.7163ms)
+✔ validateDiagnosticDocument: accepts canonical docs (exit 0/4, warnings, extra keys, file without span) (0.7344ms)
+✔ validateDiagnosticDocument: rejects every invalid shape with a reason (0.8677ms)
+✔ runNativeCheck: success (exit 0) — spawn options, argv, parsed document, inherited env (4.2329ms)
+✔ runNativeCheck: single-file argv omits --sema-root; cwd defaults to entry dir; absolute paths (1.6995ms)
+✔ runNativeCheck: exit 2 → usage-error, exit 3 → env-error, other exits/signals → spawn-error (10.3005ms)
+✔ runNativeCheck: invalid output variants → invalid-output (never a thrown error) (29.0065ms)
+✔ runNativeCheck: stderr is only a bounded tail and never parsed as diagnostics (8.2575ms)
+✔ runNativeCheck: stdout over the byte limit is killed and classified invalid-output (31.2707ms)
+✔ runNativeCheck timeout: kill at timeout, grace force-settle; late output is dropped (293.5299ms)
+✔ runNativeCheck cancel: aborts kill the child and resolve cancelled; pre-aborted never spawns (52.3076ms)
+✔ runNativeCheck: spawn errors → tool-missing / spawn-error; EACCES on a directory → spawn-error (8.1203ms)
+✔ runNativeCheck: Windows ENOENT on an extensionless cliPath retries with .exe once (10.208ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 460.1095
+===== nativeCheck.test.js: PASS (552 ms) =====
+
+===== lsp/tests/perf-repair.test.js =====
+✔ PF-F regression: one document with 12 rapid replacements (debounce=0) never has two children alive; versions monotonic; final publish prompt (255.1121ms)
+✔ PF-F regression: two documents interleaved still overlap across documents (global limit 2 preserved) but never within one document (208.3252ms)
+✔ PF-I regression: 4001-file tree aborts in the read-only pre-scan (<2s), before any read/write/temp dir, no CLI spawn; server publishes [] with shadow-limit log (4090.2574ms)
+✔ PF-I regression: >32MiB tree aborts in the read-only pre-scan (<2s) before any read/write/temp dir; server publishes [] with shadow-limit log (94.2682ms)
+✔ PF-I boundary: a tree exactly at maxFiles/maxBytes (including overlays) is still materialized with overlays intact (13.0266ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9634.6442
+===== perf-repair.test.js: PASS (9752 ms) =====
+
+===== lsp/tests/positions.test.js =====
+✔ POS01 ASCII: position ↔ offset round-trips for every in-line position (LF) (2.1027ms)
+✔ POS02 CRLF: \r belongs to the terminator, never to line content (1.1823ms)
+✔ POS03 LF, trailing newline and empty document (0.2309ms)
+✔ POS04 isolated \r is not a newline (content), a trailing lone \r is content too (0.1839ms)
+✔ POS05 emoji: native 2:16–2:30 → LSP (1,16)–(1,30); slice is undefined_name (not 15..29) (0.4498ms)
+✔ POS06 multiple astral scalars: each astral adds +1 UTF-16 unit over scalar column − 1 (0.3372ms)
+✔ POS07 CJK BMP: scalar column − 1 equals UTF-16 character (0.1826ms)
+✔ POS08 combining characters are counted as separate scalars (no grapheme merging) (0.1498ms)
+✔ POS09 Tab counts as one scalar / one UTF-16 unit (not display width) (0.1866ms)
+✔ POS10 bounds: out-of-range lines/columns clamp; reversed spans collapse to zero width at start (0.3942ms)
+✔ POS11 endColumn == scalar count + 1 lands exactly on the line content end (no \r/\n) (0.1889ms)
+✔ POS12 cross-line span keeps both lines and converts each independently (0.1538ms)
+✔ POS15 scalarColumnToUtf16 equals an independent [...line].slice reduction for many columns (0.3834ms)
+✔ POS16 native output table (literal spans) maps to the frozen LSP ranges (1.3678ms)
+✔ fallbackRange: 0:0–0:1 when the first line has content, else zero width (0.225ms)
+✔ POS17 bounds & surrogate-middle positions do not crash and follow the UTF-16 model (0.3731ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17.4591
+===== positions.test.js: PASS (124 ms) =====
+
+===== lsp/tests/rootProbe.test.js =====
+✔ extractAbsoluteImports: from-imports and plain imports, skipping std and relative modules (6.4027ms)
+✔ extractAbsoluteImports: strings and comments never contribute tokens (0.3407ms)
+✔ extractAbsoluteImports: multi-line from-import and plain import; no false capture of imported names (0.2386ms)
+✔ findProjectRoot: repository fixtures (compiler/src, app/lib project, arr_methods project) (12.4027ms)
+✔ findProjectRoot: import resolution wins over a nearer main.jde (app/lib layout) (7.9209ms)
+✔ findProjectRoot: fallback to nearest main.jde when imports do not resolve / are absent (4.6749ms)
+✔ findProjectRoot: misspelled import with no main.jde → null (single-file); std-only imports are ignored (4.7652ms)
+✔ findProjectRoot: main.jde that is a directory does not count as a hit (3.1702ms)
+✔ findProjectRoot: at most 12 ancestor directories are searched (dir itself included) (19.2687ms)
+✔ ancestorsOf: includes the file directory and stops at a filesystem root (0.9011ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 69.9353
+===== rootProbe.test.js: PASS (166 ms) =====
+
+===== lsp/tests/server.test.js =====
+✔ A01 initialize: frozen capabilities, serverInfo, id echo, no excluded providers (8.8309ms)
+✔ A02 initialize with positionEncodings ["utf-8"] → -32602, stays Uninitialized; utf-16 present is accepted (4.324ms)
+✔ A03 before initialize: requests → -32002, notifications ignored (no response, no diagnostics, no store) (82.6358ms)
+✔ A04 duplicate initialize → -32600; state and subsequent requests remain healthy (0.7954ms)
+✔ A05 initialized: no response, idempotent; requests work with or without it (33.1675ms)
+✔ A06 shutdown: result null; later requests → -32600; notifications ignored; exit code 0 (40.8909ms)
+✔ A07 exit codes: exit without shutdown → 1; EOF after shutdown → 0; EOF without shutdown → 1 (1.8793ms)
+✔ A08 unknown requests → -32601; unknown notifications / forged responses / unknown cancel are silent; server stays alive (42.2775ms)
+✔ A09 malformed JSON frame between two valid frames → -32700 id null; neighbours unaffected (1.6539ms)
+✔ A10 invalid request bodies → -32600 with id rules; server survives (2.2638ms)
+✔ A11 initialize params with non-ASCII text are framed by UTF-8 byte length (1.1387ms)
+✔ A12 frames split one byte at a time reassemble; three frames in one chunk are processed in order (3.0883ms)
+✔ A13 fatal framing errors: exit 1, no frame emitted, error logged to stderr (in-process variants + real child) (261.708ms)
+✔ A14 full session: raw stdout is only strict Content-Length frames; logs only on stderr (44.7466ms)
+✔ A15 completion param validation: missing/invalid position and textDocument → -32602; extra fields tolerated (4.4482ms)
+✔ A16 $/cancelRequest: same-chunk request+cancel → single -32800; after completion/other ids ignored (54.0799ms)
+✔ A17 request ids: 0, "", "abc", large integer echo with exact type; jsonrpc always "2.0" (0.4454ms)
+✔ A18 Content-Length: 0 → -32700 id null; process survives and handles the next frame (0.8693ms)
+✔ N01 unopened / closed document: five requests return their empty shapes (no error) (1.579ms)
+✔ N02 didChange with range/rangeLength is ignored as a whole (buffer unchanged); full changes apply in order (85.5145ms)
+✔ N03 didChange/didSave/didClose for unknown or already-closed documents are ignored; malformed notifications are harmless (72.8816ms)
+✔ N04 invalid UTF-8 inside a frame body → -32700; next valid frame is processed (0.5251ms)
+✔ N05 extreme positions clamp; wrong-typed line/character are -32602 (0.6842ms)
+✔ N06 initializationOptions: unknown fields ignored, bad types → defaults, numbers clamped; bad initialize params → -32602 (0.6946ms)
+✔ N07 malformed file URI is ignored (no spawn, no store); untitled and UNC-like URIs do not crash (71.9304ms)
+✔ N08 handler faults: thrown/rejected/invalid results → -32603; server survives; missing handler → -32601 (5.5735ms)
+✔ N09 duplicate didOpen replaces the document (latest version/text); single response per request (42.4992ms)
+✔ N11 id:null request answered with id null; object/boolean/array ids → -32600 with id null (0.5884ms)
+✔ N12/N13: request before initialized works; oversize document is stored but yields empty results and no error (1.7466ms)
+✔ RESTART/server-side: exit after shutdown is prompt; dispose cleans up without exit callback (141.61ms)
+✔ N07b: file URI with spaces / non-ASCII round-trips through didOpen and feature requests (1.2931ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8408.343
+===== server.test.js: PASS (8527 ms) =====
+
+===== lsp/tests/shadow.test.js =====
+✔ materialize: copies only regular .jde files, skips .git/node_modules/symlinks, applies overlays (38.3633ms)
+✔ materialize: file-count and byte limits abort, throw shadow-limit and leave no temp directory (30.6811ms)
+✔ materialize: overlay/entry path traversal is rejected and cleaned up (68.8045ms)
+✔ materialize: pre-aborted signal rejects with cancelled without creating a temp dir (22.9338ms)
+✔ createIsolatedWorkspace: exact single buffer file (BOM/CRLF/emoji preserved), cleanup, safe names (7.791ms)
+✔ TempRegistry.cleanupAllSync removes tracked dirs synchronously (exit fallback) (2.5619ms)
+✔ materialize accepts the positional contract form (root, entryRelPath, overlayDocs, limits); mapBack reverses shadow paths (8.0024ms)
+✔ relativeInside / isPathInside: lexical containment, sibling prefix guard, Windows case-insensitivity (0.2176ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 184.9765
+===== shadow.test.js: PASS (288 ms) =====
+
+===== lsp test summary =====
+PASS config.test.js (130 ms)
+PASS diagnostics.test.js (10703 ms)
+PASS documents.test.js (90 ms)
+PASS entry.test.js (2008 ms)
+PASS features.test.js (5593 ms)
+PASS jsonrpc.test.js (124 ms)
+PASS native.test.js (7094 ms)
+PASS nativeCheck.test.js (552 ms)
+PASS perf-repair.test.js (9752 ms)
+PASS positions.test.js (124 ms)
+PASS rootProbe.test.js (166 ms)
+PASS server.test.js (8527 ms)
+PASS shadow.test.js (288 ms)
+13 file(s), 13 passed, 0 failed

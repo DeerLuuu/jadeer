@@ -1,0 +1,29 @@
+{
+  "tool": "tests/lsp-independent/run.js",
+  "startedAt": "2026-12-25T06:46:04.735Z",
+  "finishedAt": "2026-12-25T06:46:10.004Z",
+  "node": "v24.13.0",
+  "platform": "win32-x64",
+  "results": [
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-F",
+      "name": "50 didChange in ~1 s (same doc, real CLI): in-flight ≤1, versions monotonic, final publish ≤10 s after the last input",
+      "status": "passed",
+      "durationMs": 1178,
+      "error": null,
+      "detail": "native spawns=51, max in-flight=1, overlapping pairs=0, max overlap=0 ms, publishes=2, final version=51, final latency after last change=33 ms"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-I",
+      "name": "shadow limit: 4001 .jde files or >32 MiB aborts before spawning, publishes [], cleans up, ≤2 s",
+      "status": "passed",
+      "durationMs": 4078,
+      "error": null,
+      "detail": "4001 files: aborted in 23 ms, spawns=0, temp cleaned; >32MiB (33x1MiB): aborted in 10 ms, spawns=0, temp cleaned (hard ≤2000 ms each)"
+    }
+  ]
+}

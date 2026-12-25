@@ -1,0 +1,10 @@
+﻿ .gitignore                              |  20 +++
+ README.md                               |  26 +++-
+ docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md |   6 +
+ docs/JADEER_CURRENT_CAPABILITIES.md     |  23 +++-
+ docs/JADEER_FINAL_LANGUAGE_SUMMARY.md   |   8 +-
+ docs/JADEER_NEXT_STEPS_2026-12-24.md    |   7 +-
+ docs/JADEER_STATUS_AND_ROADMAP.md       |   2 +
+ docs/JADEER_VSCODE_TOOLKIT_CONTRACT.md  |  11 ++
+ docs/JADEER_VSCODE_TOOLKIT_README.md    | 211 ++++++++++++++++++++------------
+ 9 files changed, 225 insertions(+), 89 deletions(-)

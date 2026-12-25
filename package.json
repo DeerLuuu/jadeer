@@ -1,0 +1,130 @@
+{
+  "name": "jadeer-language",
+  "displayName": "Jadeer Language",
+  "description": "Jadeer language support: syntax highlighting, snippets, container std.bytes/std.text/std.num APIs, and an embedded minimal LSP server (diagnostics, completion, hover, definition, document symbols, folding) with a lightweight local fallback toolkit and formatting",
+  "version": "0.11.0",
+  "license": "MIT",
+  "publisher": "jadeer",
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:jadeer"
+  ],
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": ["Programming Languages"],
+  "scripts": {
+    "test": "node tests/vscode-toolkit/run.js"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "jadeer",
+        "aliases": ["Jadeer", "jadeer"],
+        "extensions": [".jde"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "jadeer",
+        "scopeName": "source.jadeer",
+        "path": "./syntaxes/jadeer.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "jadeer",
+        "path": "./snippets/jadeer.json"
+      }
+    ],
+    "configuration": {
+      "title": "Jadeer Toolkit",
+      "properties": {
+        "jadeer.lsp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用 Jadeer 最小 LSP（默认 true）。true：启动扩展内置的语言服务器 lsp/server.js；诊断与补全/悬停/跳转/文档符号/折叠只由 LSP 提供，旧 CLI 诊断路径（activeService.diagnostics.runCheck）完全停用，即使 LSP 启动失败或崩溃预算耗尽也是如此。false：不启动服务器，回退到旧工具箱（含旧 CLI 诊断的已知限制：它把源码目录而非入口文件传给 jadeer check，并可能把缓冲写回项目树；推荐保持开启）。修改即时生效（启动/停止服务器）。"
+        },
+        "jadeer.lsp.nodePath": {
+          "type": "string",
+          "default": "",
+          "description": "运行 LSP 服务器所用的 Node.js 可执行文件路径（需要 Node >= 16.17）。留空 = 自动：先尝试扩展宿主可执行文件 process.execPath 并设置 ELECTRON_RUN_AS_NODE=1，失败（无法 spawn / initialize 超时 / 提前退出）时再尝试 PATH 上的 node。非空 = 只使用该可执行文件，不再回退。路径可包含空格或非 ASCII 字符（直接作为 argv[0] 传递，不经 shell）。修改后重启服务器。"
+        },
+        "jadeer.lsp.serverPath": {
+          "type": "string",
+          "default": "",
+          "description": "LSP 服务器脚本路径。留空 = 扩展根目录下的 lsp/server.js；相对路径相对扩展根解析；绝对路径原样使用。文件不存在或不可读 → 启动失败 → 回退本地语言功能（诊断不可用，旧诊断路径仍停用）。修改后重启服务器。"
+        },
+        "jadeer.lsp.enableDiagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "LSP 诊断开关（作为 initializationOptions.enableDiagnostics 传给 server）。false 时 server 不调度 native jadeer check、不发布诊断（含关闭文档时的清空）；补全/悬停/跳转/文档符号/折叠仍可用。仅 LSP 模式有效；修改后重启服务器。"
+        },
+        "jadeer.lsp.diagnosticDebounceMs": {
+          "type": "number",
+          "default": 300,
+          "description": "LSP 模式下 didChange 后等待多少毫秒再调度诊断（整数 0–5000；越界/非法/缺失 → 全用默认 300）。didOpen / didSave 立即检查。修改后重启服务器。"
+        },
+        "jadeer.lsp.checkTimeoutMs": {
+          "type": "number",
+          "default": 10000,
+          "description": "LSP 单次 native jadeer check 的超时毫秒数（整数 1000–120000；越界/非法/缺失 → 默认 10000）。不影响旧 jadeer.toolkit.checkTimeoutMs。修改后重启服务器。"
+        },
+        "jadeer.lsp.maxDocumentChars": {
+          "type": "number",
+          "default": 400000,
+          "description": "LSP 文档长度上限（UTF-16 code unit，即 JS 字符串 length；整数 1–10000000；越界/非法/缺失 → 默认 400000）。超过上限的文档：语言功能请求返回空，诊断不运行并清空。修改后重启服务器。"
+        },
+        "jadeer.toolkit.cliPath": {
+          "type": "string",
+          "default": "jadeer",
+          "description": "参考编译器可执行文件路径（jadeer check）。推荐填绝对路径，例如 …\\target\\debug\\jadeer.exe；默认在 PATH 中查找 jadeer。路径可含空格/非 ASCII。LSP 启用时它同时作为 initializationOptions.cliPath 传给服务器（修改会重启 LSP server，无独立的 jadeer.lsp.cliPath 设置）；旧诊断桥在 jadeer.lsp.enabled=false 时使用它。"
+        },
+        "jadeer.toolkit.enableDiagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "【仅旧工具箱：jadeer.lsp.enabled=false 时生效】启用旧参考编译器诊断桥（保存/打开/输入后运行）。LSP 启用时本设置不作用于诊断（旧 runCheck 路径永不运行），诊断改由 jadeer.lsp.enableDiagnostics 控制。旧桥的已知限制见 jadeer.lsp.enabled 的说明；推荐保持 LSP 开启。"
+        },
+        "jadeer.toolkit.debounceMs": {
+          "type": "number",
+          "default": 300,
+          "description": "【仅旧工具箱：jadeer.lsp.enabled=false 时生效】输入后等待多少毫秒再运行旧 jadeer check（范围 0–5000，越界自动钳制）。保存时立即检查。LSP 模式下诊断防抖由 jadeer.lsp.diagnosticDebounceMs 控制。"
+        },
+        "jadeer.toolkit.checkTimeoutMs": {
+          "type": "number",
+          "default": 10000,
+          "description": "【仅旧工具箱：jadeer.lsp.enabled=false 时生效】旧诊断桥单次 jadeer check 的超时毫秒数（范围 1000–120000，越界自动钳制）；超时会终止子进程。LSP 模式下由 jadeer.lsp.checkTimeoutMs 控制。"
+        },
+        "jadeer.toolkit.enableFormatting": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用本地安全格式化（仅去除行尾空白、归一化行首 tab、保证结尾换行）。格式化始终由本地旧 provider 提供，LSP v1 不声明格式化；两种模式下都由本设置控制。"
+        },
+        "jadeer.toolkit.maxAnalysisChars": {
+          "type": "number",
+          "default": 400000,
+          "description": "本地纯 JS 分析核的文档长度上限（UTF-16 code unit）。它始终作用于本地格式化与 LSP 失败后的本地回退功能；LSP 功能自身的上限由 jadeer.lsp.maxDocumentChars 控制。"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "jadeer.toolkit.checkNow",
+        "title": "Jadeer: Check Now"
+      },
+      {
+        "command": "jadeer.toolkit.showOutput",
+        "title": "Jadeer: Show Toolkit Output"
+      },
+      {
+        "command": "jadeer.toolkit.resetService",
+        "title": "Jadeer: Reset Toolkit Service"
+      },
+      {
+        "command": "jadeer.lsp.restart",
+        "title": "Jadeer: Restart LSP Server"
+      }
+    ]
+  }
+}

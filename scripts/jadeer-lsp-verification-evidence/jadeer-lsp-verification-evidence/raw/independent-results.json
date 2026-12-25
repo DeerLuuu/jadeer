@@ -1,0 +1,1719 @@
+{
+  "tool": "tests/lsp-independent/run.js",
+  "startedAt": "2026-12-25T07:17:10.353Z",
+  "finishedAt": "2026-12-25T07:18:25.207Z",
+  "node": "v24.13.0",
+  "platform": "win32-x64",
+  "results": [
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A01",
+      "name": "initialize returns the frozen capabilities/serverInfo and echoes the id",
+      "status": "passed",
+      "durationMs": 110,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A02",
+      "name": "initialize with only utf-8 encoding -> -32602 and state stays Uninitialized",
+      "status": "passed",
+      "durationMs": 85,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A03",
+      "name": "requests before initialize -> -32002; didOpen before initialize is ignored",
+      "status": "passed",
+      "durationMs": 176,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A04",
+      "name": "second initialize while Running -> -32600; state keeps working",
+      "status": "passed",
+      "durationMs": 149,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A05",
+      "name": "requests work with or without the initialized notification; notification has no reply",
+      "status": "passed",
+      "durationMs": 176,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A06",
+      "name": "shutdown -> result null; later requests -> -32600; exit -> code 0",
+      "status": "passed",
+      "durationMs": 108,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A07",
+      "name": "exit without shutdown -> 1; EOF without shutdown -> 1; EOF after shutdown -> 0",
+      "status": "passed",
+      "durationMs": 357,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A08",
+      "name": "unknown requests -> -32601; unknown notifications/cancel/response produce no output",
+      "status": "passed",
+      "durationMs": 236,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A09",
+      "name": "invalid JSON body between two valid frames -> -32700 id null; neighbours answered",
+      "status": "passed",
+      "durationMs": 158,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A10",
+      "name": "malformed JSON-RPC messages -> -32600; process survives",
+      "status": "passed",
+      "durationMs": 385,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A11",
+      "name": "non-ASCII initialize params and emoji document with byte-counted Content-Length",
+      "status": "passed",
+      "durationMs": 137,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A12",
+      "name": "byte-by-byte split frame is reassembled; three frames in one write are handled in order",
+      "status": "passed",
+      "durationMs": 160,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A13",
+      "name": "fatal framing errors -> stderr log, no stdout bytes, exit 1",
+      "status": "passed",
+      "durationMs": 887,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A14",
+      "name": "full session stdout is a pure Content-Length frame stream; logs only on stderr",
+      "status": "passed",
+      "durationMs": 159,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A15",
+      "name": "invalid feature params -> -32602; server continues to answer valid requests",
+      "status": "passed",
+      "durationMs": 133,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A16",
+      "name": "same-chunk cancel -> single -32800; late cancel ignored; initialize/shutdown cancel ignored",
+      "status": "passed",
+      "durationMs": 514,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A17",
+      "name": "request ids 0, \"\", \"abc\", big integer echo with identical type",
+      "status": "passed",
+      "durationMs": 133,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A18",
+      "name": "Content-Length: 0 -> -32700 (id null); subsequent frames still work",
+      "status": "passed",
+      "durationMs": 116,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A19",
+      "name": "lower-case header names, extra Content-Type header and spaces around the value are accepted",
+      "status": "passed",
+      "durationMs": 137,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A20",
+      "name": "didOpen / didChange / didSave / didClose notifications never get a response",
+      "status": "passed",
+      "durationMs": 296,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "A24",
+      "name": "cancel matches ids strictly: numeric 1 and string \"1\" are different",
+      "status": "passed",
+      "durationMs": 118,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "B01",
+      "name": "server started with --stdio and no input writes 0 stdout bytes and stays alive",
+      "status": "passed",
+      "durationMs": 380,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "protocol",
+      "group": "A",
+      "id": "B02",
+      "name": "usage errors exit 2 with empty stdout; --help/--version behave as frozen",
+      "status": "passed",
+      "durationMs": 770,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P01",
+      "name": "top-level completion returns an array with keywords, builtins, std API and local symbols",
+      "status": "passed",
+      "durationMs": 157,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P02",
+      "name": "std., std.fs. and self. completions match the core contexts",
+      "status": "passed",
+      "durationMs": 143,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P03",
+      "name": "annotation completion after @ yields @-labels with snippet insertText",
+      "status": "passed",
+      "durationMs": 142,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P04",
+      "name": "from std.fs import and from lib.util import completions",
+      "status": "passed",
+      "durationMs": 137,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P05",
+      "name": "completion inside strings/comments and in whitespace-only documents is empty",
+      "status": "passed",
+      "durationMs": 129,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P06",
+      "name": "completion item fields conform to the frozen mapping (kinds, docs, snippets, sort/filter)",
+      "status": "passed",
+      "durationMs": 142,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P07",
+      "name": "hover on local symbol, builtin, annotation and keyword returns markdown + UTF-16 range",
+      "status": "passed",
+      "durationMs": 169,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P08",
+      "name": "hover in string / comment / number / blank / EOF is null",
+      "status": "passed",
+      "durationMs": 147,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P09",
+      "name": "definition: reference, declaration, unknown, string/comment, import-symbol and cross-file",
+      "status": "passed",
+      "durationMs": 181,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P10",
+      "name": "documentSymbol returns the nested tree with frozen kinds, ranges and children",
+      "status": "passed",
+      "durationMs": 144,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P11",
+      "name": "foldingRange returns core-ordered ranges with comment/imports kinds",
+      "status": "passed",
+      "durationMs": 164,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P12",
+      "name": "didChange is reflected immediately; didClose/unopened yield empty results",
+      "status": "passed",
+      "durationMs": 232,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P13",
+      "name": "non-jadeer didOpen is ignored: no document, no diagnostics, empty features",
+      "status": "passed",
+      "durationMs": 206,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P14",
+      "name": "maxDocumentChars exceeded: all five features return empty shapes",
+      "status": "passed",
+      "durationMs": 111,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P15",
+      "name": "out-of-range positions clamp; line ends and CRLF line ends work",
+      "status": "passed",
+      "durationMs": 137,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P16/POS13",
+      "name": "emoji lines: hover/definition/documentSymbol ranges use UTF-16 units",
+      "status": "passed",
+      "durationMs": 146,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P17",
+      "name": "feature requests do not spawn the native CLI",
+      "status": "passed",
+      "durationMs": 104,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P18",
+      "name": "empty result shapes for unopened and blank documents",
+      "status": "passed",
+      "durationMs": 163,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P19",
+      "name": "interleaved requests with out-of-order ids after didChange answer with the right snapshots",
+      "status": "passed",
+      "durationMs": 166,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P20",
+      "name": "large symbol/folding document respects core limits and responds promptly",
+      "status": "passed",
+      "durationMs": 269,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "P21",
+      "name": "Unicode identifier completion/hover/definition work with UTF-16 ranges",
+      "status": "passed",
+      "durationMs": 132,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N02",
+      "name": "incremental didChange (range/rangeLength) is ignored; buffer stays unchanged",
+      "status": "passed",
+      "durationMs": 261,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N03",
+      "name": "didChange/didSave/didClose for unknown URIs are ignored (no reply, no diagnostics)",
+      "status": "passed",
+      "durationMs": 201,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N04",
+      "name": "invalid UTF-8 inside a correctly framed body -> -32700; process survives",
+      "status": "passed",
+      "durationMs": 113,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N05",
+      "name": "huge positions clamp; string line is rejected with -32602",
+      "status": "passed",
+      "durationMs": 143,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N06",
+      "name": "unknown params/initializationOptions fields ignored; wrong option types fall back to defaults",
+      "status": "passed",
+      "durationMs": 124,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N07",
+      "name": "malformed / non-file / unreachable URIs do not crash; features return empty",
+      "status": "passed",
+      "durationMs": 241,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N08",
+      "name": "feature handler throwing -> -32603; server survives and answers the next request",
+      "status": "passed",
+      "durationMs": 1,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N09",
+      "name": "duplicate didOpen for the same URI replaces the document (latest text/version win)",
+      "status": "passed",
+      "durationMs": 153,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N10",
+      "name": "multiple full-text changes in one didChange: the last one wins",
+      "status": "passed",
+      "durationMs": 111,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N11",
+      "name": "id null is a request answered with null; object id -> -32600 with id null",
+      "status": "passed",
+      "durationMs": 260,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N12",
+      "name": "request before initialized works; initialized sent twice is idempotent",
+      "status": "passed",
+      "durationMs": 139,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "features",
+      "group": "P",
+      "id": "N13",
+      "name": "oversized didOpen is stored: a later in-limit didChange makes features work again",
+      "status": "passed",
+      "durationMs": 154,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS01",
+      "name": "ASCII: position↔offset round trips and matches the reference for every offset",
+      "status": "passed",
+      "durationMs": 1,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS02",
+      "name": "CRLF: \\r belongs to the terminator; characters never point at \\r; offsets clamp",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS03",
+      "name": "LF / trailing newline / empty document line counts and bounds",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS04",
+      "name": "lone \\r is not a newline: it stays in the line content",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS05",
+      "name": "native emoji span 2:16–2:30 maps to (1,16)–(1,30); slice is undefined_name",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS06",
+      "name": "multiple astral characters each add one UTF-16 unit beyond the scalar column",
+      "status": "passed",
+      "durationMs": 1,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS07",
+      "name": "CJK BMP before the token: scalar column-1 equals UTF-16 character",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS08",
+      "name": "combining characters are not grapheme-merged (e + U+0301 = 2 scalars / 2 units)",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS09",
+      "name": "a real Tab counts as one scalar / one UTF-16 unit, not as display width",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS10",
+      "name": "out-of-range, reversed and zero-width spans clamp to legal ranges",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS11",
+      "name": "endColumn == scalar count + 1 maps to the UTF-16 content length (never over \\r/\\n)",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS12",
+      "name": "cross-line span converts each line independently",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS14",
+      "name": "documentSymbol ranges on CRLF text: selection inside range, characters within content",
+      "status": "passed",
+      "durationMs": 146,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS15",
+      "name": "independent expectation via [...line].slice(0,c-1).reduce(cp.length) holds for many columns",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "pos",
+      "group": "POS",
+      "id": "POS17",
+      "name": "line-end and mid-surrogate positions are clamped / handled without crashing",
+      "status": "passed",
+      "durationMs": 157,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D01",
+      "name": "didOpen hello.jde (real CLI exit 0) publishes [] with the document version",
+      "status": "passed",
+      "durationMs": 278,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D02/POS16",
+      "name": "sema_undefined.jde: UndefinedName mapped exactly (range, severity, code, source, message, data)",
+      "status": "passed",
+      "durationMs": 256,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D03/POS05",
+      "name": "emoji source: native span 2:16–2:30 maps to LSP (1,16)–(1,30), not the naive -1 range",
+      "status": "passed",
+      "durationMs": 253,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D04/POS16",
+      "name": "CRLF source: diagnostic range ignores \\r and keeps the 0-based line",
+      "status": "passed",
+      "durationMs": 307,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D05",
+      "name": "app/lib project: import-resolution root (proj), argv carries --sema-root, other-file diagnostic filtered -> []",
+      "status": "passed",
+      "durationMs": 112,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D06/POS16",
+      "name": "opening proj/lib/util.jde publishes its own UndefinedName at (1,11)-(1,22)",
+      "status": "passed",
+      "durationMs": 223,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D07",
+      "name": "project-root matrix: import-resolution first, then nearest main.jde, else single-file",
+      "status": "passed",
+      "durationMs": 32,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D08",
+      "name": "spawn audit (all real-native calls in this suite): shell:false, array argv, --json last, no forbidden flags",
+      "status": "passed",
+      "durationMs": 990,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D09",
+      "name": "untitled document with UndefinedName: temp single-file native check, publish to the untitled URI, temp cleaned",
+      "status": "passed",
+      "durationMs": 244,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D10/D27",
+      "name": "dirty single-file buffer: diagnostic reflects unsaved text; user tree snapshot (content+size+mtime) unchanged; no temp residue",
+      "status": "passed",
+      "durationMs": 317,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D11",
+      "name": "dirty project cross-module overlay: lib/util.jde unsaved change makes app/main.jde report TypeMismatch; disks unchanged",
+      "status": "passed",
+      "durationMs": 517,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D12",
+      "name": "clean project uses direct mode: real entry + real --sema-root, no shadow dir, no writes",
+      "status": "passed",
+      "durationMs": 117,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D13/D32",
+      "name": "debounce: rapid didChange spawns once; didOpen immediate; didSave immediate even same version; change+save coalesces",
+      "status": "passed",
+      "durationMs": 856,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D14",
+      "name": "timeout: sleeping CLI is killed after checkTimeoutMs, publishes [] and later checks still work",
+      "status": "passed",
+      "durationMs": 3517,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D15",
+      "name": "degradation matrix: exit 2/3, ENOENT, empty stdout, bad JSON, schemaVersion 2, exit/ok mismatch, >16MiB -> [] + log; next check recovers",
+      "status": "passed",
+      "durationMs": 55,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D16",
+      "name": "exit 4 with a valid ok=false document is a normal diagnostic path (no file writes)",
+      "status": "passed",
+      "durationMs": 185,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D17",
+      "name": "stale/superseded check: old child is killed, its version is never published; only the latest version is",
+      "status": "passed",
+      "durationMs": 1508,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D18",
+      "name": "didClose while in-flight: child killed immediately, clearing publish has no version, late result never published",
+      "status": "passed",
+      "durationMs": 1173,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D18b",
+      "name": "real native: didClose clears diagnostics without version",
+      "status": "passed",
+      "durationMs": 407,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D19",
+      "name": "concurrency: 5 docs at once -> max 2 native children, FIFO, all publish; closing one does not affect the others",
+      "status": "passed",
+      "durationMs": 1075,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D20",
+      "name": "enableDiagnostics=false: zero spawns and zero publishes for open/change/save/close; features still work",
+      "status": "passed",
+      "durationMs": 502,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D21",
+      "name": "document over maxDocumentChars: no spawn, publish [] with version, features empty; still oversize keeps silent; shrinking recovers",
+      "status": "passed",
+      "durationMs": 10,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D22",
+      "name": "diagnostic without file/span falls back to (0,0)-(0,1); empty document falls back to (0,0)-(0,0)",
+      "status": "passed",
+      "durationMs": 8,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D23",
+      "name": "attribution filter: only trigger-document (or file-less) diagnostics are published; all-other-file -> []",
+      "status": "passed",
+      "durationMs": 11,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D24",
+      "name": "span boundaries: cross-line, over-long endColumn, startLine beyond EOF via fake CLI; reversed/zero-width via mapping function",
+      "status": "passed",
+      "durationMs": 4,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D25",
+      "name": "severity mapping: warning -> 2, note -> 3 (exit 0 doc with warnings), error -> 1 (exit 4)",
+      "status": "passed",
+      "durationMs": 7,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D26",
+      "name": "control: running native on proj/app/main.jde without --sema-root yields emit/EmitError pseudo-diagnostics",
+      "status": "passed",
+      "durationMs": 142,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D27",
+      "name": "zero user-tree writes with a dirty project overlay and an exit-4 result: snapshot equal, shadow used, clean after",
+      "status": "passed",
+      "durationMs": 399,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D28",
+      "name": "path with spaces / Chinese / & ; $ (v2): real native diagnostics work; argv is literal, no shell",
+      "status": "passed",
+      "durationMs": 85,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D29",
+      "name": "Windows attribution: forward slashes and a differently-cased drive letter still match the trigger file",
+      "status": "passed",
+      "durationMs": 5,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D30",
+      "name": "shutdown with an in-flight check: response null, child killed, no publishDiagnostics afterwards, exit code 0",
+      "status": "passed",
+      "durationMs": 373,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D31",
+      "name": "missing cliPath: degrade to [] + tool-missing log; a restarted server with a valid CLI recovers",
+      "status": "passed",
+      "durationMs": 351,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D33",
+      "name": "two dirty documents of the same project: independent shadow roots, correct attribution, no residue",
+      "status": "passed",
+      "durationMs": 236,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D34",
+      "name": "native stdout with BOM / trailing garbage / non-object JSON -> invalid-output, cleared + logged",
+      "status": "passed",
+      "durationMs": 7,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D35",
+      "name": "diagnostic file as a relative path is resolved against the run root; inside belongs, outside is dropped",
+      "status": "passed",
+      "durationMs": 7,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D36",
+      "name": "file without imports but with an ancestor main.jde is checked in project mode (root = that ancestor)",
+      "status": "passed",
+      "durationMs": 5,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D-extra1",
+      "name": "didSave extra text field is ignored (diagnostics use the open buffer, not the save payload)",
+      "status": "passed",
+      "durationMs": 256,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "diagnostics",
+      "group": "D",
+      "id": "D-extra2",
+      "name": "real native timer path: debounce 300 default then publish within hard bound",
+      "status": "passed",
+      "durationMs": 589,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "C03",
+      "name": "manifest: 7 jadeer.lsp.* settings with frozen defaults, 4 commands, no dependencies / vscode-languageclient",
+      "status": "passed",
+      "durationMs": 1,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "C02",
+      "name": "enabled=true: legacy runCheck is called 0 times in starting/ready/restarting/failed/budget-exhausted states",
+      "status": "passed",
+      "durationMs": 374,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "C02-starting",
+      "name": "enabled=true while the client is starting: no legacy timer/runCheck; local providers return empty",
+      "status": "passed",
+      "durationMs": 166,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "C04/E09",
+      "name": "real server ready: five providers use LSP only (local core untouched), formatting stays local",
+      "status": "passed",
+      "durationMs": 422,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "C05/E15",
+      "name": "failed server -> local fallback for all five features + formatting; diagnostics empty; runCheck 0; one info message",
+      "status": "passed",
+      "durationMs": 128,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "C05/E15b",
+      "name": "failed server (factory throws) -> fail-soft, local fallback, no unhandled error",
+      "status": "passed",
+      "durationMs": 47,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E15-no-node",
+      "name": "enabled=true with an invalid nodePath (no usable Node): fail-soft → failed, local fallback, diagnostics empty, runCheck 0, one info hint",
+      "status": "passed",
+      "durationMs": 148,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "C06/E10",
+      "name": "enabled=false: legacy behavior returns: runCheck called, local providers serve, no client creation",
+      "status": "passed",
+      "durationMs": 162,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E01/E02-E06",
+      "name": "real client+server: VS Code objects, enum mapping by NAME, ranges and content",
+      "status": "passed",
+      "durationMs": 496,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E07",
+      "name": "diagnostics → VS Code collection mapping (severity 1..4, source/code/message/range, data ignored, empty clears, stale version dropped)",
+      "status": "passed",
+      "durationMs": 121,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E07/E11/E12",
+      "name": "real native: diagnostics collection gets real UndefinedName; Windows URI with spaces/CJK/emoji; untitled; didClose clears",
+      "status": "passed",
+      "durationMs": 631,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E08",
+      "name": "event forwarding: open/change/save/close → exact notifications (fake client), non-jadeer ignored, new docs while not ready are synced on ready",
+      "status": "passed",
+      "durationMs": 192,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E10/R04",
+      "name": "config changes: clamp + initializationOptions, every lsp setting and toolkit.cliPath restarts, toolkit diagnostic settings do not",
+      "status": "passed",
+      "durationMs": 289,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E13",
+      "name": "no duplicate collection/provider; new diagnostics replace old; crash clears; restart re-publishes",
+      "status": "passed",
+      "durationMs": 138,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E14",
+      "name": "checkNow → LSP didSave notification (no legacy runCheck); resetService → LSP restart (not legacy service rebuild)",
+      "status": "passed",
+      "durationMs": 284,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E16",
+      "name": "dispose/deactivate: stop initiated synchronously, repeated dispose safe, no further client starts",
+      "status": "passed",
+      "durationMs": 96,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "B03",
+      "name": "real client spawn: argv [serverPath,--stdio], cwd extension root, windowsHide, shell:false, pipes, ELECTRON_RUN_AS_NODE for candidate A",
+      "status": "passed",
+      "durationMs": 136,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "B04",
+      "name": "explicit invalid nodePath fails with one candidate; automatic candidate A failure falls back to `node` (B) and becomes ready",
+      "status": "passed",
+      "durationMs": 122,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "B05",
+      "name": "client without serverPath rejects immediately (LSP_NO_SERVER); nonexistent serverPath with node exits early and fails",
+      "status": "passed",
+      "durationMs": 95,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "B06",
+      "name": "initialize timeout: a silent fake server is killed after initializeTimeoutMs and start rejects",
+      "status": "passed",
+      "durationMs": 403,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "B07",
+      "name": "handshake order on the wire: initialize → initialized → didOpen (extension resync); shutdown → exit on stop",
+      "status": "passed",
+      "durationMs": 722,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "B08",
+      "name": "enabled=false: no client factory call, no LSP log; providers still registered",
+      "status": "passed",
+      "durationMs": 81,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "B09/R08",
+      "name": "stop() during initialize: start rejects with LSP_STOPPED, child is killed, no unhandled rejection",
+      "status": "passed",
+      "durationMs": 347,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "B10",
+      "name": "candidate A exits before initialize → candidate B is tried and succeeds; when B also fails the client reports both failures",
+      "status": "passed",
+      "durationMs": 135,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "R01",
+      "name": "crash with a pending request: pending rejects, diagnostics clear, auto restart after delay, didOpen resync, new diagnostics publish",
+      "status": "passed",
+      "durationMs": 138,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "R02",
+      "name": "restart budget: 3 automatic restarts within the window then failed; manual restart resets the budget; no infinite loop",
+      "status": "passed",
+      "durationMs": 464,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "R03",
+      "name": "manual jadeer.lsp.restart: old client stopped, diagnostics cleared, new client gets didOpen, diagnostics replaced, no duplicate providers",
+      "status": "passed",
+      "durationMs": 118,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "R05",
+      "name": "real client stop: shutdown→exit→process gone; pending/requests after stop are rejected with LSP_NOT_READY",
+      "status": "passed",
+      "durationMs": 111,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "R07",
+      "name": "rapid restarts/config changes: at most one active client at a time, old stopped last, eventually ready",
+      "status": "passed",
+      "durationMs": 228,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "R09",
+      "name": "stable ready window restores the auto-restart budget",
+      "status": "passed",
+      "durationMs": 279,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E01b",
+      "name": "activate() with a mocked vscode module (real client/server): providers/commands/collection; ready; deactivate stops",
+      "status": "passed",
+      "durationMs": 524,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "B08-activate",
+      "name": "activate() with enabled=false (mocked vscode): no LSP logs, legacy providers registered, no exception",
+      "status": "passed",
+      "durationMs": 0,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "extension",
+      "group": "E",
+      "id": "E17",
+      "name": "status bar: ready shows LSP state/diagnostic count; failed shows LSP unavailable (never \"ok\")",
+      "status": "passed",
+      "durationMs": 93,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-A",
+      "name": "initialize round-trip (local spawn): median of 5 after 3 warmups ≤ 1500 ms hard (target 300 ms)",
+      "status": "passed",
+      "durationMs": 1041,
+      "error": null,
+      "detail": "warmups=128,114,107 ms; samples=154.0,127.0,130.0,99.0,102.0 ms; median=127.0 ms (target ≤300, hard ≤1500)"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-B",
+      "name": "≤100,000 code-unit document: all five feature round-trips ≤ 1000 ms hard (target 200 ms)",
+      "status": "passed",
+      "durationMs": 475,
+      "error": null,
+      "detail": "completion=2.9ms[300] hover=1ms definition=0.9ms documentSymbol=19.9ms[2973] foldingRange=3.3ms[2973]; worst median=19.9 ms (target ≤200, hard ≤1000)"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-C",
+      "name": "=400,000 code-unit document: all five feature round-trips ≤ 4000 ms hard (target 800 ms)",
+      "status": "passed",
+      "durationMs": 795,
+      "error": null,
+      "detail": "completion=3.1ms[300] hover=3.4ms definition=3.3ms documentSymbol=36.1ms[5000] foldingRange=15ms[5000]; worst median=36.1 ms (target ≤800, hard ≤4000)"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-D",
+      "name": "idle server RSS after opening one 100 KB document ≤ 120 MiB hard (target 70 MiB)",
+      "status": "passed",
+      "durationMs": 1534,
+      "error": null,
+      "detail": "RSS=49.3 MiB (target ≤70, hard ≤120); readings=49.3,49.3,49.3"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-E",
+      "name": "400k document + 50 full didChange (with diagnostic scheduling) + close: RSS peak ≤ 400 MiB hard (target 250 MiB)",
+      "status": "passed",
+      "durationMs": 2705,
+      "error": null,
+      "detail": "peak RSS=61.7 MiB (target ≤250, hard ≤400); before=50.1; samples=50.1,53.0,55.5,55.2,51.5,59.7,60.1,60.4,60.9,61.3,61.7,57.2"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-F",
+      "name": "50 didChange in ~1 s (same doc, real CLI): in-flight ≤1, versions monotonic, final publish ≤10 s after the last input",
+      "status": "passed",
+      "durationMs": 1139,
+      "error": null,
+      "detail": "native spawns=51, max in-flight=1, overlapping pairs=0, max overlap=0 ms, publishes=2, final version=51, final latency after last change=44 ms"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-G",
+      "name": "5 documents edited together: global native concurrency ≤2, all final publishes ≤20 s",
+      "status": "passed",
+      "durationMs": 521,
+      "error": null,
+      "detail": "max concurrent native children=2 (limit 2), total spawns=10, all 5 final publishes in 229 ms"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-H",
+      "name": "shadow copy of 200 .jde files (≤1 MiB) + native check ≤ 5000 ms hard (target 2000 ms)",
+      "status": "passed",
+      "durationMs": 1317,
+      "error": null,
+      "detail": "shadow 200 files + native check: 737 ms (target ≤2000, hard ≤5000); rss=53.5 MiB"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-I",
+      "name": "shadow limit: 4001 .jde files or >32 MiB aborts before spawning, publishes [], cleans up, ≤2 s",
+      "status": "passed",
+      "durationMs": 4129,
+      "error": null,
+      "detail": "4001 files: aborted in 9 ms, spawns=0, temp cleaned; >32MiB (33x1MiB): aborted in 2 ms, spawns=0, temp cleaned (hard ≤2000 ms each)"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-J",
+      "name": "idle 2 s: no CLI spawn, no polling; shutdown/exit completes in ≤1 s (hard ≤2 s)",
+      "status": "passed",
+      "durationMs": 2063,
+      "error": null,
+      "detail": "spawns during 2 s idle=0; exit after notify took 0 ms"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-J2",
+      "name": "real subprocess: shutdown → exit completes ≤ 1 s (hard ≤ 2 s)",
+      "status": "passed",
+      "durationMs": 234,
+      "error": null,
+      "detail": "real server exit after exit notification: 7 ms"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-K",
+      "name": "diagnostic round-trip (single-file native, didSave → publish): median of 5 after 3 warmups ≤ 5000 ms hard (target 1500 ms)",
+      "status": "passed",
+      "durationMs": 800,
+      "error": null,
+      "detail": "didSave→publish samples=70.4,51.8,62.6,57.2,67.6 ms; median=62.6 ms (target ≤1500, hard ≤5000)"
+    },
+    {
+      "suite": "perf",
+      "group": "PERF",
+      "id": "PF-L",
+      "name": "100 didOpen→didChange→didClose cycles (100 KB doc): RSS growth from warm baseline ≤ 100 MiB hard (target 50 MiB)",
+      "status": "passed",
+      "durationMs": 2273,
+      "error": null,
+      "detail": "RSS baseline=51.1 MiB, after=52.1 MiB, growth=1.0 MiB (target ≤50, hard ≤100)"
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S1",
+      "name": "every spawn uses shell:false with array argv; settings are the only executable sources",
+      "status": "passed",
+      "durationMs": 2,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S2",
+      "name": "native argv is built as an array: check, <abs entry>, [--sema-root, <dir>], --json; no shell string, no --",
+      "status": "passed",
+      "durationMs": 1,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S3",
+      "name": "shadow.materialize: only .jde regular files, skip .git/node_modules, never follow links, contain overlays in temp, reject escapes, cleanup",
+      "status": "passed",
+      "durationMs": 128,
+      "error": null,
+      "detail": "link test executed (junction created)"
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S4",
+      "name": "file: URIs go through fileURLToPath; untitled/percent/%2e%2e names cannot write outside os.tmpdir(); malformed file URI is ignored",
+      "status": "passed",
+      "durationMs": 254,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S5",
+      "name": "bounded buffers: native stderr tail ≤ 64 KiB (last bytes kept); frame/header/stdout/document limits are enforced in A13/D15/D21/PF-I",
+      "status": "passed",
+      "durationMs": 2,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S6",
+      "name": "no document body / diagnostic message in logs; no network modules or listeners; stdout carries only frames",
+      "status": "passed",
+      "durationMs": 213,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S7",
+      "name": "no eval / new Function / dynamic require of user input; requires are static literals",
+      "status": "passed",
+      "durationMs": 2,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S8",
+      "name": "temp dirs and native children are gone after success, failure and timeout; no orphan processes",
+      "status": "passed",
+      "durationMs": 103,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S9",
+      "name": "only shadow.js writes files, only under os.tmpdir()/jadeer-lsp-*; no env-based config override; no user-dir/cache writes",
+      "status": "passed",
+      "durationMs": 6,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "security",
+      "group": "SEC",
+      "id": "SEC-S10",
+      "name": "only Node built-ins + repository-local modules; no third-party package needed; server works with an unrelated cwd",
+      "status": "passed",
+      "durationMs": 96,
+      "error": null,
+      "detail": null
+    },
+    {
+      "suite": "invariants",
+      "group": "INV",
+      "id": "INV-worktree",
+      "name": "worktree: HEAD is the contract baseline, no tracked modifications, forbidden scopes clean; record full evidence snapshot",
+      "status": "passed",
+      "durationMs": 932,
+      "error": null,
+      "detail": "HEAD=ca936054c1c1, tracked diff empty, status entries=?? docs/JADEER_LSP_CONTRACT.md | ?? lsp/ | ?? scripts/jadeer-lsp-verification-evidence/, forbidden scopes clean, hashed files=52"
+    },
+    {
+      "suite": "invariants",
+      "group": "INV",
+      "id": "INV-fixpoint",
+      "name": "fixed point: stage1.jbc 1,378,183 B SHA-256 225e…e301 and fixpoint.txt fixed_point: True / validate exit 0",
+      "status": "passed",
+      "durationMs": 34,
+      "error": null,
+      "detail": "stage1/2/3 all 1,378,183 B, sha256=225e678e81fe…e301; fixed_point True; jadeer --version = jadeer 1.0.0"
+    },
+    {
+      "suite": "invariants",
+      "group": "INV",
+      "id": "INV-C10",
+      "name": "native CLI behaviour unchanged: check hello (exit 0, ok=true, []) and sema_undefined (exit 4, 1 UndefinedName)",
+      "status": "passed",
+      "durationMs": 154,
+      "error": null,
+      "detail": "hello exit 0 ok=true []; sema_undefined exit 4 UndefinedName span 2:11–2:25 (same as t1 audit)"
+    },
+    {
+      "suite": "invariants",
+      "group": "INV",
+      "id": "INV-C01/C08",
+      "name": "legacy toolkit: original 109 tests still exist and pass; full suite 137/137; legacy-only files all green",
+      "status": "passed",
+      "durationMs": 19094,
+      "error": null,
+      "detail": "legacy-only: {\"tests\":109,\"pass\":109,\"fail\":0,\"cancelled\":0,\"skipped\":0}; full toolkit: {\"tests\":137,\"pass\":137,\"fail\":0,\"cancelled\":0,\"skipped\":0}; lsp test files: lsp-activate.test.js,lsp-client.test.js,lsp-extension.test.js,lsp-native.test.js,lsp-restart.test.js"
+    },
+    {
+      "suite": "invariants",
+      "group": "INV",
+      "id": "INV-C12",
+      "name": "no npm install / no node_modules needed: root has no node_modules; server entry exists and starts via node",
+      "status": "passed",
+      "durationMs": 197,
+      "error": null,
+      "detail": "no node_modules / no dependencies / no lockfile; note for t7: tests/lsp-independent is currently gitignored by /tests/* (.gitignore:6:/tests/*\ttests/lsp-independent/run.js), evidence files are not ignored (not ignored)"
+    },
+    {
+      "suite": "invariants",
+      "group": "INV",
+      "id": "INV-hashes",
+      "name": "verifier did not modify production sources or ignored test files: hashes before/after subprocess runs are identical",
+      "status": "passed",
+      "durationMs": 45,
+      "error": null,
+      "detail": "52 production/ignored-test files hashed; before == after; snapshot scripts/jadeer-lsp-verification-evidence/raw/t5-production-hashes.json"
+    }
+  ]
+}

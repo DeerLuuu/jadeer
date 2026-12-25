@@ -1,0 +1,12 @@
+﻿t5 verification environment (attempt 2 re-verification)
+attempt 2 date: 2026-12-25T14:47:05.3691233+08:00
+attempt 1 date: 2026-12-25 14:29-14:34 (+08:00)
+node: v24.13.0
+npm: 11.6.2
+os: Microsoft Windows NT 10.0.26300.0
+cpu: 13th Gen Intel(R) Core(TM) i9-13900HX
+logical processors: 32
+memory GB: 31.7
+powershell: 5.1.26100.10248
+git HEAD: ca936054c1c171eb3f1d27b67608ce3bf727c3af
+note: attempt 1 reported PF-F and PF-I hard-threshold failures; t8 fixed lsp/diagnostics.js + lsp/shadow.js; attempt 2 full suite 171/171 PASS.

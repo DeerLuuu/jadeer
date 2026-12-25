@@ -1,0 +1,8 @@
+﻿## Unicode identifiers: 中文 and emoji.
+func 名字() -> void:
+    return 0
+
+func main() -> void:
+    var 计数: int = 2
+    print("😀😀", 名字)
+    print(计数)

@@ -1,0 +1,22 @@
+﻿ M .gitignore
+ M README.md
+ M docs/JADEER_CLI_DIAGNOSTICS_CONTRACT.md
+ M docs/JADEER_CURRENT_CAPABILITIES.md
+ M docs/JADEER_FINAL_LANGUAGE_SUMMARY.md
+ M docs/JADEER_NEXT_STEPS_2026-12-24.md
+ M docs/JADEER_STATUS_AND_ROADMAP.md
+ M docs/JADEER_VSCODE_TOOLKIT_CONTRACT.md
+ M docs/JADEER_VSCODE_TOOLKIT_README.md
+?? docs/JADEER_LSP_CONTRACT.md
+?? docs/JADEER_LSP_INTEGRATION_REPORT_2026-12-25.md
+?? extension.js
+?? language-configuration.json
+?? lsp/
+?? package.json
+?? scripts/jadeer-lsp-integration-evidence/
+?? scripts/jadeer-lsp-verification-evidence/
+?? snippets/
+?? src/
+?? syntaxes/
+?? tests/lsp-independent/
+?? tests/vscode-toolkit/

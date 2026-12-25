@@ -1,0 +1,42 @@
+[
+  {
+    "file": "benchmark/_generated/jadeer/closure_churn.jbc",
+    "bytes": 1996,
+    "sha256": "36ade1ba82e2ddbeeece2d5bad29a354843cbc764b194899b4a84410f8e6d153",
+    "validateExit": 0,
+    "stdout": "valid S:\\jadeer\\benchmark\\_generated\\jadeer\\closure_churn.jbc",
+    "stderr": ""
+  },
+  {
+    "file": "benchmark/_generated/jadeer/container_churn.jbc",
+    "bytes": 539,
+    "sha256": "b5b1cf6f180d0fbaa64db37276deb7cf9a9c21751a26532dfe6a39d0f9389ebb",
+    "validateExit": 0,
+    "stdout": "valid S:\\jadeer\\benchmark\\_generated\\jadeer\\container_churn.jbc",
+    "stderr": ""
+  },
+  {
+    "file": "benchmark/_generated/jadeer/cpu_loop.jbc",
+    "bytes": 441,
+    "sha256": "849e748dd5576e3c4e17e9cb1aeb9b7e8c4b80c913426cb2adda2d9029fe59e6",
+    "validateExit": 0,
+    "stdout": "valid S:\\jadeer\\benchmark\\_generated\\jadeer\\cpu_loop.jbc",
+    "stderr": ""
+  },
+  {
+    "file": "benchmark/_generated/jadeer/string_churn.jbc",
+    "bytes": 463,
+    "sha256": "328d738349a1b0ce6eedcf7154210822bca65149a713019c17d7247ca5a37453",
+    "validateExit": 0,
+    "stdout": "valid S:\\jadeer\\benchmark\\_generated\\jadeer\\string_churn.jbc",
+    "stderr": ""
+  },
+  {
+    "file": "rnib_probe_file.jbc",
+    "bytes": 281,
+    "sha256": "7202d0d4d00ceaa2b438ffc02ec7f2a82182b0b7483a5b06d88a4f297d0ed541",
+    "validateExit": 0,
+    "stdout": "valid S:\\jadeer\\rnib_probe_file.jbc",
+    "stderr": ""
+  }
+]

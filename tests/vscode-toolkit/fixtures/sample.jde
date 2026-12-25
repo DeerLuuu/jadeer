@@ -1,0 +1,29 @@
+## A player in the sample world.
+## @param name: display name
+@tool
+func greet(name: String) -> String:
+    return prompt("Hello {name}")
+
+class Player:
+    ## Current hit points.
+    var hp: int = 100
+    signal damaged(amount: int)
+
+    func heal(n: int) -> int:
+        self.hp += n
+        return self.hp
+
+    func take_damage(n: int) -> void:
+        self.hp -= n
+        self.damaged.emit(n)
+
+    enum Mode { IDLE, RUN }
+
+## Entry point.
+func main() -> void:
+    var p: Player = Player.new()
+    var name: String = "Jadeer"
+    print(greet(name))
+    var total: int = p.heal(10)
+    for i in range(3):
+        print(i, total)

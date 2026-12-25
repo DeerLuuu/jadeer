@@ -1,0 +1,8 @@
+jadeer --version:
+jadeer 1.0.0
+
+check hello --json (exit 0):
+{"schemaVersion":1,"ok":true,"entry":"S:\\jadeer\\compiler\\fixtures\\diagnostics_json\\hello.jde","mode":"single","semaRoot":null,"module":"hello","summary":{"errors":0,"warnings":0,"notes":0,"total":0},"diagnostics":[]}
+
+check sema_undefined --json (exit 4):
+{"schemaVersion":1,"ok":false,"entry":"S:\\jadeer\\compiler\\fixtures\\diagnostics_json\\sema_undefined.jde","mode":"single","semaRoot":null,"module":"sema_undefined","summary":{"errors":1,"warnings":0,"notes":0,"total":1},"diagnostics":[{"severity":"error","phase":"sema","code":"UndefinedName","message":"undefined name 'undefined_name'","module":"sema_undefined","file":"S:\\jadeer\\compiler\\fixtures\\diagnostics_json\\sema_undefined.jde","span":{"startLine":2,"startColumn":11,"endLine":2,"endColumn":25}}]}

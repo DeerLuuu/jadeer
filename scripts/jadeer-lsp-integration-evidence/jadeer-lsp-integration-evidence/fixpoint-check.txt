@@ -1,0 +1,3 @@
+﻿stage1.jbc bytes=1378183 sha256=225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 validate_exit=0
+stage2.jbc bytes=1378183 sha256=225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 validate_exit=0
+stage3.jbc bytes=1378183 sha256=225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 validate_exit=0

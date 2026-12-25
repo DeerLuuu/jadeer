@@ -1,0 +1,38 @@
+from std.fs import read_text
+from std.math import abs
+
+## Utilities for the demo.
+## Two comment lines fold together.
+
+const VERSION: String = "1.0"
+
+trait Greets:
+    func hello(name: String) -> String
+
+interface Sized:
+    var size: int
+
+enum Color:
+    RED
+    GREEN
+
+class Widget:
+    ## Widget docs.
+    var hp: int = 10
+    signal changed(amount: int)
+
+    func bump(n: int) -> int:
+        self.hp += n
+        return self.hp
+
+func helper() -> int:
+    return abs(1)
+
+func main() -> void:
+    var w: Widget = Widget.new()
+    print(w.bump(3))
+    var text: String = """
+multi
+line
+"""
+    print(read_text("x"))

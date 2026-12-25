@@ -1,0 +1,5 @@
+func main() -> void:  
+	print(1)  
+
+func after() -> void:
+    pass

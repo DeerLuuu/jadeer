@@ -9,6 +9,12 @@
 # runtime-native/CMakeLists.txt (test_jadeer_project_commands); keep it tracked
 # so a clean clone can configure/build.
 !/tests/test_jadeer_project_commands.c
+# t7 (minimal LSP batch, 2026-12-25): the VS Code toolkit test suites are
+# deliverables (137 tests incl. the legacy 109; independent 171-check LSP run).
+!/tests/vscode-toolkit/
+!/tests/vscode-toolkit/**
+!/tests/lsp-independent/
+!/tests/lsp-independent/**
 /src/
 /examples/
 /snippets/
@@ -19,6 +25,16 @@
 /pnpm-lock.yaml
 /extension.js
 /language-configuration.json
+# t7 (minimal LSP batch, 2026-12-25): the embedded VS Code toolkit is now a
+# deliverable: extension host + minimal LSP client + shared pure-JS analysis
+# core must survive a clean clone. docs-site, examples, .vscode and lockfiles
+# stay out (docs-site is synced to the separate docs repository).
+!/extension.js
+!/package.json
+!/language-configuration.json
+!/syntaxes/
+!/snippets/
+!/src/
 /.deers-agent-team/
 /.workbuddy/
 # Build outputs stay untracked, but the shipped bootstrap fixed-point seeds
@@ -46,6 +62,10 @@ runtime-native/.vs/
 !scripts/jadeer-autogc-integration-evidence/**
 # t7 (signal batch, 2026-12-25): fixed-point/gate evidence (logs/scripts) are deliverables.
 !scripts/jadeer-signal-integration-evidence/**
+# t7 (minimal LSP batch, 2026-12-25): independent verification evidence and
+# the LSP integration regression evidence (logs/scripts) are deliverables.
+!scripts/jadeer-lsp-verification-evidence/**
+!scripts/jadeer-lsp-integration-evidence/**
 # t7: the bootstrap fixed-point rebuild evidence lives next to the images.
 !/build/selfhost/logs/
 !/build/selfhost/logs/**

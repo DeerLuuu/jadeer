@@ -1,0 +1,341 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Jadeer",
+  "scopeName": "source.jadeer",
+  "fileTypes": ["jde"],
+  "patterns": [
+    { "include": "#doc-comments" },
+    { "include": "#comments" },
+    { "include": "#annotations" },
+    { "include": "#prompt-call" },
+    { "include": "#strings" },
+    { "include": "#declarations" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#builtins" },
+    { "include": "#numbers" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "doc-comments": {
+      "name": "comment.line.documentation.jadeer",
+      "match": "##.*$"
+    },
+    "comments": {
+      "name": "comment.line.number-sign.jadeer",
+      "begin": "#",
+      "end": "$"
+    },
+    "annotations": {
+      "name": "meta.annotation.jadeer",
+      "begin": "@[\\p{L}_][\\p{L}\\p{N}_]*",
+      "beginCaptures": {
+        "0": { "name": "entity.name.function.decorator.jadeer" }
+      },
+      "end": "(?=\\s|$)",
+      "patterns": [
+        { "include": "#strings" },
+        { "include": "#numbers" }
+      ]
+    },
+    "prompt-call": {
+      "name": "meta.prompt.jadeer",
+      "begin": "(?<![.\\w])(prompt)\\s*(\\()",
+      "beginCaptures": {
+        "1": { "name": "support.function.prompt.jadeer" },
+        "2": { "name": "punctuation.definition.arguments.begin.jadeer" }
+      },
+      "end": "\\)",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.arguments.end.jadeer" }
+      },
+      "patterns": [
+        { "include": "#prompt-string-triple-double" },
+        { "include": "#prompt-string-triple-single" },
+        { "include": "#prompt-string-double" },
+        { "include": "#prompt-string-single" }
+      ]
+    },
+    "prompt-string-triple-double": {
+      "name": "string.quoted.triple.prompt.jadeer",
+      "begin": "\"\"\"",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.jadeer" }
+      },
+      "end": "\"\"\"",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.jadeer" }
+      },
+      "patterns": [
+        { "name": "constant.character.escape.jadeer", "match": "\\\\." },
+        { "name": "constant.character.escape.brace.jadeer", "match": "\\{\\{|\\}\\}" },
+        { "include": "#prompt-interpolation" }
+      ]
+    },
+    "prompt-string-triple-single": {
+      "name": "string.quoted.triple.prompt.jadeer",
+      "begin": "'''",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.jadeer" }
+      },
+      "end": "'''",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.jadeer" }
+      },
+      "patterns": [
+        { "name": "constant.character.escape.jadeer", "match": "\\\\." },
+        { "name": "constant.character.escape.brace.jadeer", "match": "\\{\\{|\\}\\}" },
+        { "include": "#prompt-interpolation" }
+      ]
+    },
+    "prompt-string-double": {
+      "name": "string.quoted.double.prompt.jadeer",
+      "begin": "\"",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.jadeer" }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.jadeer" }
+      },
+      "patterns": [
+        { "name": "constant.character.escape.jadeer", "match": "\\\\." },
+        { "name": "constant.character.escape.brace.jadeer", "match": "\\{\\{|\\}\\}" },
+        { "include": "#prompt-interpolation" }
+      ]
+    },
+    "prompt-string-single": {
+      "name": "string.quoted.single.prompt.jadeer",
+      "begin": "'",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.jadeer" }
+      },
+      "end": "'",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.jadeer" }
+      },
+      "patterns": [
+        { "name": "constant.character.escape.jadeer", "match": "\\\\." },
+        { "name": "constant.character.escape.brace.jadeer", "match": "\\{\\{|\\}\\}" },
+        { "include": "#prompt-interpolation" }
+      ]
+    },
+    "prompt-interpolation": {
+      "name": "meta.interpolation.jadeer",
+      "begin": "\\{",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.interpolation.begin.jadeer" }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.interpolation.end.jadeer" }
+      },
+      "patterns": [
+        { "include": "#strings" },
+        { "include": "#keywords" },
+        { "include": "#types" },
+        { "include": "#numbers" },
+        { "include": "#operators" },
+        { "name": "variable.other.interpolation.jadeer", "match": "[\\p{L}_][\\p{L}\\p{N}_]*" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "include": "#string-triple-double" },
+        { "include": "#string-triple-single" },
+        { "include": "#string-double" },
+        { "include": "#string-single" }
+      ]
+    },
+    "string-triple-double": {
+      "name": "string.quoted.triple.double.jadeer",
+      "begin": "\"\"\"",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.jadeer" }
+      },
+      "end": "\"\"\"",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.jadeer" }
+      },
+      "patterns": [
+        { "name": "constant.character.escape.jadeer", "match": "\\\\." }
+      ]
+    },
+    "string-triple-single": {
+      "name": "string.quoted.triple.single.jadeer",
+      "begin": "'''",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.jadeer" }
+      },
+      "end": "'''",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.jadeer" }
+      },
+      "patterns": [
+        { "name": "constant.character.escape.jadeer", "match": "\\\\." }
+      ]
+    },
+    "string-double": {
+      "name": "string.quoted.double.jadeer",
+      "begin": "\"",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.jadeer" }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.jadeer" }
+      },
+      "patterns": [
+        { "name": "constant.character.escape.jadeer", "match": "\\\\." }
+      ]
+    },
+    "string-single": {
+      "name": "string.quoted.single.jadeer",
+      "begin": "'",
+      "beginCaptures": {
+        "0": { "name": "punctuation.definition.string.begin.jadeer" }
+      },
+      "end": "'",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.string.end.jadeer" }
+      },
+      "patterns": [
+        { "name": "constant.character.escape.jadeer", "match": "\\\\." }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(func)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)\\.([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.jadeer" },
+            "2": { "name": "entity.name.type.interface.jadeer" },
+            "3": { "name": "entity.name.function.jadeer" }
+          }
+        },
+        {
+          "match": "\\b(func)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.jadeer" },
+            "2": { "name": "entity.name.function.jadeer" }
+          }
+        },
+        {
+          "match": "\\b(class)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.jadeer" },
+            "2": { "name": "entity.name.type.class.jadeer" }
+          }
+        },
+        {
+          "match": "\\b(signal)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.jadeer" },
+            "2": { "name": "entity.name.signal.jadeer" }
+          }
+        },
+        {
+          "match": "\\b(enum)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.jadeer" },
+            "2": { "name": "entity.name.type.enum.jadeer" }
+          }
+        },
+        {
+          "match": "\\b(trait)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.jadeer" },
+            "2": { "name": "entity.name.type.trait.jadeer" }
+          }
+        },
+        {
+          "match": "\\b(interface)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.jadeer" },
+            "2": { "name": "entity.name.type.interface.jadeer" }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.jadeer",
+          "match": "\\b(if|elif|else|for|while|break|continue|return|pass|match|case|with)\\b"
+        },
+        {
+          "name": "keyword.control.exception.jadeer",
+          "match": "\\b(try|except|finally|raise)\\b"
+        },
+        {
+          "name": "keyword.declaration.jadeer",
+          "match": "\\b(var|func|class|extends|uses|signal|const|static|enum|trait|abstract|interface|implements|import|from)\\b"
+        },
+        {
+          "name": "keyword.operator.word.jadeer",
+          "match": "\\b(and|or|not|in|is|as)\\b"
+        },
+        {
+          "name": "keyword.control.await.jadeer",
+          "match": "\\bawait\\b"
+        },
+        {
+          "name": "keyword.other.async.jadeer",
+          "match": "\\basync\\b"
+        },
+        {
+          "name": "keyword.other.out.jadeer",
+          "match": "\\bout\\b"
+        },
+        {
+          "name": "constant.language.jadeer",
+          "match": "\\b(true|false|null|self|super)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.jadeer",
+          "match": "\\b(int|float|bool|String|void|any|Object|Array|Dictionary|Tuple|Set|Range|Callable|Task|Iterable|Iterator|Tensor|LLM|Vector2|Vector3|Vector4|Vector2i|Vector3i|Vector4i|Transform2D|Transform3D|Color|Rect2|Quaternion|Basis)\\b"
+        },
+        {
+          "name": "support.class.exception.jadeer",
+          "match": "\\b(BaseException|Exception|ValueError|TypeError|KeyError|IndexError|RuntimeError|StopIteration|ZeroDivisionError|FileNotFoundError|OSError|TimeoutError|ConnectionError|PermissionError|NotImplementedError|AssertionError|AttributeError|NameError|EOFError)\\b"
+        },
+        {
+          "name": "entity.name.type.jadeer",
+          "match": "\\b[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*(?![A-Za-z0-9_])"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.jadeer",
+          "match": "\\b(print|len|assert|range)\\b(?=\\s*\\()"
+        },
+        {
+          "name": "support.function.std.jadeer",
+          "match": "\\b(read_text|write_text|read_bytes|write_bytes|args|utf8_bytes|float_bits|concat|fnv1a64|append|pop|get|keys|values|add|remove|split|trim|starts_with|ends_with)\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.jadeer",
+      "match": "\\b(0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*|0[oO][0-7](?:_?[0-7])*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?)\\b"
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "invalid.illegal.operator.jadeer",
+          "match": ":="
+        },
+        {
+          "name": "keyword.operator.jadeer",
+          "match": "(\\*\\*=|\\*\\*|//=|//|<<=|>>=|<<|>>|==|!=|<=|>=|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|->|\\.\\.\\.|\\+|-|\\*|/|%|=|<|>|&|\\||\\^|~)"
+        }
+      ]
+    }
+  }
+}

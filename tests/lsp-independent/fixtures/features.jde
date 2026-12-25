@@ -1,0 +1,47 @@
+﻿from std.fs import read_text
+from lib.util import helper
+
+## Independent verification fixture: outline.
+## A second comment line so the comment folds.
+
+const VERSION: String = "1.0"
+
+## A transport trait.
+trait Greets:
+    func hello(name: String) -> String
+
+## An interface with a field.
+interface Sized:
+    var size: int
+
+## Colours.
+enum Color:
+    RED
+    GREEN
+
+## A widget with members.
+class Widget:
+    ## Hit points.
+    var hp: int = 10
+    signal changed(amount: int)
+
+    ## Bump hit points.
+    func bump(n: int) -> int:
+        self.hp += n
+        return self.hp
+
+## Helpers.
+@tool
+func helper(a: int, b: int) -> int:
+    ## Adds two integers.
+    return a + b
+
+func main() -> void:
+    var w: Widget = Widget.new()
+    var t: int = helper(1, 2)
+    print(w.bump(3), t, VERSION)
+    var text: String = """
+multi
+line
+"""
+    print(read_text("x"))

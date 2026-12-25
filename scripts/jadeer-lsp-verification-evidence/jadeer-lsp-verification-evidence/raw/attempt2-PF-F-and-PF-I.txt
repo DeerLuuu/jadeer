@@ -1,0 +1,14 @@
+===== t5 independent verification run =====
+started: 2026-12-25T06:46:04.735Z
+node: v24.13.0 (C:\Program Files\nodejs\node.exe)
+platform: win32 x64 Windows_NT
+
+=== PERF [perf] Performance / memory ===
+[PASS] PF-F 50 didChange in ~1 s (same doc, real CLI): in-flight ≤1, versions monotonic, final publish ≤10 s after the last input (1.18 s) — native spawns=51, max in-flight=1, overlapping pairs=0, max overlap=0 ms, publishes=2, final version=51, final latency after last change=33 ms
+[PASS] PF-I shadow limit: 4001 .jde files or >32 MiB aborts before spawning, publishes [], cleans up, ≤2 s (4.08 s) — 4001 files: aborted in 23 ms, spawns=0, temp cleaned; >32MiB (33x1MiB): aborted in 10 ms, spawns=0, temp cleaned (hard ≤2000 ms each)
+
+===== summary =====
+checks: 2, passed: 2, failed: 0
+PASS PF-F (1.18 s)
+PASS PF-I (4.08 s)
+finished: 2026-12-25T06:46:10.004Z (wall 5.27 s)
