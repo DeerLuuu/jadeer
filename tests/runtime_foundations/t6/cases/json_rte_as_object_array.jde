@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: json.as_object: bad-arg
+from std.json import parse, as_object
+func main() -> void:
+    var o: Dictionary[String, any] = as_object(parse("[]"))
+    print(len(o))

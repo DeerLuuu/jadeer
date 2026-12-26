@@ -1,0 +1,5 @@
+﻿from std.json import stringify
+func main() -> void:
+    var s: Set[int] = {1}
+    var xs: Array[any] = [s]
+    print(stringify(xs))

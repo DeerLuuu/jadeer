@@ -1,0 +1,5 @@
+from std.process import run
+func main() -> void:
+    var a: Array[int] = [1]
+    var r = run(a)
+    print(r[0])

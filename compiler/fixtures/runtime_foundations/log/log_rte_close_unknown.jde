@@ -1,0 +1,6 @@
+# Runtime Foundations t5 (std.log negative): close of a never-assigned
+# handle -> HostBadArg "log.close: bad-arg".
+from std.log import close
+
+func main() -> void:
+    close(7)

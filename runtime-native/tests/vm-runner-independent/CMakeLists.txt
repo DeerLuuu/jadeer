@@ -39,15 +39,20 @@ set(RT_SOURCES
     ../../src/platform.c
     # RN-J: bc_format.c's load-time builtin binding check requires the
     # host builtin registry (t2 note: verifier adds host_builtins.c).
-    ../../src/host_builtins.c
-    ../../src/signal.c
+../../src/host_builtins.c
+../../src/signal.c
+../../src/rtf_process.c
+../../src/rtf_path.c
+../../src/rtf_fs_ext.c
+../../src/rtf_log.c
+../../src/rtf_random.c
 )
 
 add_library(jadeer_rt_vmri STATIC ${RT_SOURCES})
 target_include_directories(jadeer_rt_vmri PUBLIC ../../include)
 
 # The runner itself, compiled read-only from ../../tools/vm_runner.c (the
-# file is pinned — a tools/*.c glob would also pull t6's jbc_tool.c into
+# file is pinned; a tools/*.c glob would also pull t6's jbc_tool.c into
 # this executable once A2 lands; no source edits).
 add_executable(jadeer-vm "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/vm_runner.c")
 target_link_libraries(jadeer-vm PRIVATE jadeer_rt_vmri)

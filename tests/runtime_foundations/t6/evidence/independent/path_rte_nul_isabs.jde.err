@@ -1,0 +1,2 @@
+Uncaught HostBadArg: path.is_absolute: bad-arg
+  at main:0

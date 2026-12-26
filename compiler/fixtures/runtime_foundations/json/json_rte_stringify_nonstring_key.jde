@@ -1,0 +1,9 @@
+# Runtime Foundations t2 (std.json) J-17: a dictionary whose keys are not
+# Strings is not a JSON value -> HostUnserializable.
+from std.json import stringify
+
+func main() -> void:
+    var d: Dictionary[int, int] = {}
+    d[1] = 2
+    var v: any = d
+    print(stringify(v))

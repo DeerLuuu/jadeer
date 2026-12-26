@@ -1,0 +1,10 @@
+# expect: Uncaught HostBadArg: fs.temp_directory: bad-arg (prefix 201 bytes)
+from std.fs import temp_directory
+func main() -> void:
+    var p: String = ""
+    var i: int = 0
+    while i < 201:
+        p = p + "p"
+        i = i + 1
+    var d: String = temp_directory(p)
+    print(d)

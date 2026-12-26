@@ -1,0 +1,17 @@
+path_posix exit=0 ok=89 fail=0
+posix_extra exit=0 ok=18 fail=0
+json_core exit=0 ok=215 fail=0
+json_limits exit=0 ok=41 fail=0
+random_misc exit=0 ok=38 fail=0
+log_core exit=0 ok=35 fail=0
+log_handles exit=0 ok=5 fail=0
+log_bulk exit=0 ok=3 fail=0
+random_ind exit=0
+random-ref exit=0
+random_ind_vs_reference=MATCH
+log_stdout exit=0
+log_stdout_record=PASS
+log_default exit=0
+log_default_info_record=PASS
+log_default_debug_after_set_level=PASS
+log_default_filtered_debug=PASS

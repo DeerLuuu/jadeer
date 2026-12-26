@@ -1,0 +1,2 @@
+﻿asan helper under env={A:1}: exit=0 stdout=[count 1\n1 41 1 31\n] stderr=[]
+release helper under env={A:1}: exit=0 stdout=[count 1\n1 41 1 31\n] stderr=[]

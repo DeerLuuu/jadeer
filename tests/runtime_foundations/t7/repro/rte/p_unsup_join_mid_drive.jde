@@ -1,0 +1,5 @@
+﻿from std.path import join
+func main() -> void:
+    # the JOINED text starts with a drive-relative shape -> unsupported
+    var p: Array[String] = ["C:foo", "a"]
+    print(join(p))

@@ -26,6 +26,11 @@ add_library(jadeer_rt STATIC
     src/platform.c
     src/host_builtins.c
     src/signal.c
+    src/rtf_process.c
+    src/rtf_path.c
+    src/rtf_fs_ext.c
+    src/rtf_log.c
+    src/rtf_random.c
 )
 
 target_include_directories(jadeer_rt
@@ -432,4 +437,111 @@ if (MSVC)
     target_compile_options(test_signal PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(test_signal PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- Runtime Foundations std.json (t2) runtime tests (append-only target) --
+
+add_executable(test_rtf_json tests/test_rtf_json.c)
+target_link_libraries(test_rtf_json PRIVATE jadeer_rt)
+if (NOT MSVC)
+    target_link_libraries(test_rtf_json PRIVATE m)
+endif()
+target_include_directories(test_rtf_json PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_rtf_json COMMAND test_rtf_json)
+if (MSVC)
+    target_compile_options(test_rtf_json PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(test_rtf_json PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- Runtime Foundations std.process (t3) helper + runtime tests -----------
+#
+# t6 V-F2: the helper is built from its own directory scope so that an
+# AddressSanitizer configuration instruments the test binaries but NOT the
+# child helper (an ASan-instrumented helper cannot start when
+# test_rtf_process hands it a fully replaced environment without PATH, or
+# when the Windows extension-probe test copies it into a scratch directory).
+# See tests/rtf_proc_helper_target/CMakeLists.txt.
+
+add_subdirectory(tests/rtf_proc_helper_target)
+
+add_executable(test_rtf_process tests/test_rtf_process.c)
+target_link_libraries(test_rtf_process PRIVATE jadeer_rt)
+if (NOT MSVC)
+    target_link_libraries(test_rtf_process PRIVATE m)
+endif()
+target_include_directories(test_rtf_process PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_dependencies(test_rtf_process rtf_proc_helper)
+add_test(NAME test_rtf_process COMMAND test_rtf_process)
+set_tests_properties(test_rtf_process PROPERTIES
+    ENVIRONMENT "RTF_PROC_HELPER=$<TARGET_FILE:rtf_proc_helper>")
+if (MSVC)
+    target_compile_options(test_rtf_process PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(test_rtf_process PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- Runtime Foundations std.path (t4) runtime tests (append-only target) --
+
+add_executable(test_rtf_path tests/test_rtf_path.c)
+target_link_libraries(test_rtf_path PRIVATE jadeer_rt)
+if (NOT MSVC)
+    target_link_libraries(test_rtf_path PRIVATE m)
+endif()
+target_include_directories(test_rtf_path PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_rtf_path COMMAND test_rtf_path)
+if (MSVC)
+    target_compile_options(test_rtf_path PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(test_rtf_path PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- Runtime Foundations std.fs extensions (t4) runtime tests --------------
+
+add_executable(test_rtf_fs_ext tests/test_rtf_fs_ext.c)
+target_link_libraries(test_rtf_fs_ext PRIVATE jadeer_rt)
+if (WIN32)
+    # t7 R-F1 boundary case: ACL deny helper (GetNamedSecurityInfoW /
+    # SetEntriesInAclW / SetNamedSecurityInfoW) is in advapi32.
+    target_link_libraries(test_rtf_fs_ext PRIVATE advapi32)
+endif()
+if (NOT MSVC)
+    target_link_libraries(test_rtf_fs_ext PRIVATE m)
+endif()
+target_include_directories(test_rtf_fs_ext PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_rtf_fs_ext COMMAND test_rtf_fs_ext)
+if (MSVC)
+    target_compile_options(test_rtf_fs_ext PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(test_rtf_fs_ext PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- Runtime Foundations std.log (t5) runtime tests (append-only target) ---
+
+add_executable(test_rtf_log tests/test_rtf_log.c)
+target_link_libraries(test_rtf_log PRIVATE jadeer_rt)
+if (NOT MSVC)
+    target_link_libraries(test_rtf_log PRIVATE m)
+endif()
+target_include_directories(test_rtf_log PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_rtf_log COMMAND test_rtf_log)
+if (MSVC)
+    target_compile_options(test_rtf_log PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(test_rtf_log PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- Runtime Foundations std.random (t5) runtime tests (append-only) -------
+
+add_executable(test_rtf_random tests/test_rtf_random.c)
+target_link_libraries(test_rtf_random PRIVATE jadeer_rt)
+if (NOT MSVC)
+    target_link_libraries(test_rtf_random PRIVATE m)
+endif()
+target_include_directories(test_rtf_random PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_rtf_random COMMAND test_rtf_random)
+if (MSVC)
+    target_compile_options(test_rtf_random PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(test_rtf_random PRIVATE -Wall -Wextra -Wpedantic)
 endif()

@@ -1,0 +1,5 @@
+# P-22: `import std.process` module-namespace form is unsupported.
+import std.process
+
+func main() -> void:
+    print("x")

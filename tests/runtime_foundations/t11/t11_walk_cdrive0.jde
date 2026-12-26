@@ -1,0 +1,5 @@
+﻿from std.fs import walk
+from std.json import stringify
+func main() -> void:
+    # max_depth = 0 -> contract: [] ; nothing may be descended or listed beyond the root enumeration
+    print(stringify(walk("C:\\", 0)))

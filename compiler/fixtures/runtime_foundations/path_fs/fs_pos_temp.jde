@@ -1,0 +1,91 @@
+# Runtime Foundations t4: std.fs temp_dir / temp_file / temp_directory
+# (contract 5.8).  Shapes are asserted (names are random by design);
+# self-checking "ok" output.  Everything is created under fs.temp_dir()
+# and removed again with fs.remove.
+from std.fs import temp_dir, temp_file, temp_directory
+from std.fs import exists, is_file, is_dir, read_bytes, remove, list_dir
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+func hex_at(s: String, i: int) -> bool:
+    var c: String = s.substr(i, 1)
+    if c >= "0" and c <= "9":
+        return true
+    if c >= "a" and c <= "f":
+        return true
+    return false
+
+func main() -> void:
+    var ok: bool = true
+    var td: String = temp_dir()
+
+    # temp_dir: non-empty, repeated query stable, no trailing separator
+    # unless a root (the OS temp dir never is)
+    ok = want(len(td) > 0, "td-empty") and ok
+    ok = want(td == temp_dir(), "td-stable") and ok
+    ok = want(td.substr(len(td) - 1, 1) != "/" and td.substr(len(td) - 1, 1) != "\\", "td-trim") and ok
+    ok = want(is_dir(td), "td-exists") and ok
+
+    # temp_file with the default prefix: path = temp_dir + sep + name
+    var f1: String = temp_file("jadeer-")
+    ok = want(f1.substr(0, len(td)) == td, "tf-prefix-dir") and ok
+    ok = want(f1.substr(len(td), 1) == "/" or f1.substr(len(td), 1) == "\\", "tf-prefix-sep") and ok
+    var name: String = f1.substr(len(td) + 1, len(f1) - len(td) - 1)
+    ok = want(len(name) == 23, "tf-name-len") and ok
+    ok = want(name.substr(0, 7) == "jadeer-", "tf-name-prefix") and ok
+    var allhex: bool = true
+    var i: int = 7
+    while i < 23:
+        if not hex_at(name, i):
+            allhex = false
+        i = i + 1
+    ok = want(allhex, "tf-name-hex") and ok
+    ok = want(exists(f1), "tf-exists") and ok
+    ok = want(is_file(f1), "tf-isfile") and ok
+    ok = want(len(read_bytes(f1)) == 0, "tf-empty") and ok
+
+    # uniqueness
+    var f2: String = temp_file("jadeer-")
+    ok = want(f2 != f1, "tf-unique") and ok
+    ok = want(exists(f2), "tf-exists-2") and ok
+
+    # custom prefix (spaces and CJK); name = prefix + 16 hex
+    var f3: String = temp_file("中 pre-")
+    ok = want(exists(f3), "tf-cjk-exists") and ok
+    ok = want(is_file(f3), "tf-cjk-file") and ok
+
+    # exactly 200 bytes is legal
+    var p200: String = ""
+    i = 0
+    while i < 200:
+        p200 = p200 + "x"
+        i = i + 1
+    var f4: String = temp_file(p200)
+    ok = want(exists(f4), "tf-200-exists") and ok
+    ok = want(len(f4) - len(td) == 217, "tf-200-len") and ok
+
+    # temp_directory: exists, is an empty directory, unique
+    var d1: String = temp_directory("jd-")
+    ok = want(exists(d1), "tdir-exists") and ok
+    ok = want(is_dir(d1), "tdir-isdir") and ok
+    ok = want(len(list_dir(d1)) == 0, "tdir-empty") and ok
+    var d2: String = temp_directory("jd-")
+    ok = want(d1 != d2, "tdir-unique") and ok
+
+    # cleanup (the fixture owns everything it created)
+    remove(f1)
+    remove(f2)
+    remove(f3)
+    remove(f4)
+    remove(d1)
+    remove(d2)
+    ok = want(not exists(f1) and not exists(d1), "cleanup") and ok
+
+    if ok:
+        print("fs_pos_temp: ok")
+    else:
+        print("fs_pos_temp: FAIL")

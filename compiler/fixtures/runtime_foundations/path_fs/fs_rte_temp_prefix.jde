@@ -1,0 +1,7 @@
+# Runtime Foundations t4 (negative): fs.temp_file prefix validation ->
+# bad-arg (empty prefix, contract 5.8).
+from std.fs import temp_file
+
+func main() -> void:
+    var x: String = temp_file("")
+    print(len(x))

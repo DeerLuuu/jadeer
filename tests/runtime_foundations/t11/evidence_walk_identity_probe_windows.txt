@@ -1,0 +1,20 @@
+﻿[probe] enumeration attributes of 'C:\System Volume Information' (FindFirstFile/GetFileAttributes path): Hidden, System, Directory
+[probe] CreateFileW(FILE_READ_ATTRIBUTES|BACKUP_SEMANTICS|OPEN_REPARSE_POINT) on it (what fs_list_dir_entries does): FAIL err=5
+--- walk("C:\", 1) ---
+    EXIT 1
+    --- STDOUT ---
+    29
+    
+    --- STDERR ---
+    Uncaught HostIO: fs.walk: io
+      at main:0
+    
+WALK_IDENTITY_PROBE: FAIL (contract 5.9 expects the top-level entries, got HostIO)
+=== walk("C:\", 0) on the t10 fresh Release (contract 5.9: [] — no entry is emitted, nothing descended) ===
+EXIT 1
+--- STDOUT ---
+
+--- STDERR ---
+Uncaught HostIO: fs.walk: io
+  at main:0
+

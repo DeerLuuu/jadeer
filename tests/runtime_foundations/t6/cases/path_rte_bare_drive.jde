@@ -1,0 +1,4 @@
+# expect: Uncaught HostBadArg: path.dirname: bad-arg
+from std.path import dirname
+func main() -> void:
+    print(dirname("C:"))

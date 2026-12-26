@@ -1,0 +1,11 @@
+# expect: Uncaught HostBadArg: fs.copy_file: bad-arg (target is a directory)
+from std.fs import copy_file, write_text, mkdir
+from std.env import get_or
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var s: String = work + "\\t6_src_todir.bin"
+    var d: String = work + "\\t6_dst_dir"
+    write_text(s, "s")
+    mkdir(d, false)
+    copy_file(s, d, true)
+    print("unreachable")

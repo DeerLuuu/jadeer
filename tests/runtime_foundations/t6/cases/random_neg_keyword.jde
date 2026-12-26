@@ -1,0 +1,3 @@
+from std.random import seed
+func main() -> void:
+    seed(seed=1)

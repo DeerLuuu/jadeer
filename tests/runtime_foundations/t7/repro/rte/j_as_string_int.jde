@@ -1,0 +1,3 @@
+﻿from std.json import as_string
+func main() -> void:
+    var s: String = as_string(1)

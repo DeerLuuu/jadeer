@@ -1,0 +1,7 @@
+# P-17: run_bytes empty argv -> HostBadArg proc.run_bytes: bad-arg.
+from std.process import run_bytes
+
+func main() -> void:
+    var argv: Array[String] = []
+    var r = run_bytes(argv)
+    print(r[0])

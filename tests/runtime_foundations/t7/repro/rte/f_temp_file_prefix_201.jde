@@ -1,0 +1,11 @@
+# t7 fs error probe
+from std.fs import walk, copy_file, copy_tree, temp_file, temp_directory, write_text, mkdir
+from std.path import join
+from std.env import get_or
+func main() -> void:
+    var s: String = ""
+    var i: int = 0
+    while i < 201:
+        s = s + "p"
+        i = i + 1
+    print(temp_file(s))

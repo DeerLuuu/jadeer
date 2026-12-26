@@ -1,0 +1,10 @@
+# expect: Uncaught HostRange: log.create: range (65th live logger)
+from std.log import default_logger, create
+func main() -> void:
+    var d: int = default_logger()
+    var i: int = 0
+    while i < 63:
+        var h: int = create("stdout", "", "off")
+        i = i + 1
+    var over: int = create("stdout", "", "off")
+    print(over)

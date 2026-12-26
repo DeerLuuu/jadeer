@@ -1,0 +1,26 @@
+﻿p_nul_normalize.jde|Uncaught HostBadArg: path.normalize: bad-arg
+p_nul_basename.jde|Uncaught HostBadArg: path.basename: bad-arg
+p_nul_dirname.jde|Uncaught HostBadArg: path.dirname: bad-arg
+p_nul_extname.jde|Uncaught HostBadArg: path.extname: bad-arg
+p_nul_stem.jde|Uncaught HostBadArg: path.stem: bad-arg
+p_nul_is_absolute.jde|Uncaught HostBadArg: path.is_absolute: bad-arg
+
+p_nul_relative.jde|Uncaught HostBadArg: path.relative: bad-arg
+p_unsup_normalize.jde|Uncaught HostBadArg: path.normalize: bad-arg
+p_unsup_basename.jde|Uncaught HostBadArg: path.basename: bad-arg
+p_unsup_dirname_dev.jde|Uncaught HostBadArg: path.dirname: bad-arg
+p_unsup_extname_malunc.jde|Uncaught HostBadArg: path.extname: bad-arg
+
+
+p_rel_nonabs.jde|Uncaught HostBadArg: path.relative: bad-arg
+p_rel_nonabs2.jde|Uncaught HostBadArg: path.relative: bad-arg
+p_rel_rootrel.jde|Uncaught HostBadArg: path.relative: bad-arg
+p_rel_diffdrive.jde|Uncaught HostBadArg: path.relative: bad-arg
+p_rel_drive_vs_unc.jde|Uncaught HostBadArg: path.relative: bad-arg
+p_rel_unc_diff_share.jde|Uncaught HostBadArg: path.relative: bad-arg
+p_rel_dev.jde|Uncaught HostBadArg: path.relative: bad-arg
+p_nul_join.jde|Uncaught HostBadArg: path.join: bad-arg
+p_unsup_stem_three_sep.jde|Uncaught HostBadArg: path.stem: bad-arg
+p_unsup_join_mid_drive.jde|Uncaught HostBadArg: path.join: bad-arg
+p_unsup_join_dev.jde|Uncaught HostBadArg: path.join: bad-arg
+p_join_mid_ok.jde||0|a\C:\b\nx\?\C:\a

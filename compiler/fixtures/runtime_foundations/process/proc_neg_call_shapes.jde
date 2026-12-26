@@ -1,0 +1,28 @@
+# P-22: call-shape negatives (arity, keyword, argument types, tuple types).
+from std.process import run, run_bytes
+
+func main() -> void:
+    var argv: Array[String] = ["x"]
+    var a = run(argv, null, null, null, 0, "extra")
+    print(a)
+    var b = run()
+    print(b)
+    var c = run(argv = argv)
+    print(c)
+    var d = run("not-array")
+    print(d)
+    var e: Array[String] = []
+    var f = run_bytes(e, null, null, "notbytes")
+    print(f)
+    var g: Tuple[int, bool, String, String] = run_bytes(argv)
+    print(g)
+    var h: Tuple[int, bool, String, String] = run(argv)
+    print(h[0], h[1], h[2], h[3])
+    var i: int = run(argv)[0]
+    print(i)
+    var j: bool = run(argv)[1]
+    print(j)
+    var k: String = run(argv)[2]
+    print(k)
+    var l: Array[int] = run_bytes(argv)[2]
+    print(l)

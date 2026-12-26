@@ -1,0 +1,5 @@
+﻿# t7 path error probe
+from std.path import dirname
+func main() -> void:
+    print(dirname("\\\\?\\C:\\a"))
+

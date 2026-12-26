@@ -1,0 +1,14 @@
+# Runtime Foundations t4 (negative): fs.copy_file onto an existing target
+# with overwrite=false -> bad-arg and the target keeps its content
+# (contract 5.10).
+from std.fs import temp_dir, write_text, read_text, copy_file, remove
+
+func main() -> void:
+    var src: String = temp_dir() + "/jadeer_copy_over_src_fixture.txt"
+    var dst: String = temp_dir() + "/jadeer_copy_over_dst_fixture.txt"
+    write_text(src, "new")
+    write_text(dst, "old")
+    copy_file(src, dst, false)
+    print(read_text(dst))
+    remove(src)
+    remove(dst)

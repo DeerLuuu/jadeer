@@ -1,0 +1,7 @@
+# Runtime Foundations t4 (negative): path.relative across different
+# drives -> bad-arg (contract 5.3.6; Windows gate).
+from std.path import relative
+
+func main() -> void:
+    var x: String = relative("C:\\a", "D:\\a")
+    print(x)

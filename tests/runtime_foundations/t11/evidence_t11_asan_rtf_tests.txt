@@ -1,0 +1,6 @@
+﻿test_rtf_json      exit=0 asan_reports=0(empty stderr) :: rtf_json: all groups passed (405 checks)
+test_rtf_path      exit=0 asan_reports=0(empty stderr) :: test_rtf_path: 123 checks passed
+test_rtf_random    exit=0 asan_reports=0(empty stderr) :: rtf_random: all groups OK (1510 checks)
+test_rtf_log       exit=0 asan_reports=0(empty stderr) :: rtf_log: all groups OK (200 checks)
+test_rtf_process   exit=0 asan_reports=0(empty stderr) :: rtf_process: PASS (121 checks)
+test_rtf_fs_ext    exit=0 asan_reports=0 :: test_rtf_fs_ext: 803570 checks passed

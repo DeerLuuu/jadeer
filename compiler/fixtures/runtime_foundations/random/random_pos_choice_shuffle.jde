@@ -1,0 +1,85 @@
+# Runtime Foundations t5 (std.random): choice/shuffle semantics - length 0/1
+# shuffle is a no-op with no draw/seeding; singleton choice still consumes one
+# next_int(1) draw; choice returns the same element reference; shuffle is
+# in-place (alias sees it), length-2 draw is next_int(2), and the seed-0
+# shuffle of 0..99 matches the frozen reference order.
+from std.random import seed, next_u64, next_int, choice, shuffle
+from std.json import stringify
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+func main() -> void:
+    var ok: bool = true
+
+    # shuffle length 0 / 1: no consumption, no change
+    seed(42)
+    var empty: Array[any] = []
+    var one: Array[any] = [7]
+    shuffle(empty)
+    shuffle(one)
+    ok = want(stringify(empty) == "[]", "empty-shuffle") and ok
+    ok = want(stringify(one) == "[7]", "one-shuffle") and ok
+    ok = want(next_u64() == 1546998764402558742, "shuffle-no-consume") and ok
+
+    # singleton choice consumes exactly one next_int(1) draw
+    seed(42)
+    var single: Array[any] = [99]
+    var c0: any = choice(single)
+    ok = want(stringify(c0) == "99", "choice-one") and ok
+    ok = want(next_u64() == 6990951692964543102, "choice-consumed-one") and ok
+
+    # choice returns the same element reference (no copy); array unchanged
+    seed(42)
+    var a1: Array[any] = [1]
+    var a2: Array[any] = [2]
+    var refs: Array[any] = [a1, a2]
+    var got: any = choice(refs)
+    a1.append(9)
+    ok = want(stringify(got) == "[1,9]", "choice-same-ref") and ok
+    ok = want(stringify(refs) == "[[1,9],[2]]", "choice-array-unchanged") and ok
+
+    # shuffle length 2: seed 42 first next_int(2) == 0 -> swap [100,200]
+    seed(42)
+    var two: Array[any] = [100, 200]
+    shuffle(two)
+    ok = want(stringify(two) == "[200,100]", "shuffle2") and ok
+    ok = want(next_u64() == 6990951692964543102, "shuffle2-consumed-one") and ok
+
+    # in-place shuffle: an alias of the same Array object sees the result
+    seed(0)
+    var xs: Array[any] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    var alias: Array[any] = xs
+    shuffle(xs)
+    ok = want(stringify(alias) == "[4,2,1,7,5,6,3,9,8,0]", "shuffle-alias") and ok
+    ok = want(stringify(xs) == stringify(alias), "shuffle-same-object") and ok
+
+    # heterogeneous elements: choice works on Array[any] with mixed types
+    seed(0)
+    var mixed: Array[any] = [1, "x", true, null]
+    ok = want(stringify(choice(mixed)) == "1", "choice-mixed-1") and ok
+    ok = want(stringify(choice(mixed)) == "true", "choice-mixed-2") and ok
+    ok = want(stringify(choice(mixed)) == "1", "choice-mixed-3") and ok
+
+    # 100-element shuffle: exact frozen permutation for seed 0
+    seed(0)
+    var many: Array[any] = []
+    var i: int = 0
+    while i < 100:
+        many.append(i)
+        i = i + 1
+    shuffle(many)
+    var expected: String = "[67,13,90,58,9,42,62,79,24,69,39,2,86,83,71,40,97,31,26,87,96,78,7,33,52,29,61,66,38,59,92,80,75,47,0,56,72,63,21,36,44,68,88,53,55,1,76,10,94,30,37,89,12,73,43,60,23,19,95,65,15,82,81,91,93,6,11,41,50,27,64,3,77,32,34,74,54,22,5,85,51,18,46,84,28,48,17,99,14,4,35,25,49,70,8,57,45,16,98,20]"
+    ok = want(stringify(many) == expected, "shuffle-100") and ok
+
+    # next_int(len(xs)) is the typed-array alternative to choice
+    seed(42)
+    ok = want(next_int(4) == 2, "next-int-4") and ok
+
+    if ok:
+        print("random_pos_choice_shuffle: ok")
+    else:
+        print("random_pos_choice_shuffle: FAIL")

@@ -1,0 +1,4 @@
+# expect: Uncaught HostBadArg: path.relative: bad-arg
+from std.path import relative
+func main() -> void:
+    print(relative("a", "C:\\a"))

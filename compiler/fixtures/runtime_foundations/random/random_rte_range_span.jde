@@ -1,0 +1,6 @@
+# Runtime Foundations t5 (std.random negative): next_range span above 2^64
+# -> HostRange "random.next_range: range".
+from std.random import next_range
+
+func main() -> void:
+    next_range(0, 18446744073709551617)

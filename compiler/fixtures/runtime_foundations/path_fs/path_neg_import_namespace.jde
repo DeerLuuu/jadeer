@@ -1,0 +1,6 @@
+# Runtime Foundations t4 (negative): module-namespace import of std.path
+# is not supported.
+import std.path
+
+func main() -> void:
+    print("x")

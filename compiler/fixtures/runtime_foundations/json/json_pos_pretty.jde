@@ -1,0 +1,17 @@
+# Runtime Foundations t2 (std.json) J-16: stringify_pretty exact bytes with
+# the omitted default indent (2) and an explicit indent of 4; scalars and
+# empty containers stay compact.
+from std.json import parse
+from std.json import stringify_pretty
+
+func main() -> void:
+    var v: any = parse("{\"a\":[1,{}],\"b\":[]}")
+    print(stringify_pretty(v))
+    print(stringify_pretty(v, 4))
+    print(stringify_pretty(42))
+    var ea: Array[any] = []
+    print(stringify_pretty(ea, 2))
+    var deep: any = parse("{\"x\":{\"y\":[{\"z\":1}]}}")
+    print(stringify_pretty(deep, 2))
+    print(stringify_pretty(parse("{\"k\":\"a\\nb\"}")))
+    print("done")

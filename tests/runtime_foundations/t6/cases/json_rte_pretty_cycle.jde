@@ -1,0 +1,6 @@
+# expect: Uncaught HostUnserializable: json.stringify_pretty: unserializable
+from std.json import stringify_pretty
+func main() -> void:
+    var a: Array[any] = []
+    a.append(a)
+    print(stringify_pretty(a))

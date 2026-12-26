@@ -1,0 +1,6 @@
+# Runtime Foundations t5 (std.log negative): sink must be exactly
+# "stdout" / "stderr" / "file".
+from std.log import create
+
+func main() -> void:
+    create("disk", "", "info")

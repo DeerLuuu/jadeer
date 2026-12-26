@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: log.create: bad-arg
+from std.log import create
+func main() -> void:
+    var h: int = create("stdout", "", "verbose")
+    print(h)

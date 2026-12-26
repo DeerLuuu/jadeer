@@ -1,0 +1,3 @@
+﻿from std.json import as_array, parse
+func main() -> void:
+    var a: Array[any] = as_array(parse("null"))

@@ -1,0 +1,16 @@
+# Runtime Foundations t5 (negative): std.log call shapes - arity, argument
+# types, keyword argument (positional-only) and the invariant Dictionary
+# field type (Dictionary[String, int] is not Dictionary[String, any]?).
+from std.log import default_logger, create, set_level, log as emit, info, close
+
+func main() -> void:
+    var lg: int = default_logger(1)
+    var h: int = create("stdout", "")
+    set_level("1", "info")
+    emit(lg, "info", "m", "x", "notdict")
+    info(1, "x")
+    info(module="m", message="x")
+    var f: Dictionary[String, int] = {"a": 1}
+    info("m", "x", f)
+    close("1")
+    print(h)

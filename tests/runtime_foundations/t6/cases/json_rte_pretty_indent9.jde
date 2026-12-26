@@ -1,0 +1,4 @@
+# expect: Uncaught HostRange: json.stringify_pretty: range
+from std.json import stringify_pretty, parse
+func main() -> void:
+    print(stringify_pretty(parse("[1]"), 9))

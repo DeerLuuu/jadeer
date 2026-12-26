@@ -1,0 +1,13 @@
+# Runtime Foundations t2 (std.json) J-13/J-14: a constructed tree deeper
+# than 128 exceeds the depth cap during stringify -> HostRange.
+from std.json import stringify
+
+func main() -> void:
+    var deep: any = 1
+    var i: int = 0
+    while i < 129:
+        var wrapper: Array[any] = []
+        wrapper.append(deep)
+        deep = wrapper
+        i = i + 1
+    print(stringify(deep))

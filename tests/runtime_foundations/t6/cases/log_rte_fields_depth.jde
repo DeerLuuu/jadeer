@@ -1,0 +1,13 @@
+# expect: Uncaught HostRange: log.log: range (fields depth 129)
+from std.log import log as emit
+func main() -> void:
+    var cur: any = 0
+    var i: int = 0
+    while i < 129:
+        var wrap: Array[any] = [cur]
+        cur = wrap
+        i = i + 1
+    var bad: Dictionary[String, any] = {}
+    bad["deep"] = cur
+    emit(1, "info", "m", "x", bad)
+    print("unreachable")

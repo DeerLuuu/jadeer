@@ -1,0 +1,9 @@
+# expect: Uncaught HostBadArg: fs.walk: bad-arg
+from std.fs import walk, write_text
+from std.env import get_or
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var f: String = work + "\\t6_walk_rootfile.txt"
+    write_text(f, "x")
+    var w: Array[String] = walk(f)
+    print(len(w))

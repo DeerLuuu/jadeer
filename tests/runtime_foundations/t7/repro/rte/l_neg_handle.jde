@@ -1,0 +1,7 @@
+# t7 log error probe
+from std.log import default_logger, create, set_level, log, trace, info, warn, error, close
+from std.env import get_or
+from std.path import join
+from std.fs import write_text, mkdir
+func main() -> void:
+    log(-1, "info", "m", "x")

@@ -1,0 +1,7 @@
+# expect: Uncaught HostNotFound: fs.walk: not-found
+from std.fs import walk
+from std.env import get_or
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var w: Array[String] = walk(work + "\\no-such-dir-t6")
+    print(len(w))

@@ -1,0 +1,5 @@
+# Runtime Foundations t4 (negative): std.path does not export the name.
+from std.path import normalize, nope
+
+func main() -> void:
+    print(normalize("a"))

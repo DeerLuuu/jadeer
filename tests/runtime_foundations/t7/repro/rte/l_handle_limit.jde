@@ -1,0 +1,11 @@
+# t7 log error probe
+from std.log import default_logger, create, set_level, log, trace, info, warn, error, close
+from std.env import get_or
+from std.path import join
+from std.fs import write_text, mkdir
+func main() -> void:
+    var i: int = 0
+    while i < 63:
+        create("stderr", "", "off")
+        i = i + 1
+    create("stderr", "", "off")

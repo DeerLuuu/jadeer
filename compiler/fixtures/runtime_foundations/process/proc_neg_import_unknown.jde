@@ -1,0 +1,5 @@
+# P-22: names outside the frozen export table are rejected.
+from std.process import nope
+
+func main() -> void:
+    print("x")

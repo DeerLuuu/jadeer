@@ -1,0 +1,10 @@
+# Runtime Foundations t4 (negative): fs.copy_tree where `to` is inside
+# `from` -> bad-arg, and nothing is created (contract 5.11).
+from std.fs import temp_dir, mkdir, write_text, copy_tree, exists
+
+func main() -> void:
+    var src: String = temp_dir() + "/jadeer_ctree_src_fixture"
+    mkdir(src, true)
+    write_text(src + "/f.txt", "x")
+    copy_tree(src, src + "/inside", false)
+    print(exists(src + "/inside"))

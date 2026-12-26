@@ -1,0 +1,32 @@
+# t6 independent verification - 10k records to a file sink: exact count and bytes.
+from std.log import create, log as emit, close
+from std.env import get_or
+from std.fs import read_text, remove
+from std.text import utf8_bytes
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var path: String = work + "\\t6_log_bulk.log"
+    var h: int = create("file", path, "info")
+    var i: int = 0
+    while i < 10000:
+        emit(h, "info", "m", "x", null)
+        i = i + 1
+    close(h)
+    var text: String = read_text(path)
+    var bs: Array[int] = utf8_bytes(text)
+    ck(len(bs) == 350000, "l15-10000-records-exact-bytes")
+    var nl: int = 0
+    var k: int = 0
+    while k < len(bs):
+        if bs[k] == 10:
+            nl = nl + 1
+        k = k + 1
+    ck(nl == 10000, "l15-10000-newlines")
+    ck(text.ends_with(" INFO m: x\n"), "l15-last-record-intact")
+    remove(path)
+    print("END")

@@ -1,0 +1,119 @@
+# t6 independent verification - std.json limits boundaries (contract 2.7, 3.4-3.6, J-12/J-14).
+from std.json import parse, is_valid, stringify, stringify_pretty, as_string, as_float, kind
+from std.text import utf8_bytes
+
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+
+func main() -> void:
+    # ---- input size boundary 16 MiB (J_JSON_MAX_INPUT_BYTES = 1<<24)
+    # power[i] is a string of 2^i 'a' characters
+    var power: Array[String] = ["a"]
+    var k: int = 0
+    while k < 23:
+        power.append(power[k] + power[k])
+        k = k + 1
+    # 16777214 = 2^24 - 2 = sum of 2^1..2^23
+    var pad: String = ""
+    var bi: int = 1
+    while bi <= 23:
+        pad = pad + power[bi]
+        bi = bi + 1
+    ck(len(pad) == 16777214, "j14-pad-length")
+    var big: String = "\"" + pad + "\""
+    ck(len(big) == 16777216, "j14-input-exact-limit-length")
+    var bigv: any = parse(big)
+    ck(len(utf8_bytes(as_string(bigv))) == 16777214, "j14-input-exact-parse-len")
+    ck(len(as_string(bigv)) == 16777214, "j14-input-exact-scalar-count")
+    ck(is_valid(big) == true, "j14-input-exact-is-valid")
+    var over: String = "\"" + pad + "a\""
+    ck(len(over) == 16777217, "j14-input-over-limit-length")
+    ck(is_valid(over) == false, "j14-input-over-is-valid-false")
+    ck(is_valid(pad) == false, "j14-bare-pad-invalid")
+
+    # ---- integer digits boundary 10000 (J_JSON_MAX_INT_DIGITS)
+    var ones: String = ""
+    var di: int = 0
+    while di < 10000:
+        ones = ones + "1"
+        di = di + 1
+    ck(len(ones) == 10000, "j14-int-digits-length")
+    ck(is_valid(ones) == true, "j14-int-10000-is-valid")
+    var bigi: any = parse(ones)
+    ck(len(stringify(bigi)) == 10000, "j14-int-10000-roundtrip-length")
+    ck(stringify(bigi) == ones, "j14-int-10000-roundtrip-exact")
+    ck(is_valid(ones + "1") == false, "j14-int-10001-is-valid-false")
+    ck(is_valid("-" + ones) == true, "j14-int-negative-10000-valid")
+    ck(is_valid("-" + ones + "1") == false, "j14-int-negative-10001-invalid")
+
+    # ---- number token boundary 65536 (J_JSON_MAX_NUMBER_BYTES)
+    var zpow: Array[String] = ["0"]
+    var zk: int = 0
+    while zk < 15:
+        zpow.append(zpow[zk] + zpow[zk])
+        zk = zk + 1
+    var zeros: String = ""
+    var zb: int = 1
+    while zb <= 15:
+        zeros = zeros + zpow[zb]
+        zb = zb + 1
+    ck(len(zeros) == 65534, "j14-number-zeros-length")
+    var tok: String = "1." + zeros
+    ck(len(tok) == 65536, "j14-number-token-65536")
+    ck(is_valid(tok) == true, "j14-number-65536-is-valid")
+    ck(as_float(parse(tok)) == 1.0, "j14-number-65536-value")
+    ck(is_valid(tok + "0") == false, "j14-number-65537-is-valid-false")
+    ck(is_valid("-" + tok) == false, "j14-number-negative-65537-invalid")
+    # exponent-heavy float token that stays inside 65536 bytes
+    var etok: String = "1e+" + zeros
+    ck(len(etok) == 65537, "j14-exp-token-65537-length")
+    ck(is_valid("1e+" + zeros) == false, "j14-exp-token-over-limit")
+    var epad: String = "1e" + zeros
+    ck(len(epad) == 65536, "j14-exp-token-65536-length")
+    ck(is_valid(epad) == true, "j14-exp-token-65536-valid")
+    ck(as_float(parse(epad)) == 1.0, "j14-exp-token-65536-value")
+    # syntax error (not range) for a short bad number
+    ck(is_valid("1e+x") == false, "j14-exp-bad-syntax-false")
+
+    # ---- depth boundary
+    var d128: String = ""
+    var i: int = 0
+    while i < 128:
+        d128 = d128 + "["
+        i = i + 1
+    d128 = d128 + "0"
+    i = 0
+    while i < 128:
+        d128 = d128 + "]"
+        i = i + 1
+    ck(is_valid(d128) == true, "j14-depth-128-valid")
+    ck(is_valid("[" + d128 + "]") == false, "j14-depth-129-invalid")
+    ck(kind(parse(d128)) == "array", "j14-depth-128-parses")
+    # object nesting 128 ok / 129 not valid
+    var o128: String = ""
+    i = 0
+    while i < 128:
+        o128 = o128 + "{\"a\":"
+        i = i + 1
+    o128 = o128 + "1"
+    i = 0
+    while i < 128:
+        o128 = o128 + "}"
+        i = i + 1
+    ck(is_valid(o128) == true, "j14-object-depth-128-valid")
+    ck(is_valid("{\"a\":" + o128 + "}") == false, "j14-object-depth-129-invalid")
+
+    # ---- pretty indentation 1..8 accepted
+    var pv: any = parse("[1,2]")
+    var ind: int = 1
+    while ind <= 8:
+        var ptxt: String = stringify_pretty(pv, ind)
+        ck(ptxt.contains("\n") and ptxt.ends_with("\n]"), "j14-pretty-indent-" + String(ind))
+        ind = ind + 1
+    ck(stringify_pretty(pv) == stringify_pretty(pv, 2), "j14-pretty-default-eq-2")
+
+    print("END")
+

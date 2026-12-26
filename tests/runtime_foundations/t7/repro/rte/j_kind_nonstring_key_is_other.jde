@@ -1,0 +1,6 @@
+﻿from std.json import kind
+func main() -> void:
+    var d: Dictionary[int, int] = {1: 2}
+    print(kind(d))
+    print(kind((1, 2)))
+    print(kind("x"))

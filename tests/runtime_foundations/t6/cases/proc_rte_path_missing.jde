@@ -1,0 +1,9 @@
+# expect: Uncaught HostNotFound: proc.run: not-found (child env has no PATH)
+from std.process import run
+from std.env import get_or
+func main() -> void:
+    var hname: String = get_or("JADEER_T6_HELPER_NAME", "")
+    var a: Array[String] = [hname, "exit", "0"]
+    var e: Dictionary[String, String] = {"JADEER_T6_MARK": "x"}
+    var r = run(a, null, e, null, 0)
+    print(r[0])

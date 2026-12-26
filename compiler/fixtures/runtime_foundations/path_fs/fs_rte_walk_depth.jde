@@ -1,0 +1,7 @@
+# Runtime Foundations t4 (negative): fs.walk max_depth outside the legal
+# domain (-1 or 0..256) -> bad-arg (contract 5.9).
+from std.fs import temp_dir, walk
+
+func main() -> void:
+    var xs: Array[String] = walk(temp_dir(), 257)
+    print(len(xs))

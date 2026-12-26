@@ -1,0 +1,13 @@
+﻿=== t11: repro_walk_boundary.ps1 vs build/t6-runtime-foundations/release/Release (t10 fresh Release, jadeer-vm 05:48) + candidate 513a739d… ===
+[PASS] walk(root, 0) -> []
+[PASS] walk(root, 1) -> ["a","b","f.txt"]
+
+WALK_BOUNDARY: PASS
+=== walk("C:\", 1) and list_dir("C:\") with the t10 fresh Release ===
+EXIT 1
+--- STDOUT ---
+
+--- STDERR ---
+Uncaught HostIO: fs.walk: io
+  at main:0
+

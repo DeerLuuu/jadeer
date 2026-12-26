@@ -1,0 +1,87 @@
+# Runtime Foundations t4: trailing default arguments of the new std.fs
+# rows (contract 2.2 / appendix B): temp_file(), temp_directory(),
+# walk(root), copy_file(from, to), copy_tree(from, to) compile and run
+# with the defaults injected at the call site.  Self-checking "ok".
+from std.fs import temp_file, temp_directory, temp_dir
+from std.fs import walk, copy_file, copy_tree
+from std.fs import exists, is_file, is_dir, write_text, read_text, mkdir, remove
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+# Local path builder so this fixture stays independent of std.path: the
+# plain "/" separator is accepted by the OS on both platforms.
+func jp(base: String, leaf: String) -> String:
+    return base + "/" + leaf
+
+func main() -> void:
+    var ok: bool = true
+    var base: String = temp_dir() + "/jadeer_defaults_fixture"
+    mkdir(base, true)
+
+    # temp_file() defaults to "jadeer-"
+    var f: String = temp_file()
+    ok = want(exists(f), "def-tempfile-exists") and ok
+    ok = want(is_file(f), "def-tempfile-file") and ok
+    ok = want(len(f) >= 23 and f.substr(len(f) - 23, 7) == "jadeer-", "def-tempfile-prefix") and ok
+
+    # temp_directory() defaults to "jadeer-"
+    var d: String = temp_directory()
+    ok = want(is_dir(d), "def-tempdir") and ok
+    ok = want(len(d) >= 23 and d.substr(len(d) - 23, 7) == "jadeer-", "def-tempdir-prefix") and ok
+
+    # walk(root) defaults to max_depth = -1
+    write_text(jp(base, "x.txt"), "x")
+    mkdir(jp(base, "sub"))
+    write_text(jp(base, "sub/y.txt"), "y")
+    var got: Array[String] = walk(base)
+    ok = want(len(got) == 3, "def-walk-len") and ok
+
+    # copy_file(from, to) defaults to overwrite = false
+    var src: String = jp(base, "s.txt")
+    var dst: String = jp(base, "d.txt")
+    write_text(src, "abc")
+    copy_file(src, dst)
+    ok = want(read_text(dst) == "abc", "def-copyfile") and ok
+
+    # copy_tree(from, to) defaults to overwrite = false
+    var tsrc: String = jp(base, "tree_src")
+    var tdst: String = jp(base, "tree_dst")
+    mkdir(jp(tsrc, "inner"), true)
+    write_text(jp(tsrc, "inner/z.txt"), "z")
+    copy_tree(tsrc, tdst)
+    ok = want(is_dir(jp(tdst, "inner")), "def-copytree") and ok
+    ok = want(read_text(jp(tdst, "inner/z.txt")) == "z", "def-copytree-file") and ok
+
+    # explicit values equal the omitted ones
+    var f2: String = temp_file("jadeer-")
+    ok = want(len(f2) == len(f), "def-same-len") and ok
+    var got2: Array[String] = walk(base, -1)
+    # the tree grew since the first walk: base now also holds s.txt, d.txt
+    # and tree_src/{inner/z.txt} + tree_dst/{inner/z.txt} (11 entries)
+    ok = want(len(got2) == 11, "def-walk-same") and ok
+
+    remove(f)
+    remove(f2)
+    remove(d)
+    remove(jp(base, "x.txt"))
+    remove(jp(base, "sub/y.txt"))
+    remove(jp(base, "sub"))
+    remove(src)
+    remove(dst)
+    remove(jp(tsrc, "inner/z.txt"))
+    remove(jp(tsrc, "inner"))
+    remove(tsrc)
+    remove(jp(tdst, "inner/z.txt"))
+    remove(jp(tdst, "inner"))
+    remove(tdst)
+    remove(base)
+    ok = want(not exists(base), "cleanup") and ok
+
+    if ok:
+        print("fs_pos_defaults: ok")
+    else:
+        print("fs_pos_defaults: FAIL")

@@ -1,0 +1,15 @@
+﻿timestamp_utc=2026-12-25T19:25:14.3354298Z
+timestamp_local=2026-12-26T03:25:14.3812676+08:00
+os=Microsoft Windows 11 家庭版 中文版 10.0.26300 build 26300
+cpu=13th Gen Intel(R) Core(TM) i9-13900HX
+logical_processors=32
+memory_bytes=
+powershell=5.1.26100.10248
+git_head=33b8407cd8119f9cce1d5ff0751bb7775c653396
+cmake=cmake version 3.31.6-msvc6
+wsl=؞��R�S: Ubuntu-26.04
+
+؞��Hr,g: 2
+
+
+

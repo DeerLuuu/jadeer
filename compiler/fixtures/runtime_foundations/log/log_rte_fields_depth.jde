@@ -1,0 +1,13 @@
+# Runtime Foundations t5 (std.log negative): fields nested deeper than
+# J_JSON_MAX_DEPTH (128) -> HostRange "log.info: range".
+from std.log import info
+
+func main() -> void:
+    var v: any = 1
+    var i: int = 0
+    while i < 130:
+        var a: Array[any] = [v]
+        v = a
+        i = i + 1
+    var f: Dictionary[String, any] = {"a": v}
+    info("app", "deep", f)

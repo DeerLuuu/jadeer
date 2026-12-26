@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: log.close: bad-arg
+from std.log import close
+func main() -> void:
+    close(12345)
+    print("unreachable")

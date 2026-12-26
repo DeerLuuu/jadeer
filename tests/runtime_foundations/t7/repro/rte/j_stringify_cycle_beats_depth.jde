@@ -1,0 +1,14 @@
+﻿from std.json import stringify
+func main() -> void:
+    # 128 containers deep (root..c127) then root again as the value at depth 128:
+    # the ring must be reported (unserializable), not the depth cap (range).
+    var root: Array[any] = []
+    var cur: Array[any] = root
+    var i: int = 0
+    while i < 127:
+        var nxt: Array[any] = []
+        cur.append(nxt)
+        cur = nxt
+        i = i + 1
+    cur.append(root)
+    print(stringify(root))

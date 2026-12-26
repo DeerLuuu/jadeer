@@ -1,0 +1,3 @@
+from std.path import *
+func main() -> void:
+    print("x")

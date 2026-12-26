@@ -1,0 +1,6 @@
+﻿from std.fs import walk
+from std.json import stringify
+func main() -> void:
+    var e: Array[String] = walk("C:\\", 1)
+    print(len(e))
+    print(stringify(e))

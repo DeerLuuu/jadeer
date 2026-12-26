@@ -1,0 +1,184 @@
+# t6 independent verification - std.fs extensions (temp/walk/copy) on Windows.
+# Builds its own tree under JADEER_T6_WORK, asserts ordering/contents, cleans up.
+from std.fs import mkdir, remove, write_text, read_text, read_bytes, write_bytes, exists, is_dir, is_file, list_dir
+from std.fs import temp_dir, temp_file, temp_directory, walk, copy_file, copy_tree
+from std.env import get_or
+from std.path import basename
+from std.text import utf8_bytes
+
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+
+func byteq(a: Array[int], b: Array[int]) -> bool:
+    if len(a) != len(b):
+        return false
+    var i: int = 0
+    while i < len(a):
+        if a[i] != b[i]:
+            return false
+        i = i + 1
+    return true
+
+func acontains(xs: Array[String], s: String) -> bool:
+    var i: int = 0
+    while i < len(xs):
+        if xs[i] == s:
+            return true
+        i = i + 1
+    return false
+
+func clean_tree(root: String) -> void:
+    var items: Array[String] = walk(root)
+    var i: int = len(items) - 1
+    while i >= 0:
+        remove(root + "\\" + items[i])
+        i = i - 1
+    remove(root)
+
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var root: String = work + "\\fsroot"
+    mkdir(root, false)
+    mkdir(root + "\\a", false)
+    mkdir(root + "\\a\\inner", false)
+    mkdir(root + "\\b", false)
+    mkdir(root + "\\empty", false)
+    write_text(root + "\\a\\inner\\deep.txt", "deep")
+    write_text(root + "\\a.txt", "A")
+    write_text(root + "\\b\\x.txt", "X")
+    write_text(root + "\\z.txt", "Z")
+
+    # ---- F-05 walk: per-directory byte-sorted names, DFS preorder, root excluded
+    var w: Array[String] = walk(root)
+    ck(len(w) == 8, "f05-walk-count")
+    ck(w[0] == "a" and w[1] == "a\\inner" and w[2] == "a\\inner\\deep.txt" and w[3] == "a.txt", "f05-walk-first-four-dfs")
+    ck(w[4] == "b" and w[5] == "b\\x.txt" and w[6] == "empty" and w[7] == "z.txt", "f05-walk-last-four-dfs")
+    ck(walk(root, -1) == w, "f08-walk-default-minus1-eq-explicit")
+    ck(walk(root, 256) == w, "f08-walk-explicit-256")
+    var w0: Array[String] = walk(root, 0)
+    ck(len(w0) == 0, "f08-walk-depth0-empty")
+    var w1: Array[String] = walk(root, 1)
+    ck(len(w1) == 5 and w1[0] == "a" and w1[1] == "a.txt" and w1[2] == "b" and w1[3] == "empty" and w1[4] == "z.txt", "f08-walk-depth1-children-only")
+    var w2: Array[String] = walk(root, 2)
+    ck(len(w2) == 7, "f08-walk-depth2-count")
+    ck(w2[1] == "a\\inner" and w2[2] == "a.txt" and w2[5] == "empty", "f08-walk-depth2-order")
+    ck(acontains(w2, "b\\x.txt"), "f08-walk-depth2-includes-grandchild-file")
+    var we: Array[String] = walk(root + "\\empty")
+    ck(len(we) == 0, "f05-walk-empty-dir")
+
+    # ---- F-05 ordering: "B" < "a" by UTF-8 byte; non-ASCII by bytes; dot names included
+    mkdir(root + "\\case", false)
+    write_text(root + "\\case\\a.txt", "a")
+    write_text(root + "\\case\\B.txt", "B")
+    var wc: Array[String] = walk(root + "\\case")
+    ck(len(wc) == 2 and wc[0] == "B.txt" and wc[1] == "a.txt", "f05-walk-byte-order-uppercase-first")
+    mkdir(root + "\\uni", false)
+    write_text(root + "\\uni\\中文.txt", "c")
+    write_text(root + "\\uni\\😀.txt", "e")
+    var wu: Array[String] = walk(root + "\\uni")
+    ck(len(wu) == 2 and wu[0] == "中文.txt" and wu[1] == "😀.txt", "f05-walk-unicode-byte-order")
+    mkdir(root + "\\dots", false)
+    mkdir(root + "\\dots\\.dotdir", false)
+    write_text(root + "\\dots\\.hidden", "h")
+    write_text(root + "\\dots\\.dotdir\\f", "f")
+    var wd: Array[String] = walk(root + "\\dots")
+    ck(len(wd) == 3 and wd[0] == ".dotdir" and wd[1] == ".dotdir\\f" and wd[2] == ".hidden", "f06-walk-dotnames-included-and-sorted")
+
+    # ---- F-27 old list_dir stays OS-enumeration (order not asserted), same entries
+    var ld: Array[String] = list_dir(root)
+    ck(len(ld) == 8, "f27-list-dir-count-all-entries")
+    ck(acontains(ld, "a") and acontains(ld, "a.txt") and acontains(ld, "z.txt"), "f27-list-dir-entries")
+    ck(exists(root) == true and is_dir(root) == true and is_file(root) == false, "f27-old-exists-isdir-isfile")
+    ck(is_file(root + "\\a.txt") == true and is_dir(root + "\\a.txt") == false and exists(root + "\\nope.t6") == false, "f27-old-stat-semantics")
+
+    # ---- F-01..F-04 temp_dir/temp_file/temp_directory
+    var td: String = temp_dir()
+    ck(len(utf8_bytes(td)) > 0 and is_dir(td) == true, "f01-temp-dir-exists-is-dir")
+    var t1: String = temp_file()
+    var t2: String = temp_file()
+    ck(exists(t1) == true and is_file(t1) == true, "f02-temp-file-exists-regular")
+    ck(len(read_bytes(t1)) == 0, "f02-temp-file-empty")
+    ck(t1 != t2 and exists(t2) == true, "f02-temp-file-unique")
+    ck(basename(t1).starts_with("jadeer-") and len(basename(t1)) == 7 + 16, "f02-temp-file-default-prefix-16hex")
+    ck(t1.starts_with(td), "f02-temp-file-under-temp-dir")
+    var t3: String = temp_file("t6-")
+    ck(basename(t3).starts_with("t6-") and len(basename(t3)) == 3 + 16, "f02-temp-file-custom-prefix")
+    var d1: String = temp_directory()
+    var d2: String = temp_directory("t6d-")
+    ck(is_dir(d1) == true and exists(d1) == true, "f03-temp-directory-exists-dir")
+    ck(len(walk(d1)) == 0, "f03-temp-directory-empty")
+    ck(d1 != d2 and is_dir(d2) == true, "f03-temp-directory-unique")
+    ck(basename(d1).starts_with("jadeer-") and len(basename(d1)) == 7 + 16, "f03-temp-directory-default-prefix")
+    ck(basename(d2).starts_with("t6d-") and len(basename(d2)) == 4 + 16, "f03-temp-directory-custom-prefix")
+    remove(t1)
+    remove(t2)
+    remove(t3)
+    remove(d1)
+    remove(d2)
+    ck(exists(t1) == false and exists(d1) == false, "f03-temp-cleanup")
+    var loop_i: int = 0
+    var loop_ok: bool = true
+    while loop_i < 50:
+        var tx: String = temp_file("loop-")
+        if exists(tx) == false or len(read_bytes(tx)) != 0:
+            loop_ok = false
+        remove(tx)
+        loop_i = loop_i + 1
+    ck(loop_ok, "f24-temp-file-repeat-50-create-delete")
+
+    # ---- F-12..F-14 copy_file basics, overwrite, same-path no-op
+    var src: String = work + "\\t6_src.bin"
+    var bin: Array[int] = [0, 1, 2, 255, 128, 10, 13, 0, 65]
+    write_bytes(src, bin)
+    var dst: String = work + "\\t6_copy.bin"
+    copy_file(src, dst)
+    ck(byteq(read_bytes(dst), bin), "f12-copy-file-binary-exact")
+    ck(byteq(read_bytes(src), bin), "f12-source-unchanged")
+    write_text(dst, "a much longer old content that must be truncated away ................")
+    copy_file(src, dst, true)
+    ck(byteq(read_bytes(dst), bin), "f13-overwrite-true-replaces-and-truncates")
+    copy_file(src, src)
+    ck(byteq(read_bytes(src), bin), "f14-copy-file-same-path-noop-default")
+    copy_file(src, src, true)
+    ck(byteq(read_bytes(src), bin), "f14-copy-file-same-path-noop-overwrite-true")
+    remove(dst)
+    remove(src)
+
+    # ---- F-17/F-18 copy_tree new + merge + overwrite
+    var fromDir: String = work + "\\ct_from"
+    mkdir(fromDir, false)
+    mkdir(fromDir + "\\sub", false)
+    mkdir(fromDir + "\\sub2", false)
+    mkdir(fromDir + "\\sub\\emptyinside", false)
+    write_text(fromDir + "\\top.txt", "T")
+    write_text(fromDir + "\\sub\\deep.txt", "D")
+    write_text(fromDir + "\\sub2\\f.txt", "F")
+    var dstDir: String = work + "\\ct_dst"
+    copy_tree(fromDir, dstDir)
+    ck(walk(dstDir) == walk(fromDir), "f17-copy-tree-walk-structure-equal")
+    ck(read_text(dstDir + "\\top.txt") == "T" and read_text(dstDir + "\\sub\\deep.txt") == "D" and read_text(dstDir + "\\sub2\\f.txt") == "F", "f17-copy-tree-contents-equal")
+    ck(is_dir(dstDir + "\\sub\\emptyinside") == true, "f17-copy-tree-empty-dir-created")
+    write_text(dstDir + "\\unrelated.txt", "keep")
+    copy_tree(fromDir, dstDir, true)
+    ck(read_text(dstDir + "\\unrelated.txt") == "keep", "f18-copy-tree-merge-keeps-unrelated")
+    ck(read_text(dstDir + "\\top.txt") == "T", "f18-copy-tree-merge-recopies")
+    # overwrite true replaces an existing conflicting file with shorter content
+    write_text(dstDir + "\\top.txt", "OLD-LONG-CONTENT-XXXXXXXX")
+    copy_tree(fromDir, dstDir, true)
+    ck(read_text(dstDir + "\\top.txt") == "T", "f18-copy-tree-overwrite-true-replaces")
+    # same path is a no-op success
+    copy_tree(fromDir, fromDir)
+    copy_tree(fromDir, fromDir, true)
+    ck(walk(fromDir) == walk(dstDir) or len(walk(fromDir)) == 6, "f19-copy-tree-same-path-noop")
+    ck(read_text(fromDir + "\\top.txt") == "T" and len(walk(fromDir)) == 6, "f19-same-path-no-modification")
+
+    # ---- cleanup everything this program created
+    clean_tree(dstDir)
+    clean_tree(fromDir)
+    clean_tree(root)
+    ck(exists(root) == false, "f24-cleanup-root-removed")
+
+    print("END")

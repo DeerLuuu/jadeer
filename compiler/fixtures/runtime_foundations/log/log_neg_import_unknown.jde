@@ -1,0 +1,5 @@
+# Runtime Foundations t5 (negative): std.log does not export this name.
+from std.log import info, nope
+
+func main() -> void:
+    info("app", "x")

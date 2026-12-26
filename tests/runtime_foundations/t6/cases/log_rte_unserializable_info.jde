@@ -1,0 +1,8 @@
+# expect: Uncaught HostUnserializable: log.info: unserializable (invoked builtin name)
+from std.log import info
+func main() -> void:
+    var bad: Dictionary[String, any] = {}
+    var st: Set[int] = {1, 2}
+    bad["s"] = st
+    info("m", "x", bad)
+    print("unreachable")

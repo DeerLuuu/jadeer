@@ -1,0 +1,1 @@
+CHECK failed at S:\jadeer\runtime-native\tests\test_rtf_process.c:328: j_tuple_get(s, out, 0).as.i == want_code

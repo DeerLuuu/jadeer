@@ -1,4 +1,4 @@
-/* Independent verification: RN-J registry/ABI layer, the frozen error ->
+﻿/* Independent verification: RN-J registry/ABI layer, the frozen error ->
  * exception bridge, load-time binding, v2 format/roundtrip behavior, and
  * the GC/root/stress/churn matrix (contract
  * docs/JADEER_HOST_BUILTINS_CONTRACT.md sections 2/3/4/6/7/12, matrix rows
@@ -191,7 +191,7 @@ static void test_core_table_anchors(void) {
         size_t arity;
         bool variadic;
         uint32_t caps;
-    } want[100] = {
+    } want[148] = {
         {"fs.read_text", 1u, 1, false, J_HOST_CAP_FS},
         {"fs.write_text", 2u, 2, false, J_HOST_CAP_FS},
         {"fs.list_dir", 3u, 1, false, J_HOST_CAP_FS},
@@ -291,7 +291,62 @@ static void test_core_table_anchors(void) {
         {"signal.connect", 97u, 3, false, J_HOST_CAP_SIGNAL},
         {"signal.disconnect", 98u, 3, false, J_HOST_CAP_SIGNAL},
         {"signal.is_connected", 99u, 3, false, J_HOST_CAP_SIGNAL},
-        {"signal.snapshot", 100u, 2, false, J_HOST_CAP_SIGNAL}
+        {"signal.snapshot", 100u, 2, false, J_HOST_CAP_SIGNAL},
+        /* Runtime Foundations std.json rows: Appendix A ids 101..112. */
+        {"json.parse", 101u, 1, false, J_HOST_CAP_JSON},
+        {"json.is_valid", 102u, 1, false, J_HOST_CAP_JSON},
+        {"json.stringify", 103u, 1, false, J_HOST_CAP_JSON},
+        {"json.stringify_pretty", 104u, 2, false, J_HOST_CAP_JSON},
+        {"json.kind", 105u, 1, false, J_HOST_CAP_JSON},
+        {"json.is_null", 106u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_bool", 107u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_int", 108u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_float", 109u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_string", 110u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_array", 111u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_object", 112u, 1, false, J_HOST_CAP_JSON},
+        /* Runtime Foundations std.process rows: Appendix A ids 113..114. */
+        {"proc.run", 113u, 5, false, J_HOST_CAP_PROC},
+        {"proc.run_bytes", 114u, 5, false, J_HOST_CAP_PROC},
+        /* Runtime Foundations std.path rows: Appendix A ids 115..123. */
+        {"path.join", 115u, 1, false, J_HOST_CAP_PATH},
+        {"path.normalize", 116u, 1, false, J_HOST_CAP_PATH},
+        {"path.basename", 117u, 1, false, J_HOST_CAP_PATH},
+        {"path.dirname", 118u, 1, false, J_HOST_CAP_PATH},
+        {"path.extname", 119u, 1, false, J_HOST_CAP_PATH},
+        {"path.stem", 120u, 1, false, J_HOST_CAP_PATH},
+        {"path.is_absolute", 121u, 1, false, J_HOST_CAP_PATH},
+        {"path.relative", 122u, 2, false, J_HOST_CAP_PATH},
+        {"path.separator", 123u, 0, false, J_HOST_CAP_PATH},
+        /* Runtime Foundations std.fs extension rows: Appendix A ids
+         * 124..129. */
+        {"fs.temp_dir", 124u, 0, false, J_HOST_CAP_FS},
+        {"fs.temp_file", 125u, 1, false, J_HOST_CAP_FS},
+        {"fs.temp_directory", 126u, 1, false, J_HOST_CAP_FS},
+        {"fs.walk", 127u, 2, false, J_HOST_CAP_FS},
+        {"fs.copy_file", 128u, 3, false, J_HOST_CAP_FS},
+        {"fs.copy_tree", 129u, 3, false, J_HOST_CAP_FS},
+        /* Runtime Foundations std.log rows: Appendix A ids 130..139. */
+        {"log.default_logger", 130u, 0, false, J_HOST_CAP_LOG},
+        {"log.create", 131u, 3, false, J_HOST_CAP_LOG},
+        {"log.set_level", 132u, 2, false, J_HOST_CAP_LOG},
+        {"log.log", 133u, 5, false, J_HOST_CAP_LOG},
+        {"log.trace", 134u, 3, false, J_HOST_CAP_LOG},
+        {"log.debug", 135u, 3, false, J_HOST_CAP_LOG},
+        {"log.info", 136u, 3, false, J_HOST_CAP_LOG},
+        {"log.warn", 137u, 3, false, J_HOST_CAP_LOG},
+        {"log.error", 138u, 3, false, J_HOST_CAP_LOG},
+        {"log.close", 139u, 1, false, J_HOST_CAP_LOG},
+        /* Runtime Foundations std.random rows: Appendix A ids 140..148. */
+        {"random.seed", 140u, 1, false, J_HOST_CAP_RANDOM},
+        {"random.randomize", 141u, 0, false, J_HOST_CAP_RANDOM},
+        {"random.next_u64", 142u, 0, false, J_HOST_CAP_RANDOM},
+        {"random.next_int", 143u, 1, false, J_HOST_CAP_RANDOM},
+        {"random.next_range", 144u, 2, false, J_HOST_CAP_RANDOM},
+        {"random.next_float", 145u, 0, false, J_HOST_CAP_RANDOM},
+        {"random.next_bool", 146u, 0, false, J_HOST_CAP_RANDOM},
+        {"random.choice", 147u, 1, false, J_HOST_CAP_RANDOM},
+        {"random.shuffle", 148u, 1, false, J_HOST_CAP_RANDOM}
     };
     static const char* const want_classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg",
@@ -299,10 +354,10 @@ static void test_core_table_anchors(void) {
         "AssertionError"
     };
     size_t i;
-    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 100);
+    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 148);
     CHECK_C((size_t)J_HOST_CLASS_COUNT == 9);
-    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 109);
-    for (i = 0; i < 100; ++i) {
+    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 157);
+    for (i = 0; i < 148; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK_C(d->name != NULL);
         CHECK_C(strlen(d->name) == strlen(want[i].name));
@@ -321,7 +376,7 @@ static void test_core_table_anchors(void) {
 /* ---- RN-J-P-01: registry semantics ------------------------------------------ */
 
 static void test_registry(void) {
-    static const char* const names[100] = {
+    static const char* const names[148] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -347,7 +402,28 @@ static void test_registry(void) {
         "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
         "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes",
         "signal.connect", "signal.disconnect", "signal.is_connected",
-        "signal.snapshot"
+        "signal.snapshot",
+        /* Runtime Foundations std.json rows: ids 101..112. */
+        "json.parse", "json.is_valid", "json.stringify", "json.stringify_pretty",
+        "json.kind", "json.is_null", "json.as_bool", "json.as_int",
+        "json.as_float", "json.as_string", "json.as_array", "json.as_object",
+        /* Runtime Foundations std.process rows: ids 113..114. */
+        "proc.run", "proc.run_bytes",
+        /* Runtime Foundations std.path rows: ids 115..123. */
+        "path.join", "path.normalize", "path.basename", "path.dirname",
+        "path.extname", "path.stem", "path.is_absolute", "path.relative",
+        "path.separator",
+        /* Runtime Foundations std.fs extension rows: ids 124..129. */
+        "fs.temp_dir", "fs.temp_file", "fs.temp_directory", "fs.walk",
+        "fs.copy_file", "fs.copy_tree",
+        /* Runtime Foundations std.log rows: ids 130..139. */
+        "log.default_logger", "log.create", "log.set_level", "log.log",
+        "log.trace", "log.debug", "log.info", "log.warn", "log.error",
+        "log.close",
+        /* Runtime Foundations std.random rows: ids 140..148. */
+        "random.seed", "random.randomize", "random.next_u64",
+        "random.next_int", "random.next_range", "random.next_float",
+        "random.next_bool", "random.choice", "random.shuffle"
     };
     JState* s;
     size_t i;
@@ -363,7 +439,7 @@ static void test_registry(void) {
 
     s = j_rt_new();
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 100; ++i) {
+    for (i = 0; i < 148; ++i) {
         JValue h1 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue h2 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue nm;
@@ -1365,7 +1441,7 @@ static void test_gc1_stress(void) {
     CHECK(j_bc_save_file(s, mod, t1, strlen(t1)) == JR_OK);
     hbi_read_file_bytes(t1, &base, &base_len);
 
-    /* 搂20 byte-sequence fixtures, built and rooted before stress turns on. */
+    /* 鎼?0 byte-sequence fixtures, built and rooted before stress turns on. */
     {
         static const unsigned char raw0[2] = {0x00u, 0xFFu};
         static const unsigned char raw1[2] = {0x80u, 0x01u};
@@ -1523,7 +1599,7 @@ static void test_gc1_stress(void) {
             CHECK_C(o2.tag == JV_FLOAT && o2.as.f == 777.25);
         }
     }
-    /* Appended 搂20 builtins under stress: bytes.concat grows a fresh
+    /* Appended 鎼?0 builtins under stress: bytes.concat grows a fresh
      * Array[int] (one BigInt per flattened byte) while every allocation
      * triggers a collection; bytes.fnv1a64 allocates only its unsigned
      * BigInt result.  Thrown HostBadArg/HostRange and internal tag/arity
@@ -1608,7 +1684,7 @@ static void test_gc1_stress(void) {
 
 static void test_gc2_registry_root(void) {
     JState* s = j_rt_new();
-    static const char* const names[100] = {
+    static const char* const names[148] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -1634,20 +1710,41 @@ static void test_gc2_registry_root(void) {
         "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
         "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes",
         "signal.connect", "signal.disconnect", "signal.is_connected",
-        "signal.snapshot"
+        "signal.snapshot",
+        /* Runtime Foundations std.json rows: ids 101..112. */
+        "json.parse", "json.is_valid", "json.stringify", "json.stringify_pretty",
+        "json.kind", "json.is_null", "json.as_bool", "json.as_int",
+        "json.as_float", "json.as_string", "json.as_array", "json.as_object",
+        /* Runtime Foundations std.process rows: ids 113..114. */
+        "proc.run", "proc.run_bytes",
+        /* Runtime Foundations std.path rows: ids 115..123. */
+        "path.join", "path.normalize", "path.basename", "path.dirname",
+        "path.extname", "path.stem", "path.is_absolute", "path.relative",
+        "path.separator",
+        /* Runtime Foundations std.fs extension rows: ids 124..129. */
+        "fs.temp_dir", "fs.temp_file", "fs.temp_directory", "fs.walk",
+        "fs.copy_file", "fs.copy_tree",
+        /* Runtime Foundations std.log rows: ids 130..139. */
+        "log.default_logger", "log.create", "log.set_level", "log.log",
+        "log.trace", "log.debug", "log.info", "log.warn", "log.error",
+        "log.close",
+        /* Runtime Foundations std.random rows: ids 140..148. */
+        "random.seed", "random.randomize", "random.next_u64",
+        "random.next_int", "random.next_range", "random.next_float",
+        "random.next_bool", "random.choice", "random.shuffle"
     };
     static const char* const classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
         "HostInvalidUtf8", "HostBadState", "HostUnserializable",
         "AssertionError"
     };
-    JValue handles[100];
+    JValue handles[148];
     JValue cls[9];
     size_t count_before;
     size_t count_after;
     size_t i;
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 100; ++i) {
+    for (i = 0; i < 148; ++i) {
         handles[i] = j_host_builtin(s, names[i], strlen(names[i]));
     }
     for (i = 0; i < 9; ++i) {
@@ -1668,7 +1765,7 @@ static void test_gc2_registry_root(void) {
     j_gc_collect(s);
     count_after = j_gc_object_count(s);
     CHECK_C(count_before == count_after); /* only registry objects remain */
-    for (i = 0; i < 100; ++i) {
+    for (i = 0; i < 148; ++i) {
         CHECK_C(j_host_builtin(s, names[i], strlen(names[i])).as.ptr ==
                 handles[i].as.ptr);
     }

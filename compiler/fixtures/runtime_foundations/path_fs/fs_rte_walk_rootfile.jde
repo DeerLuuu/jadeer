@@ -1,0 +1,9 @@
+# Runtime Foundations t4 (negative): fs.walk over a file root ->
+# bad-arg (contract 5.9).
+from std.fs import temp_dir, write_text, walk
+
+func main() -> void:
+    var root: String = temp_dir() + "/jadeer_walk_file_root_fixture.txt"
+    write_text(root, "x")
+    var xs: Array[String] = walk(root, -1)
+    print(len(xs))

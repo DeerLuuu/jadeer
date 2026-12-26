@@ -1,0 +1,25 @@
+# Runtime Foundations t3: timeout / partial output / defaults (P-10/P-11).
+from std.process import run
+from std.env import get_or
+from std.time import monotonic_ms
+
+func main() -> void:
+    var helper: String = get_or("JADEER_RTF_PROC_HELPER", "")
+
+    var a: Array[String] = [helper, "sleep", "5000"]
+    var t0: int = monotonic_ms()
+    var r: Tuple[int, bool, String, String] = run(a, null, null, null, 150)
+    var el: int = monotonic_ms() - t0
+    print(r[0], r[1], len(r[2]), len(r[3]), el < 3000)
+
+    var ap: Array[String] = [helper, "out-then-sleep", "5000", "3"]
+    var rp = run(ap, null, null, null, 150)
+    print(rp[0], rp[1], len(rp[2]), rp[2])
+
+    var aq: Array[String] = [helper, "exit", "0"]
+    var rq = run(aq, null, null, null, 0)
+    print(rq[0], rq[1])
+
+    var rz: Array[String] = [helper, "exit", "9"]
+    var rzz = run(rz)
+    print(rzz[0], rzz[1])

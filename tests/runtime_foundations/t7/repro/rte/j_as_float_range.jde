@@ -1,0 +1,8 @@
+﻿from std.json import as_float
+func main() -> void:
+    var big: int = 1
+    var i: int = 0
+    while i < 400:
+        big = big * 10
+        i = i + 1
+    var f: float = as_float(big)

@@ -1,0 +1,370 @@
+﻿[PASS] positive json_core.jde (exit 0, OK 215/215, FAIL 0, stderr 0 bytes)
+positive json_core.jde : PASS (exit 0, OK 215/215, FAIL 0, stderr 0 bytes)
+[PASS] positive json_limits.jde (exit 0, OK 41/41, FAIL 0, stderr 0 bytes)
+positive json_limits.jde : PASS (exit 0, OK 41/41, FAIL 0, stderr 0 bytes)
+[PASS] positive random_misc.jde (exit 0, OK 38/38, FAIL 0, stderr 0 bytes)
+positive random_misc.jde : PASS (exit 0, OK 38/38, FAIL 0, stderr 0 bytes)
+[PASS] positive log_core.jde (exit 0, OK 35/35, FAIL 0, stderr 0 bytes)
+positive log_core.jde : PASS (exit 0, OK 35/35, FAIL 0, stderr 0 bytes)
+[PASS] positive log_handles.jde (exit 0, OK 5/5, FAIL 0, stderr 0 bytes)
+positive log_handles.jde : PASS (exit 0, OK 5/5, FAIL 0, stderr 0 bytes)
+[PASS] positive log_bulk.jde (exit 0, OK 3/3, FAIL 0, stderr 0 bytes)
+positive log_bulk.jde : PASS (exit 0, OK 3/3, FAIL 0, stderr 0 bytes)
+[PASS] positive proc_core.jde (exit 0, OK 54/54, FAIL 0, stderr 0 bytes)
+positive proc_core.jde : PASS (exit 0, OK 54/54, FAIL 0, stderr 0 bytes)
+[PASS] positive path_core.jde (exit 0, OK 132/132, FAIL 0, stderr 0 bytes)
+positive path_core.jde : PASS (exit 0, OK 132/132, FAIL 0, stderr 0 bytes)
+[PASS] positive path_alias.jde (exit 0, OK 9/9, FAIL 0, stderr 0 bytes)
+positive path_alias.jde : PASS (exit 0, OK 9/9, FAIL 0, stderr 0 bytes)
+[PASS] positive fs_core.jde (exit 0, OK 46/46, FAIL 0, stderr 0 bytes)
+positive fs_core.jde : PASS (exit 0, OK 46/46, FAIL 0, stderr 0 bytes)
+[PASS] positive fs_junction.jde (exit 0, OK 6/6, FAIL 0, stderr 0 bytes)
+positive fs_junction.jde : PASS (exit 0, OK 6/6, FAIL 0, stderr 0 bytes)
+[PASS] rte fs_rte_copy_empty.jde (exit 1, first 'Uncaught HostBadArg: fs.copy_file: bad-arg', stdout '')
+rte fs_rte_copy_empty.jde : PASS exit=1 first='Uncaught HostBadArg: fs.copy_file: bad-arg'
+[PASS] rte fs_rte_copy_exists.jde (exit 1, first 'Uncaught HostBadArg: fs.copy_file: bad-arg', stdout '')
+rte fs_rte_copy_exists.jde : PASS exit=1 first='Uncaught HostBadArg: fs.copy_file: bad-arg'
+[PASS] rte fs_rte_copy_missing.jde (exit 1, first 'Uncaught HostNotFound: fs.copy_file: not-found', stdout '')
+rte fs_rte_copy_missing.jde : PASS exit=1 first='Uncaught HostNotFound: fs.copy_file: not-found'
+[PASS] rte fs_rte_copy_parent_missing.jde (exit 1, first 'Uncaught HostNotFound: fs.copy_file: not-found', stdout '')
+rte fs_rte_copy_parent_missing.jde : PASS exit=1 first='Uncaught HostNotFound: fs.copy_file: not-found'
+[PASS] rte fs_rte_copy_src_dir.jde (exit 1, first 'Uncaught HostBadArg: fs.copy_file: bad-arg', stdout '')
+rte fs_rte_copy_src_dir.jde : PASS exit=1 first='Uncaught HostBadArg: fs.copy_file: bad-arg'
+[PASS] rte fs_rte_copy_to_dir.jde (exit 1, first 'Uncaught HostBadArg: fs.copy_file: bad-arg', stdout '')
+rte fs_rte_copy_to_dir.jde : PASS exit=1 first='Uncaught HostBadArg: fs.copy_file: bad-arg'
+[PASS] rte fs_rte_copy_tree_dst_parent_missing.jde (exit 1, first 'Uncaught HostNotFound: fs.copy_tree: not-found', stdout '')
+rte fs_rte_copy_tree_dst_parent_missing.jde : PASS exit=1 first='Uncaught HostNotFound: fs.copy_tree: not-found'
+[PASS] rte fs_rte_copy_tree_exists_conflict.jde (exit 1, first 'Uncaught HostBadArg: fs.copy_tree: bad-arg', stdout '')
+rte fs_rte_copy_tree_exists_conflict.jde : PASS exit=1 first='Uncaught HostBadArg: fs.copy_tree: bad-arg'
+[PASS] rte fs_rte_copy_tree_into_self.jde (exit 1, first 'Uncaught HostBadArg: fs.copy_tree: bad-arg', stdout '')
+rte fs_rte_copy_tree_into_self.jde : PASS exit=1 first='Uncaught HostBadArg: fs.copy_tree: bad-arg'
+[PASS] rte fs_rte_copy_tree_missing.jde (exit 1, first 'Uncaught HostNotFound: fs.copy_tree: not-found', stdout '')
+rte fs_rte_copy_tree_missing.jde : PASS exit=1 first='Uncaught HostNotFound: fs.copy_tree: not-found'
+[PASS] rte fs_rte_copy_tree_src_file.jde (exit 1, first 'Uncaught HostBadArg: fs.copy_tree: bad-arg', stdout '')
+rte fs_rte_copy_tree_src_file.jde : PASS exit=1 first='Uncaught HostBadArg: fs.copy_tree: bad-arg'
+[PASS] rte fs_rte_copy_tree_to_exists_file.jde (exit 1, first 'Uncaught HostBadArg: fs.copy_tree: bad-arg', stdout '')
+rte fs_rte_copy_tree_to_exists_file.jde : PASS exit=1 first='Uncaught HostBadArg: fs.copy_tree: bad-arg'
+[PASS] rte fs_rte_copy_tree_type_conflict.jde (exit 1, first 'Uncaught HostBadArg: fs.copy_tree: bad-arg', stdout '')
+rte fs_rte_copy_tree_type_conflict.jde : PASS exit=1 first='Uncaught HostBadArg: fs.copy_tree: bad-arg'
+[PASS] rte fs_rte_temp_prefix_backslash.jde (exit 1, first 'Uncaught HostBadArg: fs.temp_file: bad-arg', stdout '')
+rte fs_rte_temp_prefix_backslash.jde : PASS exit=1 first='Uncaught HostBadArg: fs.temp_file: bad-arg'
+[PASS] rte fs_rte_temp_prefix_empty.jde (exit 1, first 'Uncaught HostBadArg: fs.temp_file: bad-arg', stdout '')
+rte fs_rte_temp_prefix_empty.jde : PASS exit=1 first='Uncaught HostBadArg: fs.temp_file: bad-arg'
+[PASS] rte fs_rte_temp_prefix_nul.jde (exit 1, first 'Uncaught HostBadArg: fs.temp_file: bad-arg', stdout '')
+rte fs_rte_temp_prefix_nul.jde : PASS exit=1 first='Uncaught HostBadArg: fs.temp_file: bad-arg'
+[PASS] rte fs_rte_temp_prefix_slash.jde (exit 1, first 'Uncaught HostBadArg: fs.temp_directory: bad-arg', stdout '')
+rte fs_rte_temp_prefix_slash.jde : PASS exit=1 first='Uncaught HostBadArg: fs.temp_directory: bad-arg'
+[PASS] rte fs_rte_temp_prefix_toolong.jde (exit 1, first 'Uncaught HostBadArg: fs.temp_directory: bad-arg', stdout '')
+rte fs_rte_temp_prefix_toolong.jde : PASS exit=1 first='Uncaught HostBadArg: fs.temp_directory: bad-arg'
+[PASS] rte fs_rte_walk_depth257.jde (exit 1, first 'Uncaught HostBadArg: fs.walk: bad-arg', stdout '')
+rte fs_rte_walk_depth257.jde : PASS exit=1 first='Uncaught HostBadArg: fs.walk: bad-arg'
+[PASS] rte fs_rte_walk_depthneg2.jde (exit 1, first 'Uncaught HostBadArg: fs.walk: bad-arg', stdout '')
+rte fs_rte_walk_depthneg2.jde : PASS exit=1 first='Uncaught HostBadArg: fs.walk: bad-arg'
+[PASS] rte fs_rte_walk_empty.jde (exit 1, first 'Uncaught HostBadArg: fs.walk: bad-arg', stdout '')
+rte fs_rte_walk_empty.jde : PASS exit=1 first='Uncaught HostBadArg: fs.walk: bad-arg'
+[PASS] rte fs_rte_walk_missing.jde (exit 1, first 'Uncaught HostNotFound: fs.walk: not-found', stdout '')
+rte fs_rte_walk_missing.jde : PASS exit=1 first='Uncaught HostNotFound: fs.walk: not-found'
+[PASS] rte fs_rte_walk_nul.jde (exit 1, first 'Uncaught HostBadArg: fs.walk: bad-arg', stdout '')
+rte fs_rte_walk_nul.jde : PASS exit=1 first='Uncaught HostBadArg: fs.walk: bad-arg'
+[PASS] rte fs_rte_walk_rootfile.jde (exit 1, first 'Uncaught HostBadArg: fs.walk: bad-arg', stdout '')
+rte fs_rte_walk_rootfile.jde : PASS exit=1 first='Uncaught HostBadArg: fs.walk: bad-arg'
+[PASS] rte fs_rte_walk_toolong.jde (exit 1, first 'Uncaught HostBadArg: fs.walk: bad-arg', stdout '')
+rte fs_rte_walk_toolong.jde : PASS exit=1 first='Uncaught HostBadArg: fs.walk: bad-arg'
+[PASS] rte json_rte_as_array_null.jde (exit 1, first 'Uncaught HostBadArg: json.as_array: bad-arg', stdout '')
+rte json_rte_as_array_null.jde : PASS exit=1 first='Uncaught HostBadArg: json.as_array: bad-arg'
+[PASS] rte json_rte_as_bool_int.jde (exit 1, first 'Uncaught HostBadArg: json.as_bool: bad-arg', stdout '')
+rte json_rte_as_bool_int.jde : PASS exit=1 first='Uncaught HostBadArg: json.as_bool: bad-arg'
+[PASS] rte json_rte_as_float_big.jde (exit 1, first 'Uncaught HostRange: json.as_float: range', stdout '')
+rte json_rte_as_float_big.jde : PASS exit=1 first='Uncaught HostRange: json.as_float: range'
+[PASS] rte json_rte_as_float_string.jde (exit 1, first 'Uncaught HostBadArg: json.as_float: bad-arg', stdout '')
+rte json_rte_as_float_string.jde : PASS exit=1 first='Uncaught HostBadArg: json.as_float: bad-arg'
+[PASS] rte json_rte_as_int_float.jde (exit 1, first 'Uncaught HostBadArg: json.as_int: bad-arg', stdout '')
+rte json_rte_as_int_float.jde : PASS exit=1 first='Uncaught HostBadArg: json.as_int: bad-arg'
+[PASS] rte json_rte_as_object_array.jde (exit 1, first 'Uncaught HostBadArg: json.as_object: bad-arg', stdout '')
+rte json_rte_as_object_array.jde : PASS exit=1 first='Uncaught HostBadArg: json.as_object: bad-arg'
+[PASS] rte json_rte_as_object_intkey.jde (exit 1, first 'Uncaught HostBadArg: json.as_object: bad-arg', stdout '')
+rte json_rte_as_object_intkey.jde : PASS exit=1 first='Uncaught HostBadArg: json.as_object: bad-arg'
+[PASS] rte json_rte_as_string_int.jde (exit 1, first 'Uncaught HostBadArg: json.as_string: bad-arg', stdout '')
+rte json_rte_as_string_int.jde : PASS exit=1 first='Uncaught HostBadArg: json.as_string: bad-arg'
+[PASS] rte json_rte_parse_bom.jde (exit 1, first 'Uncaught HostBadArg: json.parse: bad-arg', stdout '')
+rte json_rte_parse_bom.jde : PASS exit=1 first='Uncaught HostBadArg: json.parse: bad-arg'
+[PASS] rte json_rte_parse_depth.jde (exit 1, first 'Uncaught HostRange: json.parse: range', stdout '')
+rte json_rte_parse_depth.jde : PASS exit=1 first='Uncaught HostRange: json.parse: range'
+[PASS] rte json_rte_parse_intdigits.jde (exit 1, first 'Uncaught HostRange: json.parse: range', stdout '')
+rte json_rte_parse_intdigits.jde : PASS exit=1 first='Uncaught HostRange: json.parse: range'
+[PASS] rte json_rte_parse_numtoken.jde (exit 1, first 'Uncaught HostRange: json.parse: range', stdout '')
+rte json_rte_parse_numtoken.jde : PASS exit=1 first='Uncaught HostRange: json.parse: range'
+[PASS] rte json_rte_parse_overflow.jde (exit 1, first 'Uncaught HostRange: json.parse: range', stdout '')
+rte json_rte_parse_overflow.jde : PASS exit=1 first='Uncaught HostRange: json.parse: range'
+[PASS] rte json_rte_parse_surrogate.jde (exit 1, first 'Uncaught HostBadArg: json.parse: bad-arg', stdout '')
+rte json_rte_parse_surrogate.jde : PASS exit=1 first='Uncaught HostBadArg: json.parse: bad-arg'
+[PASS] rte json_rte_parse_syntax.jde (exit 1, first 'Uncaught HostBadArg: json.parse: bad-arg', stdout '')
+rte json_rte_parse_syntax.jde : PASS exit=1 first='Uncaught HostBadArg: json.parse: bad-arg'
+[PASS] rte json_rte_parse_toolarge.jde (exit 1, first 'Uncaught HostRange: json.parse: range', stdout '')
+rte json_rte_parse_toolarge.jde : PASS exit=1 first='Uncaught HostRange: json.parse: range'
+[PASS] rte json_rte_parse_trailing.jde (exit 1, first 'Uncaught HostBadArg: json.parse: bad-arg', stdout '')
+rte json_rte_parse_trailing.jde : PASS exit=1 first='Uncaught HostBadArg: json.parse: bad-arg'
+[PASS] rte json_rte_pretty_cycle.jde (exit 1, first 'Uncaught HostUnserializable: json.stringify_pretty: unserializable', stdout '')
+rte json_rte_pretty_cycle.jde : PASS exit=1 first='Uncaught HostUnserializable: json.stringify_pretty: unserializable'
+[PASS] rte json_rte_pretty_depth.jde (exit 1, first 'Uncaught HostRange: json.stringify_pretty: range', stdout '')
+rte json_rte_pretty_depth.jde : PASS exit=1 first='Uncaught HostRange: json.stringify_pretty: range'
+[PASS] rte json_rte_pretty_indent0.jde (exit 1, first 'Uncaught HostRange: json.stringify_pretty: range', stdout '')
+rte json_rte_pretty_indent0.jde : PASS exit=1 first='Uncaught HostRange: json.stringify_pretty: range'
+[PASS] rte json_rte_pretty_indent9.jde (exit 1, first 'Uncaught HostRange: json.stringify_pretty: range', stdout '')
+rte json_rte_pretty_indent9.jde : PASS exit=1 first='Uncaught HostRange: json.stringify_pretty: range'
+[PASS] rte json_rte_pretty_indentneg.jde (exit 1, first 'Uncaught HostRange: json.stringify_pretty: range', stdout '')
+rte json_rte_pretty_indentneg.jde : PASS exit=1 first='Uncaught HostRange: json.stringify_pretty: range'
+[PASS] rte json_rte_stringify_cycle_array.jde (exit 1, first 'Uncaught HostUnserializable: json.stringify: unserializable', stdout '')
+rte json_rte_stringify_cycle_array.jde : PASS exit=1 first='Uncaught HostUnserializable: json.stringify: unserializable'
+[PASS] rte json_rte_stringify_cycle_dict.jde (exit 1, first 'Uncaught HostUnserializable: json.stringify: unserializable', stdout '')
+rte json_rte_stringify_cycle_dict.jde : PASS exit=1 first='Uncaught HostUnserializable: json.stringify: unserializable'
+[PASS] rte json_rte_stringify_cycle_indirect.jde (exit 1, first 'Uncaught HostUnserializable: json.stringify: unserializable', stdout '')
+rte json_rte_stringify_cycle_indirect.jde : PASS exit=1 first='Uncaught HostUnserializable: json.stringify: unserializable'
+[PASS] rte json_rte_stringify_depth129.jde (exit 1, first 'Uncaught HostRange: json.stringify: range', stdout '')
+rte json_rte_stringify_depth129.jde : PASS exit=1 first='Uncaught HostRange: json.stringify: range'
+[PASS] rte json_rte_stringify_inf.jde (exit 1, first 'Uncaught HostUnserializable: json.stringify: unserializable', stdout '')
+rte json_rte_stringify_inf.jde : PASS exit=1 first='Uncaught HostUnserializable: json.stringify: unserializable'
+[PASS] rte json_rte_stringify_intkey.jde (exit 1, first 'Uncaught HostUnserializable: json.stringify: unserializable', stdout '')
+rte json_rte_stringify_intkey.jde : PASS exit=1 first='Uncaught HostUnserializable: json.stringify: unserializable'
+[PASS] rte json_rte_stringify_nan.jde (exit 1, first 'Uncaught HostUnserializable: json.stringify: unserializable', stdout '')
+rte json_rte_stringify_nan.jde : PASS exit=1 first='Uncaught HostUnserializable: json.stringify: unserializable'
+[PASS] rte json_rte_stringify_set.jde (exit 1, first 'Uncaught HostUnserializable: json.stringify: unserializable', stdout '')
+rte json_rte_stringify_set.jde : PASS exit=1 first='Uncaught HostUnserializable: json.stringify: unserializable'
+[PASS] rte json_rte_stringify_tuple.jde (exit 1, first 'Uncaught HostUnserializable: json.stringify: unserializable', stdout '')
+rte json_rte_stringify_tuple.jde : PASS exit=1 first='Uncaught HostUnserializable: json.stringify: unserializable'
+[PASS] rte log_rte_bad_handle_999.jde (exit 1, first 'Uncaught HostBadArg: log.log: bad-arg', stdout '')
+rte log_rte_bad_handle_999.jde : PASS exit=1 first='Uncaught HostBadArg: log.log: bad-arg'
+[PASS] rte log_rte_bad_level_emit.jde (exit 1, first 'Uncaught HostBadArg: log.log: bad-arg', stdout '')
+rte log_rte_bad_level_emit.jde : PASS exit=1 first='Uncaught HostBadArg: log.log: bad-arg'
+[PASS] rte log_rte_bad_level_set.jde (exit 1, first 'Uncaught HostBadArg: log.set_level: bad-arg', stdout '')
+rte log_rte_bad_level_set.jde : PASS exit=1 first='Uncaught HostBadArg: log.set_level: bad-arg'
+[PASS] rte log_rte_close_default.jde (exit 1, first 'Uncaught HostBadArg: log.info: bad-arg', stdout '1\n1')
+rte log_rte_close_default.jde : PASS exit=1 first='Uncaught HostBadArg: log.info: bad-arg'
+[PASS] rte log_rte_close_unknown.jde (exit 1, first 'Uncaught HostBadArg: log.close: bad-arg', stdout '')
+rte log_rte_close_unknown.jde : PASS exit=1 first='Uncaught HostBadArg: log.close: bad-arg'
+[PASS] rte log_rte_closed_setlevel.jde (exit 1, first 'Uncaught HostBadArg: log.set_level: bad-arg', stdout '')
+rte log_rte_closed_setlevel.jde : PASS exit=1 first='Uncaught HostBadArg: log.set_level: bad-arg'
+[PASS] rte log_rte_closed_use.jde (exit 1, first 'Uncaught HostBadArg: log.log: bad-arg', stdout '')
+rte log_rte_closed_use.jde : PASS exit=1 first='Uncaught HostBadArg: log.log: bad-arg'
+[PASS] rte log_rte_create_bad_level.jde (exit 1, first 'Uncaught HostBadArg: log.create: bad-arg', stdout '')
+rte log_rte_create_bad_level.jde : PASS exit=1 first='Uncaught HostBadArg: log.create: bad-arg'
+[PASS] rte log_rte_create_bad_sink.jde (exit 1, first 'Uncaught HostBadArg: log.create: bad-arg', stdout '')
+rte log_rte_create_bad_sink.jde : PASS exit=1 first='Uncaught HostBadArg: log.create: bad-arg'
+[PASS] rte log_rte_create_file_nopath.jde (exit 1, first 'Uncaught HostBadArg: log.create: bad-arg', stdout '')
+rte log_rte_create_file_nopath.jde : PASS exit=1 first='Uncaught HostBadArg: log.create: bad-arg'
+[PASS] rte log_rte_create_missing_parent.jde (exit 1, first 'Uncaught HostNotFound: log.create: not-found', stdout '')
+rte log_rte_create_missing_parent.jde : PASS exit=1 first='Uncaught HostNotFound: log.create: not-found'
+[PASS] rte log_rte_create_path_dir.jde (exit 1, first 'Uncaught HostIO: log.create: io', stdout '')
+rte log_rte_create_path_dir.jde : PASS exit=1 first='Uncaught HostIO: log.create: io'
+[PASS] rte log_rte_create_path_nonempty.jde (exit 1, first 'Uncaught HostBadArg: log.create: bad-arg', stdout '')
+rte log_rte_create_path_nonempty.jde : PASS exit=1 first='Uncaught HostBadArg: log.create: bad-arg'
+[PASS] rte log_rte_emit_debug_badlevel.jde (exit 1, first 'Uncaught HostBadArg: log.log: bad-arg', stdout '')
+rte log_rte_emit_debug_badlevel.jde : PASS exit=1 first='Uncaught HostBadArg: log.log: bad-arg'
+[PASS] rte log_rte_fields_depth.jde (exit 1, first 'Uncaught HostRange: log.log: range', stdout '')
+rte log_rte_fields_depth.jde : PASS exit=1 first='Uncaught HostRange: log.log: range'
+[PASS] rte log_rte_handle_negative.jde (exit 1, first 'Uncaught HostBadArg: log.close: bad-arg', stdout '')
+rte log_rte_handle_negative.jde : PASS exit=1 first='Uncaught HostBadArg: log.close: bad-arg'
+[PASS] rte log_rte_handle_zero.jde (exit 1, first 'Uncaught HostBadArg: log.set_level: bad-arg', stdout '')
+rte log_rte_handle_zero.jde : PASS exit=1 first='Uncaught HostBadArg: log.set_level: bad-arg'
+[PASS] rte log_rte_limit.jde (exit 1, first 'Uncaught HostRange: log.create: range', stdout '')
+rte log_rte_limit.jde : PASS exit=1 first='Uncaught HostRange: log.create: range'
+[PASS] rte log_rte_unserializable_cycle.jde (exit 1, first 'Uncaught HostUnserializable: log.log: unserializable', stdout '')
+rte log_rte_unserializable_cycle.jde : PASS exit=1 first='Uncaught HostUnserializable: log.log: unserializable'
+[PASS] rte log_rte_unserializable_info.jde (exit 1, first 'Uncaught HostUnserializable: log.info: unserializable', stdout '')
+rte log_rte_unserializable_info.jde : PASS exit=1 first='Uncaught HostUnserializable: log.info: unserializable'
+[PASS] rte log_rte_unserializable_set.jde (exit 1, first 'Uncaught HostUnserializable: log.log: unserializable', stdout '')
+rte log_rte_unserializable_set.jde : PASS exit=1 first='Uncaught HostUnserializable: log.log: unserializable'
+[PASS] rte path_rte_bare_drive.jde (exit 1, first 'Uncaught HostBadArg: path.dirname: bad-arg', stdout '')
+rte path_rte_bare_drive.jde : PASS exit=1 first='Uncaught HostBadArg: path.dirname: bad-arg'
+[PASS] rte path_rte_device.jde (exit 1, first 'Uncaught HostBadArg: path.basename: bad-arg', stdout '')
+rte path_rte_device.jde : PASS exit=1 first='Uncaught HostBadArg: path.basename: bad-arg'
+[PASS] rte path_rte_device_dot.jde (exit 1, first 'Uncaught HostBadArg: path.extname: bad-arg', stdout '')
+rte path_rte_device_dot.jde : PASS exit=1 first='Uncaught HostBadArg: path.extname: bad-arg'
+[PASS] rte path_rte_drive_relative_basename.jde (exit 1, first 'Uncaught HostBadArg: path.basename: bad-arg', stdout '')
+rte path_rte_drive_relative_basename.jde : PASS exit=1 first='Uncaught HostBadArg: path.basename: bad-arg'
+[PASS] rte path_rte_drive_relative_normalize.jde (exit 1, first 'Uncaught HostBadArg: path.normalize: bad-arg', stdout '')
+rte path_rte_drive_relative_normalize.jde : PASS exit=1 first='Uncaught HostBadArg: path.normalize: bad-arg'
+[PASS] rte path_rte_malformed_unc.jde (exit 1, first 'Uncaught HostBadArg: path.normalize: bad-arg', stdout '')
+rte path_rte_malformed_unc.jde : PASS exit=1 first='Uncaught HostBadArg: path.normalize: bad-arg'
+[PASS] rte path_rte_nul_basename.jde (exit 1, first 'Uncaught HostBadArg: path.basename: bad-arg', stdout '')
+rte path_rte_nul_basename.jde : PASS exit=1 first='Uncaught HostBadArg: path.basename: bad-arg'
+[PASS] rte path_rte_nul_isabs.jde (exit 1, first 'Uncaught HostBadArg: path.is_absolute: bad-arg', stdout '')
+rte path_rte_nul_isabs.jde : PASS exit=1 first='Uncaught HostBadArg: path.is_absolute: bad-arg'
+[PASS] rte path_rte_nul_join.jde (exit 1, first 'Uncaught HostBadArg: path.join: bad-arg', stdout '')
+rte path_rte_nul_join.jde : PASS exit=1 first='Uncaught HostBadArg: path.join: bad-arg'
+[PASS] rte path_rte_nul_normalize.jde (exit 1, first 'Uncaught HostBadArg: path.normalize: bad-arg', stdout '')
+rte path_rte_nul_normalize.jde : PASS exit=1 first='Uncaught HostBadArg: path.normalize: bad-arg'
+[PASS] rte path_rte_nul_relative.jde (exit 1, first 'Uncaught HostBadArg: path.relative: bad-arg', stdout '')
+rte path_rte_nul_relative.jde : PASS exit=1 first='Uncaught HostBadArg: path.relative: bad-arg'
+[PASS] rte path_rte_relative_diffdrive.jde (exit 1, first 'Uncaught HostBadArg: path.relative: bad-arg', stdout '')
+rte path_rte_relative_diffdrive.jde : PASS exit=1 first='Uncaught HostBadArg: path.relative: bad-arg'
+[PASS] rte path_rte_relative_mixedroot.jde (exit 1, first 'Uncaught HostBadArg: path.relative: bad-arg', stdout '')
+rte path_rte_relative_mixedroot.jde : PASS exit=1 first='Uncaught HostBadArg: path.relative: bad-arg'
+[PASS] rte path_rte_relative_nonabs.jde (exit 1, first 'Uncaught HostBadArg: path.relative: bad-arg', stdout '')
+rte path_rte_relative_nonabs.jde : PASS exit=1 first='Uncaught HostBadArg: path.relative: bad-arg'
+[PASS] rte path_rte_relative_rootrel.jde (exit 1, first 'Uncaught HostBadArg: path.relative: bad-arg', stdout '')
+rte path_rte_relative_rootrel.jde : PASS exit=1 first='Uncaught HostBadArg: path.relative: bad-arg'
+[PASS] rte path_rte_relative_unc.jde (exit 1, first 'Uncaught HostBadArg: path.relative: bad-arg', stdout '')
+rte path_rte_relative_unc.jde : PASS exit=1 first='Uncaught HostBadArg: path.relative: bad-arg'
+[PASS] rte path_rte_three_seps.jde (exit 1, first 'Uncaught HostBadArg: path.stem: bad-arg', stdout '')
+rte path_rte_three_seps.jde : PASS exit=1 first='Uncaught HostBadArg: path.stem: bad-arg'
+[PASS] rte path_rte_two_seps.jde (exit 1, first 'Uncaught HostBadArg: path.normalize: bad-arg', stdout '')
+rte path_rte_two_seps.jde : PASS exit=1 first='Uncaught HostBadArg: path.normalize: bad-arg'
+[PASS] rte proc_rte_badarg_empty_argv.jde (exit 1, first 'Uncaught HostBadArg: proc.run: bad-arg', stdout '')
+rte proc_rte_badarg_empty_argv.jde : PASS exit=1 first='Uncaught HostBadArg: proc.run: bad-arg'
+[PASS] rte proc_rte_badarg_empty_prog.jde (exit 1, first 'Uncaught HostBadArg: proc.run: bad-arg', stdout '')
+rte proc_rte_badarg_empty_prog.jde : PASS exit=1 first='Uncaught HostBadArg: proc.run: bad-arg'
+[PASS] rte proc_rte_badarg_nul.jde (exit 1, first 'Uncaught HostBadArg: proc.run: bad-arg', stdout '')
+rte proc_rte_badarg_nul.jde : PASS exit=1 first='Uncaught HostBadArg: proc.run: bad-arg'
+[PASS] rte proc_rte_batch.jde (exit 1, first 'Uncaught HostIO: proc.run: io', stdout '')
+rte proc_rte_batch.jde : PASS exit=1 first='Uncaught HostIO: proc.run: io'
+[PASS] rte proc_rte_bytes_capture_range.jde (exit 1, first 'Uncaught HostRange: proc.run_bytes: range', stdout '')
+rte proc_rte_bytes_capture_range.jde : PASS exit=1 first='Uncaught HostRange: proc.run_bytes: range'
+[PASS] rte proc_rte_bytes_range.jde (exit 1, first 'Uncaught HostRange: proc.run_bytes: range', stdout '')
+rte proc_rte_bytes_range.jde : PASS exit=1 first='Uncaught HostRange: proc.run_bytes: range'
+[PASS] rte proc_rte_bytes_range_256.jde (exit 1, first 'Uncaught HostRange: proc.run_bytes: range', stdout '')
+rte proc_rte_bytes_range_256.jde : PASS exit=1 first='Uncaught HostRange: proc.run_bytes: range'
+[PASS] rte proc_rte_capture_range.jde (exit 1, first 'Uncaught HostRange: proc.run: range', stdout '')
+rte proc_rte_capture_range.jde : PASS exit=1 first='Uncaught HostRange: proc.run: range'
+[PASS] rte proc_rte_cwd_file.jde (exit 1, first 'Uncaught HostBadArg: proc.run: bad-arg', stdout '')
+rte proc_rte_cwd_file.jde : PASS exit=1 first='Uncaught HostBadArg: proc.run: bad-arg'
+[PASS] rte proc_rte_cwd_missing.jde (exit 1, first 'Uncaught HostNotFound: proc.run: not-found', stdout '')
+rte proc_rte_cwd_missing.jde : PASS exit=1 first='Uncaught HostNotFound: proc.run: not-found'
+[PASS] rte proc_rte_dir.jde (exit 1, first 'Uncaught HostIO: proc.run: io', stdout '')
+rte proc_rte_dir.jde : PASS exit=1 first='Uncaught HostIO: proc.run: io'
+[PASS] rte proc_rte_env_dup_windows.jde (exit 1, first 'Uncaught HostBadArg: proc.run: bad-arg', stdout '')
+rte proc_rte_env_dup_windows.jde : PASS exit=1 first='Uncaught HostBadArg: proc.run: bad-arg'
+[PASS] rte proc_rte_env_empty_key.jde (exit 1, first 'Uncaught HostBadArg: proc.run: bad-arg', stdout '')
+rte proc_rte_env_empty_key.jde : PASS exit=1 first='Uncaught HostBadArg: proc.run: bad-arg'
+[PASS] rte proc_rte_env_eq_key.jde (exit 1, first 'Uncaught HostBadArg: proc.run: bad-arg', stdout '')
+rte proc_rte_env_eq_key.jde : PASS exit=1 first='Uncaught HostBadArg: proc.run: bad-arg'
+[PASS] rte proc_rte_env_nul_value.jde (exit 1, first 'Uncaught HostBadArg: proc.run: bad-arg', stdout '')
+rte proc_rte_env_nul_value.jde : PASS exit=1 first='Uncaught HostBadArg: proc.run: bad-arg'
+[PASS] rte proc_rte_invalid_utf8.jde (exit 1, first 'Uncaught HostInvalidUtf8: proc.run: invalid-utf8', stdout '')
+rte proc_rte_invalid_utf8.jde : PASS exit=1 first='Uncaught HostInvalidUtf8: proc.run: invalid-utf8'
+[PASS] rte proc_rte_invalid_utf8_stderr.jde (exit 1, first 'Uncaught HostInvalidUtf8: proc.run: invalid-utf8', stdout '')
+rte proc_rte_invalid_utf8_stderr.jde : PASS exit=1 first='Uncaught HostInvalidUtf8: proc.run: invalid-utf8'
+[PASS] rte proc_rte_notfound.jde (exit 1, first 'Uncaught HostNotFound: proc.run: not-found', stdout '')
+rte proc_rte_notfound.jde : PASS exit=1 first='Uncaught HostNotFound: proc.run: not-found'
+[PASS] rte proc_rte_path_missing.jde (exit 1, first 'Uncaught HostNotFound: proc.run: not-found', stdout '')
+rte proc_rte_path_missing.jde : PASS exit=1 first='Uncaught HostNotFound: proc.run: not-found'
+[PASS] rte proc_rte_range_args_count.jde (exit 1, first 'Uncaught HostRange: proc.run: range', stdout '')
+rte proc_rte_range_args_count.jde : PASS exit=1 first='Uncaught HostRange: proc.run: range'
+[PASS] rte proc_rte_range_argv_big.jde (exit 1, first 'Uncaught HostRange: proc.run: range', stdout '')
+rte proc_rte_range_argv_big.jde : PASS exit=1 first='Uncaught HostRange: proc.run: range'
+[PASS] rte proc_rte_stdin_range.jde (exit 1, first 'Uncaught HostRange: proc.run: range', stdout '')
+rte proc_rte_stdin_range.jde : PASS exit=1 first='Uncaught HostRange: proc.run: range'
+[PASS] rte proc_rte_timeout_big.jde (exit 1, first 'Uncaught HostRange: proc.run: range', stdout '')
+rte proc_rte_timeout_big.jde : PASS exit=1 first='Uncaught HostRange: proc.run: range'
+[PASS] rte proc_rte_timeout_neg.jde (exit 1, first 'Uncaught HostRange: proc.run: range', stdout '')
+rte proc_rte_timeout_neg.jde : PASS exit=1 first='Uncaught HostRange: proc.run: range'
+[PASS] rte proc_rte_timeout_truncated.jde (exit 1, first 'Uncaught HostInvalidUtf8: proc.run: invalid-utf8', stdout '')
+rte proc_rte_timeout_truncated.jde : PASS exit=1 first='Uncaught HostInvalidUtf8: proc.run: invalid-utf8'
+[PASS] rte random_rte_choice_empty.jde (exit 1, first 'Uncaught HostRange: random.choice: range', stdout '')
+rte random_rte_choice_empty.jde : PASS exit=1 first='Uncaught HostRange: random.choice: range'
+[PASS] rte random_rte_next_int_neg.jde (exit 1, first 'Uncaught HostRange: random.next_int: range', stdout '')
+rte random_rte_next_int_neg.jde : PASS exit=1 first='Uncaught HostRange: random.next_int: range'
+[PASS] rte random_rte_next_int_too_big.jde (exit 1, first 'Uncaught HostRange: random.next_int: range', stdout '')
+rte random_rte_next_int_too_big.jde : PASS exit=1 first='Uncaught HostRange: random.next_int: range'
+[PASS] rte random_rte_next_int_zero.jde (exit 1, first 'Uncaught HostRange: random.next_int: range', stdout '')
+rte random_rte_next_int_zero.jde : PASS exit=1 first='Uncaught HostRange: random.next_int: range'
+[PASS] rte random_rte_next_range_equal.jde (exit 1, first 'Uncaught HostRange: random.next_range: range', stdout '')
+rte random_rte_next_range_equal.jde : PASS exit=1 first='Uncaught HostRange: random.next_range: range'
+[PASS] rte random_rte_next_range_rev.jde (exit 1, first 'Uncaught HostRange: random.next_range: range', stdout '')
+rte random_rte_next_range_rev.jde : PASS exit=1 first='Uncaught HostRange: random.next_range: range'
+[PASS] rte random_rte_next_range_span.jde (exit 1, first 'Uncaught HostRange: random.next_range: range', stdout '')
+rte random_rte_next_range_span.jde : PASS exit=1 first='Uncaught HostRange: random.next_range: range'
+[PASS] negative fs_neg_argtype.jde (exit 4, ok=True, codes 'CallArgType')
+negative fs_neg_argtype.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative fs_neg_arity.jde (exit 4, ok=True, codes 'CallArity')
+negative fs_neg_arity.jde : PASS exit=4 codes='CallArity' want='CallArity'
+[PASS] negative fs_neg_depth_type.jde (exit 4, ok=True, codes 'CallArgType')
+negative fs_neg_depth_type.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative fs_neg_import_unknown.jde (exit 4, ok=True, codes 'UnresolvedImportName')
+negative fs_neg_import_unknown.jde : PASS exit=4 codes='UnresolvedImportName' want='UnresolvedImportName'
+[PASS] negative fs_neg_keyword.jde (exit 4, ok=True, codes 'UnknownKeywordArgument')
+negative fs_neg_keyword.jde : PASS exit=4 codes='UnknownKeywordArgument' want='UnknownKeywordArgument'
+[PASS] negative json_neg_argtype.jde (exit 4, ok=True, codes 'CallArgType')
+negative json_neg_argtype.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative json_neg_arity.jde (exit 4, ok=True, codes 'CallArity')
+negative json_neg_arity.jde : PASS exit=4 codes='CallArity' want='CallArity'
+[PASS] negative json_neg_as.jde (exit 4, ok=True, codes 'InvalidTypeTest')
+negative json_neg_as.jde : PASS exit=4 codes='InvalidTypeTest' want='InvalidTypeTest'
+[PASS] negative json_neg_import_namespace.jde (exit 4, ok=True, codes 'UnsupportedSemanticFeature(StdNamespace)')
+negative json_neg_import_namespace.jde : PASS exit=4 codes='UnsupportedSemanticFeature(StdNamespace)' want='UnsupportedSemanticFeature(StdNamespace)'
+[PASS] negative json_neg_import_unknown.jde (exit 4, ok=True, codes 'UnresolvedImportName')
+negative json_neg_import_unknown.jde : PASS exit=4 codes='UnresolvedImportName' want='UnresolvedImportName'
+[PASS] negative json_neg_import_wildcard.jde (exit 4, ok=True, codes 'UnresolvedImportName')
+negative json_neg_import_wildcard.jde : PASS exit=4 codes='UnresolvedImportName' want='UnresolvedImportName'
+[PASS] negative json_neg_istype.jde (exit 4, ok=True, codes 'InvalidTypeTest')
+negative json_neg_istype.jde : PASS exit=4 codes='InvalidTypeTest' want='InvalidTypeTest'
+[PASS] negative json_neg_kwarg.jde (exit 4, ok=True, codes 'UnknownKeywordArgument')
+negative json_neg_kwarg.jde : PASS exit=4 codes='UnknownKeywordArgument' want='UnknownKeywordArgument'
+[PASS] negative json_neg_len_any.jde (exit 4, ok=True, codes 'CallArgumentType')
+negative json_neg_len_any.jde : PASS exit=4 codes='CallArgumentType' want='CallArgumentType'
+[PASS] negative json_neg_pretty_arity0.jde (exit 4, ok=True, codes 'CallArity')
+negative json_neg_pretty_arity0.jde : PASS exit=4 codes='CallArity' want='CallArity'
+[PASS] negative log_neg_argtype_fields.jde (exit 4, ok=True, codes 'CallArgType')
+negative log_neg_argtype_fields.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative log_neg_argtype_module.jde (exit 4, ok=True, codes 'CallArgType,CallArgType')
+negative log_neg_argtype_module.jde : PASS exit=4 codes='CallArgType,CallArgType' want='CallArgType,CallArgType'
+[PASS] negative log_neg_arity.jde (exit 4, ok=True, codes 'CallArity')
+negative log_neg_arity.jde : PASS exit=4 codes='CallArity' want='CallArity'
+[PASS] negative log_neg_import_unknown.jde (exit 4, ok=True, codes 'UnresolvedImportName')
+negative log_neg_import_unknown.jde : PASS exit=4 codes='UnresolvedImportName' want='UnresolvedImportName'
+[PASS] negative log_neg_keyword.jde (exit 4, ok=True, codes 'UnknownKeywordArgument,UnknownKeywordArgument')
+negative log_neg_keyword.jde : PASS exit=4 codes='UnknownKeywordArgument,UnknownKeywordArgument' want='UnknownKeywordArgument,UnknownKeywordArgument'
+[PASS] negative path_neg_argtype.jde (exit 4, ok=True, codes 'CallArgType')
+negative path_neg_argtype.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative path_neg_arity.jde (exit 4, ok=True, codes 'CallArity')
+negative path_neg_arity.jde : PASS exit=4 codes='CallArity' want='CallArity'
+[PASS] negative path_neg_import_namespace.jde (exit 4, ok=True, codes 'UnsupportedSemanticFeature(StdNamespace)')
+negative path_neg_import_namespace.jde : PASS exit=4 codes='UnsupportedSemanticFeature(StdNamespace)' want='UnsupportedSemanticFeature(StdNamespace)'
+[PASS] negative path_neg_import_unknown.jde (exit 4, ok=True, codes 'UnresolvedImportName')
+negative path_neg_import_unknown.jde : PASS exit=4 codes='UnresolvedImportName' want='UnresolvedImportName'
+[PASS] negative path_neg_import_wildcard.jde (exit 4, ok=True, codes 'UnresolvedImportName')
+negative path_neg_import_wildcard.jde : PASS exit=4 codes='UnresolvedImportName' want='UnresolvedImportName'
+[PASS] negative path_neg_keyword.jde (exit 4, ok=True, codes 'UnknownKeywordArgument')
+negative path_neg_keyword.jde : PASS exit=4 codes='UnknownKeywordArgument' want='UnknownKeywordArgument'
+[PASS] negative path_neg_relative_arity.jde (exit 4, ok=True, codes 'CallArity')
+negative path_neg_relative_arity.jde : PASS exit=4 codes='CallArity' want='CallArity'
+[PASS] negative proc_neg_argtype.jde (exit 4, ok=True, codes 'CallArgType')
+negative proc_neg_argtype.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative proc_neg_argv_elem.jde (exit 4, ok=True, codes 'CallArgType')
+negative proc_neg_argv_elem.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative proc_neg_arity.jde (exit 4, ok=True, codes 'CallArity')
+negative proc_neg_arity.jde : PASS exit=4 codes='CallArity' want='CallArity'
+[PASS] negative proc_neg_bytes_stdin_type.jde (exit 4, ok=True, codes 'CallArgType')
+negative proc_neg_bytes_stdin_type.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative proc_neg_import_namespace.jde (exit 4, ok=True, codes 'UnsupportedSemanticFeature(StdNamespace)')
+negative proc_neg_import_namespace.jde : PASS exit=4 codes='UnsupportedSemanticFeature(StdNamespace)' want='UnsupportedSemanticFeature(StdNamespace)'
+[PASS] negative proc_neg_import_unknown.jde (exit 4, ok=True, codes 'UnresolvedImportName')
+negative proc_neg_import_unknown.jde : PASS exit=4 codes='UnresolvedImportName' want='UnresolvedImportName'
+[PASS] negative proc_neg_import_wildcard.jde (exit 4, ok=True, codes 'UnresolvedImportName')
+negative proc_neg_import_wildcard.jde : PASS exit=4 codes='UnresolvedImportName' want='UnresolvedImportName'
+[PASS] negative proc_neg_kwarg.jde (exit 4, ok=True, codes 'UnknownKeywordArgument')
+negative proc_neg_kwarg.jde : PASS exit=4 codes='UnknownKeywordArgument' want='UnknownKeywordArgument'
+[PASS] negative proc_neg_timeout_type.jde (exit 4, ok=True, codes 'CallArgType')
+negative proc_neg_timeout_type.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative random_neg_argtype.jde (exit 4, ok=True, codes 'CallArgType')
+negative random_neg_argtype.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative random_neg_argtype_choice.jde (exit 4, ok=True, codes 'CallArgType')
+negative random_neg_argtype_choice.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative random_neg_argtype_shuffle.jde (exit 4, ok=True, codes 'CallArgType')
+negative random_neg_argtype_shuffle.jde : PASS exit=4 codes='CallArgType' want='CallArgType'
+[PASS] negative random_neg_arity.jde (exit 4, ok=True, codes 'CallArity')
+negative random_neg_arity.jde : PASS exit=4 codes='CallArity' want='CallArity'
+[PASS] negative random_neg_import_unknown.jde (exit 4, ok=True, codes 'UnresolvedImportName')
+negative random_neg_import_unknown.jde : PASS exit=4 codes='UnresolvedImportName' want='UnresolvedImportName'
+[PASS] negative random_neg_keyword.jde (exit 4, ok=True, codes 'UnknownKeywordArgument')
+negative random_neg_keyword.jde : PASS exit=4 codes='UnknownKeywordArgument' want='UnknownKeywordArgument'
+[PASS] special random_ind vs independent Python reference (ref exit 0, jadeer exit 0, actual lines 33, ref lines 33)
+special random_ind : PASS
+[PASS] special log_default stderr format+UTC window (exit 0, stderr lines 2, tsWindow [2026-12-25T22:44:01.4424943Z .. 2026-12-25T22:44:01.5103605Z])
+special log_default : PASS exit=0
+  stderr[0]: 2026-12-25T22:44:01.488Z INFO app: hello-default
+[PASS] special log_stdout sink format (exit 0, stdout lines 2)
+special log_stdout : PASS exit=0
+  stdout[0]: 2026-12-25T22:44:01.565Z INFO outmod: hello-out
+
+TOTAL 183 PASS 183 FAIL 0

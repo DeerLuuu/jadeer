@@ -1,0 +1,25 @@
+# Runtime Foundations t2 (std.json) J-22: call-shape negatives — arity,
+# keyword arguments (std functions are positional-only), argument types,
+# spread, and the unsupported `is`/`as` targets on `any` values.
+from std.json import parse, stringify, kind, as_int, is_valid
+
+func main() -> void:
+    var a: any = parse("1", "2")
+    print(a)
+    var b: any = parse()
+    print(b)
+    var c: any = parse(text = "1")
+    print(c)
+    var d: any = parse(1)
+    print(d)
+    var e: bool = is_valid(1)
+    print(e)
+    var f: any = parse("1")
+    if f is int:
+        print("int")
+    var g: Array[any] = f as Array[any]
+    print(g)
+    print(kind())
+    print(stringify())
+    var h: int = as_int()
+    print(h)

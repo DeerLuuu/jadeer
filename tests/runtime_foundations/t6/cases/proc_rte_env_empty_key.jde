@@ -1,0 +1,9 @@
+# expect: Uncaught HostBadArg: proc.run: bad-arg
+from std.process import run
+from std.env import get_or
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var a: Array[String] = [helper, "exit", "0"]
+    var e: Dictionary[String, String] = {"": "x"}
+    var r = run(a, null, e, null, 0)
+    print(r[0])

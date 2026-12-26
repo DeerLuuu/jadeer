@@ -1,0 +1,7 @@
+# expect: Uncaught HostBadArg: fs.copy_file: bad-arg
+from std.fs import copy_file
+from std.env import get_or
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    copy_file("", work + "\\t6_out.bin")
+    print("unreachable")

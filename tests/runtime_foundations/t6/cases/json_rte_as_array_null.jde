@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: json.as_array: bad-arg
+from std.json import parse, as_array
+func main() -> void:
+    var a: Array[any] = as_array(parse("null"))
+    print(len(a))

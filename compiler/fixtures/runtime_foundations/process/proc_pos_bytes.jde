@@ -1,0 +1,31 @@
+# Runtime Foundations t3: proc.run_bytes binary stdin/stdout/stderr (P-04).
+from std.process import run, run_bytes
+from std.env import get_or
+
+func main() -> void:
+    var helper: String = get_or("JADEER_RTF_PROC_HELPER", "")
+
+    var ai: Array[String] = [helper, "echo-stdin"]
+    var inp: Array[int] = [0, 1, 255, 128, 65]
+    var b = run_bytes(ai, null, null, inp)
+    print(b[0], b[1], len(b[2]), len(b[3]))
+    var i: int = 0
+    while i < len(b[2]):
+        print(b[2][i])
+        i = i + 1
+
+    var ae: Array[String] = [helper, "emit-bytes-err", "ff0080"]
+    var be = run_bytes(ae)
+    print(be[0], be[1], len(be[2]), len(be[3]))
+    var j: int = 0
+    while j < len(be[3]):
+        print(be[3][j])
+        j = j + 1
+
+    var av: Array[String] = [helper, "emit-bytes", "e4b8ad"]
+    var bv = run_bytes(av, null, null, null, 5000)
+    print(bv[0], bv[1], len(bv[2]))
+
+    var af: Array[String] = [helper, "emit-bytes", "fffe"]
+    var bf = run_bytes(af)
+    print(bf[0], bf[1], len(bf[2]), bf[2][0], bf[2][1])

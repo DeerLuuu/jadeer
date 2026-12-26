@@ -1,0 +1,9 @@
+# expect: Uncaught HostBadArg: fs.walk: bad-arg (4097-byte path)
+from std.fs import walk
+func main() -> void:
+    var big: String = "a"
+    while len(big) < 4096:
+        big = big + big
+    big = big + "a"
+    var w: Array[String] = walk(big)
+    print(len(w))

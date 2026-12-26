@@ -1,0 +1,19 @@
+﻿[PASS] old 100 host rows byte-identical to HEAD; new total rows = 148
+[PASS] old table block (rows+comments) identical prefix
+[PASS] public header additions are only the allowed caps/limits macros (18 added lines)
+[PASS] no added/removed JTag/JObjKind/JOp/JResult/Host-class enum lines in jadeer_rt.h
+[PASS] J_HOST_BUILTIN_COUNT == 148u
+[PASS] J_HOST_CLASS_COUNT == 9u
+[PASS] J_HOST_ABI_VERSION == 1u
+[PASS] tracked stage1/2/3 SHA-256 == 225e...e301
+[PASS] git diff build/selfhost is empty
+[PASS] fixpoint.txt says fixed_point: True
+[PASS] tracked docs/ unchanged (no tracked docs modified by t2-t5)
+[PASS] no tracked .jbc modified
+[PASS] runtime/crates and benchmark unchanged
+[PASS] git status: no tracked change under build/selfhost, compiler/fixtures, docs, runtime/crates, benchmark
+[PASS] compiler/src contains no import of the new std modules
+[PASS] tracked modifications are only the expected in-scope files (20 files)
+
+STATIC_AUDIT PASS 16 FAIL 0
+

@@ -1,0 +1,5 @@
+# expect: Uncaught HostUnserializable: json.stringify: unserializable
+from std.json import stringify
+func main() -> void:
+    var st: Set[int] = {1, 2, 3}
+    print(stringify(st))

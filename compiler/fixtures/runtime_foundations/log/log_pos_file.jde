@@ -1,0 +1,52 @@
+# Runtime Foundations t5 (std.log): file sink - append mode (pre-existing
+# bytes kept), binary LF (no CRLF translation), per-record flush visible to a
+# fresh read_text right after log.log returns, set_level filtering, Unicode
+# and multiline message bytes kept raw, and two loggers appending to the
+# same path.
+from std.log import create, set_level, log as emit, close
+from std.fs import temp_file, read_text, write_text, remove
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+func main() -> void:
+    var ok: bool = true
+    var p: String = temp_file("jadeer-rtf-log-file-")
+    write_text(p, "PRE\n")
+    var h: int = create("file", p, "trace")
+    ok = want(h == 2, "handle") and ok
+    emit(h, "info", "app", "first")
+    emit(h, "info", "app", "second")
+    set_level(h, "warn")
+    emit(h, "info", "app", "filtered")
+    emit(h, "warn", "app", "visible")
+    emit(h, "error", "app", "a\nb")
+    set_level(h, "trace")
+    emit(h, "info", "模块", "你好 😀")
+    emit(h, "trace", "m", "t")
+    close(h)
+    var text: String = read_text(p)
+    ok = want(text.substr(0, 4) == "PRE\n", "pre") and ok
+    ok = want(text.contains(" INFO app: first\n"), "first") and ok
+    ok = want(text.contains(" INFO app: second\n"), "second") and ok
+    ok = want(text.contains(" WARN app: visible\n"), "visible") and ok
+    ok = want(not text.contains("filtered"), "filtered") and ok
+    ok = want(text.contains(" ERROR app: a\nb\n"), "multiline") and ok
+    ok = want(text.contains(" INFO 模块: 你好 😀\n"), "unicode") and ok
+    ok = want(text.contains(" TRACE m: t\n"), "trace") and ok
+    ok = want(not text.contains("\r"), "lf-only") and ok
+    # two loggers appending to the same path
+    var h2: int = create("file", p, "info")
+    ok = want(h2 > h, "handle2") and ok
+    emit(h2, "info", "two", "A")
+    close(h2)
+    var text2: String = read_text(p)
+    ok = want(text2.contains(" INFO two: A\n"), "second-logger") and ok
+    remove(p)
+    if ok:
+        print("log_pos_file: ok")
+    else:
+        print("log_pos_file: FAIL")

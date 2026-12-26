@@ -1,0 +1,71 @@
+# t7 log probe: file sink exact record bytes via an explicit logger, filtering,
+# fields JSON, handles/append/close.  Convenience rows (stderr) are a separate probe.
+from std.log import default_logger, create, set_level, log, close
+from std.fs import read_bytes
+from std.env import get_or
+from std.json import stringify
+from std.time import unix_ms
+
+func main() -> void:
+    var path: String = get_or("T7_LOG", "t7.log")
+    var fails: int = 0
+    print("now_ms=" + stringify(unix_ms()))
+    var lg: int = create("file", path, "trace")
+    if lg != 2:
+        fails = fails + 1
+        print("FAIL first create handle " + stringify(lg))
+    if default_logger() != 1:
+        fails = fails + 1
+        print("FAIL default_logger")
+    log(lg, "info", "app", "hello")
+    log(lg, "info", "", "empty module")
+    log(lg, "info", "app", "")
+    log(lg, "info", "app", "line1\nline2\x00z\ttab")
+    var f: Dictionary[String, any] = {"port": 8080, "ok": true, "n": null, "arr": [1, 2.5, "s"], "s": "x\"y\\z", "\u00e9": "\u00fc", "nested": {"k": [true, false]}}
+    log(lg, "info", "app", "with fields", f)
+    var e: Dictionary[String, any] = {}
+    log(lg, "info", "app", "empty fields", e)
+    log(lg, "info", "app", "null fields", null)
+    log(lg, "trace", "tr", "t")
+    log(lg, "debug", "db", "d")
+    log(lg, "warn", "wr", "w")
+    log(lg, "error", "er", "e")
+    log(lg, "error", "app", "msg ends with newline\n")
+    # threshold "warn": trace/debug/info filtered (no bytes; bad fields tolerated when filtered)
+    set_level(lg, "warn")
+    var bad: Dictionary[String, any] = {"set": {1, 2}}
+    log(lg, "info", "app", "filtered info with bad fields", bad)
+    log(lg, "debug", "app", "filtered debug")
+    log(lg, "warn", "app", "warn passes")
+    set_level(lg, "off")
+    log(lg, "error", "app", "off suppresses error")
+    set_level(lg, "error")
+    log(lg, "error", "app", "back on")
+    close(lg)
+    close(lg)
+    # append: new logger on the same file appends (never truncates)
+    var lg2: int = create("file", path, "info")
+    if lg2 != 3:
+        fails = fails + 1
+        print("FAIL second create handle " + stringify(lg2))
+    log(lg2, "info", "app", "appended")
+    close(lg2)
+    var b: Array[int] = read_bytes(path)
+    var cr: int = 0
+    var lf: int = 0
+    var i: int = 0
+    while i < len(b):
+        if b[i] == 13:
+            cr = cr + 1
+        if b[i] == 10:
+            lf = lf + 1
+        i = i + 1
+    print("file_bytes=" + stringify(len(b)) + " LF=" + stringify(lf) + " CR=" + stringify(cr))
+    if cr != 0:
+        fails = fails + 1
+        print("FAIL CR present in file sink")
+    # 15 records x 1 LF + 2 message-embedded LFs = 17
+    if lf != 17:
+        fails = fails + 1
+        print("FAIL record count")
+    print("t7_log: " + stringify(fails) + " fails")

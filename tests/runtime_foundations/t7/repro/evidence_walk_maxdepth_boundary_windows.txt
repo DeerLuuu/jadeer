@@ -1,0 +1,46 @@
+﻿=== walk(<root with unlistable subdir b>, 0) ===
+EXIT 0
+--- STDOUT ---
+[]
+
+--- STDERR ---
+
+=== walk(<root with unlistable subdir b>, 1) ===
+EXIT 1
+--- STDOUT ---
+
+--- STDERR ---
+Uncaught HostIO: fs.walk: io
+  at main:0
+
+=== walk(<root with unlistable subdir b>, 2) ===
+EXIT 1
+--- STDOUT ---
+
+--- STDERR ---
+Uncaught HostIO: fs.walk: io
+  at main:0
+
+=== walk(<root with unlistable subdir b>, -1) ===
+EXIT 1
+--- STDOUT ---
+
+--- STDERR ---
+Uncaught HostIO: fs.walk: io
+  at main:0
+
+=== walk("C:\", 1) on this machine ===
+EXIT 1
+--- STDOUT ---
+
+--- STDERR ---
+Uncaught HostIO: fs.walk: io
+  at main:0
+
+=== list_dir("C:\") (old API, for the expected depth-1 entry set) ===
+EXIT 0
+--- STDOUT ---
+[" RESOURCE162",".GamingRoot","appverifUI.dll","DiskGenius_WinPE","Documents and Settings","DumpStack.log","DumpStack.log.tmp","hiberfil.sys","inetpub","mods","PerfLogs","Program Files","Program Files (x86)","ProgramData","Projects","Recovery","Samples","swapfile.sys","System Volume Information","Temp","tmp","Users","vfcompat.dll","VulkanSDK","WeGameApps","Windows","XboxGames","$Recycle.Bin","ZPROGRAM630"]
+
+--- STDERR ---
+

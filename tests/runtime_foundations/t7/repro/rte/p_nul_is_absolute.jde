@@ -1,0 +1,5 @@
+﻿# t7 path error probe
+from std.path import is_absolute
+func main() -> void:
+    print(is_absolute("a\x00b"))
+

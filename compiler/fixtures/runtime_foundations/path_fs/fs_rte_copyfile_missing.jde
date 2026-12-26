@@ -1,0 +1,6 @@
+# Runtime Foundations t4 (negative): fs.copy_file with a missing source
+# -> not-found (contract 5.10).
+from std.fs import temp_dir, copy_file
+
+func main() -> void:
+    copy_file(temp_dir() + "/jadeer_no_such_copy_src_zz", temp_dir() + "/jadeer_copy_out_zz", false)

@@ -1,0 +1,88 @@
+# Runtime Foundations t5 (std.random): domains and boundaries of
+# next_int / next_range / next_float / next_bool.  Bounds may reach 2^64
+# (Jadeer int is arbitrary precision); next_int(1) consumes exactly one
+# next_u64 draw; next_range(lo, hi) is half-open and supports negative and
+# >2^64 operands; next_int(len) is the typed-array alternative to choice.
+from std.random import seed, next_u64, next_int, next_range, next_float, next_bool
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+func main() -> void:
+    var ok: bool = true
+    var big64: int = 18446744073709551616
+    var big64m1: int = 18446744073709551615
+    var big64p1: int = 18446744073709551617
+
+    # next_int over the full 64-bit domain
+    seed(42)
+    ok = want(next_int(big64) == 1546998764402558742, "int-2^64") and ok
+    seed(42)
+    ok = want(next_int(big64m1) == 1546998764402558742, "int-2^64-1") and ok
+    seed(42)
+    ok = want(next_int(1) == 0, "int-1") and ok
+    ok = want(next_u64() == 6990951692964543102, "int-1-consumed-one") and ok
+
+    # next_range(0, 2^64) is a single raw next_u64 draw
+    seed(42)
+    ok = want(next_range(0, big64) == 1546998764402558742, "range-full") and ok
+
+    # span == 2^64 with negative lo (exact arbitrary-precision span)
+    seed(42)
+    ok = want(next_range(-9223372036854775808, 9223372036854775808) == -7676373272452217066, "range-span-2^64") and ok
+
+    # operands/results outside int64
+    seed(42)
+    ok = want(next_range(18446744073709551623, 18446744073709551633) == 18446744073709551625, "range-big") and ok
+
+    # half-open [lo, hi) with negative lo, sampled over many draws
+    seed(1)
+    var i: int = 0
+    while i < 40:
+        var v: int = next_range(-5, 5)
+        ok = want(v >= -5 and v < 5, "range-bounds") and ok
+        i = i + 1
+
+    # small bounds: values always in [0, bound)
+    seed(7)
+    i = 0
+    while i < 40:
+        var w: int = next_int(2)
+        ok = want(w == 0 or w == 1, "int2-bounds") and ok
+        var z: int = next_int(3)
+        ok = want(z >= 0 and z < 3, "int3-bounds") and ok
+        i = i + 1
+
+    # next_float is in [0.0, 1.0) for many draws of several seeds
+    seed(0)
+    i = 0
+    while i < 40:
+        var fv: float = next_float()
+        ok = want(fv >= 0.0 and fv < 1.0, "float-range") and ok
+        i = i + 1
+
+    # next_bool produces both values across 64 draws (not a distribution test)
+    seed(42)
+    var trues: int = 0
+    i = 0
+    while i < 64:
+        if next_bool():
+            trues = trues + 1
+        i = i + 1
+    ok = want(trues > 0 and trues < 64, "bool-both") and ok
+
+    # seed() fully resets the stream
+    seed(42)
+    var u1: int = next_u64()
+    var u2: int = next_u64()
+    seed(42)
+    ok = want(next_u64() == u1, "reset-1") and ok
+    ok = want(next_u64() == u2, "reset-2") and ok
+
+    if ok:
+        print("random_pos_bounds: ok")
+    else:
+        print("random_pos_bounds: FAIL")

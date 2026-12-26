@@ -1,0 +1,21 @@
+# Runtime Foundations t3: bare-name PATH lookup and literal argv (P-01/P-08).
+from std.process import run
+from std.env import get_or
+
+func main() -> void:
+    var hdir: String = get_or("JADEER_RTF_PROC_HELPER_DIR", "")
+    var hbase: String = get_or("JADEER_RTF_PROC_HELPER_BASE", "")
+    var e: Dictionary[String, String] = {}
+    e["PATH"] = hdir
+
+    var a: Array[String] = [hbase, "exit", "3"]
+    var r: Tuple[int, bool, String, String] = run(a, null, e)
+    print(r[0], r[1])
+
+    var a2: Array[String] = [hbase, "out", "2"]
+    var r2 = run(a2, null, e)
+    print(r2[0], r2[1], len(r2[2]), r2[2])
+
+    var am: Array[String] = [hbase, "echo-argv", "a b", "x&y|z", "", "中文"]
+    var rm = run(am, null, e)
+    print(rm[0], rm[1], rm[2].contains("2 3 612062"), rm[2].contains("3 5 7826797c7a"), rm[2].contains("4 0 "), rm[2].contains("5 6 e4b8ade69687"))

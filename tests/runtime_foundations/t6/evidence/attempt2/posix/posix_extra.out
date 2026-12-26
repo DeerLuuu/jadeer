@@ -1,0 +1,19 @@
+OK posix-proc-argv-exact-no-shell
+OK posix-proc-exit7
+OK posix-proc-stdin-text
+OK posix-proc-run-bytes
+OK posix-proc-timeout-kill-reap
+OK posix-proc-signal-exit-128plus15
+OK posix-proc-signal-exit-128plus9
+OK posix-proc-cwd-abs
+OK posix-proc-env-custom-exact
+OK posix-proc-env-inherit
+OK posix-fs-temp-dir
+OK posix-fs-temp-file
+OK posix-fs-temp-directory
+OK posix-fs-walk-order
+OK posix-fs-walk-depth1
+OK posix-fs-copy-file
+OK posix-fs-copy-tree
+OK posix-fs-cleanup
+END

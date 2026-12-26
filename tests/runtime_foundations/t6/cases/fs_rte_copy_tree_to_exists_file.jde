@@ -1,0 +1,12 @@
+# expect: Uncaught HostBadArg: fs.copy_tree: bad-arg (to exists as a regular file)
+from std.fs import copy_tree, write_text, mkdir
+from std.env import get_or
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var f: String = work + "\\t6_ct_tofile_from"
+    var d: String = work + "\\t6_ct_tofile_to.txt"
+    mkdir(f, false)
+    write_text(f + "\\a.txt", "a")
+    write_text(d, "x")
+    copy_tree(f, d, true)
+    print("unreachable")

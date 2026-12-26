@@ -1,0 +1,4 @@
+# expect: Uncaught HostBadArg: path.normalize: bad-arg
+from std.path import normalize
+func main() -> void:
+    print(normalize("//"))

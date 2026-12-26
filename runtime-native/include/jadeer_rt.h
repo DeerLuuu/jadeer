@@ -866,6 +866,26 @@ JResult j_bc_load_file(JState* s, const char* path, size_t path_len,
  * builtin rows ids 97..100 (descriptive only, not an enforcement
  * mechanism).  Every earlier cap bit and J_HOST_ABI_VERSION stay unchanged. */
 #define J_HOST_CAP_SIGNAL (1u << 8)
+/* Runtime Foundations std.json (append-only metadata bit): the twelve
+ * json.* host builtin rows ids 101..112 (descriptive only, not an
+ * enforcement mechanism).  Every earlier cap bit and J_HOST_ABI_VERSION
+ * stay unchanged. */
+#define J_HOST_CAP_JSON (1u << 9)
+/* Runtime Foundations std.path (append-only metadata bit): the nine
+ * path.* host builtin rows ids 115..123 (descriptive only, not an
+ * enforcement mechanism).  Every earlier cap bit and J_HOST_ABI_VERSION
+ * stay unchanged. */
+#define J_HOST_CAP_PATH (1u << 10)
+/* Runtime Foundations std.random (append-only metadata bit): the nine
+ * random.* host builtin rows ids 140..148 (descriptive only, not an
+ * enforcement mechanism).  Every earlier cap bit and J_HOST_ABI_VERSION
+ * stay unchanged. */
+#define J_HOST_CAP_RANDOM (1u << 11)
+/* Runtime Foundations std.log (append-only metadata bit): the ten log.*
+ * host builtin rows ids 130..139 (descriptive only, not an enforcement
+ * mechanism).  Every earlier cap bit and J_HOST_ABI_VERSION stay
+ * unchanged. */
+#define J_HOST_CAP_LOG (1u << 12)
 
 /* Second accepted .jbc format version (v1 stays J_BC_FORMAT_VERSION). */
 #define J_BC_FORMAT_VERSION_2 2u
@@ -891,6 +911,57 @@ typedef enum JHostBuiltinSet {
     J_HOST_SET_CORE = 1
 } JHostBuiltinSet;
 void j_host_builtins_set(JState* s, JHostBuiltinSet set);
+
+/* ---- Runtime Foundations frozen JSON limits (contract 2.7) ----
+ * Appendix-on constants for the std.json host rows ids 101..112.  Exceeding
+ * a limit is a value-domain/resource failure (HostRange), never a syntax
+ * failure (HostBadArg). */
+
+/* json.parse / json.is_valid: input JString UTF-8 byte cap (16 MiB). */
+#define J_JSON_MAX_INPUT_BYTES ((size_t)1 << 24)
+/* json.stringify / json.stringify_pretty: result byte cap (64 MiB); a
+ * overflowing result fails without producing a partial string. */
+#define J_JSON_MAX_OUTPUT_BYTES ((size_t)1 << 26)
+/* Container nesting cap (root scalar = depth 0; every array/object +1). */
+#define J_JSON_MAX_DEPTH 128
+/* Integer token decimal-digit cap (excluding the '-' sign). */
+#define J_JSON_MAX_INT_DIGITS 10000
+/* Any number token byte cap (sign, fraction, exponent all counted). */
+#define J_JSON_MAX_NUMBER_BYTES 65536
+
+/* ---- Runtime Foundations frozen std.process limits (contract 2.7/4.8) ----
+ * Appendix-on constants for the std.process host rows ids 113..114
+ * (proc.run / proc.run_bytes).  Exceeding a limit is a HostRange failure;
+ * the stdin/argv/env limits are checked before any OS side effect. */
+/* argv element count cap (including argv[0]). */
+#define J_PROC_MAX_ARGS 4096
+/* Sum of all argv element UTF-8 byte lengths (not counting terminators). */
+#define J_PROC_MAX_ARGV_BYTES ((size_t)1 << 20)
+/* env dictionary (env != null): sum(len(key) + len(value)) + one byte per pair. */
+#define J_PROC_MAX_ENV_BYTES ((size_t)1 << 20)
+/* stdin byte count cap (String for run / Array[int] for run_bytes). */
+#define J_PROC_MAX_STDIN_BYTES ((size_t)1 << 24)
+/* Capture cap PER stream (stdout and stderr each); exceeding kills+reaps. */
+#define J_PROC_MAX_CAPTURE_BYTES ((size_t)1 << 24)
+/* timeout_ms legal range is 0..J_PROC_TIMEOUT_MAX_MS (0 = no timeout). */
+#define J_PROC_TIMEOUT_MAX_MS 2147483647
+
+/* ---- Runtime Foundations frozen std.fs walk limits (contract 2.7/5.9)
+ * ---- Appendix-on constants for the std.fs extension rows ids 124..129.
+ * Exceeding a limit is a HostRange failure; the walk depth domain is
+ * -1 (unlimited up to the hard cap) or 0..J_FS_WALK_MAX_DEPTH. */
+/* fs.walk output entries / fs.copy_tree visited source entries cap. */
+#define J_FS_WALK_MAX_ENTRIES 200000
+/* Hard depth cap (root = depth 0); walk max_depth legal domain is
+ * -1 or 0..this value. */
+#define J_FS_WALK_MAX_DEPTH 256
+
+/* ---- Runtime Foundations frozen std.log limit (contract 2.7/6.3) ----
+ * Maximum number of live (not yet closed) loggers per JState, including
+ * the default logger when it is open.  log.create beyond the cap ->
+ * HostRange; log.close frees a live slot (the handle number is never
+ * reused). */
+#define J_LOG_MAX_LOGGERS 64
 
 /* Look up the callable binding for a builtin name (exact byte match).
  * Returns the registry's JV_FUNCTION handle, or JV_NULL when the name is

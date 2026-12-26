@@ -1,0 +1,14 @@
+﻿from std.fs import walk
+from std.env import get_or
+from std.json import stringify
+func main() -> void:
+    var root: String = get_or("T7_ROOT", ".")
+    var depth: int = -1
+    var ds: String = get_or("T7_DEPTH", "-1")
+    if ds == "0":
+        depth = 0
+    elif ds == "1":
+        depth = 1
+    elif ds == "2":
+        depth = 2
+    print(stringify(walk(root, depth)))

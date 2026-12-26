@@ -1,0 +1,22 @@
+﻿=== POSIX (WSL Ubuntu-26.04, gcc 15, build/t6-runtime-foundations/posix, candidate 513a739d…) run as uid 65534 (nobody) via setpriv ===
+whoami=nobody uid=65534
+=== walk(<root with chmod-000 subdir b>, 0) [POSIX non-root] ===
+[]
+exit=0
+=== walk(<root with chmod-000 subdir b>, 1) [POSIX non-root] ===
+Uncaught HostIO: fs.walk: io
+  at main:0
+exit=1
+=== walk(<root with chmod-000 subdir b>, 2) [POSIX non-root] ===
+Uncaught HostIO: fs.walk: io
+  at main:0
+exit=1
+=== walk(<root with chmod-000 subdir b>, -1) [POSIX non-root] ===
+Uncaught HostIO: fs.walk: io
+  at main:0
+exit=1
+=== walk(/, 1) [POSIX non-root] ===
+Uncaught HostIO: fs.walk: io
+  at main:0
+exit=1
+drwx------ 23 root root 4096 Dec 23 13:00 /root

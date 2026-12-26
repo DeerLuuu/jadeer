@@ -1,0 +1,8 @@
+# Runtime Foundations t5 (std.log negative): logging through a closed handle
+# -> HostBadArg "log.log: bad-arg".
+from std.log import create, log as emit, close
+
+func main() -> void:
+    var h: int = create("stdout", "", "info")
+    close(h)
+    emit(h, "info", "app", "x", null)

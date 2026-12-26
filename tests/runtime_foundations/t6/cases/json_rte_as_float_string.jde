@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: json.as_float: bad-arg
+from std.json import parse, as_float
+func main() -> void:
+    var f: float = as_float(parse("\"1\""))
+    print(f)

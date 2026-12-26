@@ -1,0 +1,8 @@
+# expect: Uncaught HostRange: proc.run: range (stdout 16 MiB + 1)
+from std.process import run
+from std.env import get_or
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var a: Array[String] = [helper, "out", "16777217"]
+    var r = run(a, null, null, null, 0)
+    print(r[0])

@@ -1,0 +1,6 @@
+# Runtime Foundations t2 (std.json) J-14: pretty indent outside 1..8 ->
+# HostRange (checked before any value is walked).
+from std.json import stringify_pretty
+
+func main() -> void:
+    print(stringify_pretty([1], 0))

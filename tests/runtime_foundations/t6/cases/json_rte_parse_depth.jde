@@ -1,0 +1,15 @@
+# expect: Uncaught HostRange: json.parse: range (129 nested arrays)
+from std.json import parse
+func main() -> void:
+    var s: String = ""
+    var i: int = 0
+    while i < 129:
+        s = s + "["
+        i = i + 1
+    s = s + "0"
+    i = 0
+    while i < 129:
+        s = s + "]"
+        i = i + 1
+    var v: any = parse(s)
+    print("unreachable")

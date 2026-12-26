@@ -1,7 +1,7 @@
 /* t4 signal runtime tests (docs/JADEER_SIGNAL_CONTRACT.md sections 5, 6, 8.3).
  *
  * Covers, at the runtime layer:
- *   - ABI anchors: host builtin counts 100 / class count 9 / registry 109,
+ *   - ABI anchors: host builtin counts 148 / class count 9 / registry 157,
  *     J_HOST_CAP_SIGNAL == 1u<<8, rows 97..100 (id/name/arity/variadic/caps),
  *     unchanged earlier rows, NONE registry misses, wrong-arity channel.
  *   - Per-object / per-name connection lists: append order, duplicate
@@ -39,9 +39,12 @@
 
 /* ---- compile-time anchors (append-only signal batch v1) ---- */
 
-_Static_assert(J_HOST_BUILTIN_COUNT == 100u, "signal batch: 100 core rows");
+_Static_assert(J_HOST_BUILTIN_COUNT == 148u,
+               "100 frozen rows + 4 signal rows + 12 json rows + 2 std.process"
+               " rows + 9 std.path rows + 6 std.fs rows + 10 std.log rows"
+               " + 9 std.random rows");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "Host class count unchanged");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 109u, "signal batch: 109 slots");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 157u, "148 builtins + 9 classes");
 _Static_assert(J_HOST_ABI_VERSION == 1u, "host ABI version unchanged");
 _Static_assert(J_HOST_CAP_SIGNAL == (1u << 8), "J_HOST_CAP_SIGNAL bit");
 _Static_assert(J_HOST_CAP_BYTES == (1u << 7), "earlier cap bit unchanged");
@@ -365,9 +368,9 @@ static void test_abi_anchors(void) {
     JState* s;
     size_t i;
 
-    CHECK(J_HOST_BUILTIN_COUNT == 100u);
+    CHECK(J_HOST_BUILTIN_COUNT == 148u);
     CHECK(J_HOST_CLASS_COUNT == 9u);
-    CHECK(J_HOST_REGISTRY_SLOTS == 109u);
+    CHECK(J_HOST_REGISTRY_SLOTS == 157u);
     CHECK(J_HOST_ABI_VERSION == 1u);
     CHECK(J_HOST_CAP_SIGNAL == (1u << 8));
     /* the earlier 96 rows keep their ids/names (spot anchors) */
@@ -418,7 +421,7 @@ static void test_abi_anchors(void) {
               JR_ERR_ARITY);
     }
     j_rt_free(s);
-    printf("t4-SIG-ABI: host table 100/9/109, rows 97..100: OK\n");
+    printf("t4-SIG-ABI: host table 148/9/157, rows 97..100: OK\n");
 }
 
 /* ======================================================================== */

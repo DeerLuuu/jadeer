@@ -1,0 +1,14 @@
+rtf_log registry anchors: OK
+rtf_log utc formatter: OK
+rtf_log default logger / record bytes: OK
+rtf_log levels / validation: OK
+rtf_log create / handles: OK
+rtf_log filter / fields errors: OK
+rtf_log file sinks: OK
+rtf_log io errors: OK
+rtf_log 64-live cap: OK
+rtf_log state isolation: OK
+rtf_log gc stress: OK
+rtf_log repeated records (10000): OK
+rtf_log gc stress records (1000): OK
+rtf_log: all groups OK (200 checks)

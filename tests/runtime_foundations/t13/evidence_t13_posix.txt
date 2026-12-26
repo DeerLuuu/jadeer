@@ -1,0 +1,40 @@
+﻿=== [A] t7 repro repro_walk_boundary_posix.sh as uid 65534 ===
+whoami=nobody uid=65534
+=== walk(<root with chmod-000 subdir b>, 0) [POSIX non-root] ===
+[]
+exit=0
+=== walk(<root with chmod-000 subdir b>, 1) [POSIX non-root] ===
+["a","b","f.txt"]
+exit=0
+=== walk(<root with chmod-000 subdir b>, 2) [POSIX non-root] ===
+Uncaught HostIO: fs.walk: io
+  at main:0
+exit=1
+=== walk(<root with chmod-000 subdir b>, -1) [POSIX non-root] ===
+Uncaught HostIO: fs.walk: io
+  at main:0
+exit=1
+=== walk(/, 1) [POSIX non-root] ===
+22
+["bin","boot","dev","etc","home","init","lib","lib64","lost+found","media","mnt","opt","proc","root","run","sbin","snap","srv","sys","tmp","usr","var"]
+exit=0
+drwx------ 23 root root 4096 Dec 23 13:00 /root
+=== [B] check_path_fs_posix.sh (uid 65534) ===
+[PASS] walk-boundary depth -1 (exit 1)
+
+rtf_path_fs_posix: PASS (4 checks)
+=== [C] POSIX rtf C tests as root ===
+test_rtf_json      exit=0  0.30s  :: rtf_json: all groups passed (405 checks)
+test_rtf_process   exit=0  12.92s  :: rtf_process: PASS (118 checks)
+test_rtf_log       exit=0  0.04s  :: rtf_log: all groups OK (200 checks)
+test_rtf_random    exit=0  0.02s  :: rtf_random: all groups OK (1510 checks)
+test_rtf_path      exit=0  0.02s  :: test_rtf_path: 128 checks passed
+test_rtf_fs_ext    exit=0  1.01s  :: test_rtf_fs_ext: 201630 checks passed
+=== [D] test_rtf_fs_ext as uid 65534 ===
+test_rtf_fs_ext(non-root) exit=0  0.99s  :: test_rtf_fs_ext: 201691 checks passed
+=== [E] POSIX walk('/', 1) and walk('/', 0) as uid 65534 (contract: top-level entries / []) ===
+22
+[]
+22
+["bin","boot","dev","etc","home","init","lib","lib64","lost+found","media","mnt","opt","proc","root","run","sbin","snap","srv","sys","tmp","usr","var"]
+exit=0

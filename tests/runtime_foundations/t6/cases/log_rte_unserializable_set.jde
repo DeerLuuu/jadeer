@@ -1,0 +1,8 @@
+# expect: Uncaught HostUnserializable: log.log: unserializable
+from std.log import log as emit
+func main() -> void:
+    var bad: Dictionary[String, any] = {}
+    var st: Set[int] = {1, 2}
+    bad["s"] = st
+    emit(1, "info", "m", "x", bad)
+    print("unreachable")

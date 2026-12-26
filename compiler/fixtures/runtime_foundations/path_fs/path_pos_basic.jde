@@ -1,0 +1,143 @@
+# Runtime Foundations t4: std.path frozen table (contract 5.4) — the rows
+# for the RUNNING platform (branch by separator), self-checking: the output
+# is "ok" lines only, identical on Windows and POSIX.
+from std.path import normalize, basename, dirname, extname, stem
+from std.path import is_absolute, separator
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+func main() -> void:
+    var sep: String = separator()
+    var ok: bool = true
+
+    if sep == "\\":
+        # Windows table (contract 5.4, backslash outputs).
+        ok = want(normalize("C:\\a\\..\\b") == "C:\\b", "w-norm-1") and ok
+        ok = want(basename("C:\\a\\..\\b") == "b", "w-base-1") and ok
+        ok = want(dirname("C:\\a\\..\\b") == "C:\\a\\..", "w-dir-1") and ok
+        ok = want(extname("C:\\a\\..\\b") == "", "w-ext-1") and ok
+        ok = want(stem("C:\\a\\..\\b") == "b", "w-stem-1") and ok
+        ok = want(is_absolute("C:\\a\\..\\b"), "w-abs-1") and ok
+
+        ok = want(normalize("C:/a/b/") == "C:\\a\\b", "w-norm-2") and ok
+        ok = want(basename("C:/a/b/") == "b", "w-base-2") and ok
+        ok = want(dirname("C:/a/b/") == "C:\\a", "w-dir-2") and ok
+        ok = want(is_absolute("C:/a/b/"), "w-abs-2") and ok
+
+        ok = want(normalize("C:\\") == "C:\\", "w-norm-3") and ok
+        ok = want(basename("C:\\") == "", "w-base-3") and ok
+        ok = want(dirname("C:\\") == "C:\\", "w-dir-3") and ok
+        ok = want(is_absolute("C:\\"), "w-abs-3") and ok
+
+        ok = want(normalize("\\a\\b") == "\\a\\b", "w-norm-4") and ok
+        ok = want(basename("\\a\\b") == "b", "w-base-4") and ok
+        ok = want(dirname("\\a\\b") == "\\a", "w-dir-4") and ok
+        ok = want(is_absolute("\\a\\b") == false, "w-abs-4") and ok
+
+        ok = want(normalize("\\\\server\\share\\a\\..\\b") == "\\\\server\\share\\b", "w-norm-5") and ok
+        ok = want(basename("\\\\server\\share\\a") == "a", "w-base-5") and ok
+        ok = want(dirname("\\\\server\\share\\a") == "\\\\server\\share", "w-dir-5") and ok
+        ok = want(dirname("\\\\server\\share") == "\\\\server\\share", "w-dir-5b") and ok
+        ok = want(basename("\\\\server\\share\\") == "", "w-base-5c") and ok
+        ok = want(is_absolute("\\\\server\\share"), "w-abs-5") and ok
+
+        ok = want(normalize("a\\b.tar.gz") == "a\\b.tar.gz", "w-norm-6") and ok
+        ok = want(basename("a\\b.tar.gz") == "b.tar.gz", "w-base-6") and ok
+        ok = want(dirname("a\\b.tar.gz") == "a", "w-dir-6") and ok
+        ok = want(extname("a\\b.tar.gz") == ".gz", "w-ext-6") and ok
+        ok = want(stem("a\\b.tar.gz") == "b.tar", "w-stem-6") and ok
+        ok = want(is_absolute("a\\b.tar.gz") == false, "w-abs-6") and ok
+
+        ok = want(normalize("..") == "..", "w-norm-7") and ok
+        ok = want(basename("..") == "..", "w-base-7") and ok
+        ok = want(dirname("..") == ".", "w-dir-7") and ok
+        ok = want(is_absolute("C:foo") == false, "w-abs-8") and ok
+        ok = want(is_absolute("\\\\?\\C:\\a"), "w-abs-9") and ok
+        ok = want(is_absolute("\\\\server") == false, "w-abs-10") and ok
+        ok = want(is_absolute("") == false, "w-abs-11") and ok
+    else:
+        # POSIX table (contract 5.4).
+        ok = want(normalize("") == ".", "p-norm-1") and ok
+        ok = want(basename("") == "", "p-base-1") and ok
+        ok = want(dirname("") == ".", "p-dir-1") and ok
+        ok = want(extname("") == "", "p-ext-1") and ok
+        ok = want(stem("") == "", "p-stem-1") and ok
+        ok = want(is_absolute("") == false, "p-abs-1") and ok
+
+        ok = want(normalize(".") == ".", "p-norm-2") and ok
+        ok = want(basename(".") == ".", "p-base-2") and ok
+        ok = want(dirname(".") == ".", "p-dir-2") and ok
+
+        ok = want(normalize("a/b/") == "a/b", "p-norm-3") and ok
+        ok = want(basename("a/b/") == "b", "p-base-3") and ok
+        ok = want(dirname("a/b/") == "a", "p-dir-3") and ok
+
+        ok = want(normalize("a//b/../c") == "a/c", "p-norm-4") and ok
+        ok = want(basename("a//b/../c") == "c", "p-base-4") and ok
+        ok = want(dirname("a//b/../c") == "a/b/..", "p-dir-4") and ok
+
+        ok = want(normalize("/") == "/", "p-norm-5") and ok
+        ok = want(basename("/") == "", "p-base-5") and ok
+        ok = want(dirname("/") == "/", "p-dir-5") and ok
+        ok = want(is_absolute("/"), "p-abs-5") and ok
+
+        ok = want(normalize("/a/b/../c") == "/a/c", "p-norm-6") and ok
+        ok = want(dirname("/a/b/../c") == "/a/b/..", "p-dir-6") and ok
+
+        ok = want(normalize("../a") == "../a", "p-norm-7") and ok
+        ok = want(basename("../a") == "a", "p-base-7") and ok
+        ok = want(dirname("../a") == "..", "p-dir-7") and ok
+
+        ok = want(normalize("a/../../b") == "../b", "p-norm-8") and ok
+        ok = want(basename("a/../../b") == "b", "p-base-8") and ok
+        ok = want(dirname("a/../../b") == "a/../..", "p-dir-8") and ok
+
+        ok = want(normalize("a") == "a", "p-norm-9") and ok
+        ok = want(basename("a") == "a", "p-base-9") and ok
+        ok = want(dirname("a") == ".", "p-dir-9") and ok
+
+        ok = want(normalize(".bashrc") == ".bashrc", "p-norm-10") and ok
+        ok = want(basename(".bashrc") == ".bashrc", "p-base-10") and ok
+        ok = want(extname(".bashrc") == "", "p-ext-10") and ok
+        ok = want(stem(".bashrc") == ".bashrc", "p-stem-10") and ok
+
+        ok = want(normalize("a.b.c") == "a.b.c", "p-norm-11") and ok
+        ok = want(extname("a.b.c") == ".c", "p-ext-11") and ok
+        ok = want(stem("a.b.c") == "a.b", "p-stem-11") and ok
+
+        ok = want(normalize("a.") == "a.", "p-norm-12") and ok
+        ok = want(extname("a.") == ".", "p-ext-12") and ok
+        ok = want(stem("a.") == "a", "p-stem-12") and ok
+
+        ok = want(normalize("..") == "..", "p-norm-13") and ok
+        ok = want(basename("..") == "..", "p-base-13") and ok
+        ok = want(dirname("..") == ".", "p-dir-13") and ok
+
+        ok = want(normalize("/..") == "/", "p-norm-14") and ok
+        ok = want(dirname("/..") == "/", "p-dir-14") and ok
+        ok = want(is_absolute("/.."), "p-abs-14") and ok
+
+        ok = want(normalize("//a") == "/a", "p-norm-15") and ok
+        ok = want(is_absolute("//a"), "p-abs-15") and ok
+        ok = want(is_absolute("a/b") == false, "p-abs-16") and ok
+
+    # extname/stem boundaries (platform independent)
+    ok = want(extname("") == "", "x-ext-1") and ok
+    ok = want(stem("") == "", "x-stem-1") and ok
+    ok = want(extname("..") == "", "x-ext-2") and ok
+    ok = want(stem("..") == "..", "x-stem-2") and ok
+    ok = want(extname("a..b") == ".b", "x-ext-3") and ok
+    ok = want(stem("a..b") == "a.", "x-stem-3") and ok
+    ok = want(extname("a.") == ".", "x-ext-4") and ok
+    ok = want(stem("a.") == "a", "x-stem-4") and ok
+    ok = want(extname("a/b.tar.gz") == ".gz", "x-ext-5") and ok
+    ok = want(stem("a/b.tar.gz") == "b.tar", "x-stem-5") and ok
+
+    if ok:
+        print("path_pos_basic: ok")
+    else:
+        print("path_pos_basic: FAIL")

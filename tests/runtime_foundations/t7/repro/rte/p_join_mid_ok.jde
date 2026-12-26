@@ -1,0 +1,7 @@
+﻿from std.path import join
+func main() -> void:
+    # mid-string drive / device text has no special meaning (contract 5.1)
+    var p: Array[String] = ["a", "C:\\b"]
+    var q: Array[String] = ["x", "\\\\?\\C:\\a"]
+    print(join(p))
+    print(join(q))

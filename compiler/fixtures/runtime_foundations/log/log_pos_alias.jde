@@ -1,0 +1,23 @@
+# Runtime Foundations t5 (std.log): alias imports for every export.  The
+# default logger (handle 1) threshold is lowered to "trace" so the
+# convenience rows (all five levels) emit to stderr; an explicitly created
+# stdout logger is addressed through the aliased log.log row.
+# The check script normalizes timestamps and compares stdout/stderr exactly.
+from std.log import log as emit, create as mk, close as shut, set_level as lvl
+from std.log import default_logger as dl, info as nfo, warn as wrn, error as err
+from std.log import debug as dbg, trace as trc
+
+func main() -> void:
+    lvl(dl(), "trace")
+    trc("alias", "t")
+    dbg("alias", "d")
+    nfo("alias", "i")
+    wrn("alias", "w")
+    err("alias", "e")
+    var h: int = mk("stdout", "", "trace")
+    emit(h, "info", "alias", "x", null)
+    shut(h)
+    if dl() == 1:
+        print("log_pos_alias: ok")
+    else:
+        print("log_pos_alias: FAIL")

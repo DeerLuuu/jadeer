@@ -1,0 +1,8 @@
+# expect: Uncaught HostInvalidUtf8: proc.run: invalid-utf8 (stderr, exit 0)
+from std.process import run
+from std.env import get_or
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var a: Array[String] = [helper, "emit-bytes-err", "c0af"]
+    var r = run(a)
+    print(r[0])

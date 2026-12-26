@@ -1,0 +1,263 @@
+# Runtime Foundations t5 (std.random): frozen deterministic vectors (contract
+# 7.5) through the host rows.  Each function starts from a fresh seed().
+# Seeds 0/1/42: next_u64 x8, next_int(10) x8, next_float x5 (exact binary64
+# equality), next_bool x16, choice([10,20,30,40]) x5, shuffle([0..9]);
+# the mixed seed(42) sequence; next_int(7) and next_range(-3,4) vectors;
+# negative / wraparound seeds.
+from std.random import seed, next_u64, next_int, next_range, next_float, next_bool, choice, shuffle
+from std.json import stringify
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+func main() -> void:
+    var ok: bool = true
+
+    # ---- next_u64 x8 (seeds 0, 1, 42) ----
+    seed(0)
+    ok = want(next_u64() == 11091344671253066420, "u64-0-1") and ok
+    ok = want(next_u64() == 13793997310169335082, "u64-0-2") and ok
+    ok = want(next_u64() == 1900383378846508768, "u64-0-3") and ok
+    ok = want(next_u64() == 7684712102626143532, "u64-0-4") and ok
+    ok = want(next_u64() == 13521403990117723737, "u64-0-5") and ok
+    ok = want(next_u64() == 18442103541295991498, "u64-0-6") and ok
+    ok = want(next_u64() == 7788427924976520344, "u64-0-7") and ok
+    ok = want(next_u64() == 9881088229871127103, "u64-0-8") and ok
+    seed(1)
+    ok = want(next_u64() == 12966619160104079557, "u64-1-1") and ok
+    ok = want(next_u64() == 9600361134598540522, "u64-1-2") and ok
+    ok = want(next_u64() == 10590380919521690900, "u64-1-3") and ok
+    ok = want(next_u64() == 7218738570589545383, "u64-1-4") and ok
+    ok = want(next_u64() == 12860671823995680371, "u64-1-5") and ok
+    ok = want(next_u64() == 2648436617965840162, "u64-1-6") and ok
+    ok = want(next_u64() == 1310552918490157286, "u64-1-7") and ok
+    ok = want(next_u64() == 7031611932980406429, "u64-1-8") and ok
+    seed(42)
+    ok = want(next_u64() == 1546998764402558742, "u64-42-1") and ok
+    ok = want(next_u64() == 6990951692964543102, "u64-42-2") and ok
+    ok = want(next_u64() == 12544586762248559009, "u64-42-3") and ok
+    ok = want(next_u64() == 17057574109182124193, "u64-42-4") and ok
+    ok = want(next_u64() == 18295552978065317476, "u64-42-5") and ok
+    ok = want(next_u64() == 14199186830065750584, "u64-42-6") and ok
+    ok = want(next_u64() == 13267978908934200754, "u64-42-7") and ok
+    ok = want(next_u64() == 15679888225317814407, "u64-42-8") and ok
+
+    # ---- next_int(10) x8 ----
+    seed(0)
+    ok = want(next_int(10) == 0, "i10-0-1") and ok
+    ok = want(next_int(10) == 2, "i10-0-2") and ok
+    ok = want(next_int(10) == 8, "i10-0-3") and ok
+    ok = want(next_int(10) == 2, "i10-0-4") and ok
+    ok = want(next_int(10) == 7, "i10-0-5") and ok
+    ok = want(next_int(10) == 8, "i10-0-6") and ok
+    ok = want(next_int(10) == 4, "i10-0-7") and ok
+    ok = want(next_int(10) == 3, "i10-0-8") and ok
+    seed(1)
+    ok = want(next_int(10) == 7, "i10-1-1") and ok
+    ok = want(next_int(10) == 2, "i10-1-2") and ok
+    ok = want(next_int(10) == 0, "i10-1-3") and ok
+    ok = want(next_int(10) == 3, "i10-1-4") and ok
+    ok = want(next_int(10) == 1, "i10-1-5") and ok
+    ok = want(next_int(10) == 2, "i10-1-6") and ok
+    ok = want(next_int(10) == 6, "i10-1-7") and ok
+    ok = want(next_int(10) == 9, "i10-1-8") and ok
+    seed(42)
+    ok = want(next_int(10) == 2, "i10-42-1") and ok
+    ok = want(next_int(10) == 2, "i10-42-2") and ok
+    ok = want(next_int(10) == 9, "i10-42-3") and ok
+    ok = want(next_int(10) == 3, "i10-42-4") and ok
+    ok = want(next_int(10) == 6, "i10-42-5") and ok
+    ok = want(next_int(10) == 4, "i10-42-6") and ok
+    ok = want(next_int(10) == 4, "i10-42-7") and ok
+    ok = want(next_int(10) == 7, "i10-42-8") and ok
+
+    # ---- next_float x5 (exact binary64 equality) ----
+    seed(0)
+    ok = want(next_float() == 0.6012629994179048, "f-0-1") and ok
+    ok = want(next_float() == 0.7477740925472398, "f-0-2") and ok
+    ok = want(next_float() == 0.10301998939503632, "f-0-3") and ok
+    ok = want(next_float() == 0.4165890778296456, "f-0-4") and ok
+    ok = want(next_float() == 0.7329967790569901, "f-0-5") and ok
+    seed(1)
+    ok = want(next_float() == 0.7029218331588505, "f-1-1") and ok
+    ok = want(next_float() == 0.5204366199388569, "f-1-2") and ok
+    ok = want(next_float() == 0.5741057000197225, "f-1-3") and ok
+    ok = want(next_float() == 0.39132860204190445, "f-1-4") and ok
+    ok = want(next_float() == 0.6971784165599615, "f-1-5") and ok
+    seed(42)
+    ok = want(next_float() == 0.08386297105988216, "f-42-1") and ok
+    ok = want(next_float() == 0.3789802506626686, "f-42-2") and ok
+    ok = want(next_float() == 0.6800434110281394, "f-42-3") and ok
+    ok = want(next_float() == 0.9246929453253876, "f-42-4") and ok
+    ok = want(next_float() == 0.9918039142821028, "f-42-5") and ok
+
+    # ---- next_bool x16 (T=true; top bit of next_u64) ----
+    seed(0)
+    var bs: String = ""
+    var i: int = 0
+    while i < 16:
+        if next_bool():
+            bs = bs + "T"
+        else:
+            bs = bs + "F"
+        i = i + 1
+    ok = want(bs == "TTFFTTFTTTFFFTFF", "bool-0") and ok
+    seed(1)
+    bs = ""
+    i = 0
+    while i < 16:
+        if next_bool():
+            bs = bs + "T"
+        else:
+            bs = bs + "F"
+        i = i + 1
+    ok = want(bs == "TTTFTFFFTTTTTTTT", "bool-1") and ok
+    seed(42)
+    bs = ""
+    i = 0
+    while i < 16:
+        if next_bool():
+            bs = bs + "T"
+        else:
+            bs = bs + "F"
+        i = i + 1
+    ok = want(bs == "FFTTTTTTTTTFTFTT", "bool-42") and ok
+
+    # ---- choice([10,20,30,40]) x5 ----
+    var xs: Array[any] = [10, 20, 30, 40]
+    seed(0)
+    ok = want(stringify(choice(xs)) == "10", "ch-0-1") and ok
+    ok = want(stringify(choice(xs)) == "30", "ch-0-2") and ok
+    ok = want(stringify(choice(xs)) == "10", "ch-0-3") and ok
+    ok = want(stringify(choice(xs)) == "10", "ch-0-4") and ok
+    ok = want(stringify(choice(xs)) == "20", "ch-0-5") and ok
+    seed(1)
+    ok = want(stringify(choice(xs)) == "20", "ch-1-1") and ok
+    ok = want(stringify(choice(xs)) == "30", "ch-1-2") and ok
+    ok = want(stringify(choice(xs)) == "10", "ch-1-3") and ok
+    ok = want(stringify(choice(xs)) == "40", "ch-1-4") and ok
+    ok = want(stringify(choice(xs)) == "40", "ch-1-5") and ok
+    seed(42)
+    ok = want(stringify(choice(xs)) == "30", "ch-42-1") and ok
+    ok = want(stringify(choice(xs)) == "30", "ch-42-2") and ok
+    ok = want(stringify(choice(xs)) == "20", "ch-42-3") and ok
+    ok = want(stringify(choice(xs)) == "20", "ch-42-4") and ok
+    ok = want(stringify(choice(xs)) == "10", "ch-42-5") and ok
+
+    # ---- shuffle([0..9]) ----
+    var s0: Array[any] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    seed(0)
+    shuffle(s0)
+    ok = want(stringify(s0) == "[4,2,1,7,5,6,3,9,8,0]", "sh-0") and ok
+    var s1: Array[any] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    seed(1)
+    shuffle(s1)
+    ok = want(stringify(s1) == "[3,8,0,9,2,5,6,4,1,7]", "sh-1") and ok
+    var s42: Array[any] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    seed(42)
+    shuffle(s42)
+    ok = want(stringify(s42) == "[7,3,8,9,5,6,4,1,0,2]", "sh-42") and ok
+
+    # ---- mixed sequence, seed 42 (consumption order) ----
+    seed(42)
+    ok = want(next_u64() == 1546998764402558742, "mx-u64-1") and ok
+    ok = want(next_u64() == 6990951692964543102, "mx-u64-2") and ok
+    ok = want(next_int(10) == 9, "mx-i10-1") and ok
+    ok = want(next_int(10) == 3, "mx-i10-2") and ok
+    ok = want(next_int(10) == 6, "mx-i10-3") and ok
+    ok = want(next_int(10) == 4, "mx-i10-4") and ok
+    ok = want(next_range(-5, 5) == -1, "mx-r1") and ok
+    ok = want(next_range(-5, 5) == 2, "mx-r2") and ok
+    ok = want(next_range(-5, 5) == 3, "mx-r3") and ok
+    ok = want(next_range(-5, 5) == 0, "mx-r4") and ok
+    ok = want(next_float() == 0.6824528696125193, "mx-f1") and ok
+    ok = want(next_float() == 0.29067776176424165, "mx-f2") and ok
+    ok = want(next_float() == 0.8010242975288078, "mx-f3") and ok
+    ok = want(next_float() == 0.3214116333153503, "mx-f4") and ok
+    bs = ""
+    i = 0
+    while i < 8:
+        if next_bool():
+            bs = bs + "T"
+        else:
+            bs = bs + "F"
+        i = i + 1
+    ok = want(bs == "TTTTTTFF", "mx-bool") and ok
+
+    # ---- next_int(7) x8 and next_range(-3,4) x8 ----
+    seed(0)
+    ok = want(next_int(7) == 4, "i7-0-1") and ok
+    ok = want(next_int(7) == 5, "i7-0-2") and ok
+    ok = want(next_int(7) == 2, "i7-0-3") and ok
+    ok = want(next_int(7) == 3, "i7-0-4") and ok
+    ok = want(next_int(7) == 2, "i7-0-5") and ok
+    ok = want(next_int(7) == 4, "i7-0-6") and ok
+    ok = want(next_int(7) == 5, "i7-0-7") and ok
+    ok = want(next_int(7) == 2, "i7-0-8") and ok
+    seed(1)
+    ok = want(next_int(7) == 3, "i7-1-1") and ok
+    ok = want(next_int(7) == 6, "i7-1-2") and ok
+    ok = want(next_int(7) == 4, "i7-1-3") and ok
+    ok = want(next_int(7) == 6, "i7-1-4") and ok
+    ok = want(next_int(7) == 1, "i7-1-5") and ok
+    ok = want(next_int(7) == 6, "i7-1-6") and ok
+    ok = want(next_int(7) == 0, "i7-1-7") and ok
+    ok = want(next_int(7) == 0, "i7-1-8") and ok
+    seed(42)
+    ok = want(next_int(7) == 2, "i7-42-1") and ok
+    ok = want(next_int(7) == 1, "i7-42-2") and ok
+    ok = want(next_int(7) == 5, "i7-42-3") and ok
+    ok = want(next_int(7) == 4, "i7-42-4") and ok
+    ok = want(next_int(7) == 4, "i7-42-5") and ok
+    ok = want(next_int(7) == 1, "i7-42-6") and ok
+    ok = want(next_int(7) == 2, "i7-42-7") and ok
+    ok = want(next_int(7) == 0, "i7-42-8") and ok
+    seed(0)
+    ok = want(next_range(-3, 4) == 1, "rg-0-1") and ok
+    ok = want(next_range(-3, 4) == 2, "rg-0-2") and ok
+    ok = want(next_range(-3, 4) == -1, "rg-0-3") and ok
+    ok = want(next_range(-3, 4) == 0, "rg-0-4") and ok
+    ok = want(next_range(-3, 4) == -1, "rg-0-5") and ok
+    ok = want(next_range(-3, 4) == 1, "rg-0-6") and ok
+    ok = want(next_range(-3, 4) == 2, "rg-0-7") and ok
+    ok = want(next_range(-3, 4) == -1, "rg-0-8") and ok
+    seed(1)
+    ok = want(next_range(-3, 4) == 0, "rg-1-1") and ok
+    ok = want(next_range(-3, 4) == 3, "rg-1-2") and ok
+    ok = want(next_range(-3, 4) == 1, "rg-1-3") and ok
+    ok = want(next_range(-3, 4) == 3, "rg-1-4") and ok
+    ok = want(next_range(-3, 4) == -2, "rg-1-5") and ok
+    ok = want(next_range(-3, 4) == 3, "rg-1-6") and ok
+    ok = want(next_range(-3, 4) == -3, "rg-1-7") and ok
+    ok = want(next_range(-3, 4) == -3, "rg-1-8") and ok
+    seed(42)
+    ok = want(next_range(-3, 4) == -1, "rg-42-1") and ok
+    ok = want(next_range(-3, 4) == -2, "rg-42-2") and ok
+    ok = want(next_range(-3, 4) == 2, "rg-42-3") and ok
+    ok = want(next_range(-3, 4) == 1, "rg-42-4") and ok
+    ok = want(next_range(-3, 4) == 1, "rg-42-5") and ok
+    ok = want(next_range(-3, 4) == -2, "rg-42-6") and ok
+    ok = want(next_range(-3, 4) == -1, "rg-42-7") and ok
+    ok = want(next_range(-3, 4) == -3, "rg-42-8") and ok
+
+    # ---- negative / wraparound seeds ----
+    seed(-1)
+    ok = want(next_u64() == 10328197420357168392, "neg1") and ok
+    seed(18446744073709551615)
+    ok = want(next_u64() == 10328197420357168392, "u64max") and ok
+    seed(18446744073709551623)
+    var a7: int = next_u64()
+    var a8: int = next_u64()
+    seed(7)
+    ok = want(next_u64() == a7, "wrap-7-1") and ok
+    ok = want(next_u64() == a8, "wrap-7-2") and ok
+    seed(18446744073709551616)
+    ok = want(next_u64() == 11091344671253066420, "wrap-2pow64") and ok
+
+    if ok:
+        print("random_pos_vectors: ok")
+    else:
+        print("random_pos_vectors: FAIL")

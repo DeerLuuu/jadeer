@@ -1,0 +1,10 @@
+# expect: Uncaught HostBadArg: proc.run: bad-arg (NUL in argv element)
+from std.process import run
+from std.env import get_or
+from std.json import parse, as_string
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var nul: String = as_string(parse("\"\\u0000\""))
+    var a: Array[String] = [helper, "echo-argv", "a" + nul + "b"]
+    var r = run(a)
+    print(r[0])

@@ -1,0 +1,7 @@
+# expect: Uncaught HostBadArg: fs.walk: bad-arg
+from std.fs import walk
+from std.json import parse, as_string
+func main() -> void:
+    var nul: String = as_string(parse("\"\\u0000\""))
+    var w: Array[String] = walk("a" + nul + "b")
+    print(len(w))

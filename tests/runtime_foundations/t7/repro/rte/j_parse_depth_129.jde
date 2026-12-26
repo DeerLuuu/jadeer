@@ -1,0 +1,11 @@
+﻿from std.json import parse
+func main() -> void:
+    var s: String = ""
+    var i: int = 0
+    while i < 129:
+        s = s + "["
+        i = i + 1
+    while i < 258:
+        s = s + "]"
+        i = i + 1
+    var v: any = parse(s)

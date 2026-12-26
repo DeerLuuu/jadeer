@@ -1,0 +1,10 @@
+# expect: Uncaught HostNotFound: fs.copy_tree: not-found
+from std.fs import copy_tree, write_text, mkdir
+from std.env import get_or
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var f: String = work + "\\t6_ct_noparent_from"
+    mkdir(f, false)
+    write_text(f + "\\a.txt", "a")
+    copy_tree(f, work + "\\no-parent-t6\\t6_ct_dst")
+    print("unreachable")

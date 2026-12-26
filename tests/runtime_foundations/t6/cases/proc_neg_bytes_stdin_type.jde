@@ -1,0 +1,5 @@
+from std.process import run_bytes
+func main() -> void:
+    var a: Array[String] = ["x"]
+    var r = run_bytes(a, null, null, "abc")
+    print(r[0])

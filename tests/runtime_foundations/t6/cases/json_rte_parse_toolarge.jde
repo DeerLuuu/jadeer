@@ -1,0 +1,9 @@
+# expect: Uncaught HostRange: json.parse: range (input 16 MiB + 1)
+from std.json import parse
+func main() -> void:
+    var p: String = "a"
+    while len(p) < 8388608:
+        p = p + p
+    var big: String = "\"" + p + p + "\""
+    var v: any = parse(big)
+    print("unreachable")

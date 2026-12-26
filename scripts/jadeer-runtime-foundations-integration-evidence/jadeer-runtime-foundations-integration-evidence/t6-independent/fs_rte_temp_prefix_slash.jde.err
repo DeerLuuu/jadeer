@@ -1,0 +1,2 @@
+Uncaught HostBadArg: fs.temp_directory: bad-arg
+  at main:0

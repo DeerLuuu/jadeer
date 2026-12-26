@@ -1,0 +1,8 @@
+# expect: Uncaught HostNotFound: proc.run: not-found
+from std.process import run
+from std.env import get_or
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var a: Array[String] = [work + "\\no-such-t6-program.exe", "x"]
+    var r = run(a)
+    print(r[0])

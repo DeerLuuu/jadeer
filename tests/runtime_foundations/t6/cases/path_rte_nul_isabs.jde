@@ -1,0 +1,6 @@
+# expect: Uncaught HostBadArg: path.is_absolute: bad-arg
+from std.path import is_absolute
+from std.json import parse, as_string
+func main() -> void:
+    var nul: String = as_string(parse("\"\\u0000\""))
+    print(is_absolute("a" + nul + "b"))

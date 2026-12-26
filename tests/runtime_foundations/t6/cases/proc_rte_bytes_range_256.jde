@@ -1,0 +1,9 @@
+# expect: Uncaught HostRange: proc.run_bytes: range
+from std.process import run_bytes
+from std.env import get_or
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var a: Array[String] = [helper, "echo-stdin"]
+    var b: Array[int] = [256]
+    var r = run_bytes(a, null, null, b, 0)
+    print(r[0])

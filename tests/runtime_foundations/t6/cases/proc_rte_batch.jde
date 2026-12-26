@@ -1,0 +1,11 @@
+# expect: Uncaught HostIO: proc.run: io (Windows .cmd must not be run through cmd.exe)
+from std.process import run
+from std.env import get_or
+from std.fs import write_text
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var p: String = work + "\\t6_fake.cmd"
+    write_text(p, "@echo off\r\necho SHOULD_NOT_RUN\r\n")
+    var a: Array[String] = [p, "arg"]
+    var r = run(a)
+    print(r[2])

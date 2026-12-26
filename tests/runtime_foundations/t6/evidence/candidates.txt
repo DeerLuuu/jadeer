@@ -1,0 +1,11 @@
+﻿# t6 candidate images (out-of-tree build/t6-runtime-foundations)
+# Release jadeer-vm built from tracked seed 225e678e...; old seed -> stage1 -> stage2 -> stage3
+513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479  bootstrap/stage1.jbc  1399284
+513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479  bootstrap/stage2.jbc  1399284
+513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479  bootstrap/stage3.jbc  1399284
+# POSIX gcc 15.2 WSL candidate (same bytes as Windows candidate)
+513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479  posix/candidate.jbc  1399284
+# tracked fixed point (unchanged by t2-t6)
+225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301  build/selfhost/stage1.jbc  1378183
+225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301  build/selfhost/stage2.jbc  1378183
+225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301  build/selfhost/stage3.jbc  1378183

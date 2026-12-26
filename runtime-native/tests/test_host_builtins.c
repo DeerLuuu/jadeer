@@ -75,10 +75,15 @@ _Static_assert(J_HOST_CAP_BYTES == (1u << 7), "J_HOST_CAP_BYTES");
 _Static_assert(J_HOST_CAP_SIGNAL == (1u << 8), "J_HOST_CAP_SIGNAL");
 _Static_assert(J_BC_FORMAT_VERSION == 1u, "v1 format version unchanged");
 _Static_assert(J_BC_FORMAT_VERSION_2 == 2u, "v2 format version");
-_Static_assert(J_HOST_BUILTIN_COUNT == 100u,
-               "core table size (96 rows + 4 signal batch v1 rows)");
+_Static_assert(J_HOST_BUILTIN_COUNT == 148u,
+               "core table size (100 rows + 12 Runtime Foundations std.json "
+               "rows + 2 std.process rows + 9 std.path rows + 6 std.fs rows "
+               "+ 10 std.log rows + 9 std.random rows)");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "Host class count");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 109u, "registry slots (100 + 9)");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 157u, "registry slots (148 + 9)");
+_Static_assert(J_HOST_CAP_PATH == (1u << 10), "J_HOST_CAP_PATH bit");
+_Static_assert(J_HOST_CAP_RANDOM == (1u << 11), "J_HOST_CAP_RANDOM bit");
+_Static_assert(J_HOST_CAP_LOG == (1u << 12), "J_HOST_CAP_LOG bit");
 
 /* ---- Process helper ---- */
 
@@ -461,7 +466,7 @@ static void make_host_image(TBuf* b, unsigned version, int is_class,
 /* RN-J-P-01: registry / frozen core table / lazy binding                    */
 /* ======================================================================== */
 
-static const char* const k_builtin_names[100] = {
+static const char* const k_builtin_names[148] = {
     "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
     "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
     "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -487,18 +492,54 @@ static const char* const k_builtin_names[100] = {
     "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
     "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes",
     "signal.connect", "signal.disconnect", "signal.is_connected",
-    "signal.snapshot"
+    "signal.snapshot",
+    /* Runtime Foundations std.json rows: Appendix A ids 101..112. */
+    "json.parse", "json.is_valid", "json.stringify", "json.stringify_pretty",
+    "json.kind", "json.is_null", "json.as_bool", "json.as_int",
+    "json.as_float", "json.as_string", "json.as_array", "json.as_object",
+    /* Runtime Foundations std.process rows: Appendix A ids 113..114. */
+    "proc.run", "proc.run_bytes",
+    /* Runtime Foundations std.path rows: Appendix A ids 115..123. */
+    "path.join", "path.normalize", "path.basename", "path.dirname",
+    "path.extname", "path.stem", "path.is_absolute", "path.relative",
+    "path.separator",
+    /* Runtime Foundations std.fs extension rows: Appendix A ids 124..129. */
+    "fs.temp_dir", "fs.temp_file", "fs.temp_directory", "fs.walk",
+    "fs.copy_file", "fs.copy_tree",
+    /* Runtime Foundations std.log rows: Appendix A ids 130..139. */
+    "log.default_logger", "log.create", "log.set_level", "log.log",
+    "log.trace", "log.debug", "log.info", "log.warn", "log.error",
+    "log.close",
+    /* Runtime Foundations std.random rows: Appendix A ids 140..148. */
+    "random.seed", "random.randomize", "random.next_u64", "random.next_int",
+    "random.next_range", "random.next_float", "random.next_bool",
+    "random.choice", "random.shuffle"
 };
-static const size_t k_builtin_arity[100] = {
+static const size_t k_builtin_arity[148] = {
     1, 2, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 2, 1,
     1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2,
     2, 1, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 2, 1, 1, 1,
     2, 2, 2, 3, 2, 2, 2, 3, 1, 1, 3, 2, 2, 2, 2, 3,
     1, 1, 1, 1, 1, 2, 1, 1, 3, 2, 2, 1, 2, 2, 3, 1,
     1, 1, 1, 1, 2, 2, 1, 3, 1, 1, 1, 1, 1, 0, 0, 0,
-    3, 3, 3, 2
+    3, 3, 3, 2,
+    /* std.json: all twelve rows have arity 1 except stringify_pretty. */
+    1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1,
+    /* proc.run / proc.run_bytes: full arity 5. */
+    5, 5,
+    /* std.path: one argument except relative(2) and separator(0). */
+    1, 1, 1, 1, 1, 1, 1, 2, 0,
+    /* std.fs extensions: temp_dir(0), temp_file/temp_directory(1),
+     * walk(2), copy_file/copy_tree(3). */
+    0, 1, 1, 2, 3, 3,
+    /* std.log: default_logger(0), create(3), set_level(2), log(5),
+     * trace/debug/info/warn/error(3), close(1). */
+    0, 3, 2, 5, 3, 3, 3, 3, 3, 1,
+    /* std.random: seed(1), randomize(0), next_u64(0), next_int(1),
+     * next_range(2), next_float(0), next_bool(0), choice(1), shuffle(1). */
+    1, 0, 0, 1, 2, 0, 0, 1, 1
 };
-static const uint32_t k_builtin_caps[100] = {
+static const uint32_t k_builtin_caps[148] = {
     J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS,
     J_HOST_CAP_FS, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
     J_HOST_CAP_IO, J_HOST_CAP_PROC, J_HOST_CAP_PROC, J_HOST_CAP_TIME,
@@ -523,9 +564,29 @@ static const uint32_t k_builtin_caps[100] = {
     J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM, J_HOST_CAP_NUM,
     J_HOST_CAP_NUM, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
     J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
-    J_HOST_CAP_SIGNAL, J_HOST_CAP_SIGNAL, J_HOST_CAP_SIGNAL, J_HOST_CAP_SIGNAL
+    J_HOST_CAP_SIGNAL, J_HOST_CAP_SIGNAL, J_HOST_CAP_SIGNAL, J_HOST_CAP_SIGNAL,
+    J_HOST_CAP_JSON, J_HOST_CAP_JSON, J_HOST_CAP_JSON, J_HOST_CAP_JSON,
+    J_HOST_CAP_JSON, J_HOST_CAP_JSON, J_HOST_CAP_JSON, J_HOST_CAP_JSON,
+    J_HOST_CAP_JSON, J_HOST_CAP_JSON, J_HOST_CAP_JSON, J_HOST_CAP_JSON,
+    /* Runtime Foundations std.process: existing J_HOST_CAP_PROC bit. */
+    J_HOST_CAP_PROC, J_HOST_CAP_PROC,
+    /* Runtime Foundations std.path: the new J_HOST_CAP_PATH bit. */
+    J_HOST_CAP_PATH, J_HOST_CAP_PATH, J_HOST_CAP_PATH, J_HOST_CAP_PATH,
+    J_HOST_CAP_PATH, J_HOST_CAP_PATH, J_HOST_CAP_PATH, J_HOST_CAP_PATH,
+    J_HOST_CAP_PATH,
+    /* Runtime Foundations std.fs extensions: existing J_HOST_CAP_FS bit. */
+    J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS,
+    J_HOST_CAP_FS, J_HOST_CAP_FS,
+    /* Runtime Foundations std.log: the new J_HOST_CAP_LOG bit. */
+    J_HOST_CAP_LOG, J_HOST_CAP_LOG, J_HOST_CAP_LOG, J_HOST_CAP_LOG,
+    J_HOST_CAP_LOG, J_HOST_CAP_LOG, J_HOST_CAP_LOG, J_HOST_CAP_LOG,
+    J_HOST_CAP_LOG, J_HOST_CAP_LOG,
+    /* Runtime Foundations std.random: the new J_HOST_CAP_RANDOM bit. */
+    J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM,
+    J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM,
+    J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM
 };
-static const bool k_builtin_variadic[100] = {
+static const bool k_builtin_variadic[148] = {
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
@@ -536,7 +597,16 @@ static const bool k_builtin_variadic[100] = {
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false,
-    false, false, false, false
+    false, false, false, false,
+    false, false, false, false, false, false,
+    false, false, false, false, false, false,
+    false, false,
+    /* std.path (9) + std.fs extensions (6): every row is non-variadic. */
+    false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false,
+    /* std.log (10) + std.random (9): every row is non-variadic. */
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false
 };
 static const char* const k_class_names[9] = {
     "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
@@ -548,8 +618,10 @@ static void test_registry_table(void) {
     JState* s;
     JValue sentinel;
 
-    /* Frozen table rows: id/name/arity/variadic/caps. */
-    for (i = 0; i < 100; ++i) {
+    /* Frozen table rows: id/name/arity/variadic/caps (100 frozen rows
+     * plus the 12 append-only Runtime Foundations std.json rows and the
+     * 2 append-only std.process rows). */
+    for (i = 0; i < 148; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK(d->id == (uint32_t)(i + 1u));
         CHECK(strcmp(d->name, k_builtin_names[i]) == 0);
@@ -573,9 +645,9 @@ static void test_registry_table(void) {
     CHECK(j_host_builtin(s, "proc.args", 9).tag == JV_NULL);
     j_rt_free(s);
 
-    /* CORE: 100 names hit, JV_FUNCTION, arity/variadic/name, identity stable. */
+    /* CORE: 148 names hit, JV_FUNCTION, arity/variadic/name, identity. */
     s = new_core_state();
-    for (i = 0; i < 100; ++i) {
+    for (i = 0; i < 148; ++i) {
         JValue h = j_host_builtin(s, k_builtin_names[i],
                                   strlen(k_builtin_names[i]));
         JValue h2;

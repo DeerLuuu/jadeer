@@ -236,7 +236,7 @@ int main(int argc, char** argv) {
     /* ---- GC2: registry rooting + identity across churn ---- */
     {
         JState* a = j_rt_new();
-        static const char* const names[100] = {
+        static const char* const names[148] = {
             "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
             "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
             "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -262,13 +262,35 @@ int main(int argc, char** argv) {
             "dict.duplicate", "io.write_line", "io.write_err_line", "io.write_bytes",
             "io.write_err_bytes", "io.read_line", "io.read_all", "io.read_all_bytes",
             "signal.connect", "signal.disconnect", "signal.is_connected",
-            "signal.snapshot"
+            "signal.snapshot",
+            /* Runtime Foundations std.json rows: ids 101..112. */
+            "json.parse", "json.is_valid", "json.stringify",
+            "json.stringify_pretty", "json.kind", "json.is_null",
+            "json.as_bool", "json.as_int", "json.as_float", "json.as_string",
+            "json.as_array", "json.as_object",
+            /* Runtime Foundations std.process rows: ids 113..114. */
+            "proc.run", "proc.run_bytes",
+            /* Runtime Foundations std.path rows: ids 115..123. */
+            "path.join", "path.normalize", "path.basename", "path.dirname",
+            "path.extname", "path.stem", "path.is_absolute", "path.relative",
+            "path.separator",
+            /* Runtime Foundations std.fs extension rows: ids 124..129. */
+            "fs.temp_dir", "fs.temp_file", "fs.temp_directory", "fs.walk",
+            "fs.copy_file", "fs.copy_tree",
+            /* Runtime Foundations std.log rows: ids 130..139. */
+            "log.default_logger", "log.create", "log.set_level", "log.log",
+            "log.trace", "log.debug", "log.info", "log.warn", "log.error",
+            "log.close",
+            /* Runtime Foundations std.random rows: ids 140..148. */
+            "random.seed", "random.randomize", "random.next_u64",
+            "random.next_int", "random.next_range", "random.next_float",
+            "random.next_bool", "random.choice", "random.shuffle"
         };
-        JValue handles[100];
+        JValue handles[148];
         size_t before;
         size_t after;
         j_host_builtins_set(a, J_HOST_SET_CORE);
-        for (i = 0; i < 100; ++i) {
+        for (i = 0; i < 148; ++i) {
             handles[i] = rnj_bind(a, names[i]);
         }
         for (i = 0; i < 50; ++i) {
@@ -280,7 +302,7 @@ int main(int argc, char** argv) {
         j_gc_collect(a);
         after = j_gc_object_count(a);
         CHECK_C(before == after); /* only registry objects remain */
-        for (i = 0; i < 100; ++i) {
+        for (i = 0; i < 148; ++i) {
             CHECK_C(rnj_bind(a, names[i]).as.ptr == handles[i].as.ptr);
         }
         j_rt_free(a);

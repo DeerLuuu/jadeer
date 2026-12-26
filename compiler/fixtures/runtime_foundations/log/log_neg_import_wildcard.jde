@@ -1,0 +1,5 @@
+# Runtime Foundations t5 (negative): wildcard import from a std module.
+from std.log import *
+
+func main() -> void:
+    print("x")

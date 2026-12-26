@@ -1,0 +1,9 @@
+# t7 process error probe
+from std.process import run, run_bytes
+from std.env import get_or
+from std.path import join, dirname
+from std.fs import write_text, mkdir
+from std.json import stringify
+func main() -> void:
+    var h: String = get_or("T7_HELPER", "")
+    print(stringify(run_bytes([h, "out", "16777217"], null, null, null, 120000)[0]))

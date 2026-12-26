@@ -1,0 +1,12 @@
+# expect: Uncaught HostBadArg: proc.run: bad-arg (cwd is a file)
+from std.process import run
+from std.env import get_or
+from std.fs import write_text
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var p: String = work + "\\t6_cwd_file.txt"
+    write_text(p, "x")
+    var a: Array[String] = [helper, "exit", "0"]
+    var r = run(a, p, null, null, 0)
+    print(r[0])

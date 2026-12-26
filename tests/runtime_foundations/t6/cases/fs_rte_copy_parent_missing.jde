@@ -1,0 +1,9 @@
+# expect: Uncaught HostNotFound: fs.copy_file: not-found
+from std.fs import copy_file, write_text
+from std.env import get_or
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var s: String = work + "\\t6_src_noparent.bin"
+    write_text(s, "s")
+    copy_file(s, work + "\\no-parent-t6\\out.bin")
+    print("unreachable")

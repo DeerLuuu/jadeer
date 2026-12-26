@@ -1,0 +1,19 @@
+# t6 independent verification - std.path alias imports map to the same builtins.
+from std.path import normalize as pn, separator as sep, join as pj, relative as pr
+from std.path import is_absolute as pabs, basename as pb, dirname as pd, extname as pe, stem as ps
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+func main() -> void:
+    ck(sep() == "\\", "path-alias-separator")
+    ck(pn("C:/a/../b") == "C:\\b", "path-alias-normalize")
+    ck(pj(["a", "b"]) == "a\\b", "path-alias-join")
+    ck(pr("C:\\a", "C:\\a\\b") == "b", "path-alias-relative")
+    ck(pabs("C:\\a") == true, "path-alias-is-absolute")
+    ck(pb("C:\\a\\f.txt") == "f.txt", "path-alias-basename")
+    ck(pd("C:\\a\\f.txt") == "C:\\a", "path-alias-dirname")
+    ck(pe("f.txt") == ".txt", "path-alias-extname")
+    ck(ps("f.txt") == "f", "path-alias-stem")
+    print("END")

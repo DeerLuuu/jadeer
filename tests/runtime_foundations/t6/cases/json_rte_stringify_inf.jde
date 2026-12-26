@@ -1,0 +1,6 @@
+# expect: Uncaught HostUnserializable: json.stringify: unserializable (float +inf)
+from std.json import parse, as_float, stringify
+func main() -> void:
+    var big: float = as_float(parse("1e308"))
+    var inf: float = big * 10.0
+    print(stringify(inf))

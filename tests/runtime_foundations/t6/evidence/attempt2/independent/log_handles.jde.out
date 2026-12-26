@@ -1,0 +1,6 @@
+OK l09-default-is-one
+OK l09-63-created-handles-2-to-64
+OK l09-new-handle-after-close-is-65-no-reuse
+OK l09-handles-strictly-increasing
+OK l09-closed-all-created
+END

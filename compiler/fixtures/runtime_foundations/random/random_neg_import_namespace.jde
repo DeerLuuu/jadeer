@@ -1,0 +1,6 @@
+# Runtime Foundations t5 (negative): module-namespace import of std.random
+# is not supported.
+import std.random
+
+func main() -> void:
+    print("x")

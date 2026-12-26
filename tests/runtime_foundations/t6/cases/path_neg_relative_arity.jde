@@ -1,0 +1,3 @@
+from std.path import relative
+func main() -> void:
+    print(relative("C:\\a"))

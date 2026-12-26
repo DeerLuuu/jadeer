@@ -1,0 +1,8 @@
+# Runtime Foundations t2 (std.json) J-03: as_int rejects floats (no
+# truncation) -> HostBadArg.
+from std.json import parse, as_int
+
+func main() -> void:
+    var v: any = parse("1.0")
+    var n: int = as_int(v)
+    print(n)

@@ -1,0 +1,7 @@
+# Runtime Foundations t2 (std.json) J-05/J-18: trailing garbage after a
+# complete value -> HostBadArg.
+from std.json import parse
+
+func main() -> void:
+    var v: any = parse("1 2")
+    print(v)

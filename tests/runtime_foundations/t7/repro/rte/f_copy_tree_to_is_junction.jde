@@ -1,0 +1,7 @@
+﻿from std.fs import copy_tree
+from std.env import get_or
+func main() -> void:
+    var base: String = get_or("T7_BASE", ".")
+    # `to` is a junction (reparse point) -> not a real directory -> bad-arg
+    copy_tree(base + "\\target", base + "\\root\\jlink")
+}

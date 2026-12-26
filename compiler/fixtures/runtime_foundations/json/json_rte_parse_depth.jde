@@ -1,0 +1,18 @@
+# Runtime Foundations t2 (std.json) J-13: 129 nested arrays exceed the
+# frozen depth cap -> HostRange (value-domain failure, not bad-arg).
+from std.json import parse, is_valid
+
+func main() -> void:
+    var text: String = ""
+    var i: int = 0
+    while i < 129:
+        text = text + "["
+        i = i + 1
+    text = text + "1"
+    i = 0
+    while i < 129:
+        text = text + "]"
+        i = i + 1
+    print(is_valid(text))
+    var v: any = parse(text)
+    print(v)

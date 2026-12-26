@@ -1,0 +1,125 @@
+# t7 process probe (Windows): argv round-trip via echo-argv (driver compares the
+# hex dump byte-for-byte), exit codes, stdin (text / all-256 bytes), cwd, env
+# inherit/replace/empty, PATH resolution from the child env only, timeout with
+# partial output, EPIPE tolerance, bidirectional 300 KiB x3, parent cwd stable.
+# T7_HELPER = rtf_proc_helper.exe; T7_TMP = scratch dir; T7_PROBE_VAR set by driver.
+from std.process import run, run_bytes
+from std.env import get_or
+from std.json import stringify
+from std.path import dirname
+
+func main() -> void:
+    var h: String = get_or("T7_HELPER", "")
+    var tmp: String = get_or("T7_TMP", ".")
+    var fails: int = 0
+    var i: int = 0
+    # ---- 1. argv round-trip (driver compares the hex dump byte-for-byte) ----
+    var args: Array[String] = [h, "echo-argv", "a b", "a\"b", "a\\", "a\\\"b", "", "x&y|z>w<q^r%s$t`u';()*?", "\u4E2D\u6587\U0001F600", "tab\there", "line\nbreak", "C:\\Program Files\\x", "--flag=1"]
+    var r: Tuple[int, bool, String, String] = run(args)
+    print("ARGV_EXIT=" + stringify(r[0]) + " TO=" + stringify(r[1]))
+    print("ARGV_OUT_BEGIN")
+    print(r[2])
+    print("ARGV_OUT_END")
+    if r[3] != "":
+        fails = fails + 1
+        print("FAIL argv stderr not empty: " + r[2])
+    # ---- 2. exit codes ----
+    var codes: Array[int] = [0, 1, 7, 42, 255]
+    i = 0
+    while i < len(codes):
+        var a: Array[String] = [h, "exit", stringify(codes[i])]
+        var e: Tuple[int, bool, String, String] = run(a)
+        if e[0] != codes[i] or e[1] or e[2] != "" or e[3] != "":
+            fails = fails + 1
+            print("FAIL exit code " + stringify(codes[i]) + " got " + stringify(e[0]))
+        i = i + 1
+    # ---- 3. stdin text round-trip (incl. NUL / CJK / CRLF) ----
+    var st: Tuple[int, bool, String, String] = run([h, "echo-stdin"], null, null, "h\u00e9llo\U0001F600\n\x00w\r\n", 0)
+    if st[0] != 0 or st[1] or st[2] != "h\u00e9llo\U0001F600\n\x00w\r\n":
+        fails = fails + 1
+        print("FAIL stdin text: " + stringify(st[2]))
+    var sn: Tuple[int, bool, String, String] = run([h, "echo-stdin"])
+    if sn[2] != "":
+        fails = fails + 1
+        print("FAIL null stdin")
+    # ---- 4. run_bytes: all 256 byte values in and out ----
+    var all: Array[int] = []
+    i = 0
+    while i < 256:
+        all.append(i)
+        i = i + 1
+    var rb: Tuple[int, bool, Array[int], Array[int]] = run_bytes([h, "echo-stdin"], null, null, all, 0)
+    var ok: bool = rb[0] == 0 and not rb[1] and len(rb[2]) == 256
+    i = 0
+    while i < 256:
+        if rb[2][i] != i:
+            ok = false
+        i = i + 1
+    if not ok:
+        fails = fails + 1
+        print("FAIL run_bytes stdin/stdout all 256")
+    var eb: Tuple[int, bool, Array[int], Array[int]] = run_bytes([h, "emit-bytes", "fffe80c041"])
+    if eb[0] != 0 or len(eb[2]) != 5 or eb[2][0] != 255 or eb[2][4] != 65:
+        fails = fails + 1
+        print("FAIL run_bytes invalid utf8 passthrough")
+    # ---- 5. cwd: explicit / parent cwd unchanged ----
+    var c0: Tuple[int, bool, String, String] = run([h, "cwd"])
+    var c1: Tuple[int, bool, String, String] = run([h, "cwd"], tmp)
+    if c0[0] != 0 or c1[0] != 0 or c1[2] == "" or c1[2] == c0[2]:
+        fails = fails + 1
+        print("FAIL cwd: " + stringify(c0[2]) + " vs " + stringify(c1[2]))
+    print("CWD_CHILD=" + stringify(c1[2]))
+    var c2: Tuple[int, bool, String, String] = run([h, "cwd"])
+    if c2[2] != c0[2]:
+        fails = fails + 1
+        print("FAIL parent cwd changed")
+    # ---- 6. env: inherit / replace (no leak of parent vars) / empty dict ----
+    var e1: Tuple[int, bool, String, String] = run([h, "env", "T7_PROBE_VAR"])
+    if e1[2] != "ENV 33 73686f756c642d6e6f742d6c65616b2d696e746f2d7265706c616365642d656e76\n":
+        fails = fails + 1
+        print("FAIL env inherit: " + stringify(e1[2]))
+    var env: Dictionary[String, String] = {"T7_PROBE_VAR": "v\"1", "EMPTY": ""}
+    var e2: Tuple[int, bool, String, String] = run([h, "env", "T7_PROBE_VAR"], null, env)
+    var e3: Tuple[int, bool, String, String] = run([h, "env", "PATH"], null, env)
+    var e4: Tuple[int, bool, String, String] = run([h, "dump-env"], null, env)
+    if e2[2] != "ENV 3 762231\n" or e3[2] != "MISSING\n" or e4[2] != "count 2\n5 454d505459 0 \n12 54375f50524f42455f564152 3 762231\n":
+        fails = fails + 1
+        print("FAIL env replace: " + stringify(e2[2]) + " " + stringify(e3[2]) + " " + stringify(e4[2]))
+    var empty: Dictionary[String, String] = {}
+    var e5: Tuple[int, bool, String, String] = run([h, "dump-env"], null, empty)
+    if e5[0] != 0 or e5[2] != "count 0\n":
+        fails = fails + 1
+        print("FAIL env empty: " + stringify(e5[2]))
+    # ---- 7. PATH resolution from the child env only (bare name, Path spelling, .exe) ----
+    var penv: Dictionary[String, String] = {"PATH": dirname(h)}
+    var p1: Tuple[int, bool, String, String] = run(["rtf_proc_helper", "exit", "3"], null, penv)
+    if p1[0] != 3:
+        fails = fails + 1
+        print("FAIL PATH bare name via env PATH: " + stringify(p1[0]) + " " + p1[3])
+    var penv2: Dictionary[String, String] = {"Path": dirname(h)}
+    var p2: Tuple[int, bool, String, String] = run(["rtf_proc_helper.EXE", "exit", "4"], null, penv2)
+    if p2[0] != 4:
+        fails = fails + 1
+        print("FAIL PATH case-insensitive name + explicit ext: " + stringify(p2[0]))
+    # quoted PATH entry and empty entries are tolerated
+    var penv3: Dictionary[String, String] = {"PATH": ";" + "\"" + dirname(h) + "\";;"}
+    var p3: Tuple[int, bool, String, String] = run(["rtf_proc_helper", "exit", "5"], null, penv3)
+    if p3[0] != 5:
+        fails = fails + 1
+        print("FAIL PATH quoted entry: " + stringify(p3[0]))
+    # ---- 8. timeout: partial output captured, timed_out=true, exit -1; fast child not a timeout ----
+    var t1: Tuple[int, bool, String, String] = run([h, "emit-bytes-then-sleep", "616263", "8000"], null, null, null, 200)
+    if t1[0] != -1 or not t1[1] or t1[2] != "abc":
+        fails = fails + 1
+        print("FAIL timeout partial: " + stringify(t1[0]) + " " + stringify(t1[1]) + " " + stringify(t1[2]))
+    var t2: Tuple[int, bool, String, String] = run([h, "sleep", "50"], null, null, null, 10000)
+    if t2[1] or t2[0] != 0:
+        fails = fails + 1
+        print("FAIL no-timeout fast child")
+    # ---- 11. defaults: run(argv) == run(argv, null, null, null, 0) ----
+    var d1: Tuple[int, bool, String, String] = run([h, "exit", "9"])
+    var d2: Tuple[int, bool, String, String] = run([h, "exit", "9"], null, null, null, 0)
+    if d1[0] != 9 or d2[0] != 9:
+        fails = fails + 1
+        print("FAIL defaults")
+    print("T7_PROC_FAILS=" + stringify(fails))

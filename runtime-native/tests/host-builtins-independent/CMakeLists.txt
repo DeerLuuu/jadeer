@@ -10,7 +10,7 @@
 # anchors (src/host_builtins.h core table / exact u64 split).  The t2
 # self-test (tests/test_host_builtins.c) is not read.
 #
-# A1 Errata-C3 lesson: the tool sources are pinned as single files — a
+# A1 Errata-C3 lesson: the tool sources are pinned as single files --
 # tools/*.c glob here would pull both tools into both executables.
 cmake_minimum_required(VERSION 3.20)
 project(jadeer_host_builtins_independent C)
@@ -43,8 +43,13 @@ set(RT_SOURCES
     ../../src/lang_ops.c
     ../../src/bc_format.c
     ../../src/platform.c
-    ../../src/host_builtins.c
-    ../../src/signal.c
+../../src/host_builtins.c
+../../src/signal.c
+../../src/rtf_process.c
+../../src/rtf_path.c
+../../src/rtf_fs_ext.c
+../../src/rtf_log.c
+../../src/rtf_random.c
 )
 
 add_library(jadeer_rt_hbi STATIC ${RT_SOURCES})

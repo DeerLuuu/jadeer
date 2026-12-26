@@ -1,0 +1,35 @@
+# Runtime Foundations t3: proc.run text basics (P-01/P-02/P-03).
+from std.process import run
+from std.env import get_or
+
+func main() -> void:
+    var helper: String = get_or("JADEER_RTF_PROC_HELPER", "")
+
+    var a0: Array[String] = [helper, "exit", "0"]
+    var r0: Tuple[int, bool, String, String] = run(a0)
+    print(r0[0], r0[1], len(r0[2]), len(r0[3]))
+
+    var a7: Array[String] = [helper, "exit", "7"]
+    var r7: Tuple[int, bool, String, String] = run(a7)
+    print(r7[0], r7[1], len(r7[2]), len(r7[3]))
+
+    var a42: Array[String] = [helper, "exit", "42"]
+    var r42 = run(a42)
+    print(r42[0], r42[1])
+
+    var a255: Array[String] = [helper, "exit", "255"]
+    var r255 = run(a255, null, null, null, 5000)
+    print(r255[0], r255[1])
+
+    var ao: Array[String] = [helper, "out", "5"]
+    var ro = run(ao)
+    print(ro[0], ro[1], len(ro[2]), ro[2])
+
+    var ae: Array[String] = [helper, "err", "4"]
+    var re = run(ae)
+    print(re[0], re[1], len(re[3]), re[3])
+
+    var ai: Array[String] = [helper, "echo-stdin"]
+    var ri = run(ai, null, null, "hello 中文 😀\nline2")
+    print(ri[0], ri[1], len(ri[2]), len(ri[3]))
+    print(ri[2])

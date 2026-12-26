@@ -1,0 +1,6 @@
+# Runtime Foundations t5 (std.random negative): next_range(5,5) has an
+# empty half-open interval -> HostRange "random.next_range: range".
+from std.random import next_range
+
+func main() -> void:
+    next_range(5, 5)

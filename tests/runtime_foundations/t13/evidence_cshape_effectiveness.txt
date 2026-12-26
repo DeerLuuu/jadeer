@@ -1,0 +1,8 @@
+﻿owner of fresh c: BUILTIN\Administrators
+[probe] Everyone-deny ReadAttributes on c -> CreateFileW(FILE_READ_ATTRIBUTES...): ok   (FAIL = the test shape is effective; ok = inert for the owner)
+--- walk(root, 1) ---
+    EXIT 0
+    ["c"]
+--- walk(root, 2) ---
+    EXIT 0
+    ["c","c\\x"]

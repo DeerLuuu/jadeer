@@ -1,0 +1,3 @@
+from std.log import info
+func main() -> void:
+    info(module="m", message="x")

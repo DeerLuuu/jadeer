@@ -1,0 +1,130 @@
+# t6 independent verification - std.log file sink semantics, format, levels, fields.
+# Every record's 24-char timestamp prefix is validated separately by the driver on
+# the default/console cases; here we assert the exact suffix and byte counts.
+from std.log import default_logger, create, set_level, log as emit, trace, debug, info, warn, error, close
+from std.env import get_or
+from std.fs import read_text, remove, exists, temp_file
+from std.json import parse, as_string, stringify
+from std.text import utf8_bytes
+
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+
+func count_nl(s: String) -> int:
+    var bs: Array[int] = utf8_bytes(s)
+    var n: int = 0
+    var i: int = 0
+    while i < len(bs):
+        if bs[i] == 10:
+            n = n + 1
+        i = i + 1
+    return n
+
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var path: String = work + "\\t6_log_core.log"
+    ck(default_logger() == 1, "l01-default-logger-1")
+    ck(default_logger() == 1, "l01-default-logger-repeat-1")
+    var h: int = create("file", path, "trace")
+    ck(h == 2, "l03-create-first-handle-2")
+    emit(h, "trace", "mod", "t0", null)
+    emit(h, "debug", "mod", "d0", null)
+    emit(h, "info", "mod", "i0", null)
+    emit(h, "warn", "mod", "w0", null)
+    emit(h, "error", "mod", "e0", null)
+    var text: String = read_text(path)
+    ck(len(utf8_bytes(text)) == 193, "l02-record-lengths-all-levels")
+    ck(count_nl(text) == 5, "l02-five-records")
+    ck(text.contains(" TRACE mod: t0\n"), "l03-emit-trace")
+    ck(text.contains(" DEBUG mod: d0\n"), "l03-emit-debug")
+    ck(text.contains(" INFO mod: i0\n"), "l03-emit-info")
+    ck(text.contains(" WARN mod: w0\n"), "l03-emit-warn")
+    ck(text.contains(" ERROR mod: e0\n"), "l03-emit-error")
+    ck(text.ends_with(" ERROR mod: e0\n"), "l05-flush-visible-before-close")
+    ck(text.starts_with("2"), "l10-timestamp-starts-with-digit")
+
+    set_level(h, "warn")
+    emit(h, "trace", "mod", "t1", null)
+    emit(h, "debug", "mod", "d1", null)
+    emit(h, "info", "mod", "i1", null)
+    emit(h, "warn", "mod", "w1", null)
+    emit(h, "error", "mod", "e1", null)
+    text = read_text(path)
+    ck(len(utf8_bytes(text)) == 193 + 77, "l03-warn-threshold-byte-growth")
+    ck(count_nl(text) == 7, "l03-warn-threshold-record-count")
+    ck(text.contains(" WARN mod: w1\n") and text.contains(" ERROR mod: e1\n"), "l03-warn-threshold-passes-warn-error")
+    ck(text.contains(" t1") == false and text.contains(" d1") == false and text.contains(" i1") == false, "l03-warn-threshold-filters-lower")
+    set_level(h, "off")
+    emit(h, "error", "mod", "e2", null)
+    text = read_text(path)
+    ck(len(utf8_bytes(text)) == 270, "l03-off-threshold-filters-everything")
+    set_level(h, "debug")
+    emit(h, "debug", "mod", "d3", null)
+    text = read_text(path)
+    ck(len(utf8_bytes(text)) == 270 + 39, "l03-set-level-immediate-debug")
+    ck(text.ends_with(" DEBUG mod: d3\n"), "l03-debug-after-set-level")
+
+    # ---- L-07 fields: compact JSON with the json.stringify byte format
+    var f: Dictionary[String, any] = {"port": 8080, "ok": true, "s": "中文"}
+    emit(h, "info", "app", "listen", f)
+    text = read_text(path)
+    ck(text.contains(" INFO app: listen " + stringify(f) + "\n"), "l07-fields-match-json-stringify")
+    ck(text.ends_with("{\"port\":8080,\"ok\":true,\"s\":\"中文\"}\n"), "l07-fields-compact-unicode")
+    var empty_fields: Dictionary[String, any] = {}
+    emit(h, "info", "app", "empty", empty_fields)
+    text = read_text(path)
+    ck(text.ends_with(" INFO app: empty\n"), "l07-empty-dict-no-suffix")
+    emit(h, "info", "app", "nullf", null)
+    text = read_text(path)
+    ck(text.ends_with(" INFO app: nullf\n"), "l07-null-fields-no-suffix")
+    emit(h, "info", "", "nomod", null)
+    text = read_text(path)
+    ck(text.ends_with(" INFO -: nomod\n"), "l06-empty-module-dash")
+    emit(h, "info", "app", "", null)
+    text = read_text(path)
+    ck(text.ends_with(" INFO app: \n"), "l06-empty-message")
+    var nul: String = as_string(parse("\"\\u0000\""))
+    var msg: String = "a\nb" + nul + "c"
+    emit(h, "info", "app", msg, null)
+    text = read_text(path)
+    ck(text.ends_with(" INFO app: " + msg + "\n"), "l06-message-raw-newline-nul")
+    var nested: Dictionary[String, any] = {"a": [1, 2, {"b": null}], "t": true, "n": 1.5}
+    emit(h, "warn", "app", "nested", nested)
+    text = read_text(path)
+    ck(text.contains(" WARN app: nested " + stringify(nested) + "\n"), "l07-fields-nested-insertion-order")
+    var shared: Array[any] = [1]
+    var dag: Dictionary[String, any] = {"a": shared, "b": shared}
+    emit(h, "info", "app", "dag", dag)
+    text = read_text(path)
+    ck(text.contains(" INFO app: dag {\"a\":[1],\"b\":[1]}\n"), "l07-fields-dag")
+    close(h)
+    close(h)
+    ck(exists(path) == true, "l05-file-exists-after-close")
+    var h3: int = create("file", path, "info")
+    emit(h3, "info", "m", "appended", null)
+    close(h3)
+    var text2: String = read_text(path)
+    ck(text2.contains(" INFO app: dag {\"a\":[1],\"b\":[1]}\n"), "l05-append-preserves-old-content")
+    ck(text2.contains(" INFO m: appended\n"), "l05-append-new-record")
+    ck(len(utf8_bytes(text2)) > len(utf8_bytes(text)), "l05-append-grows")
+
+    # ---- L-07 filtered record with unserializable fields is NOT an error
+    var path2: String = work + "\\t6_log_filtered.log"
+    var h2: int = create("file", path2, "error")
+    var bad: Dictionary[String, any] = {}
+    bad["self"] = bad
+    emit(h2, "info", "m", "filtered-bad-fields", bad)
+    emit(h2, "error", "m", "boom", null)
+    close(h2)
+    var t2: String = read_text(path2)
+    ck(count_nl(t2) == 1, "l07-filtered-record-with-bad-fields-skipped")
+    ck(t2.ends_with(" ERROR m: boom\n") and t2.contains("filtered-bad-fields") == false, "l07-filtered-bad-fields-no-output")
+    remove(path2)
+
+    # ---- L-08 explicit level validation is separate from filtering
+    remove(path)
+    ck(exists(path) == false, "l05-cleanup")
+    print("END")

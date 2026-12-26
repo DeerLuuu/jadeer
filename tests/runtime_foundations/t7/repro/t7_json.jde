@@ -1,0 +1,256 @@
+﻿# t7 independent review probe (std.json): edge cases with byte-exact stringify
+# expectations.  Prints one "FAIL <label>: <actual>" per mismatch and a final
+# "t7_json: <n> fails".
+from std.json import parse, is_valid, stringify, stringify_pretty, kind, is_null, as_bool, as_int, as_float, as_string, as_array, as_object
+from std.text import utf8_bytes
+
+var fails: int = 0
+
+func eq(actual: String, expected: String, label: String) -> void:
+    # module-level side effect through a global counter is not available, so
+    # the caller counts; this helper only prints.
+    if actual != expected:
+        print("FAIL " + label + ": " + actual)
+
+func main() -> void:
+    var n: int = 0
+    # ---- 1. duplicate keys: last value wins, first position kept ----
+    print("SECTION 1")
+    var d: any = parse("{\"a\":1,\"b\":2,\"\\u0061\":3}")
+    eq(stringify(d), "{\"a\":3,\"b\":2}", "dup-keys")
+    var d2: any = parse("{\"x\":{\"k\":1,\"k\":2},\"y\":[1,2]}")
+    eq(stringify(d2), "{\"x\":{\"k\":2},\"y\":[1,2]}", "dup-nested")
+    # ---- 2. surrogates / escapes / raw output ----
+    print("SECTION 2")
+    var e: any = parse("\"\\uD83D\\uDE00\"")
+    eq(stringify(e), "\"\U0001F600\"", "surrogate-pair")
+    var e2: any = parse("\"\\uD834\\uDD1E\"")
+    eq(stringify(e2), "\"\U0001D11E\"", "surrogate-pair-2")
+    var e3: any = parse("\"\\ud83d\\ude00\"")
+    eq(stringify(e3), "\"\U0001F600\"", "surrogate-lowercase-hex")
+    var e4: any = parse("\"\\u0000\"")
+    eq(stringify(e4), "\"\\u0000\"", "nul-escape")
+    eq(stringify(parse("\"a\\u0000b\"")), "\"a\\u0000b\"", "embedded-nul")
+    var e5: any = parse("\"\\b\\f\\n\\r\\t\\/\\\\\\\"\"")
+    eq(stringify(e5), "\"\\b\\f\\n\\r\\t/\\\\\\\"\"", "short-escapes")
+    eq(stringify(parse("\"\\u001F\\u0001\\u001f\"")), "\"\\u001f\\u0001\\u001f\"", "c0-lowercase-hex")
+    eq(stringify(parse("\"\\u007F/<>\\u0026\"")), "\"\x7f/<>&\"", "del-and-slash-raw")
+    eq(stringify(parse("\"\\u2028\\u2029\"")), "\"\u2028\u2029\"", "u2028-raw")
+    eq(stringify(parse("\"\u4E2D\u6587\uFEFF\"")), "\"\u4E2D\u6587\uFEFF\"", "bom-inside-string-raw")
+    eq(stringify(parse("\"\\u00e9\"")), "\"\u00e9\"", "u00e9")
+    eq(stringify(parse("\"/\"")), "\"/\"", "slash-not-escaped")
+    # ---- 3. number classification / text ----
+    print("SECTION 3")
+    eq(stringify(parse("-0")), "0", "neg-zero-int")
+    eq(stringify(parse("-0.0")), "-0.0", "neg-zero-float")
+    eq(stringify(parse("0.0")), "0.0", "zero-float")
+    eq(stringify(parse("1.0")), "1.0", "one-float")
+    eq(stringify(parse("1e2")), "100.0", "1e2")
+    eq(stringify(parse("1E+0")), "1.0", "1E+0")
+    eq(stringify(parse("100")), "100", "int-100")
+    eq(stringify(parse("10000000000000000000")), "10000000000000000000", "int-1e19")
+    eq(stringify(parse("9007199254740993")), "9007199254740993", "int-2p53+1")
+    eq(stringify(parse("12345678901234567890123456789012345678901234567890")), "12345678901234567890123456789012345678901234567890", "int-50d")
+    eq(stringify(parse("0.1")), "0.1", "float-0.1")
+    eq(stringify(parse("1e308")), "1e308", "float-1e308")
+    eq(stringify(parse("5e-324")), "5e-324", "float-min-subnormal")
+    eq(stringify(parse("1e-324")), "0.0", "float-underflow-zero")
+    eq(stringify(parse("-1e-400")), "-0.0", "float-underflow-negzero")
+    eq(stringify(parse("2.5e-10")), "2.5e-10", "float-sci")
+    eq(stringify(parse("1.7976931348623157e308")), "1.7976931348623157e308", "float-max")
+    eq(kind(parse("1")), "int", "kind-int")
+    eq(kind(parse("1.0")), "float", "kind-float")
+    eq(kind(parse("-0")), "int", "kind-negzero")
+    eq(kind(parse("true")), "bool", "kind-bool")
+    eq(kind(parse("null")), "null", "kind-null")
+    eq(kind(parse("\"s\"")), "string", "kind-string")
+    eq(kind(parse("[]")), "array", "kind-array")
+    eq(kind(parse("{}")), "object", "kind-object")
+    eq(stringify(kind(parse("1")) == "int" and is_null(parse("null")) and not is_null(parse("0")) and not is_null(parse("\"\""))), "true", "kind-misc")
+    # ---- 4. as_* values ----
+    print("SECTION 4")
+    eq(stringify(as_float(parse("3"))), "3.0", "as-float-int")
+    eq(stringify(as_float(parse("9007199254740993"))), "9007199254740992.0", "as-float-round-nearest")
+    eq(stringify(as_float(parse("-9007199254740993"))), "-9007199254740992.0", "as-float-round-neg")
+    eq(stringify(as_int(parse("123456789012345678901234567890"))), "123456789012345678901234567890", "as-int-big")
+    eq(as_string(parse("\"x\"")), "x", "as-string")
+    eq(stringify(as_bool(parse("true"))), "true", "as-bool")
+    # as_float(2^53+1 int literal) rounds to 9007199254740992.0 (nearest-even)
+    # ---- 5. constructed values ----
+    print("SECTION 5")
+    var o: Dictionary[String, any] = {}
+    o["k"] = null
+    o["arr"] = [1, 2.5, true, false, null]
+    var arr: Array[any] = [1, 2.5, true, false, null]
+    o["arr"] = arr
+    eq(stringify(o), "{\"k\":null,\"arr\":[1,2.5,true,false,null]}", "constructed")
+    var ints: Dictionary[String, int] = {"a": 1, "b": 2}
+    eq(stringify(ints), "{\"a\":1,\"b\":2}", "dict-string-int")
+    eq(stringify(1), "1", "scalar-int")
+    eq(stringify(1.5), "1.5", "scalar-float")
+    eq(stringify(true), "true", "scalar-bool")
+    eq(stringify(null), "null", "scalar-null")
+    eq(stringify("s"), "\"s\"", "scalar-string")
+    eq(stringify(parse("[]")), "[]", "empty-array")
+    eq(stringify(parse("{}")), "{}", "empty-object")
+    # DAG: same array referenced twice -> emitted twice
+    var dag: Dictionary[String, any] = {}
+    var shared: Array[any] = [1]
+    dag["a"] = shared
+    dag["b"] = shared
+    eq(stringify(dag), "{\"a\":[1],\"b\":[1]}", "dag")
+    # same-reference accessors: mutate through as_array result
+    var t: any = parse("[[0]]")
+    var outer: Array[any] = as_array(t)
+    var inner: Array[any] = as_array(outer[0])
+    inner.append(9)
+    eq(stringify(t), "[[0,9]]", "as-array-same-ref")
+    var t2: any = parse("{\"a\":{}}")
+    var oo: Dictionary[String, any] = as_object(t2)
+    var ii: Dictionary[String, any] = as_object(oo["a"])
+    ii["z"] = 1
+    eq(stringify(t2), "{\"a\":{\"z\":1}}", "as-object-same-ref")
+    # key order = insertion order (incl. non-ASCII)
+    var o3: Dictionary[String, any] = {}
+    o3["\u00e9"] = 1
+    o3["b"] = 2
+    o3["a"] = 3
+    eq(stringify(o3), "{\"\u00e9\":1,\"b\":2,\"a\":3}", "insertion-order")
+    o3["b"] = 4
+    eq(stringify(o3), "{\"\u00e9\":1,\"b\":4,\"a\":3}", "overwrite-keeps-position")
+    # ---- 6. stringify_pretty exact bytes ----
+    print("SECTION 6")
+    var pj: any = parse("{\"a\":[1,{}],\"b\":[]}")
+    var pp: String = stringify_pretty(pj, 2)
+    var want: String = "{\n  \"a\": [\n    1,\n    {}\n  ],\n  \"b\": []\n}"
+    eq(pp, want, "pretty-2")
+    eq(stringify_pretty(pj, 4), "{\n    \"a\": [\n        1,\n        {}\n    ],\n    \"b\": []\n}", "pretty-4")
+    eq(stringify_pretty(pj, 1), "{\n \"a\": [\n  1,\n  {}\n ],\n \"b\": []\n}", "pretty-1")
+    eq(stringify_pretty(pj, 8), "{\n        \"a\": [\n                1,\n                {}\n        ],\n        \"b\": []\n}", "pretty-8")
+    eq(stringify_pretty(parse("42"), 2), "42", "pretty-scalar")
+    eq(stringify_pretty(parse("[]"), 2), "[]", "pretty-empty-array")
+    eq(stringify_pretty(parse("{}"), 2), "{}", "pretty-empty-object")
+    eq(stringify_pretty(parse("[[[1]]]"), 2), "[\n  [\n    [\n      1\n    ]\n  ]\n]", "pretty-nested-arrays")
+    eq(stringify_pretty(parse("[[]]"), 2), "[\n  []\n]", "pretty-nested-empty")
+    eq(stringify_pretty(parse("{\"a\":{\"b\":{}}}"), 2), "{\n  \"a\": {\n    \"b\": {}\n  }\n}", "pretty-nested-empty-obj")
+    eq(stringify_pretty(parse("\"x\\n\""), 2), "\"x\\n\"", "pretty-string-escape")
+    # ---- 7. is_valid: negatives (each must be false) ----
+    print("SECTION 7")
+    var negs: Array[String] = [
+        "", " ", "\t\n\r ", "1 2", "{} []", "truex", "true false", "nulll", "[1,]", "{\"a\":1,}", "[,1]",
+        "'a'", "{a:1}", "01", "-01", "00", "+1", ".5", "1.", "1.e5", "1e", "1e+", "1e-", "NaN", "Infinity", "-Infinity", "nan",
+        "\"\\x41\"", "\"\\0\"", "\"\\'\"", "\"\\a\"", "\"\\u12\"", "\"\\u12G4\"", "\"\\u{41}\"", "\"\\uD83\"", "\"\\uD83D\"", "\"\\uDC00\"", "\"\\uD83Dx\"", "\"\\uD83D\\u0041\"", "\"\\uD83D\\\\uDE00\"", "\"\\uD83D \\uDE00\"",
+        "\"a\nb\"", "\"a\tb\"", "\"a\rb\"", "\"a\x01b\"", "\"a\x1fb\"", "\"a\x0bb\"", "\"a\x0cb\"",
+        "\u00a01", "1\u00a0", "\u00851", "1\u2028", "[1,\u00a02]", "// c\n1", "1 // c", "/* c */1", "1/* c */",
+        "\uFEFF\uFEFF1", " \uFEFF1", "[\uFEFF1]", "1\uFEFF", "\uFEFF", "\uFEFF  ", "[1,\uFEFF 2]", "{\"a\":\uFEFF1}",
+        "[", "{", "\"", "[1", "{\"a\"", "{\"a\":", "{\"a\":1", "[1 2]", "{\"a\" 1}", "{a:1}", "{\"a\"::1}", "tru", "fals", "nul", "True", "NULL",
+        "1.", "--1", "1..2", "1e5.5", "0x10", "1_000", "1.0e", "1e400x"
+    ]
+    var i: int = 0
+    var badneg: int = 0
+    while i < len(negs):
+        var s: String = negs[i]
+        if is_valid(s):
+            badneg = badneg + 1
+            print("FAIL is_valid-neg accepted: " + stringify(s))
+        i = i + 1
+    if badneg > 0:
+        n = n + 1
+    # ---- 8. is_valid: positives (each must be true) ----
+    print("SECTION 8")
+    var poss: Array[String] = [
+        "1", "  1  ", "\t\n\r 1", "\uFEFF1", "\uFEFF  1  ", "\"\uFEFF\"", "null", "true", "false", "-0", "-0.0", "0.0e0", "1E+0", "1e-0", "0e0",
+        "[1,2,3]", "[]", "{}", "{\"a\":[{\"b\":null},true,false,1.5,\"s\"]}", "\"\"", "\"\\\"\"", "\"\\\\\"", "\"\\/\"", "\"\\uD83D\\uDE00\"", "\"\\u0000\"",
+        "\"\x7f\"", "\"\u2028\"", "\"\u2029\"", "\"\u00e9\"", "\"\u4E2D\"", "\"\U0001F600\"", "\"a\\u0000b\"",
+        "\"\\u0041\\uD83D\\uDE00\"", "123456789012345678901234567890", "1e308", "5e-324", "1e-400", "-1e-400", "1.7976931348623157e308",
+        "{\"a\":1,\"a\":2}", "  [ 1 , 2 ]  ", "{\"a\" : 1 , \"b\" : [ ]}", "[[[[[]]]]]", "{\"\":0}", "[null,null]"
+    ]
+    i = 0
+    var badpos: int = 0
+    while i < len(poss):
+        var s: String = poss[i]
+        if not is_valid(s):
+            badpos = badpos + 1
+            print("FAIL is_valid-pos rejected: " + stringify(s))
+        i = i + 1
+    if badpos > 0:
+        n = n + 1
+    # is_valid == (parse succeeds) cross-check on the same corpora
+    i = 0
+    while i < len(poss):
+        var v: any = parse(poss[i])
+        i = i + 1
+    # ---- 9. depth boundary 128 / 129 (is_valid; parse(129) is a separate exit-1 probe) ----
+    print("SECTION 9")
+    var d128: String = ""
+    i = 0
+    while i < 128:
+        d128 = d128 + "["
+        i = i + 1
+    i = 0
+    while i < 128:
+        d128 = d128 + "]"
+        i = i + 1
+    var d129: String = "[" + d128 + "]"
+    eq(stringify(is_valid(d128)), "true", "depth-128-valid")
+    eq(stringify(is_valid(d129)), "false", "depth-129-invalid")
+    eq(stringify(parse(d128)), d128, "depth-128-stringify")
+    var o128: String = ""
+    i = 0
+    while i < 128:
+        o128 = o128 + "{\"a\":"
+        i = i + 1
+    o128 = o128 + "1"
+    i = 0
+    while i < 128:
+        o128 = o128 + "}"
+        i = i + 1
+    eq(stringify(is_valid(o128)), "true", "obj-depth-128-valid")
+    eq(stringify(is_valid("[" + o128 + "]")), "false", "obj-depth-129-invalid")
+    # ---- 10. integer digit limit 10000 ok / 10001 range (is_valid) ----
+    print("SECTION 10")
+    var big: String = ""
+    i = 0
+    while i < 10000:
+        big = big + "1"
+        i = i + 1
+    eq(stringify(is_valid(big)), "true", "int-10000-digits-valid")
+    eq(stringify(is_valid(big + "1")), "false", "int-10001-digits-invalid")
+    eq(stringify(is_valid("-" + big)), "true", "int-10000-digits-neg-valid")
+    # same digits in the FRACTION of a float token are only bounded by the 65536-byte token cap
+    eq(stringify(is_valid("0." + big)), "true", "float-10000-frac-digits-valid")
+    # ---- 11. number token 65536 ok / 65537 range ----
+    print("SECTION 11")
+    var tok: String = "1."
+    i = 0
+    while i < 65534:
+        tok = tok + "0"
+        i = i + 1
+    eq(stringify(len(tok)), "65536", "token-len-65536")
+    eq(stringify(is_valid(tok)), "true", "token-65536-valid")
+    eq(stringify(is_valid(tok + "0")), "false", "token-65537-invalid")
+    # ---- 12. whitespace set: only SP/TAB/LF/CR ----
+    print("SECTION 12")
+    eq(stringify(is_valid("1\x0b")), "false", "ws-vt-invalid")
+    eq(stringify(is_valid("1\x0c")), "false", "ws-ff-invalid")
+    # ---- 13. BOM exactly one at byte 0 ----
+    print("SECTION 13")
+    eq(stringify(is_valid("\uFEFF\uFEFF")), "false", "two-boms")
+    eq(stringify(is_valid("\uFEFF[]")), "true", "bom-array")
+    # ---- 14. 1e400 / -1e400 -> range (is_valid false); parse is exit-1 probe ----
+    print("SECTION 14")
+    eq(stringify(is_valid("1e400")), "false", "1e400-invalid")
+    eq(stringify(is_valid("-1e400")), "false", "-1e400-invalid")
+    eq(stringify(is_valid("1e309")), "false", "1e309-invalid")
+    eq(stringify(is_valid("1e308")), "true", "1e308-valid")
+    # ---- 15. roundtrip: stringify(parse(x)) is a fixed point ----
+    print("SECTION 15")
+    var rt: Array[String] = ["{\"b\":[1,2.5,\"x\\n\",true,null],\"a\":{}}", "[[[[1]]]]", "\"\\u00e9\\u2028\"", "-0.0", "1e2"]
+    i = 0
+    while i < len(rt):
+        var once: String = stringify(parse(rt[i]))
+        var twice: String = stringify(parse(once))
+        eq(once, twice, "roundtrip-" + stringify(i))
+        i = i + 1
+    # count: every FAIL line printed above is counted by the driver; print summary
+    print("t7_json: done")

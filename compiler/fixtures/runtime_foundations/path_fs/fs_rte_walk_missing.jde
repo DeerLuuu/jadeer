@@ -1,0 +1,8 @@
+# Runtime Foundations t4 (negative): fs.walk on a missing root ->
+# not-found (contract 5.9).
+from std.fs import temp_dir, walk
+
+func main() -> void:
+    var root: String = temp_dir() + "/jadeer_no_such_walk_root_zz"
+    var xs: Array[String] = walk(root, -1)
+    print(len(xs))

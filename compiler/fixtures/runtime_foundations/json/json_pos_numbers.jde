@@ -1,0 +1,46 @@
+# Runtime Foundations t2 (std.json) J-06/J-07: number classification,
+# arbitrary-precision ints, -0, float round trips through stringify.
+from std.json import parse
+from std.json import stringify
+from std.json import kind
+from std.json import as_int
+from std.json import as_float
+from std.json import as_array
+from std.json import as_object
+
+func main() -> void:
+    # integers keep exact arbitrary precision (no float conversion)
+    var big: any = parse("12345678901234567890123456789012345678901234567890")
+    print(kind(big))
+    print(stringify(big))
+    var ten19: any = parse("10000000000000000000")
+    print(stringify(ten19))
+    var near53: any = parse("9007199254740993")
+    print(stringify(near53))
+    var negnear: any = parse("-9007199254740993")
+    print(stringify(negnear))
+    # -0 parses to int 0 and stringifies as "0"
+    var negzero: any = parse("-0")
+    print(kind(negzero))
+    print(stringify(negzero))
+    # tokens with . or e are floats even for integral values
+    print(kind(parse("1.0")))
+    print(stringify(parse("1.0")))
+    print(kind(parse("1e2")))
+    print(stringify(parse("1e2")))
+    print(stringify(parse("1E+00")))
+    print(stringify(parse("-2.5E-3")))
+    # -0.0 keeps the negative zero sign
+    print(stringify(parse("-0.0")))
+    # subnormal and huge floats round trip
+    print(stringify(parse("5e-324")))
+    print(stringify(parse("1e308")))
+    print(stringify(parse("0.1")))
+    # int tokens with huge digit counts stay exact (100 digits of 9)
+    var many: any = parse("9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999")
+    print(kind(many))
+    print(len(stringify(many)))
+    # as_float converts int to the nearest binary64 (even tie)
+    var f: float = as_float(parse("9007199254740993"))
+    print(f == 9007199254740992.0)
+    print("done")

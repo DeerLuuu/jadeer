@@ -1,0 +1,32 @@
+# Runtime Foundations boundary case (t7 R-F1): contract 5.9 says a directory
+# entry at depth == max_depth is emitted but NOT descended ("深度可等于
+# max_depth 的目录条目被输出但不下降").  An un-listable directory at exactly
+# that depth must therefore not fail walk(root, max_depth); only
+# max_depth + 1 (where it has to be listed) is HostIO.
+#
+# The harness prepares the tree:
+#   root/{a/{x,sub/deep.txt}, b/{y}, f.txt}
+# with b un-listable (Windows ACL deny ListDirectory in check_path_fs.ps1;
+# POSIX chmod 000 in check_path_fs_posix.sh / t7 repro) and sets
+#   JADEER_RTF_WALK_ROOT   root directory
+#   JADEER_RTF_WALK_DEPTH  0 | 1 | 2 | -1
+# stdout is the JSON text of walk(root, depth).  Depths 0/1 succeed
+# ("[]" / ["a","b","f.txt"]); depths 2/-1 exit 1 with
+# "Uncaught HostIO: fs.walk: io".
+from std.fs import walk
+from std.env import get_or
+from std.json import stringify
+
+func main() -> void:
+    var root: String = get_or("JADEER_RTF_WALK_ROOT", ".")
+    var ds: String = get_or("JADEER_RTF_WALK_DEPTH", "1")
+    var depth: int = 1
+    if ds == "0":
+        depth = 0
+    elif ds == "1":
+        depth = 1
+    elif ds == "2":
+        depth = 2
+    elif ds == "-1":
+        depth = -1
+    print(stringify(walk(root, depth)))

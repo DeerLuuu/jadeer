@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: json.as_bool: bad-arg
+from std.json import parse, as_bool
+func main() -> void:
+    var b: bool = as_bool(parse("0"))
+    print(b)

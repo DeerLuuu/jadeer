@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: fs.walk: bad-arg
+from std.fs import walk
+func main() -> void:
+    var w: Array[String] = walk("")
+    print(len(w))

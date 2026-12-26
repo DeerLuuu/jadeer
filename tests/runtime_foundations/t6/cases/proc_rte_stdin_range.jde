@@ -1,0 +1,12 @@
+# expect: Uncaught HostRange: proc.run: range (stdin 16 MiB + 1, before spawn)
+from std.process import run
+from std.env import get_or
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var big: String = "a"
+    while len(big) < 16777216:
+        big = big + big
+    big = big + "a"
+    var a: Array[String] = [helper, "ignore-stdin-sleep", "10"]
+    var r = run(a, null, null, big, 0)
+    print(r[0])

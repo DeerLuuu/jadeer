@@ -1,0 +1,5 @@
+# expect: Uncaught HostRange: random.next_range: range
+from std.random import seed, next_range
+func main() -> void:
+    seed(42)
+    print(next_range(5, 5))

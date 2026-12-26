@@ -1,0 +1,4 @@
+from std.random import shuffle
+func main() -> void:
+    var xs: Array[String] = ["a"]
+    shuffle(xs)

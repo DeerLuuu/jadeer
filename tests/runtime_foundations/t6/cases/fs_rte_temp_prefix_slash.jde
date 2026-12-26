@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: fs.temp_directory: bad-arg
+from std.fs import temp_directory
+func main() -> void:
+    var p: String = temp_directory("a/b")
+    print(p)

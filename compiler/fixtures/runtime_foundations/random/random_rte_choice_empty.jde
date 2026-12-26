@@ -1,0 +1,8 @@
+# Runtime Foundations t5 (std.random negative): choice of an empty array
+# -> HostRange "random.choice: range" (no draw, no seeding).
+from std.random import choice
+
+func main() -> void:
+    var xs: Array[any] = []
+    var v: any = choice(xs)
+    print(v)

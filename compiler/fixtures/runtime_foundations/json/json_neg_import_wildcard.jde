@@ -1,0 +1,6 @@
+# Runtime Foundations t2 (std.json) J-22: wildcard import from a std module
+# is rejected (UnresolvedImportName).
+from std.json import *
+
+func main() -> void:
+    print("x")

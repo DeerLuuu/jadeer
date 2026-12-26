@@ -1,0 +1,5 @@
+# Runtime Foundations t5 (negative): std.random does not export this name.
+from std.random import next_u64, nope
+
+func main() -> void:
+    print(next_u64())

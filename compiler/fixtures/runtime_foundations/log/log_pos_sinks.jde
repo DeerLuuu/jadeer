@@ -1,0 +1,19 @@
+# Runtime Foundations t5 (std.log): stdout/stderr sinks are the runtime's
+# existing standard-stream sinks (same bytes as print's stdout path);
+# independent thresholds per logger; setting the default logger "off"
+# filters the convenience rows; close does not close the process streams.
+from std.log import default_logger, create, set_level, log as emit, info, close
+
+func main() -> void:
+    var so: int = create("stdout", "", "info")
+    var se: int = create("stderr", "", "warn")
+    emit(so, "info", "so", "one")
+    emit(se, "info", "se", "filtered")
+    emit(se, "warn", "se", "two")
+    set_level(so, "off")
+    emit(so, "error", "so", "hidden")
+    set_level(1, "off")
+    info("def", "hidden-default")
+    close(so)
+    close(se)
+    print("log_pos_sinks: ok")

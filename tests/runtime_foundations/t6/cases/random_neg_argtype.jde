@@ -1,0 +1,3 @@
+from std.random import next_int
+func main() -> void:
+    print(next_int("x"))

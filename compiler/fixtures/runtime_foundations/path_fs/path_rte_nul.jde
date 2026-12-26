@@ -1,0 +1,7 @@
+# Runtime Foundations t4 (negative): an embedded NUL byte in a path row
+# argument -> HostBadArg (contract 5.3.5/PA-08).
+from std.path import normalize
+
+func main() -> void:
+    var x: String = normalize("a\0b")
+    print(x)

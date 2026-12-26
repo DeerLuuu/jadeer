@@ -1,4 +1,5 @@
 #include "runtime_internal.h"
+#include "rtf_log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1214,6 +1215,10 @@ void j_rt_free(JState* s) {
         /* Freeing the runtime from inside a VM run is a programming error. */
         abort();
     }
+
+    /* Runtime Foundations std.log: close every still-open file sink (errors
+     * ignored at teardown) and free the per-JState logger table. */
+    rtf_log_state_release(s);
 
     /* GC-F-10 / GC-C-1: the JADEER_GC_DEBUG statistics line (one per
      * JState) is printed before anything is released. */

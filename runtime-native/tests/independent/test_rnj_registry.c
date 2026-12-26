@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
         size_t arity;
         bool variadic;
         uint32_t caps;
-    } want[100] = {
+    } want[148] = {
         {"fs.read_text", 1u, 1, false, J_HOST_CAP_FS},
         {"fs.write_text", 2u, 2, false, J_HOST_CAP_FS},
         {"fs.list_dir", 3u, 1, false, J_HOST_CAP_FS},
@@ -123,7 +123,61 @@ int main(int argc, char** argv) {
         {"signal.connect", 97u, 3, false, J_HOST_CAP_SIGNAL},
         {"signal.disconnect", 98u, 3, false, J_HOST_CAP_SIGNAL},
         {"signal.is_connected", 99u, 3, false, J_HOST_CAP_SIGNAL},
-        {"signal.snapshot", 100u, 2, false, J_HOST_CAP_SIGNAL}
+        {"signal.snapshot", 100u, 2, false, J_HOST_CAP_SIGNAL},
+        /* Runtime Foundations std.json rows: Appendix A ids 101..112. */
+        {"json.parse", 101u, 1, false, J_HOST_CAP_JSON},
+        {"json.is_valid", 102u, 1, false, J_HOST_CAP_JSON},
+        {"json.stringify", 103u, 1, false, J_HOST_CAP_JSON},
+        {"json.stringify_pretty", 104u, 2, false, J_HOST_CAP_JSON},
+        {"json.kind", 105u, 1, false, J_HOST_CAP_JSON},
+        {"json.is_null", 106u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_bool", 107u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_int", 108u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_float", 109u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_string", 110u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_array", 111u, 1, false, J_HOST_CAP_JSON},
+        {"json.as_object", 112u, 1, false, J_HOST_CAP_JSON},
+        /* Runtime Foundations std.process rows: Appendix A ids 113..114. */
+        {"proc.run", 113u, 5, false, J_HOST_CAP_PROC},
+        {"proc.run_bytes", 114u, 5, false, J_HOST_CAP_PROC},
+        /* Runtime Foundations std.path rows: Appendix A ids 115..123. */
+        {"path.join", 115u, 1, false, J_HOST_CAP_PATH},
+        {"path.normalize", 116u, 1, false, J_HOST_CAP_PATH},
+        {"path.basename", 117u, 1, false, J_HOST_CAP_PATH},
+        {"path.dirname", 118u, 1, false, J_HOST_CAP_PATH},
+        {"path.extname", 119u, 1, false, J_HOST_CAP_PATH},
+        {"path.stem", 120u, 1, false, J_HOST_CAP_PATH},
+        {"path.is_absolute", 121u, 1, false, J_HOST_CAP_PATH},
+        {"path.relative", 122u, 2, false, J_HOST_CAP_PATH},
+        {"path.separator", 123u, 0, false, J_HOST_CAP_PATH},
+        /* Runtime Foundations std.fs extension rows: Appendix A ids 124..129. */
+        {"fs.temp_dir", 124u, 0, false, J_HOST_CAP_FS},
+        {"fs.temp_file", 125u, 1, false, J_HOST_CAP_FS},
+        {"fs.temp_directory", 126u, 1, false, J_HOST_CAP_FS},
+        {"fs.walk", 127u, 2, false, J_HOST_CAP_FS},
+        {"fs.copy_file", 128u, 3, false, J_HOST_CAP_FS},
+        {"fs.copy_tree", 129u, 3, false, J_HOST_CAP_FS},
+        /* Runtime Foundations std.log rows: Appendix A ids 130..139. */
+        {"log.default_logger", 130u, 0, false, J_HOST_CAP_LOG},
+        {"log.create", 131u, 3, false, J_HOST_CAP_LOG},
+        {"log.set_level", 132u, 2, false, J_HOST_CAP_LOG},
+        {"log.log", 133u, 5, false, J_HOST_CAP_LOG},
+        {"log.trace", 134u, 3, false, J_HOST_CAP_LOG},
+        {"log.debug", 135u, 3, false, J_HOST_CAP_LOG},
+        {"log.info", 136u, 3, false, J_HOST_CAP_LOG},
+        {"log.warn", 137u, 3, false, J_HOST_CAP_LOG},
+        {"log.error", 138u, 3, false, J_HOST_CAP_LOG},
+        {"log.close", 139u, 1, false, J_HOST_CAP_LOG},
+        /* Runtime Foundations std.random rows: Appendix A ids 140..148. */
+        {"random.seed", 140u, 1, false, J_HOST_CAP_RANDOM},
+        {"random.randomize", 141u, 0, false, J_HOST_CAP_RANDOM},
+        {"random.next_u64", 142u, 0, false, J_HOST_CAP_RANDOM},
+        {"random.next_int", 143u, 1, false, J_HOST_CAP_RANDOM},
+        {"random.next_range", 144u, 2, false, J_HOST_CAP_RANDOM},
+        {"random.next_float", 145u, 0, false, J_HOST_CAP_RANDOM},
+        {"random.next_bool", 146u, 0, false, J_HOST_CAP_RANDOM},
+        {"random.choice", 147u, 1, false, J_HOST_CAP_RANDOM},
+        {"random.shuffle", 148u, 1, false, J_HOST_CAP_RANDOM}
     };
     static const char* const cls_names[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
@@ -141,7 +195,7 @@ int main(int argc, char** argv) {
 #endif
 
     /* per-field core table anchors (strings cannot be static-asserted) */
-    for (i = 0; i < 100; ++i) {
+    for (i = 0; i < 148; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK_C(d->name != NULL);
         CHECK_C(strlen(d->name) == strlen(want[i].name));
@@ -172,7 +226,7 @@ int main(int argc, char** argv) {
     {
         JState* other = j_rt_new();
         j_host_builtins_set(other, J_HOST_SET_CORE);
-        for (i = 0; i < 100; ++i) {
+    for (i = 0; i < 148; ++i) {
             JValue h1 = rnj_bind(s, want[i].name);
             JValue h2 = rnj_bind(s, want[i].name);
             JValue nm;

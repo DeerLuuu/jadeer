@@ -1,0 +1,10 @@
+# expect: Uncaught HostRange: proc.run: range (4097 argv elements)
+from std.process import run
+from std.env import get_or
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var a: Array[String] = [helper]
+    while len(a) < 4097:
+        a.append("a")
+    var r = run(a)
+    print(r[0])

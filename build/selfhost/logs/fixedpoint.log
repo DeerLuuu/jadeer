@@ -1,33 +1,26 @@
-﻿t7 signal batch fixed-point rebuild (fresh out-of-tree Release, 2026-12-25)
+﻿t8 runtime foundations batch fixed-point rebuild (fresh out-of-tree Release, 2026-12-26)
 repo: S:\jadeer
-fresh build dir: S:\jadeer\build\t7-signal-integration\release
-compiler: cmake 3.31.6-msvc6, Visual Studio 17 2022 (MSVC 14.44.35207), Windows 10.0.26300 x64, 13th Gen Intel(R) Core(TM) i9-13900HX
-command: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\selfhost-bootstrap.ps1 -OutDir build\t7-signal-integration\fixedpoint -Stage0Jbc build\selfhost\stage1.jbc -Vm build\t7-signal-integration\release\jadeer-vm.exe
-compile invocation: jadeer-vm <input.jbc> --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- compiler/src/main.jde --emit-jbc <output.jbc> --sema-root compiler/src
+fresh build dir: S:\jadeer\build\t8-runtime-foundations\release
+compiler: cmake 3.31.6-msvc6, Visual Studio 17 2022 (MSVC 19.44.35217.0), Windows 10.0.26300 x64, 13th Gen Intel(R) Core(TM) i9-13900HX
+command: jadeer-vm <prev.jbc> --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- compiler/src/main.jde --emit-jbc <out.jbc> --sema-root compiler/src
 cwd: repo root; JADEER_* env unset; automatic GC defaults unchanged (T_min=53000 objects, B_min=256 MiB, GF=2.0)
-previous seed: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3 bytes=1310181 (previous batch fixed point; old tracked stage1@102f90c)
-fresh binaries: jadeer.exe db1092045dff0cd5d09b38c5ccb85014b72620671730cd747e043cc3df831678 74752; jadeer-vm.exe 5170b8685297c805f485ed7f406beea55e58fd993da07f5eec9dd6b7bd6f200a 216576; jadeer-jbc.exe a4490242c6a6ad514f21258def942c3d4e1f661449a4e13f5d738fec3ab0b942 215552
+previous seed: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (signal batch fixed point; old tracked stage1@33b8407)
+fresh binaries: jadeer.exe 53e18701f53035a3dad312b5a018ed0dfac1a4cfff6c51627a0577ab7f2fbc79 74752; jadeer-vm.exe e16bb2bf5a5e1a5f76c160c58a1b13c47a87f88d6a353a86f7478751a849d0e1 282624; jadeer-jbc.exe 88ed25508f9b21e53692005209afba38f7a2d670f230e59fd521560bc6dd1c30 281600
 
-file: compiler/src/main.jde
+file: compiler\src\main.jde
 chars: 15025 tokens: 2576 errors: 0
 comments: 20
 SEMA: diagnostics 0
-JBC: wrote S:\jadeer\build\t7-signal-integration\fixedpoint\stage1.jbc bytes 1378183 modules 19 functions 927 classes 239 enums 10 entry main
-[stage2]
-file: compiler/src/main.jde
+JBC: wrote build\t8-runtime-foundations\fixpoint\stage1.jbc bytes 1399284 modules 19 functions 933 classes 239 enums 10 entry main
+
+file: compiler\src\main.jde
 chars: 15025 tokens: 2576 errors: 0
 comments: 20
 SEMA: diagnostics 0
-JBC: wrote S:\jadeer\build\t7-signal-integration\fixedpoint\stage2.jbc bytes 1378183 modules 19 functions 927 classes 239 enums 10 entry main
-[stage3]
-file: compiler/src/main.jde
+JBC: wrote build\t8-runtime-foundations\fixpoint\stage2.jbc bytes 1399284 modules 19 functions 933 classes 239 enums 10 entry main
+
+file: compiler\src\main.jde
 chars: 15025 tokens: 2576 errors: 0
 comments: 20
 SEMA: diagnostics 0
-JBC: wrote S:\jadeer\build\t7-signal-integration\fixedpoint\stage3.jbc bytes 1378183 modules 19 functions 927 classes 239 enums 10 entry main
-[fixpoint comparison]
-stage2.jbc bytes: 1378183
-stage2.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
-stage3.jbc bytes: 1378183
-stage3.jbc sha256: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301
-fixed_point: TRUE
+JBC: wrote build\t8-runtime-foundations\fixpoint\stage3.jbc bytes 1399284 modules 19 functions 933 classes 239 enums 10 entry main

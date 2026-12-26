@@ -1,0 +1,6 @@
+﻿EXIT 0
+--- STDOUT ---
+T7_PROC_BIG_FAILS=0
+
+--- STDERR ---
+

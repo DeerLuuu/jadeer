@@ -1,0 +1,7 @@
+# expect: Uncaught HostIO: log.create: io (target is a directory)
+from std.log import create
+from std.env import get_or
+func main() -> void:
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var h: int = create("file", work, "info")
+    print(h)

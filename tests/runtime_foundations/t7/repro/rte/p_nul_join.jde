@@ -1,0 +1,4 @@
+﻿from std.path import join
+func main() -> void:
+    var p: Array[String] = ["a", "b\x00"]
+    print(join(p))

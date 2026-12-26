@@ -1,0 +1,6 @@
+﻿from std.json import stringify
+func main() -> void:
+    var inf: float = 1e308 * 10.0
+    var n: float = inf - inf
+    var xs: Array[any] = [1, n]
+    print(stringify(xs))

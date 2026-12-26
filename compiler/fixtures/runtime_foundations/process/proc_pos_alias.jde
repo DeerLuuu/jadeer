@@ -1,0 +1,13 @@
+﻿# Runtime Foundations t3: alias imports map to the same proc builtins (P-22).
+from std.process import run as r_run, run_bytes as r_bytes
+from std.env import get_or
+
+func main() -> void:
+    var helper: String = get_or("JADEER_RTF_PROC_HELPER", "")
+    var a: Array[String] = [helper, "exit", "5"]
+    var r = r_run(a)
+    print(r[0], r[1], len(r[2]), len(r[3]))
+    var b: Array[String] = [helper, "echo-stdin"]
+    var inb: Array[int] = [1, 2, 3]
+    var q = r_bytes(b, null, null, inb)
+    print(q[0], q[1], len(q[2]), q[2][0], q[2][1], q[2][2], len(q[3]))

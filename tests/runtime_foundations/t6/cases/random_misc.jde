@@ -1,0 +1,219 @@
+# t6 independent verification - std.random semantics beyond the tables:
+# implicit first seeding, seed reduction/reset, boundaries, choice/shuffle
+# consumption and identity, randomize reproducibility, range smoke.
+from std.random import seed, randomize, next_u64, next_int, next_range, next_float, next_bool, choice, shuffle
+from std.json import as_int, as_array, as_string, kind
+
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+
+func main() -> void:
+    # ---- R-12 implicit seeding on a fresh JState (this is the first random call)
+    var imp: int = next_u64()
+    ck(imp >= 0 and imp <= 18446744073709551615, "r12-implicit-first-in-range")
+
+    # ---- R-07 seed reset is complete
+    seed(42)
+    var a1: int = next_u64()
+    var a2: int = next_u64()
+    ck(a1 == 1546998764402558742, "r07-seed42-first")
+    seed(42)
+    var b1: int = next_u64()
+    var b2: int = next_u64()
+    ck(a1 == b1 and a2 == b2, "r07-reset-replays")
+
+    # ---- R-07 negative / wrap seed reduction (mod 2^64 two's complement)
+    seed(-1)
+    var m1: int = next_u64()
+    var m2: int = next_u64()
+    seed(18446744073709551615)
+    var n1: int = next_u64()
+    var n2: int = next_u64()
+    ck(m1 == n1 and m2 == n2, "r07-seed-minus-one-eq-2p64minus1")
+    ck(m1 == 10328197420357168392, "r07-neg-one-first-matches-contract-hex")
+    seed(18446744073709551623)
+    var w1: int = next_u64()
+    seed(7)
+    var s7: int = next_u64()
+    ck(w1 == s7, "r07-seed-2p64plus7-eq-7")
+    seed(100000000000000000000000000000000000000000000000000)
+    var h1: int = next_u64()
+    seed(100000000000000000000000000000000000000000000000000 % 18446744073709551616)
+    var h2: int = next_u64()
+    ck(h1 == h2, "r07-huge-seed-reduced-mod-2p64")
+
+    # ---- R-06 next_int boundaries
+    seed(42)
+    var u64_42: int = next_u64()
+    seed(42)
+    var full: int = next_int(18446744073709551616)
+    ck(full == u64_42, "r06-bound-2p64-is-raw-u64")
+    seed(42)
+    var almost: int = next_int(18446744073709551615)
+    ck(almost == u64_42, "r06-bound-2p64minus1-first")
+    seed(42)
+    var one_draw: int = next_int(1)
+    var after_one: int = next_u64()
+    ck(one_draw == 0, "r06-bound-1-zero")
+    ck(after_one == 6990951692964543102, "r06-bound-1-consumes-one-draw")
+    seed(42)
+    var raw2: int = next_u64()
+    raw2 = next_u64()
+    ck(raw2 == 6990951692964543102, "r06-second-raw-expected")
+
+    # ---- R-05 next_range half-open, negative lo, full span
+    seed(42)
+    var rr: int = next_range(-5, 5)
+    ck(rr >= -5 and rr < 5, "r05-range-negative-lo")
+    seed(42)
+    var fullr: int = next_range(0, 18446744073709551616)
+    ck(fullr == u64_42, "r05-range-span-2p64-raw")
+    seed(42)
+    var fulls: int = next_range(-9223372036854775808, 9223372036854775808)
+    ck(fulls >= -9223372036854775808 and fulls < 9223372036854775808, "r05-range-span-2p64-signed-bounds")
+    seed(42)
+    var fulls2: int = next_range(-9223372036854775808, 9223372036854775808)
+    ck(fulls2 == u64_42 - 9223372036854775808, "r05-range-span-2p64-signed-value")
+    seed(123)
+    var ri: int = 0
+    var rok: bool = true
+    while ri < 200:
+        var rv: int = next_range(-7, 13)
+        if rv < -7 or rv >= 13:
+            rok = false
+        ri = ri + 1
+    ck(rok, "r05-range-bounds-200-draws")
+
+    # ---- R-08 float/bool distributions (fixed-seed smoke, deterministic)
+    seed(7)
+    var fi: int = 0
+    var fok: bool = true
+    while fi < 500:
+        var fv: float = next_float()
+        if fv < 0.0:
+            fok = false
+        if fv >= 1.0:
+            fok = false
+        fi = fi + 1
+    ck(fok, "r08-float-in-unit-interval")
+    seed(7)
+    var ti: int = 0
+    var tcount: int = 0
+    while ti < 1000:
+        if next_bool():
+            tcount = tcount + 1
+        ti = ti + 1
+    ck(tcount > 400 and tcount < 600, "r08-bool-fair-smoke")
+    seed(7)
+    var ui: int = 0
+    var uok: bool = true
+    while ui < 500:
+        var uv: int = next_u64()
+        if uv < 0 or uv > 18446744073709551615:
+            uok = false
+        ui = ui + 1
+    ck(uok, "r08-u64-nonnegative-in-range")
+    seed(0)
+    ck(next_bool() == true, "r08-bool-high-bit-seed0-first-true")
+    seed(1)
+    ck(next_bool() == true, "r08-bool-high-bit-seed1-first-true")
+    seed(42)
+    ck(next_bool() == false, "r08-bool-high-bit-seed42-first-false")
+
+    # ---- R-09 choice semantics
+    var one: Array[any] = [77]
+    seed(42)
+    var c1: any = choice(one)
+    var after_c1: int = next_u64()
+    ck(as_int(c1) == 77, "r09-choice-len1-value")
+    ck(after_c1 == 6990951692964543102, "r09-choice-len1-consumes-one-draw")
+    var inner: Array[any] = [7]
+    var holders: Array[any] = [inner]
+    seed(42)
+    var picked: any = choice(holders)
+    var picked_arr: Array[any] = as_array(picked)
+    picked_arr.append(8)
+    ck(len(inner) == 2, "r09-choice-returns-same-reference")
+    var mixed: Array[any] = [10, "s", true, 2.5]
+    seed(5)
+    var mk: int = 0
+    var mok: bool = true
+    while mk < 30:
+        var mv: any = choice(mixed)
+        var mkind: String = kind(mv)
+        if mkind != "int" and mkind != "string" and mkind != "bool" and mkind != "float":
+            mok = false
+        mk = mk + 1
+    ck(mok, "r09-choice-mixed-types")
+    var keep: Array[any] = [10, 20, 30, 40]
+    seed(42)
+    var sample: any = choice(keep)
+    ck(len(keep) == 4 and as_int(sample) == 30, "r09-choice-does-not-modify-array")
+
+    # ---- R-10 shuffle semantics
+    var empty: Array[any] = []
+    var singleton: Array[any] = [5]
+    seed(42)
+    shuffle(empty)
+    shuffle(singleton)
+    var after_noops: int = next_u64()
+    seed(42)
+    var raw_first: int = next_u64()
+    ck(len(empty) == 0 and len(singleton) == 1 and as_int(singleton[0]) == 5, "r10-shuffle-len01-unchanged")
+    ck(after_noops == raw_first, "r10-shuffle-len01-no-consumption")
+    var pair: Array[any] = [0, 1]
+    seed(42)
+    shuffle(pair)
+    var after_pair: int = next_u64()
+    seed(42)
+    var q1: int = next_u64()
+    var q2: int = next_u64()
+    ck(after_pair == q2, "r10-shuffle-len2-consumes-one-draw")
+    ck(len(pair) == 2, "r10-shuffle-len2-length")
+    var sh: Array[any] = [10, 20, 30, 40, 50, 60, 70]
+    var alias: Array[any] = sh
+    seed(9)
+    shuffle(sh)
+    ck(len(alias) == 7, "r10-shuffle-in-place-alias-visible")
+    var wantl: Array[int] = [10, 20, 30, 40, 50, 60, 70]
+    var seenok: bool = true
+    var wi: int = 0
+    while wi < len(wantl):
+        var found: bool = false
+        var sj: int = 0
+        while sj < len(alias):
+            if as_int(alias[sj]) == wantl[wi]:
+                found = true
+            sj = sj + 1
+        if not found:
+            seenok = false
+        wi = wi + 1
+    ck(seenok, "r10-shuffle-preserves-multiset")
+    var sh2: Array[any] = [10, 20, 30, 40, 50, 60, 70]
+    seed(9)
+    shuffle(sh2)
+    var eq: bool = true
+    var ei: int = 0
+    while ei < 7:
+        if as_int(sh2[ei]) != as_int(sh[ei]):
+            eq = false
+        ei = ei + 1
+    ck(eq, "r10-shuffle-deterministic-for-seed")
+
+    # ---- R-11 randomize returns the seed that reproduces the next value
+    var rs: int = randomize()
+    ck(rs >= 0 and rs <= 18446744073709551615, "r11-randomize-seed-range")
+    var ra: int = next_u64()
+    seed(rs)
+    var rb: int = next_u64()
+    ck(ra == rb, "r11-randomize-return-seed-reproduces")
+    seed(rs)
+    var rc: int = next_u64()
+    seed(rs)
+    var rd: int = next_u64()
+    ck(rc == rd, "r11-seed-from-randomize-deterministic")
+
+    print("END")

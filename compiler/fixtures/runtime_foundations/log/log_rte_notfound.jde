@@ -1,0 +1,9 @@
+# Runtime Foundations t5 (std.log negative): a file sink whose parent
+# directory does not exist -> HostNotFound "log.create: not-found".
+from std.fs import temp_dir
+from std.path import separator
+from std.log import create
+
+func main() -> void:
+    var p: String = temp_dir() + separator() + "jadeer_rtf_log_missing_dir_t5_9fq" + separator() + "x.log"
+    create("file", p, "info")

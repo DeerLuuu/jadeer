@@ -1,0 +1,23 @@
+﻿=== t11 R-F1b: b denies ListDirectory AND ReadAttributes (like C:\System Volume Information); t10 fresh Release ===
+--- walk(root, 0) ---
+EXIT 0
+--- STDOUT ---
+[]
+
+--- STDERR ---
+
+--- walk(root, 1) ---
+EXIT 0
+--- STDOUT ---
+["a","b","f.txt"]
+
+--- STDERR ---
+
+--- walk(root, 2) ---
+EXIT 1
+--- STDOUT ---
+
+--- STDERR ---
+Uncaught HostIO: fs.walk: io
+  at main:0
+

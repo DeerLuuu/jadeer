@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: log.set_level: bad-arg
+from std.log import set_level
+func main() -> void:
+    set_level(1, "INFO")
+    print("unreachable")

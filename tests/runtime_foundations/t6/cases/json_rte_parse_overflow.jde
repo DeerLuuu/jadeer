@@ -1,0 +1,5 @@
+# expect: Uncaught HostRange: json.parse: range (float overflow)
+from std.json import parse
+func main() -> void:
+    var v: any = parse("1e400")
+    print("unreachable")

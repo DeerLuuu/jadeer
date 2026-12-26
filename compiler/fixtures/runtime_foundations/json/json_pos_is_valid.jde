@@ -1,0 +1,57 @@
+# Runtime Foundations t2 (std.json) J-04/J-05: is_valid agrees with parse
+# over a small positive/negative corpus; valid inputs parse.
+from std.json import parse
+from std.json import is_valid
+from std.json import stringify
+from std.json import kind
+from std.json import as_string
+from std.json import as_int
+from std.json import as_float
+from std.json import as_bool
+
+func check(text: String) -> bool:
+    return is_valid(text)
+
+func main() -> void:
+    print(check("{}"))
+    print(check("[]"))
+    print(check("null"))
+    print(check("true"))
+    print(check("false"))
+    print(check("0"))
+    print(check("-0"))
+    print(check("1e2"))
+    print(check("\"x\""))
+    print(check(" \t\r\n [ 1 , 2 ] \t\n "))
+    print(check(""))
+    print(check("   "))
+    print(check("1 2"))
+    print(check("[1,]"))
+    print(check("{\"a\":1,}"))
+    print(check("{a:1}"))
+    print(check("{'a':1}"))
+    print(check("01"))
+    print(check("+1"))
+    print(check(".5"))
+    print(check("1."))
+    print(check("1e"))
+    print(check("NaN"))
+    print(check("Infinity"))
+    print(check("truex"))
+    print(check("TRUE"))
+    print(check("\"\\x\""))
+    print(check("\"\\uD800\""))
+    print(check("\"\\uDE00\""))
+    print(check("\"a"))
+    print(check("}{"))
+    # valid corpus parses and stringifies back
+    var v: any = parse(" \t [ 1 , { \"k\" : null } ] ")
+    print(stringify(v))
+    var n: any = parse("-0")
+    print(stringify(n))
+    var f: any = parse("1E+00")
+    print(stringify(f))
+    var s: any = parse("\"\\u0041\\uD83D\\uDE00\"")
+    print(kind(s))
+    print(len(as_string(s)))
+    print("done")

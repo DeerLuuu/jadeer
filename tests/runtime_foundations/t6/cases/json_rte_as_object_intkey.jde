@@ -1,0 +1,7 @@
+# expect: Uncaught HostBadArg: json.as_object: bad-arg (non-String key dict)
+from std.json import as_object
+func main() -> void:
+    var d: Dictionary[int, int] = {}
+    d[1] = 2
+    var o: Dictionary[String, any] = as_object(d)
+    print(len(o))

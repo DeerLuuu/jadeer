@@ -1,0 +1,7 @@
+OK f06-f07-walk-hidden-included-junction-not-followed
+OK f07-walk-never-descends-junction
+OK f07-junction-target-real-dir
+OK f07-walk-root-junction-is-followed
+OK f20-copy-tree-skips-junction-copies-hidden-file
+OK f20-copy-tree-no-link-output-content-copied
+END

@@ -1,0 +1,5 @@
+﻿from std.path import join
+func main() -> void:
+    # the JOINED text starts with a device namespace prefix -> unsupported
+    var p: Array[String] = ["\\\\?\\C:\\a"]
+    print(join(p))

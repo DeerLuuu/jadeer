@@ -1,0 +1,12 @@
+from std.log import default_logger, set_level, info, warn, error, create, log, close
+func main() -> void:
+    # default logger -> stderr, threshold info: debug filtered, info/warn/error emitted
+    set_level(default_logger(), "debug")
+    info("app", "to stderr")
+    warn("app", "warn stderr")
+    error("app", "err stderr")
+    var so: int = create("stdout", "", "trace")
+    log(so, "trace", "o", "to stdout")
+    close(so)
+    # after close(so) the handle is invalid; default still works
+    info("app", "still stderr")

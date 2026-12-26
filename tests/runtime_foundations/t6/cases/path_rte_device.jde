@@ -1,0 +1,4 @@
+# expect: Uncaught HostBadArg: path.basename: bad-arg
+from std.path import basename
+func main() -> void:
+    print(basename("\\\\?\\C:\\a"))

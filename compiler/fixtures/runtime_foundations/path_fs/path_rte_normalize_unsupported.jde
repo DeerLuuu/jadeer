@@ -1,0 +1,8 @@
+# Runtime Foundations t4 (negative): path.normalize rejects the Windows
+# drive-relative shape with bad-arg (contract 5.2/5.3.1; the fixture gate
+# runs on Windows where "C:foo" is an unsupported shape).
+from std.path import normalize
+
+func main() -> void:
+    var x: String = normalize("C:foo")
+    print(x)

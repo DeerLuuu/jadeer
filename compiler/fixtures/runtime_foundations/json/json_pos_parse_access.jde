@@ -1,0 +1,49 @@
+# Runtime Foundations t2 (std.json) J-01/J-21: parse the contract 3.3
+# document, walk it through the typed accessors, mutate through the
+# same-reference accessors, and print scalar fields.
+from std.json import parse
+from std.json import stringify
+from std.json import kind
+from std.json import is_null
+from std.json import as_string
+from std.json import as_int
+from std.json import as_float
+from std.json import as_bool
+from std.json import as_array
+from std.json import as_object
+
+func main() -> void:
+    var text: String = "{\"name\":\"Ada\",\"tags\":[\"x\",\"y\"],\"meta\":{\"age\":36,\"active\":true,\"none\":null,\"ratio\":2.5}}"
+    var root: any = parse(text)
+    print(kind(root))
+    var obj: Dictionary[String, any] = as_object(root)
+    var name: String = as_string(obj["name"])
+    var tags: Array[any] = as_array(obj["tags"])
+    var meta: Dictionary[String, any] = as_object(obj["meta"])
+    var age: int = as_int(meta["age"])
+    var active: bool = as_bool(meta["active"])
+    print(name)
+    print(age)
+    print(active)
+    print(len(tags))
+    for t in tags:
+        var s: String = as_string(t)
+        print(s)
+    var none_val: any = meta["none"]
+    print(kind(none_val))
+    print(is_null(none_val))
+    var ratio: float = as_float(meta["ratio"])
+    print(ratio == 2.5)
+    if meta.has("nickname"):
+        print("has nickname")
+    else:
+        print("no nickname")
+    var got: any = meta.get("missing", 0)
+    print(as_int(got))
+    # same-reference accessor: mutation through the view is visible in the tree
+    tags.append("z")
+    print(len(tags))
+    print(as_string(tags[2]))
+    var round: String = stringify(root)
+    print(round)
+    print("done")

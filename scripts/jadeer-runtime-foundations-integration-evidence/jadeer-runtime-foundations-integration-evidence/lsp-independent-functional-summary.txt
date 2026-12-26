@@ -1,0 +1,7 @@
+﻿group A exit=0 PASS=23 FAIL=0
+group P exit=0 PASS=33 FAIL=0
+group POS exit=0 PASS=15 FAIL=0
+group D exit=0 PASS=38 FAIL=0
+group E exit=0 PASS=33 FAIL=0
+group PERF exit=0 PASS=13 FAIL=0
+group SEC exit=0 PASS=10 FAIL=0

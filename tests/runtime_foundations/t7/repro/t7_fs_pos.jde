@@ -1,0 +1,152 @@
+﻿# t7 positive fs probe: temp_dir / temp_file / temp_directory / copy_file /
+# copy_tree semantics.  T7_TMP = scratch directory (fresh per run).
+from std.fs import temp_dir, temp_file, temp_directory, walk, copy_file, copy_tree, exists, is_dir, is_file, read_bytes, write_bytes, write_text, read_text, list_dir, mkdir, remove
+from std.path import join
+from std.env import get_or
+from std.json import stringify
+
+func main() -> void:
+    var tmp: String = get_or("T7_TMP", ".")
+    var fails: int = 0
+    # ---- temp_dir ----
+    var td: String = temp_dir()
+    print("temp_dir=" + stringify(td))
+    if not is_dir(td):
+        fails = fails + 1
+        print("FAIL temp_dir not a dir")
+    if td == "" :
+        fails = fails + 1
+        print("FAIL temp_dir empty")
+    # ---- temp_file: name = prefix + 16 lowercase hex; exists; empty; unique ----
+    var f1: String = temp_file()
+    var f2: String = temp_file("pfx-")
+    var f3: String = temp_file()
+    print("temp_file=" + stringify(f1) + " " + stringify(f2))
+    var b1: Array[int] = read_bytes(f1)
+    if len(b1) != 0 or not is_file(f1) or not is_file(f2):
+        fails = fails + 1
+        print("FAIL temp_file not empty file")
+    if f1 == f3:
+        fails = fails + 1
+        print("FAIL temp_file names collide")
+    # name shape: basename starts with "jadeer-" then 16 hex chars
+    var parts: Array[String] = [f1]
+    var base: String = f1
+    # derive basename lexically
+    var i: int = len(base)
+    # check the 16-hex suffix by re-reading via a tiny string scan
+    var hexok: bool = true
+    var k: int = 0
+    var tail: String = ""
+    # use utf8 byte view to look at the last 17 chars is clumsy; instead rely on
+    # the length of the default prefix (7) + 16 and the characters' class via
+    # std.text.utf8_bytes
+    # (shape asserted by the driver from the printed path)
+    # ---- temp_directory ----
+    var dd: String = temp_directory()
+    var dd2: String = temp_directory("d-")
+    if not is_dir(dd) or not is_dir(dd2) or dd == dd2:
+        fails = fails + 1
+        print("FAIL temp_directory")
+    if len(list_dir(dd)) != 0:
+        fails = fails + 1
+        print("FAIL temp_directory not empty")
+    # ---- copy_file: new / binary / overwrite / same path / parent rules ----
+    var src: String = join([tmp, "src.bin"])
+    var data: Array[int] = []
+    var n: int = 0
+    while n < 50000:
+        data.append((n * 7 + 3) % 256)
+        n = n + 1
+    data.append(0)
+    data.append(255)
+    write_bytes(src, data)
+    var dst: String = join([tmp, "dst.bin"])
+    copy_file(src, dst)
+    var rb: Array[int] = read_bytes(dst)
+    if len(rb) != len(data):
+        fails = fails + 1
+        print("FAIL copy_file length")
+    var same: bool = true
+    n = 0
+    while n < len(data):
+        if rb[n] != data[n]:
+            same = false
+        n = n + 1
+    if not same:
+        fails = fails + 1
+        print("FAIL copy_file content")
+    # same path -> no-op success (content untouched)
+    copy_file(src, src)
+    if len(read_bytes(src)) != len(data):
+        fails = fails + 1
+        print("FAIL copy_file same path")
+    # overwrite=true replaces and truncates (old longer content must not remain)
+    var big: String = join([tmp, "big.txt"])
+    write_text(big, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+    var small: String = join([tmp, "small.txt"])
+    write_text(small, "b")
+    copy_file(small, big, true)
+    if read_text(big) != "b":
+        fails = fails + 1
+        print("FAIL copy_file overwrite truncation: " + read_text(big))
+    # ---- copy_tree: new / merge / overwrite / same-path no-op ----
+    var troot: String = join([tmp, "tree"])
+    mkdir(join([troot, "a", "empty"]), true)
+    mkdir(join([troot, "b"]), true)
+    write_text(join([troot, "a", "f1.txt"]), "one")
+    write_text(join([troot, "b", "f2.txt"]), "two")
+    var tdst: String = join([tmp, "tree_copy"])
+    copy_tree(troot, tdst)
+    var w: Array[String] = walk(tdst)
+    print("walk(tree_copy)=" + stringify(w))
+    if stringify(w) != "[\"a\",\"a\\\\empty\",\"a\\\\f1.txt\",\"b\",\"b\\\\f2.txt\"]":
+        fails = fails + 1
+        print("FAIL copy_tree structure")
+    if read_text(join([tdst, "a", "f1.txt"])) != "one":
+        fails = fails + 1
+        print("FAIL copy_tree content")
+    # merge: pre-existing unrelated file kept; overwrite=false conflict -> error (separate probe)
+    var tdst2: String = join([tmp, "tree_merge"])
+    mkdir(join([tdst2, "b"]), true)
+    write_text(join([tdst2, "b", "other.txt"]), "keep")
+    copy_tree(troot, tdst2)
+    if read_text(join([tdst2, "b", "other.txt"])) != "keep" or read_text(join([tdst2, "a", "f1.txt"])) != "one":
+        fails = fails + 1
+        print("FAIL copy_tree merge")
+    write_text(join([troot, "a", "f1.txt"]), "ONE")
+    copy_tree(troot, tdst, true)
+    if read_text(join([tdst, "a", "f1.txt"])) != "ONE":
+        fails = fails + 1
+        print("FAIL copy_tree overwrite")
+    # same path -> no-op
+    copy_tree(troot, troot)
+    # walk ordering: UTF-8 byte order ("B" < "a"), hidden dot names included
+    mkdir(join([tmp, "ord"]), true)
+    write_text(join([tmp, "ord", "B"]), "")
+    write_text(join([tmp, "ord", "a"]), "")
+    write_text(join([tmp, "ord", ".hidden"]), "")
+    mkdir(join([tmp, "ord", "Z"]), true)
+    write_text(join([tmp, "ord", "Z", "inner"]), "")
+    var wo: Array[String] = walk(join([tmp, "ord"]))
+    if stringify(wo) != "[\".hidden\",\"B\",\"Z\",\"Z\\\\inner\",\"a\"]":
+        fails = fails + 1
+        print("FAIL walk order: " + stringify(wo))
+    # depth-limited walk (readable tree): 0/1/2/-1
+    var w0: Array[String] = walk(join([tmp, "ord"]), 0)
+    var w1: Array[String] = walk(join([tmp, "ord"]), 1)
+    var w2: Array[String] = walk(join([tmp, "ord"]), 2)
+    var w256: Array[String] = walk(join([tmp, "ord"]), 256)
+    if stringify(w0) != "[]" or stringify(w1) != "[\".hidden\",\"B\",\"Z\",\"a\"]" or stringify(w2) != stringify(wo) or stringify(w256) != stringify(wo):
+        fails = fails + 1
+        print("FAIL walk depth-limited: " + stringify(w0) + " " + stringify(w1))
+    # root itself never listed; empty dir -> []
+    mkdir(join([tmp, "emptyroot"]), true)
+    if stringify(walk(join([tmp, "emptyroot"]))) != "[]":
+        fails = fails + 1
+        print("FAIL walk empty")
+    # root given as a symlink-to-dir is followed: use a junction-free proxy: trailing separator accepted
+    if stringify(walk(join([tmp, "emptyroot"]) + "\\")) != "[]":
+        fails = fails + 1
+        print("FAIL walk trailing sep root")
+    print("t7_fs_pos: " + stringify(fails) + " fails")

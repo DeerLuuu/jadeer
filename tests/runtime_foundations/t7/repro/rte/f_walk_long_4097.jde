@@ -1,0 +1,11 @@
+# t7 fs error probe
+from std.fs import walk, copy_file, copy_tree, temp_file, temp_directory, write_text, mkdir
+from std.path import join
+from std.env import get_or
+func main() -> void:
+    var s: String = "a"
+    var i: int = 0
+    while i < 4096:
+        s = s + "b"
+        i = i + 1
+    print(len(walk(s)))

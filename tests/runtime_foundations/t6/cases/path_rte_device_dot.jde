@@ -1,0 +1,4 @@
+# expect: Uncaught HostBadArg: path.extname: bad-arg
+from std.path import extname
+func main() -> void:
+    print(extname("\\\\.\\pipe\\x"))

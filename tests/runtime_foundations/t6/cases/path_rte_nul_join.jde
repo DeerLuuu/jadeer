@@ -1,0 +1,7 @@
+# expect: Uncaught HostBadArg: path.join: bad-arg
+from std.path import join
+from std.json import parse, as_string
+func main() -> void:
+    var nul: String = as_string(parse("\"\\u0000\""))
+    var parts: Array[String] = ["a", "b" + nul]
+    print(join(parts))

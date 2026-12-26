@@ -1,0 +1,6 @@
+# Runtime Foundations t5 (std.random negative): negative next_int bound ->
+# HostRange "random.next_int: range".
+from std.random import next_int
+
+func main() -> void:
+    next_int(-1)

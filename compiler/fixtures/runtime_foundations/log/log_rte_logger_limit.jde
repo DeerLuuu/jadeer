@@ -1,0 +1,12 @@
+# Runtime Foundations t5 (std.log negative): at most 64 live loggers per
+# JState (default + 63 created); the next create -> HostRange
+# "log.create: range".
+from std.log import default_logger, create
+
+func main() -> void:
+    default_logger()
+    var i: int = 0
+    while i < 63:
+        create("stdout", "", "info")
+        i = i + 1
+    create("stdout", "", "info")

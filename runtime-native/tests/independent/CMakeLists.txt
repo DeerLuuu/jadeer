@@ -33,8 +33,13 @@ set(RT_SOURCES
     ../../src/platform.c
     ../../src/lang_ops.c
     ../../src/bc_format.c
-    ../../src/host_builtins.c
-    ../../src/signal.c
+../../src/host_builtins.c
+../../src/signal.c
+../../src/rtf_process.c
+../../src/rtf_path.c
+../../src/rtf_fs_ext.c
+../../src/rtf_log.c
+../../src/rtf_random.c
 )
 
 add_library(jadeer_rt_ind STATIC ${RT_SOURCES})

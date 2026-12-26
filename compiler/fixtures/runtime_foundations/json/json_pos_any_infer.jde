@@ -1,0 +1,46 @@
+# Runtime Foundations t2 (std.json) J-21/J-24/J-25: static typing and
+# inference surface — `var v = json.parse(s)` infers any, explicit `any`
+# annotations work, Array[int] -> Array[any] copy conversion compiles,
+# alias imports map to the same builtins, and as_array/as_object return
+# the same container references.
+from std.json import parse as json_parse
+from std.json import stringify as dump
+from std.json import stringify_pretty as pretty
+from std.json import kind as jkind
+from std.json import is_valid as check
+from std.json import as_array as to_array
+from std.json import as_object as to_object
+from std.json import as_string as to_string
+from std.json import as_int as to_int
+
+func main() -> void:
+    # inference: no annotation, type comes from the lowered call
+    var v = json_parse("[1,2,3]")
+    print(jkind(v))
+    var arr: Array[any] = to_array(v)
+    print(len(arr))
+    print(to_int(arr[0]))
+    # explicit annotation
+    var w: any = json_parse("{\"k\":\"x\"}")
+    print(jkind(w))
+    var obj: Dictionary[String, any] = to_object(w)
+    print(to_string(obj["k"]))
+    # validity check through the alias
+    print(check("[1]"))
+    print(check("[1"))
+    # Array[int] -> Array[any] copy conversion (containers are invariant)
+    var ints: Array[int] = [3, 1, 2]
+    var boxes: Array[any] = []
+    for x in ints:
+        boxes.append(x)
+    print(len(boxes))
+    print(dump(boxes))
+    # same-reference accessor: mutate through it, observe through the tree
+    to_array(v).append(4)
+    print(dump(v))
+    # dict value update keeps the first position
+    obj["k"] = "y"
+    print(dump(w))
+    # pretty through the alias
+    print(pretty(v, 1))
+    print("done")

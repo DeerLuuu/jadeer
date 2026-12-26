@@ -1,0 +1,315 @@
+# t6 independent verification - std.json core semantics (contract sections 3.1-3.10).
+# Every check prints "OK <id>" on success or "FAIL <id>" on failure; the driver
+# requires exit 0, zero FAIL and the exact expected number of OK lines plus END.
+from std.json import parse, is_valid, stringify, stringify_pretty, kind, is_null
+from std.json import as_bool, as_int, as_float, as_string, as_array, as_object
+from std.json import parse as jparse, stringify as jstringify
+from std.text import utf8_bytes
+
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+
+func byteeq(s: String, expected: Array[int]) -> bool:
+    var got: Array[int] = utf8_bytes(s)
+    if len(got) != len(expected):
+        return false
+    var i: int = 0
+    while i < len(got):
+        if got[i] != expected[i]:
+            return false
+        i = i + 1
+    return true
+
+func main() -> void:
+    # ---- J-01: parse every JSON type, kind, scalar accessors
+    var root: any = parse("{\"s\":\"hi\",\"i\":12,\"f\":1.5,\"b\":true,\"n\":null,\"a\":[1,\"x\"],\"o\":{\"k\":false}}")
+    ck(kind(root) == "object", "j01-root-object")
+    var o: Dictionary[String, any] = as_object(root)
+    ck(kind(o["s"]) == "string", "j01-kind-string")
+    ck(kind(o["i"]) == "int", "j01-kind-int")
+    ck(kind(o["f"]) == "float", "j01-kind-float")
+    ck(kind(o["b"]) == "bool", "j01-kind-bool")
+    ck(kind(o["n"]) == "null", "j01-kind-null")
+    ck(kind(o["a"]) == "array", "j01-kind-array")
+    ck(kind(o["o"]) == "object", "j01-kind-object")
+    ck(as_string(o["s"]) == "hi", "j01-as-string")
+    ck(as_int(o["i"]) == 12, "j01-as-int")
+    ck(as_float(o["f"]) == 1.5, "j01-as-float")
+    ck(as_bool(o["b"]) == true, "j01-as-bool")
+    ck(is_null(o["n"]) == true, "j01-is-null-true")
+    ck(is_null(o["i"]) == false, "j01-is-null-false")
+    ck(as_bool(as_object(o["o"])["k"]) == false, "j01-nested-bool")
+    ck(len(as_array(o["a"])) == 2, "j01-array-len")
+    ck(as_int(as_array(o["a"])[0]) == 1, "j01-array-elem0")
+    ck(as_string(as_array(o["a"])[1]) == "x", "j01-array-elem1")
+
+    # scalar roots
+    ck(kind(parse("null")) == "null", "j01-root-null")
+    ck(kind(parse("true")) == "bool", "j01-root-bool")
+    ck(kind(parse("7")) == "int", "j01-root-int")
+    ck(kind(parse("7.0")) == "float", "j01-root-float")
+    ck(kind(parse("\"z\"")) == "string", "j01-root-string")
+    ck(kind(parse("[]")) == "array", "j01-root-array")
+    ck(kind(parse("{}")) == "object", "j01-root-object-empty")
+    ck(is_null(parse("null")) == true, "j01-is-null-root")
+    ck(is_null(parse("false")) == false, "j01-is-null-false-root")
+
+    # ---- J-01/J-25: accessors are same-reference; parse results are independent
+    var tags: Array[any] = as_array(o["a"])
+    tags.append("z")
+    ck(len(as_array(o["a"])) == 3, "j01-as-array-same-ref")
+    var inner: Dictionary[String, any] = as_object(o["o"])
+    inner["added"] = 7
+    ck(as_int(as_object(o["o"])["added"]) == 7, "j01-as-object-same-ref")
+    var p1: any = parse("[1]")
+    var p2: any = parse("[1]")
+    var a1: Array[any] = as_array(p1)
+    a1.append(2)
+    ck(len(as_array(p1)) == 2, "j01-parse-mutated")
+    ck(len(as_array(p2)) == 1, "j01-parse-independent")
+    var base: Dictionary[String, any] = {"k": 1}
+    var before: String = stringify(base)
+    var again: String = stringify(base)
+    ck(before == again and before == "{\"k\":1}", "j01-stringify-readonly")
+
+    # ---- J-02: construct JSON values from containers and stringify
+    var built: Dictionary[String, any] = {}
+    built["name"] = "Ada"
+    built["age"] = 36
+    built["ok"] = true
+    built["none"] = null
+    var extra: Array[any] = [1, 2.5, true, null, "x"]
+    built["extra"] = extra
+    ck(stringify(built) == "{\"name\":\"Ada\",\"age\":36,\"ok\":true,\"none\":null,\"extra\":[1,2.5,true,null,\"x\"]}", "j02-construct-stringify")
+    ck(stringify(extra) == "[1,2.5,true,null,\"x\"]", "j02-construct-array")
+    ck(stringify("a\"b") == "\"a\\\"b\"", "j02-escape-quote")
+    ck(stringify("a\\b") == "\"a\\\\b\"", "j02-escape-backslash")
+    var emptyobj: Dictionary[String, any] = {}
+    var emptyarr: Array[any] = []
+    ck(stringify(emptyobj) == "{}" and stringify(emptyarr) == "[]", "j02-empty-containers")
+    ck(stringify(42) == "42" and stringify(true) == "true" and stringify(null) == "null", "j02-scalars")
+    ck(stringify(-7) == "-7", "j02-negative-int")
+
+    # ---- J-06/J-07: numbers
+    ck(as_int(parse("10000000000000000000")) == 10000000000000000000, "j06-int-1e19-exact")
+    ck(as_int(parse("9007199254740993")) == 9007199254740993, "j06-int-2p53plus1")
+    ck(as_int(parse("-9007199254740993")) == -9007199254740993, "j06-negative-big-exact")
+    ck(stringify(parse("12345678901234567890123456789012345678901234567890")) == "12345678901234567890123456789012345678901234567890", "j06-50digit-int")
+    ck(as_int(parse("-0")) == 0, "j06-neg-zero-int-value")
+    ck(stringify(parse("-0")) == "0", "j06-neg-zero-int-text")
+    ck(kind(parse("-0")) == "int", "j06-neg-zero-int-kind")
+    ck(kind(parse("1.0")) == "float", "j06-dot-float")
+    ck(kind(parse("1e2")) == "float", "j06-exp-float")
+    ck(kind(parse("1E+00")) == "float", "j06-exp-plus-float")
+    ck(as_float(parse("1e2")) == 100.0, "j06-exp-value")
+    ck(as_float(parse("1.0")) == 1.0, "j06-dot-value")
+    ck(kind(parse("-0.0")) == "float", "j06-neg-zero-float-kind")
+    ck(stringify(parse("-0.0")) == "-0.0", "j06-neg-zero-float-text")
+    ck(stringify(parse("0.0")) == "0.0", "j06-zero-float-text")
+    ck(stringify(parse("-0e0")) == "-0.0", "j06-neg-zero-exp-text")
+    ck(as_float(parse("0.1")) == 0.1, "j07-0.1")
+    ck(as_float(parse("1e308")) == 1e308, "j07-1e308")
+    ck(as_float(parse("5e-324")) == 5e-324, "j07-min-subnormal")
+    ck(as_float(parse("5e-324")) > 0.0, "j07-min-subnormal-positive")
+    ck(stringify(parse("1e-324")) == "0.0", "j07-underflow-zero")
+    ck(stringify(parse("-1e-400")) == "-0.0", "j07-underflow-neg-zero")
+    ck(as_float(parse("9007199254740993.0")) == 9007199254740992.0, "j07-round-even-down")
+    ck(as_float(parse("9007199254740995.0")) == 9007199254740996.0, "j07-round-even-up")
+    ck(as_float(parse("0.10000000000000001")) == 0.1, "j07-round-to-nearest")
+    ck(stringify(parse("1e2")) == "100.0", "j07-float-text-100")
+    ck(String(as_float(parse("1.5"))) == "1.5", "j07-string-of-float")
+    ck(as_float(parse("9007199254740993")) == 9007199254740992.0, "j04-int-to-float-even-rounding")
+    ck(as_float(1) == 1.0, "j04-int-one-to-float")
+    ck(as_float(0) == 0.0, "j04-int-zero-to-float")
+    ck(as_float(-2) == -2.0, "j04-negative-int-to-float")
+    ck(as_float(parse("-0.0")) == 0.0, "j04-neg-zero-equals-zero")
+    ck(as_float(parse("1.5")) == 1.5, "j04-float-passthrough")
+    ck(kind(as_float(1)) == "float", "j04-kind-of-as-float-result")
+
+    # ---- J-08: string escapes, surrogate pairs, NUL, raw Unicode
+    var allesc: String = as_string(parse("\"a\\\"b\\\\c\\/d\\b\\f\\n\\r\\t\""))
+    ck(len(utf8_bytes(allesc)) == 12, "j08-all-escapes-len")
+    var eb: Array[int] = [97, 34, 98, 92, 99, 47, 100, 8, 12, 10, 13, 9]
+    ck(byteeq(allesc, eb), "j08-all-escapes-bytes")
+    var z: String = as_string(parse("\"a\\u0000b\""))
+    ck(len(utf8_bytes(z)) == 3, "j08-embedded-nul-len")
+    var zb: Array[int] = [97, 0, 98]
+    ck(byteeq(z, zb), "j08-embedded-nul-bytes")
+    ck(stringify(parse("\"\\u0000\"")) == "\"\\u0000\"", "j08-stringify-nul-escape")
+    ck(as_string(parse("\"\\uD83D\\uDE00\"")) == "😀", "j08-surrogate-emoji")
+    ck(as_string(parse("\"\\uD834\\uDD1E\"")) == "𝄞", "j08-surrogate-music")
+    ck(as_string(parse("\"\\u00e9\"")) == "é", "j08-lowercase-hex-escape")
+    ck(as_string(parse("\"\\u4E2D\"")) == "中", "j08-cjk-escape")
+    ck(as_string(parse("\"中文 😀\"")) == "中文 😀", "j08-raw-unicode")
+    ck(stringify(parse("\"中文 😀\"")) == "\"中文 😀\"", "j08-raw-unicode-stringify")
+    var ls: String = as_string(parse("\"\\u2028\""))
+    ck(stringify(ls) == "\"" + ls + "\"", "j08-line-separator-raw")
+    var ps: String = as_string(parse("\"\\u2029\""))
+    ck(stringify(ps) == "\"" + ps + "\"", "j08-paragraph-separator-raw")
+    var bomchar: String = as_string(parse("\"\\uFEFF\""))
+    ck(len(utf8_bytes(bomchar)) == 3, "j08-feff-in-string")
+    ck(as_int(parse(bomchar + "1")) == 1, "j09-leading-bom-accepted")
+    ck(kind(parse(bomchar + "[1]")) == "array", "j09-bom-array-accepted")
+    ck(is_valid(bomchar + "1") == true, "j09-is-valid-leading-bom")
+    ck(is_valid(bomchar + bomchar + "1") == false, "j09-double-bom-invalid")
+    ck(is_valid(" " + bomchar + "1") == false, "j09-bom-after-ws-invalid")
+    ck(is_valid(bomchar) == false, "j09-bom-only-invalid")
+    ck(stringify("a/b<c>&d") == "\"a/b<c>&d\"", "j15-no-html-escaping")
+    var ctl: String = as_string(parse("\"\\u0001\\u001f\""))
+    ck(stringify(ctl) == "\"\\u0001\\u001f\"", "j15-control-lowercase-hex")
+    ck(stringify(parse("\"\\u007f\"")) == "\"\u007f\"", "j15-del-raw")
+    ck(stringify(parse("\"\\u001B\"")) == "\"\\u001b\"", "j15-esc-lowercase")
+    ck(stringify(parse("\"\\u0008\\u000c\\u000a\\u000d\\u0009\"")) == "\"\\b\\f\\n\\r\\t\"", "j15-short-escapes")
+
+    # ---- J-10/J-11: duplicate keys, first position, insertion order, non-ASCII keys
+    ck(stringify(parse("{\"a\":1,\"b\":2,\"a\":3}")) == "{\"a\":3,\"b\":2}", "j10-duplicate-key")
+    ck(stringify(parse("{\"a\":1,\"\\u0061\":2}")) == "{\"a\":2}", "j10-escaped-equivalent-key")
+    ck(stringify(parse("{\"o\":{\"k\":1,\"k\":2},\"o\":{\"k\":3}}")) == "{\"o\":{\"k\":3}}", "j10-nested-duplicate")
+    ck(stringify(parse("{\"z\":1,\"a\":2,\"中\":3}")) == "{\"z\":1,\"a\":2,\"中\":3}", "j11-key-order-nonascii")
+    var ko: Dictionary[String, any] = as_object(parse("{\"z\":1,\"a\":2,\"m\":3}"))
+    ko["z"] = 9
+    ck(stringify(ko) == "{\"z\":9,\"a\":2,\"m\":3}", "j11-overwrite-keeps-position")
+    ko["new"] = 4
+    ck(stringify(ko) == "{\"z\":9,\"a\":2,\"m\":3,\"new\":4}", "j11-append-at-end")
+    ck(stringify(parse("{\"a\":1,\"a\\u0000\":2}")) == "{\"a\":1,\"a\\u0000\":2}", "j23-nul-key")
+    ck(stringify(parse("{\"\":1}")) == "{\"\":1}", "j23-empty-key")
+    ck(stringify(parse("[\"\",{},[]]")) == "[\"\",{},[]]", "j23-empty-value-containers")
+
+    # ---- J-12: is_valid positives and negatives
+    ck(is_valid("null") == true, "j12-valid-null")
+    ck(is_valid("{}") == true, "j12-valid-empty-object")
+    ck(is_valid("[]") == true, "j12-valid-empty-array")
+    ck(is_valid(" { \"a\" : [ 1 , -2.5e+3 , true , null ] } \n") == true, "j12-valid-nested-ws")
+    ck(is_valid("0") == true and is_valid("-0") == true, "j12-valid-zero")
+    ck(is_valid("\"\\uD83D\\uDE00\"") == true, "j12-valid-surrogate-pair")
+    ck(is_valid("") == false, "j12-invalid-empty")
+    ck(is_valid("   \t\n\r ") == false, "j12-invalid-ws-only")
+    ck(is_valid("1 2") == false, "j12-invalid-two-toplevel")
+    ck(is_valid("{} []") == false, "j12-invalid-two-containers")
+    ck(is_valid("truex") == false, "j12-invalid-trailing-ident")
+    ck(is_valid("true false") == false, "j12-invalid-two-literals")
+    ck(is_valid("[1,]") == false, "j12-invalid-array-tail-comma")
+    ck(is_valid("{\"a\":1,}") == false, "j12-invalid-object-tail-comma")
+    ck(is_valid("'a'") == false, "j12-invalid-single-quote")
+    ck(is_valid("{a:1}") == false, "j12-invalid-unquoted-key")
+    ck(is_valid("01") == false, "j12-invalid-leading-zero")
+    ck(is_valid("-01") == false, "j12-invalid-neg-leading-zero")
+    ck(is_valid("+1") == false, "j12-invalid-leading-plus")
+    ck(is_valid(".5") == false, "j12-invalid-leading-dot")
+    ck(is_valid("1.") == false, "j12-invalid-trailing-dot")
+    ck(is_valid("1e") == false, "j12-invalid-empty-exp")
+    ck(is_valid("1e+") == false, "j12-invalid-empty-exp-sign")
+    ck(is_valid("NaN") == false, "j12-invalid-nan")
+    ck(is_valid("Infinity") == false, "j12-invalid-infinity")
+    ck(is_valid("-Infinity") == false, "j12-invalid-neg-infinity")
+    ck(is_valid("// c\n1") == false, "j12-invalid-comment")
+    ck(is_valid("0x10") == false, "j12-invalid-hex")
+    ck(is_valid("\"\\x41\"") == false, "j12-invalid-escape-x")
+    ck(is_valid("\"\\0\"") == false, "j12-invalid-escape-zero")
+    ck(is_valid("\"\\'\"") == false, "j12-invalid-escape-quote")
+    ck(is_valid("\"\\u12\"") == false, "j12-invalid-short-u")
+    ck(is_valid("\"\\uD800\"") == false, "j12-invalid-lone-high-surrogate")
+    ck(is_valid("\"\\uDC00\"") == false, "j12-invalid-lone-low-surrogate")
+    ck(is_valid("\"\\uD800x\"") == false, "j12-invalid-high-then-char")
+    ck(is_valid("\"\\uD800\\u0041\"") == false, "j12-invalid-high-then-nonsurrogate")
+    ck(is_valid("\"\\uD800\\\\uDC00\"") == false, "j12-invalid-split-surrogate")
+    ck(is_valid("\"a\tb\"") == false, "j12-invalid-raw-tab")
+    ck(is_valid("\"a\nb\"") == false, "j12-invalid-raw-newline")
+    ck(is_valid("[\"a\"\u000b]") == false, "j12-invalid-vtab-ws")
+    ck(is_valid("[\"a\"\u00a0]") == false, "j12-invalid-nbsp-ws")
+    ck(is_valid("[\"a\"\u2028]") == false, "j12-invalid-u2028-ws")
+    ck(is_valid("[1 2]") == false, "j12-invalid-missing-comma")
+    ck(is_valid("{\"a\" 1}") == false, "j12-invalid-missing-colon")
+    ck(is_valid("{1:2}") == false, "j12-invalid-number-key")
+    ck(is_valid("tru") == false, "j12-invalid-truncated-literal")
+    ck(is_valid("nul") == false, "j12-invalid-truncated-null")
+    ck(is_valid("True") == false, "j12-invalid-capitalized-true")
+
+    # round-trip corpus: stringify(parse(x)) == normalized expected
+    var corpus: Array[String] = ["null", "true", "false", "0", "-0", "1.5", "\"x\"", "[]", "{}", "[1,2,3]", "{\"a\":[1,2],\"b\":{\"c\":null}}", "{\"a\":1,\"b\":2,\"a\":3}", "\"\\u0041\\u00e9\\uD83D\\uDE00\"", "1e2", "-0.0", "{\"x\":\"a/b\"}"]
+    var ci: int = 0
+    while ci < len(corpus):
+        ck(is_valid(corpus[ci]), "j12-corpus-valid-" + String(ci))
+        ck(is_valid(stringify(parse(corpus[ci]))), "j12-corpus-roundtrip-valid-" + String(ci))
+        ci = ci + 1
+
+    # ---- J-13: depth 128 accepted / stringify depth boundary
+    var deep: String = ""
+    var i: int = 0
+    while i < 128:
+        deep = deep + "["
+        i = i + 1
+    deep = deep + "0"
+    i = 0
+    while i < 128:
+        deep = deep + "]"
+        i = i + 1
+    var deepv: any = parse(deep)
+    ck(kind(deepv) == "array", "j13-depth-128-parse")
+    var deeps: String = stringify(deepv)
+    ck(len(deeps) == 257, "j13-depth-128-stringify-len")
+    ck(stringify_pretty(deepv, 1) != "", "j13-depth-128-pretty-ok")
+    # depth 129 stringify must fail: build in-memory nested arrays
+    var dcur: any = 0
+    var j: int = 0
+    while j < 128:
+        var wrap: Array[any] = [dcur]
+        dcur = wrap
+        j = j + 1
+    ck(len(stringify(dcur)) == 257, "j13-memory-128-stringify")
+    var dcur2: any = dcur
+    var wrap2: Array[any] = [dcur2]
+    # wrap2 is 129 deep -> exercised as runtime error in a dedicated case.
+
+    # J-13: DAG sharing allowed, serialized twice
+    var shared: Array[any] = [1, 2]
+    var dag: Dictionary[String, any] = {"a": shared, "b": shared}
+    ck(stringify(dag) == "{\"a\":[1,2],\"b\":[1,2]}", "j13-dag-allowed")
+    shared.append(3)
+    ck(stringify(dag) == "{\"a\":[1,2,3],\"b\":[1,2,3]}", "j13-dag-live-reference")
+
+    # ---- J-16: stringify_pretty exact formats
+    var pv: any = parse("{\"a\":[1,{}],\"b\":[]}")
+    var pretty2: String = "{\n  \"a\": [\n    1,\n    {}\n  ],\n  \"b\": []\n}"
+    ck(stringify_pretty(pv, 2) == pretty2, "j16-pretty-indent2")
+    ck(stringify_pretty(pv) == pretty2, "j16-pretty-default-2")
+    var p4: String = "{\n    \"a\": [\n        1,\n        {}\n    ],\n    \"b\": []\n}"
+    ck(stringify_pretty(pv, 4) == p4, "j16-pretty-indent4")
+    ck(stringify_pretty(parse("{\"x\":{\"y\":1}}"), 1) == "{\n \"x\": {\n  \"y\": 1\n }\n}", "j16-pretty-indent1")
+    ck(stringify_pretty(parse("[1,[2,3]]"), 8) == "[\n        1,\n        [\n                2,\n                3\n        ]\n]", "j16-pretty-indent8")
+    ck(stringify_pretty(parse("42")) == "42", "j16-pretty-scalar")
+    ck(stringify_pretty(parse("[]")) == "[]", "j16-pretty-empty-array")
+    ck(stringify_pretty(parse("{}")) == "{}", "j16-pretty-empty-object")
+    ck(stringify_pretty("a\nb", 2) == "\"a\\nb\"", "j16-pretty-string-scalar")
+    ck(stringify_pretty(parse("{\"a\":\"x\"}"), 3) == "{\n   \"a\": \"x\"\n}", "j16-pretty-string-member")
+
+    # ---- J-17/J-05-ish: kind "other" for non-JSON values, no crash
+    var st: Set[int] = {1, 2, 3}
+    ck(kind(st) == "other", "j17-kind-set-other")
+    var tp: Tuple[int, String] = (1, "a")
+    ck(kind(tp) == "other", "j17-kind-tuple-other")
+    var nk: Dictionary[int, int] = {}
+    nk[1] = 2
+    ck(kind(nk) == "other", "j17-kind-intkey-dict-other")
+    ck(kind(42) == "int", "j17-kind-int-ok")
+    ck(kind(true) == "bool", "j17-kind-bool-ok")
+
+    # ---- J-21/J-24: inference, explicit any, alias imports
+    var inferred = parse("{\"xs\":[{\"v\":1},{\"v\":2}]}")
+    ck(kind(inferred) == "object", "j21-inferred-parse")
+    var explicit: any = inferred
+    var xs2: Array[any] = as_array(as_object(explicit)["xs"])
+    ck(len(xs2) == 2, "j21-inferred-len")
+    var v0: any = xs2[0]
+    ck(as_int(as_object(v0)["v"]) == 1, "j21-inferred-access")
+    ck(jparse("1") == 1, "j24-alias-parse")
+    ck(jstringify(parse("[true]")) == "[true]", "j24-alias-stringify")
+
+    # ---- J-08: proper handling of non-ASCII key order and empty containers in pretty
+    ck(stringify(parse("{\"中\":1,\"a\":2}")) == "{\"中\":1,\"a\":2}", "j11-nonascii-key-preserved")
+    ck(stringify_pretty(parse("{\"k\":[],\"v\":{}}"), 2) == "{\n  \"k\": [],\n  \"v\": {}\n}", "j16-pretty-empty-members")
+
+    print("END")

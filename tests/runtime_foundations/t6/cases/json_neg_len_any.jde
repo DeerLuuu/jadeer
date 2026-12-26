@@ -1,0 +1,4 @@
+from std.json import parse
+func main() -> void:
+    var v: any = parse("[]")
+    print(len(v))

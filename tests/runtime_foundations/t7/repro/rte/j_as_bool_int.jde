@@ -1,0 +1,3 @@
+﻿from std.json import as_bool
+func main() -> void:
+    var v: bool = as_bool(1)

@@ -3613,6 +3613,60 @@ class BytecodeEmitter:
             return 3
         if name == "signal.snapshot":
             return 2
+        # Runtime Foundations std.json（契约 §3/附录 A）：append-only 12 行
+        # （id 101..112，按名绑定；arity = 缺省补全后的完整 arity）。
+        if name == "json.parse" or name == "json.is_valid" or name == "json.stringify" or name == "json.kind" or name == "json.is_null" or name == "json.as_bool" or name == "json.as_int" or name == "json.as_float" or name == "json.as_string" or name == "json.as_array" or name == "json.as_object":
+            return 1
+        if name == "json.stringify_pretty":
+            return 2
+        # Runtime Foundations std.process（契约 §4/附录 A）：append-only 2 行
+        # （id 113..114，按名绑定；arity = 缺省补全后的完整 arity 5）。
+        if name == "proc.run" or name == "proc.run_bytes":
+            return 5
+        # Runtime Foundations std.path（契约 §5/附录 A）：append-only 9 行
+        # （id 115..123，按名绑定；arity = 完整 arity，无缺省实参）。
+        if name == "path.join" or name == "path.normalize" or name == "path.basename" or name == "path.dirname" or name == "path.extname" or name == "path.stem" or name == "path.is_absolute":
+            return 1
+        if name == "path.relative":
+            return 2
+        if name == "path.separator":
+            return 0
+        # Runtime Foundations std.fs 扩展（契约 §5.7/附录 A）：append-only 6
+        # 行（id 124..129，按名绑定；arity = 缺省补全后的完整 arity）。
+        if name == "fs.temp_dir":
+            return 0
+        if name == "fs.temp_file" or name == "fs.temp_directory":
+            return 1
+        if name == "fs.walk":
+            return 2
+        if name == "fs.copy_file" or name == "fs.copy_tree":
+            return 3
+        # Runtime Foundations std.log（契约 §6/附录 A）：append-only 10 行
+        # （id 130..139，按名绑定；arity = 缺省补全后的完整 arity）。
+        if name == "log.default_logger":
+            return 0
+        if name == "log.create":
+            return 3
+        if name == "log.set_level":
+            return 2
+        if name == "log.log":
+            return 5
+        if name == "log.trace" or name == "log.debug" or name == "log.info" or name == "log.warn" or name == "log.error":
+            return 3
+        if name == "log.close":
+            return 1
+        # Runtime Foundations std.random（契约 §7/附录 A）：append-only 9 行
+        # （id 140..148，按名绑定；整型/浮点/布尔/any/void 返回由 lower 固定）。
+        if name == "random.seed":
+            return 1
+        if name == "random.randomize" or name == "random.next_u64" or name == "random.next_float" or name == "random.next_bool":
+            return 0
+        if name == "random.next_int":
+            return 1
+        if name == "random.next_range":
+            return 2
+        if name == "random.choice" or name == "random.shuffle":
+            return 1
         return -1
 
     # HOST_BUILTIN 通用发射：[LOAD callee][args...] → JO_CALL arity。

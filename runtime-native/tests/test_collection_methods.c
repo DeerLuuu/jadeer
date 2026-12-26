@@ -231,9 +231,9 @@ static void test_registry(void) {
     JState* s = new_state();
     int i;
     CHECK(J_HOST_ABI_VERSION == 1u);
-    CHECK(J_HOST_BUILTIN_COUNT == 100u);
+    CHECK(J_HOST_BUILTIN_COUNT == 148u);
     CHECK(J_HOST_CLASS_COUNT == 9u);
-    CHECK(J_HOST_REGISTRY_SLOTS == 109u);
+    CHECK(J_HOST_REGISTRY_SLOTS == 157u);
     for (i = 0; i < 19; ++i) {
         JValue h = bind_name(s, rows[i].name);
         const JHostBuiltinDesc* d = &j_host_core_table[70 + i];
@@ -276,6 +276,58 @@ static void test_registry(void) {
     CHECK(strcmp(j_host_core_table[98].name, "signal.is_connected") == 0);
     CHECK(j_host_core_table[99].id == 100u);
     CHECK(strcmp(j_host_core_table[99].name, "signal.snapshot") == 0);
+    /* Runtime Foundations std.json: appended rows 101..112 (first/last). */
+    CHECK(j_host_core_table[100].id == 101u);
+    CHECK(strcmp(j_host_core_table[100].name, "json.parse") == 0);
+    CHECK(j_host_core_table[100].caps == J_HOST_CAP_JSON);
+    CHECK(j_host_core_table[111].id == 112u);
+    CHECK(strcmp(j_host_core_table[111].name, "json.as_object") == 0);
+    /* Runtime Foundations std.process: appended rows 113..114 (first/last). */
+    CHECK(j_host_core_table[112].id == 113u);
+    CHECK(strcmp(j_host_core_table[112].name, "proc.run") == 0);
+    CHECK(j_host_core_table[112].arity == 5u);
+    CHECK(j_host_core_table[112].caps == J_HOST_CAP_PROC);
+    CHECK(j_host_core_table[113].id == 114u);
+    CHECK(strcmp(j_host_core_table[113].name, "proc.run_bytes") == 0);
+    CHECK(j_host_core_table[113].arity == 5u);
+    CHECK(j_host_core_table[113].caps == J_HOST_CAP_PROC);
+    /* Runtime Foundations std.path: appended rows 115..123 (first/last). */
+    CHECK(j_host_core_table[114].id == 115u);
+    CHECK(strcmp(j_host_core_table[114].name, "path.join") == 0);
+    CHECK(j_host_core_table[114].caps == J_HOST_CAP_PATH);
+    CHECK(j_host_core_table[122].id == 123u);
+    CHECK(strcmp(j_host_core_table[122].name, "path.separator") == 0);
+    CHECK(j_host_core_table[122].arity == 0u);
+    /* Runtime Foundations std.fs extensions: rows 124..129 (first/last). */
+    CHECK(j_host_core_table[123].id == 124u);
+    CHECK(strcmp(j_host_core_table[123].name, "fs.temp_dir") == 0);
+    CHECK(j_host_core_table[123].arity == 0u);
+    CHECK(j_host_core_table[123].caps == J_HOST_CAP_FS);
+    CHECK(j_host_core_table[128].id == 129u);
+    CHECK(strcmp(j_host_core_table[128].name, "fs.copy_tree") == 0);
+    CHECK(j_host_core_table[128].arity == 3u);
+    CHECK(j_host_core_table[128].caps == J_HOST_CAP_FS);
+    /* Runtime Foundations std.log: rows 130..139 (first/last). */
+    CHECK(j_host_core_table[129].id == 130u);
+    CHECK(strcmp(j_host_core_table[129].name, "log.default_logger") == 0);
+    CHECK(j_host_core_table[129].arity == 0u);
+    CHECK(j_host_core_table[129].caps == J_HOST_CAP_LOG);
+    CHECK(j_host_core_table[132].id == 133u);
+    CHECK(strcmp(j_host_core_table[132].name, "log.log") == 0);
+    CHECK(j_host_core_table[132].arity == 5u);
+    CHECK(j_host_core_table[138].id == 139u);
+    CHECK(strcmp(j_host_core_table[138].name, "log.close") == 0);
+    CHECK(j_host_core_table[138].arity == 1u);
+    CHECK(j_host_core_table[138].caps == J_HOST_CAP_LOG);
+    /* Runtime Foundations std.random: rows 140..148 (first/last). */
+    CHECK(j_host_core_table[139].id == 140u);
+    CHECK(strcmp(j_host_core_table[139].name, "random.seed") == 0);
+    CHECK(j_host_core_table[139].arity == 1u);
+    CHECK(j_host_core_table[139].caps == J_HOST_CAP_RANDOM);
+    CHECK(j_host_core_table[147].id == 148u);
+    CHECK(strcmp(j_host_core_table[147].name, "random.shuffle") == 0);
+    CHECK(j_host_core_table[147].arity == 1u);
+    CHECK(j_host_core_table[147].caps == J_HOST_CAP_RANDOM);
     j_rt_free(s);
     printf("t7 registry: OK\n");
 }

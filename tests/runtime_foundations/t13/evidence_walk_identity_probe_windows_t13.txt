@@ -1,0 +1,33 @@
+﻿=== t13: repro_walk_identity_probe.ps1 vs build/t6-runtime-foundations/release/Release (t12 fresh Release, jadeer-vm 06:51) ===
+[probe] enumeration attributes of 'C:\System Volume Information' (FindFirstFile/GetFileAttributes path): Hidden, System, Directory
+[probe] CreateFileW(FILE_READ_ATTRIBUTES|BACKUP_SEMANTICS|OPEN_REPARSE_POINT) on it (what fs_list_dir_entries does): FAIL err=5
+--- walk("C:\", 1) ---
+    EXIT 0
+    --- STDOUT ---
+    29
+    29
+    [" RESOURCE162","$Recycle.Bin",".GamingRoot","DiskGenius_WinPE","Documents and Settings","DumpStack.log","DumpStack.log.tmp","PerfLogs","Program Files","Program Files (x86)","ProgramData","Projects","Recovery","Samples","System Volume Information","Temp","Users","VulkanSDK","WeGameApps","Windows","XboxGames","ZPROGRAM630","appverifUI.dll","hiberfil.sys","inetpub","mods","swapfile.sys","tmp","vfcompat.dll"]
+    
+    --- STDERR ---
+    
+WALK_IDENTITY_PROBE: PASS
+=== same vs attempt2 (jadeer-vm 06:49) ===
+[probe] enumeration attributes of 'C:\System Volume Information' (FindFirstFile/GetFileAttributes path): Hidden, System, Directory
+[probe] CreateFileW(FILE_READ_ATTRIBUTES|BACKUP_SEMANTICS|OPEN_REPARSE_POINT) on it (what fs_list_dir_entries does): FAIL err=5
+--- walk("C:\", 1) ---
+    EXIT 0
+    --- STDOUT ---
+    29
+    29
+    [" RESOURCE162","$Recycle.Bin",".GamingRoot","DiskGenius_WinPE","Documents and Settings","DumpStack.log","DumpStack.log.tmp","PerfLogs","Program Files","Program Files (x86)","ProgramData","Projects","Recovery","Samples","System Volume Information","Temp","Users","VulkanSDK","WeGameApps","Windows","XboxGames","ZPROGRAM630","appverifUI.dll","hiberfil.sys","inetpub","mods","swapfile.sys","tmp","vfcompat.dll"]
+    
+    --- STDERR ---
+    
+WALK_IDENTITY_PROBE: PASS
+=== walk("C:\", 0) (t11_walk_cdrive0.jde) vs fresh Release ===
+EXIT 0
+--- STDOUT ---
+[]
+
+--- STDERR ---
+

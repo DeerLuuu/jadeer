@@ -1,14 +1,60 @@
+#if !defined(_WIN32)
+/* strtod_l / newlocale / freelocale (POSIX) need the POSIX.1-2008 / GNU
+ * declarations; feature macros must precede every system header. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE 1
+#endif
+#endif
+
 #include "host_builtins.h"
 
 #include <errno.h>
+#include <locale.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+/* Runtime Foundations std.process platform layer (contract section 4). */
+#include "rtf_process.h"
+
+/* Runtime Foundations std.path / std.fs extensions (contract section 5). */
+#include "platform.h"
+#include "rtf_path.h"
+#include "rtf_fs_ext.h"
+
+/* Runtime Foundations std.log / std.random (contract sections 6 and 7). */
+#include "rtf_log.h"
+#include "rtf_random.h"
+
 /* num.float_bits emits the 8-byte IEEE-754 binary64 bit pattern. */
 _Static_assert(sizeof(double) == sizeof(uint64_t),
                "num.float_bits requires a 64-bit double");
+
+/* Locale-independent decimal -> binary64 (contract 2.5: the decimal point
+ * is always '.' and the result must not depend on the host process locale).
+ * R-F6 hardening: instead of the locale-sensitive strtod(), use the "C"
+ * numeric locale explicitly (Windows _strtod_l, POSIX strtod_l).  A private
+ * locale object is created and freed per call, so no process-global locale
+ * state is read or modified.  The numeric text is pre-validated by the
+ * callers (JSON number grammar / conv.float), so the C locale is exact. */
+static double host_strtod_c(const char* s) {
+#if defined(_WIN32)
+    _locale_t loc = _create_locale(LC_NUMERIC, "C");
+    double d;
+    if (loc == NULL) return strtod(s, NULL); /* locale alloc failure fallback */
+    d = _strtod_l(s, NULL, loc);
+    _free_locale(loc);
+    return d;
+#else
+    locale_t loc = newlocale(LC_NUMERIC_MASK, "C", (locale_t)0);
+    double d;
+    if (loc == (locale_t)0) return strtod(s, NULL);
+    d = strtod_l(s, NULL, loc);
+    freelocale(loc);
+    return d;
+#endif
+}
 
 /* RN-J: host builtin registry, native call bridge, core builtin
  * implementations and the lazily created Host exception classes.
@@ -123,10 +169,76 @@ enum {
     HB_SIGNAL_CONNECT,
     HB_SIGNAL_DISCONNECT,
     HB_SIGNAL_IS_CONNECTED,
-    HB_SIGNAL_SNAPSHOT
+    HB_SIGNAL_SNAPSHOT,
+    /* ---- Runtime Foundations std.json: Appendix A ids 101..112
+     * (append-only; row order frozen by the foundations contract
+     * appendix A / section 3). ---- */
+    HB_JSON_PARSE,
+    HB_JSON_IS_VALID,
+    HB_JSON_STRINGIFY,
+    HB_JSON_STRINGIFY_PRETTY,
+    HB_JSON_KIND,
+    HB_JSON_IS_NULL,
+    HB_JSON_AS_BOOL,
+    HB_JSON_AS_INT,
+    HB_JSON_AS_FLOAT,
+    HB_JSON_AS_STRING,
+    HB_JSON_AS_ARRAY,
+    HB_JSON_AS_OBJECT,
+    /* ---- Runtime Foundations std.process: Appendix A ids 113..114
+     * (append-only; row order frozen by the foundations contract
+     * appendix A / section 4). ---- */
+    HB_PROC_RUN,
+    HB_PROC_RUN_BYTES,
+    /* ---- Runtime Foundations std.path: Appendix A ids 115..123
+     * (append-only; row order frozen by the foundations contract
+     * appendix A / section 5). ---- */
+    HB_PATH_JOIN,
+    HB_PATH_NORMALIZE,
+    HB_PATH_BASENAME,
+    HB_PATH_DIRNAME,
+    HB_PATH_EXTNAME,
+    HB_PATH_STEM,
+    HB_PATH_IS_ABSOLUTE,
+    HB_PATH_RELATIVE,
+    HB_PATH_SEPARATOR,
+    /* ---- Runtime Foundations std.fs extensions: Appendix A ids 124..129
+     * (append-only; row order frozen by the foundations contract
+     * appendix A / section 5.7). ---- */
+    HB_FS_TEMP_DIR,
+    HB_FS_TEMP_FILE,
+    HB_FS_TEMP_DIRECTORY,
+    HB_FS_WALK,
+    HB_FS_COPY_FILE,
+    HB_FS_COPY_TREE,
+    /* ---- Runtime Foundations std.log: Appendix A ids 130..139
+     * (append-only; row order frozen by the foundations contract
+     * appendix A / section 6). ---- */
+    HB_LOG_DEFAULT_LOGGER,
+    HB_LOG_CREATE,
+    HB_LOG_SET_LEVEL,
+    HB_LOG_LOG,
+    HB_LOG_TRACE,
+    HB_LOG_DEBUG,
+    HB_LOG_INFO,
+    HB_LOG_WARN,
+    HB_LOG_ERROR,
+    HB_LOG_CLOSE,
+    /* ---- Runtime Foundations std.random: Appendix A ids 140..148
+     * (append-only; row order frozen by the foundations contract
+     * appendix A / section 7). ---- */
+    HB_RANDOM_SEED,
+    HB_RANDOM_RANDOMIZE,
+    HB_RANDOM_NEXT_U64,
+    HB_RANDOM_NEXT_INT,
+    HB_RANDOM_NEXT_RANGE,
+    HB_RANDOM_NEXT_FLOAT,
+    HB_RANDOM_NEXT_BOOL,
+    HB_RANDOM_CHOICE,
+    HB_RANDOM_SHUFFLE
 };
 
-const JHostBuiltinDesc j_host_core_table[100] = {
+const JHostBuiltinDesc j_host_core_table[148] = {
     {"fs.read_text", 1u, 1u, false, J_HOST_CAP_FS},
     {"fs.write_text", 2u, 2u, false, J_HOST_CAP_FS},
     {"fs.list_dir", 3u, 1u, false, J_HOST_CAP_FS},
@@ -237,6 +349,69 @@ const JHostBuiltinDesc j_host_core_table[100] = {
     {"signal.disconnect", 98u, 3u, false, J_HOST_CAP_SIGNAL},
     {"signal.is_connected", 99u, 3u, false, J_HOST_CAP_SIGNAL},
     {"signal.snapshot", 100u, 2u, false, J_HOST_CAP_SIGNAL},
+    /* Runtime Foundations std.json rows: Appendix A ids 101..112
+     * (append-only; pure, J_HOST_CAP_JSON descriptive metadata). */
+    {"json.parse", 101u, 1u, false, J_HOST_CAP_JSON},
+    {"json.is_valid", 102u, 1u, false, J_HOST_CAP_JSON},
+    {"json.stringify", 103u, 1u, false, J_HOST_CAP_JSON},
+    {"json.stringify_pretty", 104u, 2u, false, J_HOST_CAP_JSON},
+    {"json.kind", 105u, 1u, false, J_HOST_CAP_JSON},
+    {"json.is_null", 106u, 1u, false, J_HOST_CAP_JSON},
+    {"json.as_bool", 107u, 1u, false, J_HOST_CAP_JSON},
+    {"json.as_int", 108u, 1u, false, J_HOST_CAP_JSON},
+    {"json.as_float", 109u, 1u, false, J_HOST_CAP_JSON},
+    {"json.as_string", 110u, 1u, false, J_HOST_CAP_JSON},
+    {"json.as_array", 111u, 1u, false, J_HOST_CAP_JSON},
+    {"json.as_object", 112u, 1u, false, J_HOST_CAP_JSON},
+    /* Runtime Foundations std.process rows: Appendix A ids 113..114
+     * (append-only; the two synchronous run/capture rows; J_HOST_CAP_PROC
+     * is the existing descriptive capability bit). */
+    {"proc.run", 113u, 5u, false, J_HOST_CAP_PROC},
+    {"proc.run_bytes", 114u, 5u, false, J_HOST_CAP_PROC},
+    /* Runtime Foundations std.path rows: Appendix A ids 115..123
+     * (append-only; pure lexical functions, J_HOST_CAP_PATH descriptive
+     * metadata). */
+    {"path.join", 115u, 1u, false, J_HOST_CAP_PATH},
+    {"path.normalize", 116u, 1u, false, J_HOST_CAP_PATH},
+    {"path.basename", 117u, 1u, false, J_HOST_CAP_PATH},
+    {"path.dirname", 118u, 1u, false, J_HOST_CAP_PATH},
+    {"path.extname", 119u, 1u, false, J_HOST_CAP_PATH},
+    {"path.stem", 120u, 1u, false, J_HOST_CAP_PATH},
+    {"path.is_absolute", 121u, 1u, false, J_HOST_CAP_PATH},
+    {"path.relative", 122u, 2u, false, J_HOST_CAP_PATH},
+    {"path.separator", 123u, 0u, false, J_HOST_CAP_PATH},
+    /* Runtime Foundations std.fs extension rows: Appendix A ids 124..129
+     * (append-only; the six temp/walk/copy rows; J_HOST_CAP_FS is the
+     * existing descriptive capability bit). */
+    {"fs.temp_dir", 124u, 0u, false, J_HOST_CAP_FS},
+    {"fs.temp_file", 125u, 1u, false, J_HOST_CAP_FS},
+    {"fs.temp_directory", 126u, 1u, false, J_HOST_CAP_FS},
+    {"fs.walk", 127u, 2u, false, J_HOST_CAP_FS},
+    {"fs.copy_file", 128u, 3u, false, J_HOST_CAP_FS},
+    {"fs.copy_tree", 129u, 3u, false, J_HOST_CAP_FS},
+    /* Runtime Foundations std.log rows: Appendix A ids 130..139
+     * (append-only; J_HOST_CAP_LOG is descriptive metadata only). */
+    {"log.default_logger", 130u, 0u, false, J_HOST_CAP_LOG},
+    {"log.create", 131u, 3u, false, J_HOST_CAP_LOG},
+    {"log.set_level", 132u, 2u, false, J_HOST_CAP_LOG},
+    {"log.log", 133u, 5u, false, J_HOST_CAP_LOG},
+    {"log.trace", 134u, 3u, false, J_HOST_CAP_LOG},
+    {"log.debug", 135u, 3u, false, J_HOST_CAP_LOG},
+    {"log.info", 136u, 3u, false, J_HOST_CAP_LOG},
+    {"log.warn", 137u, 3u, false, J_HOST_CAP_LOG},
+    {"log.error", 138u, 3u, false, J_HOST_CAP_LOG},
+    {"log.close", 139u, 1u, false, J_HOST_CAP_LOG},
+    /* Runtime Foundations std.random rows: Appendix A ids 140..148
+     * (append-only; J_HOST_CAP_RANDOM is descriptive metadata only). */
+    {"random.seed", 140u, 1u, false, J_HOST_CAP_RANDOM},
+    {"random.randomize", 141u, 0u, false, J_HOST_CAP_RANDOM},
+    {"random.next_u64", 142u, 0u, false, J_HOST_CAP_RANDOM},
+    {"random.next_int", 143u, 1u, false, J_HOST_CAP_RANDOM},
+    {"random.next_range", 144u, 2u, false, J_HOST_CAP_RANDOM},
+    {"random.next_float", 145u, 0u, false, J_HOST_CAP_RANDOM},
+    {"random.next_bool", 146u, 0u, false, J_HOST_CAP_RANDOM},
+    {"random.choice", 147u, 1u, false, J_HOST_CAP_RANDOM},
+    {"random.shuffle", 148u, 1u, false, J_HOST_CAP_RANDOM}
 };
 
 const char* const j_host_class_names[9] = {
@@ -1302,7 +1477,7 @@ static int host_parse_float_string(const char* data, size_t len, double* out) {
             if (ed == 0) ok = 0;
         }
         if (ok && q == n) {
-            *out = strtod(buf, NULL);
+            *out = host_strtod_c(buf);
             rc = 1;
         }
     }
@@ -1684,6 +1859,925 @@ static JResult host_str_case_impl(JState* s, const JValue* args, bool upper,
 static bool host_str_arg_is_int(const JValue* arg) {
     return arg->tag == JV_INT ||
            (arg->tag == JV_BIGINT && arg->as.ptr != NULL);
+}
+
+/* ======================================================================== */
+/* Runtime Foundations std.json (append-only; contract section 3)           */
+/*                                                                          */
+/* Twelve pure host rows ids 101..112.  The JSON value model is the          */
+/* existing dynamic value tree: object = JDict with JString keys, array =   */
+/* JArray, string = JString, int = the int family, float = JV_FLOAT,        */
+/* bool/null = the immediates.  Syntax failures are JR_ERR_BAD_ARG;         */
+/* value-domain/resource limits are JR_ERR_RANGE; non-JSON runtime values   */
+/* are JR_ERR_UNSERIALIZABLE.  No OS access, no new tags/ops/records.       */
+/* ======================================================================== */
+
+/* ---- shared output buffer with the frozen 64 MiB result cap ---- */
+
+typedef struct JsonOut {
+    char* data;
+    size_t len;
+    size_t cap;
+    bool overflow; /* set once len would exceed J_JSON_MAX_OUTPUT_BYTES */
+} JsonOut;
+
+static void json_out_append(JsonOut* b, const char* bytes, size_t n) {
+    size_t need;
+    size_t cap;
+    char* grown;
+    if (b->overflow) return;
+    if (n > J_JSON_MAX_OUTPUT_BYTES || b->len + n > J_JSON_MAX_OUTPUT_BYTES) {
+        b->overflow = true; /* fail without keeping a partial result */
+        return;
+    }
+    need = b->len + n;
+    if (need <= b->cap) {
+        memcpy(b->data + b->len, bytes, n);
+        b->len = need;
+        return;
+    }
+    cap = b->cap == 0 ? 64u : b->cap;
+    while (cap < need) {
+        if (cap > J_JSON_MAX_OUTPUT_BYTES / 2u) {
+            cap = need;
+            break;
+        }
+        cap = cap * 2u;
+    }
+    grown = (char*)realloc(b->data, cap);
+    if (grown == NULL) j_rt_oom();
+    b->data = grown;
+    b->cap = cap;
+    memcpy(b->data + b->len, bytes, n);
+    b->len = need;
+}
+
+static void json_out_puts(JsonOut* b, const char* s) {
+    json_out_append(b, s, strlen(s));
+}
+
+static void json_out_putc(JsonOut* b, char c) {
+    json_out_append(b, &c, 1u);
+}
+
+static void json_out_spaces(JsonOut* b, int count) {
+    static const char pad[] = "                ";
+    while (count > 0) {
+        int chunk = count > 16 ? 16 : count;
+        json_out_append(b, pad, (size_t)chunk);
+        count = count - chunk;
+    }
+}
+
+/* Canonical decimal i64 (zero "0", '-' for negatives, no leading zeros). */
+static void json_out_i64(JsonOut* b, int64_t x) {
+    char tmp[24];
+    uint64_t m;
+    int n = 0;
+    int i;
+    if (x < 0) {
+        /* Unsigned negation keeps INT64_MIN exact. */
+        m = (uint64_t)(~(uint64_t)x) + 1u;
+    } else {
+        m = (uint64_t)x;
+    }
+    do {
+        tmp[n] = (char)('0' + (char)(m % 10u));
+        n = n + 1;
+        m = m / 10u;
+    } while (m != 0);
+    if (x < 0) json_out_putc(b, '-');
+    for (i = n - 1; i >= 0; --i) json_out_putc(b, tmp[i]);
+}
+
+/* Whole int family (JV_INT or JV_BIGINT) in canonical decimal text. */
+static JResult json_out_int_value(JState* s, JsonOut* b, JValue v) {
+    size_t cap;
+    char* buf;
+    JResult rc;
+    cap = j_bigint_to_str_size(s, v); /* exact need incl. trailing NUL */
+    buf = (char*)malloc(cap);
+    if (buf == NULL) j_rt_oom();
+    rc = j_bigint_to_str(s, v, buf, cap);
+    if (rc == JR_OK) {
+        json_out_append(b, buf, cap - 1u);
+    }
+    free(buf);
+    return rc;
+}
+
+/* ---- string escaping (contract 3.6.2; input is valid UTF-8) ---- */
+
+static void json_out_escaped_string(JsonOut* b, const char* data, size_t len) {
+    static const char hex[] = "0123456789abcdef";
+    static const char esc_hex[6] = "\\u00";
+    size_t i = 0;
+    json_out_putc(b, '"');
+    while (i < len) {
+        unsigned char c = (unsigned char)data[i];
+        if (c == '"') {
+            json_out_puts(b, "\\\"");
+        } else if (c == '\\') {
+            json_out_puts(b, "\\\\");
+        } else if (c == 0x08u) {
+            json_out_puts(b, "\\b");
+        } else if (c == 0x0Cu) {
+            json_out_puts(b, "\\f");
+        } else if (c == 0x0Au) {
+            json_out_puts(b, "\\n");
+        } else if (c == 0x0Du) {
+            json_out_puts(b, "\\r");
+        } else if (c == 0x09u) {
+            json_out_puts(b, "\\t");
+        } else if (c < 0x20u) {
+            json_out_append(b, esc_hex, 4u);
+            json_out_putc(b, hex[c >> 4]);
+            json_out_putc(b, hex[c & 0x0Fu]);
+        } else {
+            /* U+0020 and up: raw UTF-8 bytes ("/", '<', '&', U+007F,
+             * U+2028/2029, non-ASCII stay unescaped). */
+            json_out_putc(b, (char)c);
+        }
+        i = i + 1;
+    }
+    json_out_putc(b, '"');
+}
+
+/* ---- serializer (stringify / stringify_pretty) ---- */
+
+#define JSON_PATH_CAP (J_JSON_MAX_DEPTH + 2u)
+
+/* Writes one value; depth = nesting depth of v (root scalar 0); path holds
+ * the container identities on the current recursion path. */
+static JResult json_write_value(JState* s, JsonOut* b, JValue v, int depth,
+                                const void** path, int path_len,
+                                int indent) {
+    switch (v.tag) {
+    case JV_NULL:
+        json_out_puts(b, "null");
+        return JR_OK;
+    case JV_BOOL:
+        json_out_puts(b, v.as.b ? "true" : "false");
+        return JR_OK;
+    case JV_INT:
+        json_out_i64(b, v.as.i);
+        return JR_OK;
+    case JV_BIGINT:
+        if (v.as.ptr == NULL) return JR_ERR_BAD_TAG;
+        return json_out_int_value(s, b, v);
+    case JV_FLOAT: {
+        int kind = host_float_kind(v.as.f);
+        char tmp[64];
+        if (kind != 0) {
+            /* NaN and both infinities are outside the serializable set. */
+            return JR_ERR_UNSERIALIZABLE;
+        }
+        host_format_f64(v.as.f, tmp); /* == String(float) text, valid JSON */
+        json_out_puts(b, tmp);
+        return JR_OK;
+    }
+    case JV_STRING:
+        json_out_escaped_string(b, j_string_data(s, v), j_string_len(s, v));
+        return JR_OK;
+    case JV_ARRAY: {
+        JArray* arr = (JArray*)v.as.ptr;
+        size_t n;
+        size_t i;
+        int new_depth;
+        if (arr == NULL) return JR_ERR_BAD_TAG;
+        /* Cycle check first: a ring reports unserializable even when the
+         * depth limit is exceeded at the same container (contract 3.6.5). */
+        {
+            int k;
+            for (k = 0; k < path_len; ++k) {
+                if (path[k] == (const void*)arr) return JR_ERR_UNSERIALIZABLE;
+            }
+        }
+        new_depth = depth + 1;
+        if (new_depth > J_JSON_MAX_DEPTH) return JR_ERR_RANGE;
+        n = j_array_len(s, v);
+        if (n == 0) {
+            json_out_puts(b, "[]");
+            return JR_OK;
+        }
+        path[path_len] = (const void*)arr;
+        if (indent <= 0) {
+            json_out_putc(b, '[');
+            for (i = 0; i < n; ++i) {
+                JResult rc;
+                if (i > 0) json_out_putc(b, ',');
+                rc = json_write_value(s, b, j_array_get(s, v, i), new_depth,
+                                      path, path_len + 1, indent);
+                if (rc != JR_OK) return rc;
+            }
+            json_out_putc(b, ']');
+            return JR_OK;
+        }
+        json_out_putc(b, '[');
+        json_out_putc(b, '\n');
+        for (i = 0; i < n; ++i) {
+            JResult rc;
+            json_out_spaces(b, new_depth * indent);
+            rc = json_write_value(s, b, j_array_get(s, v, i), new_depth,
+                                  path, path_len + 1, indent);
+            if (rc != JR_OK) return rc;
+            if (i + 1 < n) json_out_putc(b, ',');
+            json_out_putc(b, '\n');
+        }
+        json_out_spaces(b, depth * indent);
+        json_out_putc(b, ']');
+        return JR_OK;
+    }
+    case JV_DICT: {
+        JDict* d = (JDict*)v.as.ptr;
+        size_t n;
+        size_t i;
+        int new_depth;
+        bool all_string_keys = true;
+        if (d == NULL) return JR_ERR_BAD_TAG;
+        {
+            int k;
+            for (k = 0; k < path_len; ++k) {
+                if (path[k] == (const void*)d) return JR_ERR_UNSERIALIZABLE;
+            }
+        }
+        new_depth = depth + 1;
+        if (new_depth > J_JSON_MAX_DEPTH) return JR_ERR_RANGE;
+        n = j_dict_len(s, v);
+        for (i = 0; i < n; ++i) {
+            if (d->entries[i].key.tag != JV_STRING) {
+                all_string_keys = false;
+                break;
+            }
+        }
+        if (!all_string_keys) return JR_ERR_UNSERIALIZABLE;
+        if (n == 0) {
+            json_out_puts(b, "{}");
+            return JR_OK;
+        }
+        path[path_len] = (const void*)d;
+        if (indent <= 0) {
+            json_out_putc(b, '{');
+            for (i = 0; i < n; ++i) {
+                JResult rc;
+                if (i > 0) json_out_putc(b, ',');
+                json_out_escaped_string(b, j_string_data(s, d->entries[i].key),
+                                        j_string_len(s, d->entries[i].key));
+                json_out_putc(b, ':');
+                rc = json_write_value(s, b, d->entries[i].value, new_depth,
+                                      path, path_len + 1, indent);
+                if (rc != JR_OK) return rc;
+            }
+            json_out_putc(b, '}');
+            return JR_OK;
+        }
+        json_out_putc(b, '{');
+        json_out_putc(b, '\n');
+        for (i = 0; i < n; ++i) {
+            JResult rc;
+            json_out_spaces(b, new_depth * indent);
+            json_out_escaped_string(b, j_string_data(s, d->entries[i].key),
+                                    j_string_len(s, d->entries[i].key));
+            json_out_puts(b, ": ");
+            rc = json_write_value(s, b, d->entries[i].value, new_depth,
+                                  path, path_len + 1, indent);
+            if (rc != JR_OK) return rc;
+            if (i + 1 < n) json_out_putc(b, ',');
+            json_out_putc(b, '\n');
+        }
+        json_out_spaces(b, depth * indent);
+        json_out_putc(b, '}');
+        return JR_OK;
+    }
+    default:
+        /* Set/Tuple/Range/class instance/callable/task/... are not JSON. */
+        return JR_ERR_UNSERIALIZABLE;
+    }
+}
+
+static JResult json_stringify_impl(JState* s, JValue v, bool pretty,
+                                   int64_t indent_in, JValue* out) {
+    JsonOut b;
+    const void* path[JSON_PATH_CAP];
+    JResult rc;
+    int indent = 0;
+    if (pretty) {
+        if (indent_in < 1 || indent_in > 8) return JR_ERR_RANGE;
+        indent = (int)indent_in;
+    }
+    b.data = NULL;
+    b.len = 0;
+    b.cap = 0;
+    b.overflow = false;
+    rc = json_write_value(s, &b, v, 0, path, 0, indent);
+    if (rc == JR_OK && b.overflow) rc = JR_ERR_RANGE;
+    if (rc == JR_OK) {
+        rc = j_string_new(s, b.data, b.len, out);
+    }
+    free(b.data);
+    return rc;
+}
+
+/* Runtime Foundations std.log (contract 6.7): the shared compact JSON writer
+ * for the structured-fields suffix.  Exactly the json.stringify rules/limits
+ * (insertion order, escaping, numbers, DAG sharing allowed, cycle ->
+ * UNSERIALIZABLE, depth > J_JSON_MAX_DEPTH / output > J_JSON_MAX_OUTPUT_BYTES
+ * -> RANGE).  On JR_OK *out_data is malloc memory owned by the caller. */
+JResult rtf_json_compact_text(JState* s, JValue value, char** out_data,
+                              size_t* out_len) {
+    JsonOut b;
+    const void* path[JSON_PATH_CAP];
+    JResult rc;
+    b.data = NULL;
+    b.len = 0;
+    b.cap = 0;
+    b.overflow = false;
+    rc = json_write_value(s, &b, value, 0, path, 0, 0);
+    if (rc == JR_OK && b.overflow) rc = JR_ERR_RANGE;
+    if (rc != JR_OK) {
+        free(b.data);
+        return rc;
+    }
+    *out_data = b.data;
+    *out_len = b.len;
+    return JR_OK;
+}
+
+/* ---- parser (parse / is_valid share one accepted set) ---- */
+
+typedef struct JsonParser {
+    JState* s;
+    const unsigned char* p;
+    size_t len;
+    size_t pos;
+    bool validate_only;
+} JsonParser;
+
+static void json_skip_ws(JsonParser* ps) {
+    while (ps->pos < ps->len) {
+        unsigned char c = ps->p[ps->pos];
+        if (c == 0x20u || c == 0x09u || c == 0x0Au || c == 0x0Du) {
+            ps->pos = ps->pos + 1;
+        } else {
+            break;
+        }
+    }
+}
+
+static bool json_hex_digit(unsigned char c, int* out) {
+    if (c >= '0' && c <= '9') {
+        *out = c - '0';
+        return true;
+    }
+    if (c >= 'a' && c <= 'f') {
+        *out = c - 'a' + 10;
+        return true;
+    }
+    if (c >= 'A' && c <= 'F') {
+        *out = c - 'A' + 10;
+        return true;
+    }
+    return false;
+}
+
+static void json_utf8_encode(HostBuf* buf, uint32_t cp) {
+    char tmp[4];
+    int n;
+    if (cp < 0x80u) {
+        tmp[0] = (char)cp;
+        n = 1;
+    } else if (cp < 0x800u) {
+        tmp[0] = (char)(0xC0u | (cp >> 6));
+        tmp[1] = (char)(0x80u | (cp & 0x3Fu));
+        n = 2;
+    } else if (cp < 0x10000u) {
+        tmp[0] = (char)(0xE0u | (cp >> 12));
+        tmp[1] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
+        tmp[2] = (char)(0x80u | (cp & 0x3Fu));
+        n = 3;
+    } else {
+        tmp[0] = (char)(0xF0u | (cp >> 18));
+        tmp[1] = (char)(0x80u | ((cp >> 12) & 0x3Fu));
+        tmp[2] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
+        tmp[3] = (char)(0x80u | (cp & 0x3Fu));
+        n = 4;
+    }
+    host_buf_append(buf, tmp, (size_t)n);
+}
+
+/* Parses exactly one \uXXXX escape; a high surrogate must pair with the
+ * immediately following \uDC00..\uDFFF escape (no tolerance).  Returns
+ * JR_OK with the decoded scalar in *out_cp. */
+static JResult json_parse_u_escape(JsonParser* ps, uint32_t* out_cp) {
+    int hi = 0;
+    int lo = 0;
+    int i;
+    if (ps->pos + 4u > ps->len) return JR_ERR_BAD_ARG;
+    for (i = 0; i < 4; ++i) {
+        int d;
+        if (!json_hex_digit(ps->p[ps->pos + (size_t)i], &d)) {
+            return JR_ERR_BAD_ARG;
+        }
+        hi = hi * 16 + d;
+    }
+    ps->pos = ps->pos + 4u;
+    if (hi >= 0xD800 && hi <= 0xDBFF) {
+        if (ps->pos + 6u > ps->len || ps->p[ps->pos] != '\\' ||
+            ps->p[ps->pos + 1u] != 'u') {
+            return JR_ERR_BAD_ARG;
+        }
+        for (i = 0; i < 4; ++i) {
+            int d;
+            if (!json_hex_digit(ps->p[ps->pos + 2u + (size_t)i], &d)) {
+                return JR_ERR_BAD_ARG;
+            }
+            lo = lo * 16 + d;
+        }
+        if (lo < 0xDC00 || lo > 0xDFFF) return JR_ERR_BAD_ARG;
+        ps->pos = ps->pos + 6u;
+        *out_cp = 0x10000u + (((uint32_t)(hi - 0xD800)) << 10) +
+                  (uint32_t)(lo - 0xDC00);
+        return JR_OK;
+    }
+    if (hi >= 0xDC00 && hi <= 0xDFFF) {
+        return JR_ERR_BAD_ARG; /* lone low surrogate */
+    }
+    *out_cp = (uint32_t)hi;
+    return JR_OK;
+}
+
+/* Parses one JSON string body (after the opening quote was consumed).
+ * Builds the decoded bytes either way; only build mode materializes the
+ * JString (is_valid stays observation-free). */
+static JResult json_parse_string(JsonParser* ps, JValue* out) {
+    HostBuf buf;
+    JResult rc = JR_OK;
+    buf.data = NULL;
+    buf.len = 0;
+    buf.cap = 0;
+    while (ps->pos < ps->len) {
+        unsigned char c = ps->p[ps->pos];
+        if (c == '"') {
+            ps->pos = ps->pos + 1u;
+            if (!ps->validate_only) {
+                rc = j_string_new(ps->s, buf.data, buf.len, out);
+            }
+            free(buf.data);
+            return rc;
+        }
+        if (c == '\\') {
+            unsigned char e;
+            ps->pos = ps->pos + 1u;
+            if (ps->pos >= ps->len) {
+                rc = JR_ERR_BAD_ARG;
+                break;
+            }
+            e = ps->p[ps->pos];
+            ps->pos = ps->pos + 1u;
+            if (e == '"') {
+                host_buf_putc(&buf, '"');
+            } else if (e == '\\') {
+                host_buf_putc(&buf, '\\');
+            } else if (e == '/') {
+                host_buf_putc(&buf, '/');
+            } else if (e == 'b') {
+                host_buf_putc(&buf, '\b');
+            } else if (e == 'f') {
+                host_buf_putc(&buf, '\f');
+            } else if (e == 'n') {
+                host_buf_putc(&buf, '\n');
+            } else if (e == 'r') {
+                host_buf_putc(&buf, '\r');
+            } else if (e == 't') {
+                host_buf_putc(&buf, '\t');
+            } else if (e == 'u') {
+                uint32_t cp = 0;
+                rc = json_parse_u_escape(ps, &cp);
+                if (rc != JR_OK) break;
+                json_utf8_encode(&buf, cp);
+            } else {
+                rc = JR_ERR_BAD_ARG; /* \x, \0, \', \u{...}, ... */
+                break;
+            }
+        } else if (c < 0x20u) {
+            rc = JR_ERR_BAD_ARG; /* unescaped C0 control (incl. raw NUL) */
+            break;
+        } else {
+            /* Raw byte >= 0x20 (JString guarantees RFC 3629 UTF-8, so any
+             * multi-byte scalar passes through byte-identically). */
+            host_buf_putc(&buf, (char)c);
+            ps->pos = ps->pos + 1u;
+        }
+    }
+    if (rc == JR_OK) rc = JR_ERR_BAD_ARG; /* EOF inside the string */
+    free(buf.data);
+    return rc;
+}
+
+/* Scans one number token per the frozen grammar.  Returns JR_OK with the
+ * token bounds; JR_ERR_BAD_ARG on syntax, JR_ERR_RANGE on the digit/byte
+ * caps (value-domain failures are never misreported as syntax errors). */
+static JResult json_scan_number(JsonParser* ps, size_t* out_start,
+                                size_t* out_end, bool* out_is_float,
+                                size_t* out_digits) {
+    size_t start = ps->pos;
+    size_t digits = 0;
+    bool is_float = false;
+    if (ps->pos < ps->len && ps->p[ps->pos] == '-') {
+        ps->pos = ps->pos + 1u;
+    }
+    if (ps->pos >= ps->len) return JR_ERR_BAD_ARG;
+    if (ps->p[ps->pos] == '0') {
+        ps->pos = ps->pos + 1u;
+        digits = 1;
+    } else if (ps->p[ps->pos] >= '1' && ps->p[ps->pos] <= '9') {
+        while (ps->pos < ps->len && ps->p[ps->pos] >= '0' &&
+               ps->p[ps->pos] <= '9') {
+            ps->pos = ps->pos + 1u;
+            digits = digits + 1;
+        }
+    } else {
+        return JR_ERR_BAD_ARG;
+    }
+    if (ps->pos < ps->len && ps->p[ps->pos] == '.') {
+        size_t frac = 0;
+        ps->pos = ps->pos + 1u;
+        while (ps->pos < ps->len && ps->p[ps->pos] >= '0' &&
+               ps->p[ps->pos] <= '9') {
+            ps->pos = ps->pos + 1u;
+            frac = frac + 1;
+        }
+        if (frac == 0) return JR_ERR_BAD_ARG; /* "1." / "1.e5" */
+        is_float = true;
+    }
+    if (ps->pos < ps->len &&
+        (ps->p[ps->pos] == 'e' || ps->p[ps->pos] == 'E')) {
+        size_t expd = 0;
+        ps->pos = ps->pos + 1u;
+        if (ps->pos < ps->len &&
+            (ps->p[ps->pos] == '+' || ps->p[ps->pos] == '-')) {
+            ps->pos = ps->pos + 1u;
+        }
+        while (ps->pos < ps->len && ps->p[ps->pos] >= '0' &&
+               ps->p[ps->pos] <= '9') {
+            ps->pos = ps->pos + 1u;
+            expd = expd + 1;
+        }
+        if (expd == 0) return JR_ERR_BAD_ARG; /* "1e" / "1e+" */
+        is_float = true;
+    }
+    if (ps->pos - start > J_JSON_MAX_NUMBER_BYTES) return JR_ERR_RANGE;
+    if (!is_float && digits > (size_t)J_JSON_MAX_INT_DIGITS) {
+        return JR_ERR_RANGE;
+    }
+    *out_start = start;
+    *out_end = ps->pos;
+    *out_is_float = is_float;
+    *out_digits = digits;
+    return JR_OK;
+}
+
+/* Literal keywords (case-sensitive, exact bytes). */
+static bool json_keyword(JsonParser* ps, const char* kw) {
+    size_t n = strlen(kw);
+    if (ps->pos + n <= ps->len &&
+        memcmp(ps->p + ps->pos, kw, n) == 0) {
+        ps->pos = ps->pos + n;
+        return true;
+    }
+    return false;
+}
+
+/* One JSON value; depth = nesting depth of this value (root call 0). */
+static JResult json_parse_value(JsonParser* ps, int depth, JValue* out) {
+    json_skip_ws(ps);
+    if (ps->pos >= ps->len) return JR_ERR_BAD_ARG;
+    {
+        unsigned char c = ps->p[ps->pos];
+        if (c == '{') {
+            JValue dict = j_value_null();
+            size_t mark;
+            int new_depth = depth + 1;
+            if (new_depth > J_JSON_MAX_DEPTH) return JR_ERR_RANGE;
+            ps->pos = ps->pos + 1u;
+            mark = j_root_mark(ps->s);
+            if (!ps->validate_only) {
+                /* Build mode: the growing container stays rooted across
+                 * every key/value allocation (contract 2.6 discipline). */
+                dict = j_dict_new(ps->s);
+                j_root_push(ps->s, &dict);
+            }
+            json_skip_ws(ps);
+            if (ps->pos < ps->len && ps->p[ps->pos] == '}') {
+                ps->pos = ps->pos + 1u;
+                j_root_restore(ps->s, mark);
+                *out = dict;
+                return JR_OK;
+            }
+            for (;;) {
+                JValue key = j_value_null();
+                JValue value = j_value_null();
+                size_t pair_mark;
+                JResult rc;
+                json_skip_ws(ps);
+                if (ps->pos >= ps->len || ps->p[ps->pos] != '"') {
+                    j_root_restore(ps->s, mark);
+                    return JR_ERR_BAD_ARG;
+                }
+                ps->pos = ps->pos + 1u;
+                pair_mark = j_root_mark(ps->s);
+                rc = json_parse_string(ps, &key);
+                if (rc != JR_OK) {
+                    j_root_restore(ps->s, pair_mark);
+                    j_root_restore(ps->s, mark);
+                    return rc;
+                }
+                j_root_push(ps->s, &key); /* null in validate mode */
+                json_skip_ws(ps);
+                if (ps->pos >= ps->len || ps->p[ps->pos] != ':') {
+                    j_root_restore(ps->s, pair_mark);
+                    j_root_restore(ps->s, mark);
+                    return JR_ERR_BAD_ARG;
+                }
+                ps->pos = ps->pos + 1u;
+                rc = json_parse_value(ps, new_depth, &value);
+                if (rc != JR_OK) {
+                    j_root_restore(ps->s, pair_mark);
+                    j_root_restore(ps->s, mark);
+                    return rc;
+                }
+                j_root_push(ps->s, &value); /* null in validate mode */
+                if (!ps->validate_only) {
+                    /* Duplicate keys keep the first position and take the
+                     * last value (JDict insertion-order semantics). */
+                    rc = j_dict_put(ps->s, dict, key, value, NULL);
+                    if (rc != JR_OK) {
+                        j_root_restore(ps->s, pair_mark);
+                        j_root_restore(ps->s, mark);
+                        return rc; /* defensive; keys are hashable strings */
+                    }
+                }
+                j_root_restore(ps->s, pair_mark);
+                json_skip_ws(ps);
+                if (ps->pos < ps->len && ps->p[ps->pos] == ',') {
+                    ps->pos = ps->pos + 1u;
+                    continue;
+                }
+                if (ps->pos < ps->len && ps->p[ps->pos] == '}') {
+                    ps->pos = ps->pos + 1u;
+                    j_root_restore(ps->s, mark);
+                    *out = dict;
+                    return JR_OK;
+                }
+                j_root_restore(ps->s, mark);
+                return JR_ERR_BAD_ARG; /* missing '}' / trailing comma */
+            }
+        }
+        if (c == '[') {
+            JValue arr = j_value_null();
+            size_t mark;
+            int new_depth = depth + 1;
+            if (new_depth > J_JSON_MAX_DEPTH) return JR_ERR_RANGE;
+            ps->pos = ps->pos + 1u;
+            mark = j_root_mark(ps->s);
+            if (!ps->validate_only) {
+                arr = j_array_new(ps->s);
+                j_root_push(ps->s, &arr);
+            }
+            json_skip_ws(ps);
+            if (ps->pos < ps->len && ps->p[ps->pos] == ']') {
+                ps->pos = ps->pos + 1u;
+                j_root_restore(ps->s, mark);
+                *out = arr;
+                return JR_OK;
+            }
+            for (;;) {
+                JValue value = j_value_null();
+                size_t elem_mark;
+                JResult rc;
+                elem_mark = j_root_mark(ps->s);
+                rc = json_parse_value(ps, new_depth, &value);
+                if (rc != JR_OK) {
+                    j_root_restore(ps->s, mark);
+                    return rc;
+                }
+                j_root_push(ps->s, &value); /* null in validate mode */
+                if (!ps->validate_only) {
+                    j_array_push(ps->s, arr, value);
+                }
+                j_root_restore(ps->s, elem_mark);
+                json_skip_ws(ps);
+                if (ps->pos < ps->len && ps->p[ps->pos] == ',') {
+                    ps->pos = ps->pos + 1u;
+                    continue;
+                }
+                if (ps->pos < ps->len && ps->p[ps->pos] == ']') {
+                    ps->pos = ps->pos + 1u;
+                    j_root_restore(ps->s, mark);
+                    *out = arr;
+                    return JR_OK;
+                }
+                j_root_restore(ps->s, mark);
+                return JR_ERR_BAD_ARG; /* missing ']' / trailing comma */
+            }
+        }
+        if (c == '"') {
+            ps->pos = ps->pos + 1u;
+            return json_parse_string(ps, out);
+        }
+        if (c == '-' || (c >= '0' && c <= '9')) {
+            size_t start = 0;
+            size_t end = 0;
+            size_t digits = 0;
+            bool is_float = false;
+            JResult rc = json_scan_number(ps, &start, &end, &is_float,
+                                          &digits);
+            if (rc != JR_OK) return rc;
+            if (is_float) {
+                double d;
+                char* tmp = (char*)malloc(end - start + 1u);
+                if (tmp == NULL) j_rt_oom();
+                memcpy(tmp, ps->p + start, end - start);
+                tmp[end - start] = '\0';
+                d = host_strtod_c(tmp); /* explicit "C" numeric locale */
+                free(tmp);
+                if (host_float_kind(d) == 1) {
+                    return JR_ERR_RANGE; /* rounded to +-infinity */
+                }
+                if (!ps->validate_only) {
+                    *out = j_value_float(d);
+                }
+                return JR_OK;
+            }
+            if (!ps->validate_only) {
+                /* Exact decimal -> int family (normal form; "-0" -> 0). */
+                return j_bigint_parse(ps->s, (const char*)(ps->p + start),
+                                      end - start, out);
+            }
+            return JR_OK;
+        }
+        if (json_keyword(ps, "true")) {
+            if (!ps->validate_only) *out = j_value_bool(true);
+            return JR_OK;
+        }
+        if (json_keyword(ps, "false")) {
+            if (!ps->validate_only) *out = j_value_bool(false);
+            return JR_OK;
+        }
+        if (json_keyword(ps, "null")) {
+            if (!ps->validate_only) *out = j_value_null();
+            return JR_OK;
+        }
+        return JR_ERR_BAD_ARG;
+    }
+}
+
+static JResult json_parse_impl(JState* s, JValue text, bool validate_only,
+                               JValue* out) {
+    JsonParser ps;
+    JResult rc;
+    const unsigned char* data;
+    size_t len;
+    if (text.tag != JV_STRING || text.as.ptr == NULL) return JR_ERR_BAD_TAG;
+    data = (const unsigned char*)j_string_data(s, text);
+    len = j_string_len(s, text);
+    if (len > J_JSON_MAX_INPUT_BYTES) return JR_ERR_RANGE;
+    ps.s = s;
+    ps.p = data;
+    ps.len = len;
+    ps.pos = 0;
+    ps.validate_only = validate_only;
+    /* Exactly one leading U+FEFF (EF BB BF) at byte 0 is skipped; any other
+     * BOM position is a syntax error (BOM is not whitespace). */
+    if (len >= 3u && data[0] == 0xEFu && data[1] == 0xBBu &&
+        data[2] == 0xBFu) {
+        ps.pos = 3u;
+    }
+    rc = json_parse_value(&ps, 0, out);
+    if (rc != JR_OK) return rc;
+    json_skip_ws(&ps);
+    if (ps.pos != ps.len) return JR_ERR_BAD_ARG; /* trailing garbage */
+    return JR_OK;
+}
+
+/* ---- kind / is_null / typed accessors ---- */
+
+static JResult json_kind_impl(JState* s, JValue v, JValue* out) {
+    const char* name;
+    size_t n;
+    switch (v.tag) {
+    case JV_NULL:
+        name = "null";
+        n = 4;
+        break;
+    case JV_BOOL:
+        name = "bool";
+        n = 4;
+        break;
+    case JV_INT:
+    case JV_BIGINT:
+        name = "int";
+        n = 3;
+        break;
+    case JV_FLOAT:
+        name = "float";
+        n = 5;
+        break;
+    case JV_STRING:
+        name = "string";
+        n = 6;
+        break;
+    case JV_ARRAY:
+        name = "array";
+        n = 5;
+        break;
+    case JV_DICT: {
+        JDict* d = (JDict*)v.as.ptr;
+        size_t i;
+        bool all_string = d != NULL;
+        if (d == NULL) return JR_ERR_BAD_TAG;
+        for (i = 0; i < d->len; ++i) {
+            if (d->entries[i].key.tag != JV_STRING) {
+                all_string = false;
+                break;
+            }
+        }
+        name = all_string ? "object" : "other";
+        n = all_string ? 6 : 5;
+        break;
+    }
+    default:
+        name = "other";
+        n = 5;
+        break;
+    }
+    return j_string_new(s, name, n, out);
+}
+
+/* ---- Runtime Foundations std.process result construction (contract 4.1) ----
+ * The platform layer (rtf_process.c) has already validated the arguments,
+ * run the program, reaped the child and closed every handle.  These helpers
+ * only turn the raw captured bytes into the frozen 4-tuple
+ *   (exit_code, timed_out, stdout, stderr).
+ * For proc.run the caller has already checked strict UTF-8 on both streams.
+ * All containers are freshly allocated and rooted while they are filled. */
+
+static JResult host_proc_text_tuple(JState* s, const RtfProcResult* pres,
+                                    JValue* out) {
+    size_t mark = j_root_mark(s);
+    JValue so;
+    JValue se;
+    JValue items[4];
+    JValue tup;
+    JResult rc;
+    rc = j_string_new(s, (const char*)pres->out, pres->out_len, &so);
+    if (rc != JR_OK) {
+        j_root_restore(s, mark);
+        return rc;
+    }
+    j_root_push(s, &so);
+    rc = j_string_new(s, (const char*)pres->err, pres->err_len, &se);
+    if (rc != JR_OK) {
+        j_root_restore(s, mark);
+        return rc;
+    }
+    j_root_push(s, &se);
+    items[0] = j_value_int(pres->exit_code);
+    items[1] = j_value_bool(pres->timed_out != 0);
+    items[2] = so;
+    items[3] = se;
+    tup = j_tuple_new(s, items, 4);
+    j_root_restore(s, mark);
+    *out = tup;
+    return JR_OK;
+}
+
+static JResult host_proc_bytes_tuple(JState* s, const RtfProcResult* pres,
+                                     JValue* out) {
+    size_t mark = j_root_mark(s);
+    JValue ao;
+    JValue ae;
+    JValue items[4];
+    JValue tup;
+    size_t i;
+    ao = j_array_new(s);
+    j_root_push(s, &ao);
+    for (i = 0; i < pres->out_len; ++i) {
+        j_array_push(s, ao, j_value_int((int64_t)pres->out[i]));
+    }
+    ae = j_array_new(s);
+    j_root_push(s, &ae);
+    for (i = 0; i < pres->err_len; ++i) {
+        j_array_push(s, ae, j_value_int((int64_t)pres->err[i]));
+    }
+    items[0] = j_value_int(pres->exit_code);
+    items[1] = j_value_bool(pres->timed_out != 0);
+    items[2] = ao;
+    items[3] = ae;
+    tup = j_tuple_new(s, items, 4);
+    j_root_restore(s, mark);
+    *out = tup;
+    return JR_OK;
 }
 
 /* Returns JR_OK with *out written, JR_ERR_BAD_TAG (internal channel, *out
@@ -3157,6 +4251,369 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         return j_signal_is_connected(s, args[0], args[1], args[2], out);
     case HB_SIGNAL_SNAPSHOT:
         return j_signal_snapshot(s, args[0], args[1], out);
+    /* ---- Runtime Foundations std.json (frozen contract section 3;
+     * ids 101..112, append-only).  All rows are pure (no OS access, no
+     * new tags/ops/records).  Value-level failures use the bridge codes
+     * from contract 3.9; tag mismatches on the statically-typed String
+     * arguments stay on the internal BAD_TAG channel. ---- */
+    case HB_JSON_PARSE: {
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        return json_parse_impl(s, args[0], false, out);
+    }
+    case HB_JSON_IS_VALID: {
+        JResult rc;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        /* true iff parse(text) would succeed; syntax and limit failures
+         * (bad-arg/range) become false, never a Host error. */
+        rc = json_parse_impl(s, args[0], true, out);
+        if (rc == JR_OK) {
+            *out = j_value_bool(true);
+            return JR_OK;
+        }
+        if (rc == JR_ERR_BAD_ARG || rc == JR_ERR_RANGE) {
+            *out = j_value_bool(false);
+            return JR_OK;
+        }
+        return rc;
+    }
+    case HB_JSON_STRINGIFY:
+        return json_stringify_impl(s, args[0], false, 0, out);
+    case HB_JSON_STRINGIFY_PRETTY: {
+        int64_t indent;
+        if (!host_arg_is_int(args, 1)) return JR_ERR_BAD_TAG;
+        /* An int outside int64 cannot be in 1..8 -> value-domain range. */
+        if (j_value_to_i64(s, args[1], &indent) != JR_OK) {
+            return JR_ERR_RANGE;
+        }
+        return json_stringify_impl(s, args[0], true, indent, out);
+    }
+    case HB_JSON_KIND:
+        return json_kind_impl(s, args[0], out);
+    case HB_JSON_IS_NULL:
+        *out = j_value_bool(args[0].tag == JV_NULL);
+        return JR_OK;
+    case HB_JSON_AS_BOOL:
+        if (args[0].tag != JV_BOOL) return JR_ERR_BAD_ARG;
+        *out = args[0];
+        return JR_OK;
+    case HB_JSON_AS_INT:
+        /* Exact int family only: no truncation, no float/bool acceptance. */
+        if (!host_arg_is_int(args, 0)) return JR_ERR_BAD_ARG;
+        *out = args[0];
+        return JR_OK;
+    case HB_JSON_AS_FLOAT: {
+        double d;
+        if (args[0].tag == JV_FLOAT) {
+            *out = args[0]; /* -0.0/NaN/Inf pass through unchanged */
+            return JR_OK;
+        }
+        if (!host_arg_is_int(args, 0)) return JR_ERR_BAD_ARG;
+        /* Correctly-rounded int -> binary64 (nearest-even); an out-of-range
+         * value rounds to +-infinity -> value-domain range error. */
+        d = j_bigint_to_double(s, args[0]);
+        if (host_float_kind(d) == 1) return JR_ERR_RANGE;
+        *out = j_value_float(d);
+        return JR_OK;
+    }
+    case HB_JSON_AS_STRING:
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_ARG;
+        *out = args[0];
+        return JR_OK;
+    case HB_JSON_AS_ARRAY:
+        /* Same-reference accessor: returns the caller's array unchanged. */
+        if (args[0].tag != JV_ARRAY || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_ARG;
+        }
+        *out = args[0];
+        return JR_OK;
+    case HB_JSON_AS_OBJECT: {
+        JDict* d;
+        size_t i;
+        if (args[0].tag != JV_DICT || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_ARG;
+        }
+        d = (JDict*)args[0].as.ptr;
+        /* A dictionary with any non-String key is not a JSON object. */
+        for (i = 0; i < d->len; ++i) {
+            if (d->entries[i].key.tag != JV_STRING) return JR_ERR_BAD_ARG;
+        }
+        *out = args[0];
+        return JR_OK;
+    }
+    /* ---- Runtime Foundations std.process (frozen contract section 4;
+     * ids 113..114, append-only).  All argument validation, program
+     * resolution, pipe I/O, timeout kill/reap and resource cleanup live in
+     * rtf_process.c; these cases only apply the run text-decode rule and
+     * build the result tuple.  Recoverable failures use the code names of
+     * contract 4.7 through the existing host_throw bridge. ---- */
+    case HB_PROC_RUN: {
+        RtfProcResult pres;
+        JResult prc;
+        memset(&pres, 0, sizeof(pres));
+        prc = rtf_proc_run(s, args, 0, &pres);
+        if (prc != JR_OK) return prc;
+        /* proc.run: strict RFC 3629 UTF-8 on the whole captured stream.
+         * One invalid stream fails the call after the child has already
+         * been reaped and the pipes closed (even when exit_code == 0). */
+        if (!host_utf8_valid(pres.out, pres.out_len) ||
+            !host_utf8_valid(pres.err, pres.err_len)) {
+            rtf_proc_free_result(&pres);
+            return JR_ERR_INVALID_UTF8;
+        }
+        prc = host_proc_text_tuple(s, &pres, out);
+        rtf_proc_free_result(&pres);
+        return prc;
+    }
+    case HB_PROC_RUN_BYTES: {
+        RtfProcResult pres;
+        JResult prc;
+        memset(&pres, 0, sizeof(pres));
+        prc = rtf_proc_run(s, args, 1, &pres);
+        if (prc != JR_OK) return prc;
+        prc = host_proc_bytes_tuple(s, &pres, out);
+        rtf_proc_free_result(&pres);
+        return prc;
+    }
+    /* ---- Runtime Foundations std.path (frozen contract section 5;
+     * ids 115..123, append-only).  All rows are pure lexical functions:
+     * no file-system access, no symlink resolution, no case folding
+     * beyond the Windows ASCII rule.  Platform family comes from
+     * jpl_platform(); the underlying rtf_path_* routines are family
+     * parameterized so the C tests can exercise both rule sets.  Only
+     * bad-arg failures exist (NUL bytes, unsupported Windows shapes,
+     * relative/non-absolute relative() operands); tag mismatches on the
+     * statically-typed arguments stay on the internal BAD_TAG channel. */
+    case HB_PATH_JOIN: {
+        JArray* a;
+        size_t i;
+        const char* sep_bytes;
+        size_t sep_len;
+        HostBuf joined;
+        char* result = NULL;
+        size_t result_len = 0;
+        JValue str;
+        JResult rc;
+        int any = 0;
+        if (args[0].tag != JV_ARRAY || args[0].as.ptr == NULL) {
+            return JR_ERR_BAD_TAG;
+        }
+        a = (JArray*)args[0].as.ptr;
+        rtf_path_separator(jpl_platform(), &sep_bytes, &sep_len);
+        memset(&joined, 0, sizeof(joined));
+        for (i = 0; i < a->len; ++i) {
+            JValue it = a->items[i];
+            const char* d;
+            size_t n;
+            if (it.tag != JV_STRING || it.as.ptr == NULL) {
+                free(joined.data);
+                return JR_ERR_BAD_TAG;
+            }
+            d = j_string_data(s, it);
+            n = j_string_len(s, it);
+            if (memchr(d, '\0', n) != NULL) {
+                free(joined.data);
+                return JR_ERR_BAD_ARG;
+            }
+            if (n == 0) continue; /* empty parts are skipped */
+            if (!any) {
+                host_buf_append(&joined, d, n);
+                any = 1;
+            } else {
+                host_buf_append(&joined, sep_bytes, sep_len);
+                host_buf_append(&joined, d, n);
+            }
+        }
+        if (!any) {
+            /* All-empty parts: "" without normalization (contract 5.1). */
+            JValue empty = j_value_null();
+            rc = j_string_new(s, "", 0u, &empty);
+            if (rc != JR_OK) return rc;
+            *out = empty;
+            return JR_OK;
+        }
+        rc = rtf_path_normalize(jpl_platform(), joined.data, joined.len,
+                                &result, &result_len);
+        free(joined.data);
+        if (rc != JR_OK) return rc;
+        rc = j_string_new(s, result, result_len, &str);
+        rtf_path_free(result);
+        if (rc != JR_OK) return rc;
+        *out = str;
+        return JR_OK;
+    }
+    case HB_PATH_NORMALIZE:
+    case HB_PATH_BASENAME:
+    case HB_PATH_DIRNAME:
+    case HB_PATH_EXTNAME:
+    case HB_PATH_STEM: {
+        const char* p;
+        size_t plen;
+        char* rp = NULL;
+        size_t rl = 0;
+        JValue str;
+        JResult rc;
+        int family;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        p = j_string_data(s, args[0]);
+        plen = j_string_len(s, args[0]);
+        family = jpl_platform();
+        switch (index) {
+        case HB_PATH_NORMALIZE:
+            rc = rtf_path_normalize(family, p, plen, &rp, &rl);
+            break;
+        case HB_PATH_BASENAME:
+            rc = rtf_path_basename(family, p, plen, &rp, &rl);
+            break;
+        case HB_PATH_DIRNAME:
+            rc = rtf_path_dirname(family, p, plen, &rp, &rl);
+            break;
+        case HB_PATH_EXTNAME:
+            rc = rtf_path_extname(family, p, plen, &rp, &rl);
+            break;
+        default:
+            rc = rtf_path_stem(family, p, plen, &rp, &rl);
+            break;
+        }
+        if (rc != JR_OK) return rc;
+        rc = j_string_new(s, rp, rl, &str);
+        rtf_path_free(rp);
+        if (rc != JR_OK) return rc;
+        *out = str;
+        return JR_OK;
+    }
+    case HB_PATH_IS_ABSOLUTE: {
+        const char* p;
+        size_t plen;
+        bool absolute = false;
+        JResult rc;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        p = j_string_data(s, args[0]);
+        plen = j_string_len(s, args[0]);
+        rc = rtf_path_is_absolute(jpl_platform(), p, plen, &absolute);
+        if (rc != JR_OK) return rc;
+        *out = j_value_bool(absolute);
+        return JR_OK;
+    }
+    case HB_PATH_RELATIVE: {
+        const char* from;
+        const char* to;
+        size_t flen;
+        size_t tlen;
+        char* rp = NULL;
+        size_t rl = 0;
+        JValue str;
+        JResult rc;
+        if (!host_arg_is_string(args, 0) || !host_arg_is_string(args, 1)) {
+            return JR_ERR_BAD_TAG;
+        }
+        from = j_string_data(s, args[0]);
+        flen = j_string_len(s, args[0]);
+        to = j_string_data(s, args[1]);
+        tlen = j_string_len(s, args[1]);
+        rc = rtf_path_relative(jpl_platform(), from, flen, to, tlen,
+                               &rp, &rl);
+        if (rc != JR_OK) return rc;
+        rc = j_string_new(s, rp, rl, &str);
+        rtf_path_free(rp);
+        if (rc != JR_OK) return rc;
+        *out = str;
+        return JR_OK;
+    }
+    case HB_PATH_SEPARATOR: {
+        const char* sep_bytes;
+        size_t sep_len;
+        JResult rc;
+        rtf_path_separator(jpl_platform(), &sep_bytes, &sep_len);
+        rc = j_string_new(s, sep_bytes, sep_len, out);
+        return rc;
+    }
+    /* ---- Runtime Foundations std.fs extensions (frozen contract
+     * sections 5.7..5.12; ids 124..129, append-only).  Argument
+     * validation lives in rtf_fs_ext.c; these cases only check the
+     * statically-typed tags and apply the *out discipline. ---- */
+    case HB_FS_TEMP_DIR:
+        return rtf_fs_temp_dir(s, out);
+    case HB_FS_TEMP_FILE:
+    case HB_FS_TEMP_DIRECTORY: {
+        const char* prefix;
+        size_t plen;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        prefix = j_string_data(s, args[0]);
+        plen = j_string_len(s, args[0]);
+        return rtf_fs_temp_create(s, prefix, plen,
+                                  index == HB_FS_TEMP_DIRECTORY ? 1 : 0, out);
+    }
+    case HB_FS_WALK: {
+        const char* root;
+        size_t rlen;
+        int64_t max_depth = 0;
+        if (!host_arg_is_string(args, 0)) return JR_ERR_BAD_TAG;
+        if (!host_arg_is_int(args, 1)) return JR_ERR_BAD_TAG;
+        /* Legal domain: -1 or 0..J_FS_WALK_MAX_DEPTH (contract 5.9). */
+        if (j_value_to_i64(s, args[1], &max_depth) != JR_OK) {
+            return JR_ERR_BAD_ARG;
+        }
+        root = j_string_data(s, args[0]);
+        rlen = j_string_len(s, args[0]);
+        return rtf_fs_walk(s, root, rlen, max_depth, out);
+    }
+    case HB_FS_COPY_FILE:
+    case HB_FS_COPY_TREE: {
+        const char* from;
+        const char* to;
+        size_t flen;
+        size_t tlen;
+        int overwrite;
+        if (!host_arg_is_string(args, 0) || !host_arg_is_string(args, 1)) {
+            return JR_ERR_BAD_TAG;
+        }
+        if (args[2].tag != JV_BOOL) return JR_ERR_BAD_TAG;
+        from = j_string_data(s, args[0]);
+        flen = j_string_len(s, args[0]);
+        to = j_string_data(s, args[1]);
+        tlen = j_string_len(s, args[1]);
+        overwrite = args[2].as.b ? 1 : 0;
+        if (index == HB_FS_COPY_FILE) {
+            return rtf_fs_copy_file(s, from, flen, to, tlen, overwrite);
+        }
+        return rtf_fs_copy_tree(s, from, flen, to, tlen, overwrite);
+    }
+    /* ---- Runtime Foundations std.log (frozen contract section 6;
+     * ids 130..139, append-only).  All logger handles, sinks, thresholds and
+     * record formatting live in rtf_log.c; these cases only forward the
+     * row selection (op == id - 130).  Recoverable failures use the bridge
+     * classes of contract 6.8 (bad-arg, not-found, range, unserializable,
+     * io). ---- */
+    case HB_LOG_DEFAULT_LOGGER:
+    case HB_LOG_CREATE:
+    case HB_LOG_SET_LEVEL:
+    case HB_LOG_LOG:
+    case HB_LOG_TRACE:
+    case HB_LOG_DEBUG:
+    case HB_LOG_INFO:
+    case HB_LOG_WARN:
+    case HB_LOG_ERROR:
+    case HB_LOG_CLOSE:
+        return rtf_log_dispatch(s, (int)(index - (uint32_t)HB_LOG_DEFAULT_LOGGER),
+                                args, out);
+    /* ---- Runtime Foundations std.random (frozen contract section 7;
+     * ids 140..148, append-only).  The per-JState xoshiro256** generator and
+     * its exact arithmetic live in rtf_random.c; these cases only forward
+     * the row selection (op == id - 140).  Recoverable failures: range and
+     * io (OS entropy); wrong dynamic tags stay on the internal BAD_TAG
+     * channel. ---- */
+    case HB_RANDOM_SEED:
+    case HB_RANDOM_RANDOMIZE:
+    case HB_RANDOM_NEXT_U64:
+    case HB_RANDOM_NEXT_INT:
+    case HB_RANDOM_NEXT_RANGE:
+    case HB_RANDOM_NEXT_FLOAT:
+    case HB_RANDOM_NEXT_BOOL:
+    case HB_RANDOM_CHOICE:
+    case HB_RANDOM_SHUFFLE:
+        return rtf_random_dispatch(s,
+                                   (int)(index - (uint32_t)HB_RANDOM_SEED),
+                                   args, out);
     default:
         abort();
     }
@@ -3370,8 +4827,68 @@ HOST_DEFINE_THUNK(96)
 HOST_DEFINE_THUNK(97)
 HOST_DEFINE_THUNK(98)
 HOST_DEFINE_THUNK(99)
+/* Runtime Foundations std.json: append-only thunks for ids 101..112
+ * (0-based 100..111). */
+HOST_DEFINE_THUNK(100)
+HOST_DEFINE_THUNK(101)
+HOST_DEFINE_THUNK(102)
+HOST_DEFINE_THUNK(103)
+HOST_DEFINE_THUNK(104)
+HOST_DEFINE_THUNK(105)
+HOST_DEFINE_THUNK(106)
+HOST_DEFINE_THUNK(107)
+HOST_DEFINE_THUNK(108)
+HOST_DEFINE_THUNK(109)
+HOST_DEFINE_THUNK(110)
+HOST_DEFINE_THUNK(111)
+/* Runtime Foundations std.process: append-only thunks for ids 113..114
+ * (0-based 112..113). */
+HOST_DEFINE_THUNK(112)
+HOST_DEFINE_THUNK(113)
+/* Runtime Foundations std.path: append-only thunks for ids 115..123
+ * (0-based 114..122). */
+HOST_DEFINE_THUNK(114)
+HOST_DEFINE_THUNK(115)
+HOST_DEFINE_THUNK(116)
+HOST_DEFINE_THUNK(117)
+HOST_DEFINE_THUNK(118)
+HOST_DEFINE_THUNK(119)
+HOST_DEFINE_THUNK(120)
+HOST_DEFINE_THUNK(121)
+HOST_DEFINE_THUNK(122)
+/* Runtime Foundations std.fs extensions: append-only thunks for ids
+ * 124..129 (0-based 123..128). */
+HOST_DEFINE_THUNK(123)
+HOST_DEFINE_THUNK(124)
+HOST_DEFINE_THUNK(125)
+HOST_DEFINE_THUNK(126)
+HOST_DEFINE_THUNK(127)
+HOST_DEFINE_THUNK(128)
+/* Runtime Foundations std.log: append-only thunks for ids 130..139
+ * (0-based 129..138). */
+HOST_DEFINE_THUNK(129)
+HOST_DEFINE_THUNK(130)
+HOST_DEFINE_THUNK(131)
+HOST_DEFINE_THUNK(132)
+HOST_DEFINE_THUNK(133)
+HOST_DEFINE_THUNK(134)
+HOST_DEFINE_THUNK(135)
+HOST_DEFINE_THUNK(136)
+HOST_DEFINE_THUNK(137)
+HOST_DEFINE_THUNK(138)
+/* Runtime Foundations std.random: append-only thunks for ids 140..148
+ * (0-based 139..147). */
+HOST_DEFINE_THUNK(139)
+HOST_DEFINE_THUNK(140)
+HOST_DEFINE_THUNK(141)
+HOST_DEFINE_THUNK(142)
+HOST_DEFINE_THUNK(143)
+HOST_DEFINE_THUNK(144)
+HOST_DEFINE_THUNK(145)
+HOST_DEFINE_THUNK(146)
+HOST_DEFINE_THUNK(147)
 
-static const JNativeFn host_thunk_table[100] = {
+static const JNativeFn host_thunk_table[148] = {
     host_thunk_0, host_thunk_1, host_thunk_2, host_thunk_3,
     host_thunk_4, host_thunk_5, host_thunk_6, host_thunk_7,
     host_thunk_8, host_thunk_9, host_thunk_10, host_thunk_11,
@@ -3396,7 +4913,20 @@ static const JNativeFn host_thunk_table[100] = {
     host_thunk_84, host_thunk_85, host_thunk_86, host_thunk_87,
     host_thunk_88, host_thunk_89, host_thunk_90, host_thunk_91,
     host_thunk_92, host_thunk_93, host_thunk_94, host_thunk_95,
-    host_thunk_96, host_thunk_97, host_thunk_98, host_thunk_99
+    host_thunk_96, host_thunk_97, host_thunk_98, host_thunk_99,
+    host_thunk_100, host_thunk_101, host_thunk_102, host_thunk_103,
+    host_thunk_104, host_thunk_105, host_thunk_106, host_thunk_107,
+    host_thunk_108, host_thunk_109, host_thunk_110, host_thunk_111,
+    host_thunk_112, host_thunk_113,
+    host_thunk_114, host_thunk_115, host_thunk_116, host_thunk_117,
+    host_thunk_118, host_thunk_119, host_thunk_120, host_thunk_121,
+    host_thunk_122, host_thunk_123, host_thunk_124, host_thunk_125,
+    host_thunk_126, host_thunk_127, host_thunk_128,
+    host_thunk_129, host_thunk_130, host_thunk_131, host_thunk_132,
+    host_thunk_133, host_thunk_134, host_thunk_135, host_thunk_136,
+    host_thunk_137, host_thunk_138, host_thunk_139, host_thunk_140,
+    host_thunk_141, host_thunk_142, host_thunk_143, host_thunk_144,
+    host_thunk_145, host_thunk_146, host_thunk_147
 };
 
 /* Compile-time guard: the thunk table must stay parallel to the core table,

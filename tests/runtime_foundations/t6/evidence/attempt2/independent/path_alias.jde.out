@@ -1,0 +1,10 @@
+OK path-alias-separator
+OK path-alias-normalize
+OK path-alias-join
+OK path-alias-relative
+OK path-alias-is-absolute
+OK path-alias-basename
+OK path-alias-dirname
+OK path-alias-extname
+OK path-alias-stem
+END

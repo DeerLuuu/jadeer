@@ -1,0 +1,5 @@
+﻿# t7 path error probe
+from std.path import relative
+func main() -> void:
+    print(relative("C:\\a", "D:\\a"))
+

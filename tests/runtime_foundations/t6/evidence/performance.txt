@@ -1,0 +1,13 @@
+﻿# independent language case wall-clock (Release jadeer.exe, candidate stage1), 2026-12-26T03:53:53.4913471+08:00
+json_core      exit=0 wall_s=0.49
+json_limits    exit=0 wall_s=0.57
+random_misc    exit=0 wall_s=0.26
+proc_core      exit=0 wall_s=3.51
+path_core      exit=0 wall_s=0.26
+fs_core        exit=0 wall_s=1.32
+log_core       exit=0 wall_s=0.19
+log_bulk       exit=0 wall_s=0.23
+bootstrap: stage1=48.5s stage2=50.6s stage3=50.5s (Release jadeer-vm, candidate image 1399284 B)
+ctest: release=354.06s debug=381.21s asan=407.72s (fs_ext 279.7s release / 269.5s debug / 279.5s asan)
+ctest suites: independent=332.8s hbi=268.9s jbci=36.8s vmri=32.2s
+independent harness total=63.7s for 182 checks

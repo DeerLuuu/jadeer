@@ -1,0 +1,48 @@
+from std.fs import walk, copy_tree, exists, is_dir, read_text, list_dir
+from std.env import get_or
+from std.json import stringify
+func main() -> void:
+    var base: String = get_or("T7_BASE", ".")
+    var run: String = get_or("T7_RUN", "0")
+    var fails: int = 0
+    # walk: junction listed, never descended (its content "t.txt"/"back" must not appear)
+    var w: Array[String] = walk(base + "\\root", 5)
+    print("walk(root,5)=" + stringify(w))
+    if stringify(w) != "[\"f.txt\",\"jlink\",\"real\",\"real\\\\inner\",\"real\\\\inner\\\\deep.txt\"]":
+        fails = fails + 1
+        print("FAIL walk junction not followed")
+    # walk with max_depth=-1 over a junction cycle must terminate
+    var w2: Array[String] = walk(base + "\\root")
+    if stringify(w2) != stringify(w):
+        fails = fails + 1
+        print("FAIL walk junction cycle")
+    # root given as a junction to a dir is followed
+    var w3: Array[String] = walk(base + "\\rootlink", 5)
+    print("walk(rootlink,5)=" + stringify(w3))
+    if stringify(w3) != stringify(w):
+        fails = fails + 1
+        print("FAIL walk root junction followed")
+    # walking the junction target shows the back-junction as a plain entry, no descent
+    var wt: Array[String] = walk(base + "\\target")
+    print("walk(target)=" + stringify(wt))
+    if stringify(wt) != "[\"back\",\"t.txt\"]":
+        fails = fails + 1
+        print("FAIL walk target junction entry")
+    # copy_tree: junction entries are skipped (not recreated)
+    copy_tree(base + "\\root", base + "\\copy_" + run)
+    var wc: Array[String] = walk(base + "\\copy_" + run)
+    print("walk(copy)=" + stringify(wc))
+    if stringify(wc) != "[\"f.txt\",\"real\",\"real\\\\inner\",\"real\\\\inner\\\\deep.txt\"]":
+        fails = fails + 1
+        print("FAIL copy_tree skipped junction")
+    if exists(base + "\\copy\\jlink"):
+        fails = fails + 1
+        print("FAIL copy_tree created junction entry")
+    # copy_tree from a junction root copies the target content
+    copy_tree(base + "\\rootlink", base + "\\copy2_" + run)
+    var wc2: Array[String] = walk(base + "\\copy2_" + run)
+    if stringify(wc2) != stringify(wc):
+        fails = fails + 1
+        print("FAIL copy_tree junction root: " + stringify(wc2))
+    # copy_tree onto a junction target root -> bad-arg (separate exit-1 probe)
+    print("t7_junction: " + stringify(fails) + " fails")

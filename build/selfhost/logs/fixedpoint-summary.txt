@@ -1,10 +1,10 @@
-t7 signal batch fixed-point rebuild (fresh out-of-tree Release, 2026-12-25)
-fresh build dir: S:\jadeer\build\t7-signal-integration\release
-binaries: jadeer.exe db1092045dff0cd5d09b38c5ccb85014b72620671730cd747e043cc3df831678 (74752) ; jadeer-vm.exe 5170b8685297c805f485ed7f406beea55e58fd993da07f5eec9dd6b7bd6f200a (216576) ; jadeer-jbc.exe a4490242c6a6ad514f21258def942c3d4e1f661449a4e13f5d738fec3ab0b942 (215552)
-previous seed: 510117eb27f7e0626a40e6c350928180d1346e9e1c90b868573d2f74ddf44ec3 bytes=1310181 (previous batch fixed point; old tracked stage1@102f90c)
-stage1: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (from previous seed, 47.1 s)
-stage2: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (47.07 s)
-stage3: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (47.20 s)
+﻿t8 runtime foundations batch fixed-point rebuild (fresh out-of-tree Release, 2026-12-26)
+fresh build dir: S:\jadeer\build\t8-runtime-foundations\release
+binaries: jadeer.exe 53e18701f53035a3dad312b5a018ed0dfac1a4cfff6c51627a0577ab7f2fbc79 (74752) ; jadeer-vm.exe e16bb2bf5a5e1a5f76c160c58a1b13c47a87f88d6a353a86f7478751a849d0e1 (282624) ; jadeer-jbc.exe 88ed25508f9b21e53692005209afba38f7a2d670f230e59fd521560bc6dd1c30 (281600)
+previous seed: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (signal batch fixed point; old tracked stage1@33b8407)
+stage1: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 bytes=1399284 (from previous seed, 47.4 s)
+stage2: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 bytes=1399284 (47.2 s)
+stage3: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 bytes=1399284 (47.9 s)
 fixed_point: True (stage1 == stage2 == stage3 byte-identical)
 validate: stage1=valid stage2=valid stage3=valid previous_seed=valid (exit 0)
-candidate_anchor: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 (matches t5 attempt-2 / t6 anchor)
+candidate_anchor: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 (matches t5 attempt candidate / t6 / t7 / t13)

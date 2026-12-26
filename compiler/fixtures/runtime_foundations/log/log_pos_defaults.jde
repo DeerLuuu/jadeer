@@ -1,0 +1,29 @@
+# Runtime Foundations t5 (std.log): trailing `fields` defaults (lower injects
+# null) on the convenience rows and on explicit log.log (4-arg form omitted,
+# 5-arg form with explicit null).  Convenience records use the default logger
+# (stderr, threshold info); explicit records go to a file sink and are
+# checked byte-exactly after the normalized timestamp.
+from std.log import create, info, warn, error, log as emit, close
+from std.fs import temp_file, read_text, remove
+
+func main() -> void:
+    var ok: bool = true
+    var p: String = temp_file("jadeer-rtf-log-defaults-")
+    var h: int = create("file", p, "trace")
+    info("m", "a")
+    warn("m", "b")
+    error("m", "c")
+    emit(h, "trace", "m", "d")
+    emit(h, "debug", "m", "e", null)
+    close(h)
+    var text: String = read_text(p)
+    var t4: String = " TRACE m: d\n"
+    var t5: String = " DEBUG m: e\n"
+    ok = ok and len(text) == 2 * 24 + len(t4) + len(t5)
+    ok = ok and text.substr(24, len(t4)) == t4
+    ok = ok and text.substr(24 + len(t4) + 24, len(t5)) == t5
+    remove(p)
+    if ok:
+        print("log_pos_defaults: ok")
+    else:
+        print("log_pos_defaults: FAIL")

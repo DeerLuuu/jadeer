@@ -1,0 +1,6 @@
+# expect: Uncaught HostBadArg: proc.run: bad-arg
+from std.process import run
+func main() -> void:
+    var a: Array[String] = []
+    var r = run(a)
+    print(r[0])

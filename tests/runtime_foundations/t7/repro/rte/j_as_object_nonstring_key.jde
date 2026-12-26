@@ -1,0 +1,4 @@
+﻿from std.json import as_object
+func main() -> void:
+    var d: Dictionary[int, int] = {1: 2}
+    var o: Dictionary[String, any] = as_object(d)

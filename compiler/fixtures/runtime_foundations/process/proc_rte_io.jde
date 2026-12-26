@@ -1,0 +1,9 @@
+# P-18: a directory as argv[0] -> HostIO proc.run: io.
+from std.process import run
+from std.env import get_or
+
+func main() -> void:
+    var d: String = get_or("JADEER_RTF_PROC_HELPER_DIR", "")
+    var argv: Array[String] = [d]
+    var r = run(argv)
+    print(r[0])

@@ -1,0 +1,10 @@
+# expect: Uncaught HostRange: json.parse: range (number token 65537 bytes)
+from std.json import parse
+func main() -> void:
+    var z: String = ""
+    var i: int = 0
+    while i < 65535:
+        z = z + "0"
+        i = i + 1
+    var v: any = parse("1." + z)
+    print("unreachable")

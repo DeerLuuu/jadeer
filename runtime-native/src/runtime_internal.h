@@ -443,7 +443,7 @@ typedef struct JPlatform {
  * Zero-initialization by calloc is the valid "never configured" state.
  * slots[0..J_HOST_BUILTIN_COUNT-1] hold the lazily created JV_FUNCTION
  * bindings of the core builtin table in the final Appendix A id order
- * (J_HOST_BUILTIN_COUNT == 100):
+ * (J_HOST_BUILTIN_COUNT == 148):
  *   rows  1..38  the frozen RN-J rows plus the appended builtins of the
  *                earlier batches (raw-byte FS 15..16, string/format 17..22,
  *                UTF-8-bytes/float-bits 23..24, byte-sequence 25..26,
@@ -460,9 +460,31 @@ typedef struct JPlatform {
  *                io.read_all_bytes.
  *   rows 97..100 signal batch v1 (append-only): signal.connect,
  *                signal.disconnect, signal.is_connected, signal.snapshot.
+ *   rows 101..112 Runtime Foundations std.json (append-only): json.parse,
+ *                json.is_valid, json.stringify, json.stringify_pretty,
+ *                json.kind, json.is_null, json.as_bool, json.as_int,
+ *                json.as_float, json.as_string, json.as_array,
+ *                json.as_object.
+ *   rows 113..114 Runtime Foundations std.process (append-only):
+ *                proc.run, proc.run_bytes.
+ *   rows 115..123 Runtime Foundations std.path (append-only): path.join,
+ *                path.normalize, path.basename, path.dirname,
+ *                path.extname, path.stem, path.is_absolute,
+ *                path.relative, path.separator.
+ *   rows 124..129 Runtime Foundations std.fs extensions (append-only):
+ *                fs.temp_dir, fs.temp_file, fs.temp_directory, fs.walk,
+ *                fs.copy_file, fs.copy_tree.
+ *   rows 130..139 Runtime Foundations std.log (append-only):
+ *                log.default_logger, log.create, log.set_level, log.log,
+ *                log.trace, log.debug, log.info, log.warn, log.error,
+ *                log.close.
+ *   rows 140..148 Runtime Foundations std.random (append-only):
+ *                random.seed, random.randomize, random.next_u64,
+ *                random.next_int, random.next_range, random.next_float,
+ *                random.next_bool, random.choice, random.shuffle.
  * The slots after the builtins hold the lazily created Host class handles.
  * slots is rooted through the buffer-root registry (base == &slots). */
-#define J_HOST_BUILTIN_COUNT 100u
+#define J_HOST_BUILTIN_COUNT 148u
 #define J_HOST_CLASS_COUNT 9u
 #define J_HOST_REGISTRY_SLOTS (J_HOST_BUILTIN_COUNT + J_HOST_CLASS_COUNT)
 
@@ -525,6 +547,16 @@ struct JState {
      * churn.  gc_free_total is the current parked count. */
     size_t     gc_free_total;
     size_t     gc_reuse_budget;
+    /* ---- Runtime Foundations std.log / std.random state (append-only;
+     * calloc zero-init is the valid "not yet used" start).
+     * rtf_log: lazily allocated logger table owned by rtf_log.c (NULL until
+     * the first log.* call; released by rtf_log_state_release from
+     * j_rt_free).  rtf_rng_state + rtf_rng_seeded: the single per-JState
+     * xoshiro256** generator used by std.random (seeded = false initially;
+     * the first draw seeds from OS entropy unless seed()/randomize() ran). */
+    struct RtfLogState* rtf_log;
+    uint64_t rtf_rng_state[4];
+    uint8_t  rtf_rng_seeded;
 };
 
 /* Allocate an object, link it at the head of s->object, and increment

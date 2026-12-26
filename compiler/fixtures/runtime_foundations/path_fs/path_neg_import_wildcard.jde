@@ -1,0 +1,5 @@
+# Runtime Foundations t4 (negative): wildcard import from a std module.
+from std.path import *
+
+func main() -> void:
+    print("x")

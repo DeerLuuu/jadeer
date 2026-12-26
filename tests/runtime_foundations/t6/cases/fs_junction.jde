@@ -1,0 +1,38 @@
+# t6 independent verification - walk/copy_tree on a prepared NTFS tree containing a
+# junction (reparse point to a directory) and a hidden file. The driver creates
+# JADEER_T6_JUNC_ROOT with: hidden.txt (hidden attr), linkdir -> real (junction),
+# real\f1.txt. NOTHING in this program creates or follows links itself.
+from std.fs import walk, exists, is_dir, is_file, read_text, copy_tree
+from std.env import get_or
+
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+
+func acontains(xs: Array[String], s: String) -> bool:
+    var i: int = 0
+    while i < len(xs):
+        if xs[i] == s:
+            return true
+        i = i + 1
+    return false
+
+func main() -> void:
+    var root: String = get_or("JADEER_T6_JUNC_ROOT", "")
+    var dst: String = get_or("JADEER_T6_JUNC_DST", "")
+    var w: Array[String] = walk(root)
+    # root children byte order: hidden.txt, linkdir, real
+    ck(len(w) == 4 and w[0] == "hidden.txt" and w[1] == "linkdir" and w[2] == "real" and w[3] == "real\\f1.txt", "f06-f07-walk-hidden-included-junction-not-followed")
+    ck(acontains(w, "linkdir\\f1.txt") == false, "f07-walk-never-descends-junction")
+    ck(is_dir(root + "\\linkdir") == true and is_file(root + "\\real\\f1.txt") == true and read_text(root + "\\real\\f1.txt") == "F1", "f07-junction-target-real-dir")
+    # root itself is a junction: followed as the starting directory
+    var wl: Array[String] = walk(root + "\\linkdir")
+    ck(len(wl) == 1 and wl[0] == "f1.txt", "f07-walk-root-junction-is-followed")
+    # copy_tree must skip the junction entirely and copy the hidden regular file
+    copy_tree(root, dst)
+    var wd: Array[String] = walk(dst)
+    ck(len(wd) == 3 and wd[0] == "hidden.txt" and wd[1] == "real" and wd[2] == "real\\f1.txt", "f20-copy-tree-skips-junction-copies-hidden-file")
+    ck(exists(dst + "\\linkdir") == false and read_text(dst + "\\real\\f1.txt") == "F1", "f20-copy-tree-no-link-output-content-copied")
+    print("END")

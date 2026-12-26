@@ -1,0 +1,162 @@
+# Runtime Foundations t4: fs.walk ordering / depth / relative separators
+# (contract 5.9) over a fixture-built tree, plus fs.copy_file and
+# fs.copy_tree positive flows (contract 5.10/5.11) checked with walk.
+# Self-checking "ok" output.
+from std.fs import temp_dir, mkdir, write_text, remove, list_dir
+from std.fs import walk, copy_file, copy_tree, exists, is_dir, read_text
+from std.path import join, separator
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+func eq_arr(a: Array[String], b: Array[String]) -> bool:
+    if len(a) != len(b):
+        return false
+    var i: int = 0
+    while i < len(a):
+        if a[i] != b[i]:
+            return false
+        i = i + 1
+    return true
+
+func has_str(xs: Array[String], s: String) -> bool:
+    for x in xs:
+        if x == s:
+            return true
+    return false
+
+func main() -> void:
+    var ok: bool = true
+    var sep: String = separator()
+    var base: String = join([temp_dir(), "jadeer_walk_fixture"])
+    mkdir(base, true)
+
+    # build: B.txt, a/{inner.txt}, a.txt, b/{x.bin}, empty/
+    write_text(join([base, "B.txt"]), "B")
+    mkdir(join([base, "a"]))
+    write_text(join([base, "a", "inner.txt"]), "I")
+    write_text(join([base, "a.txt"]), "A")
+    mkdir(join([base, "b"]))
+    write_text(join([base, "b", "x.bin"]), "X")
+    mkdir(join([base, "empty"]))
+
+    var sep_s: String = sep
+    var w_all: Array[String] = [
+        "B.txt",
+        "a",
+        "a" + sep_s + "inner.txt",
+        "a.txt",
+        "b",
+        "b" + sep_s + "x.bin",
+        "empty"
+    ]
+    var w_d1: Array[String] = ["B.txt", "a", "a.txt", "b", "empty"]
+
+    # sorted depth-first pre-order; "B.txt" sorts before "a" (bytes)
+    ok = want(eq_arr(walk(base, -1), w_all), "walk-all") and ok
+    ok = want(eq_arr(walk(base, 2), w_all), "walk-2") and ok
+    ok = want(eq_arr(walk(base, 1), w_d1), "walk-1") and ok
+    ok = want(len(walk(base, 0)) == 0, "walk-0") and ok
+    ok = want(len(walk(join([base, "empty"]), -1)) == 0, "walk-empty-root") and ok
+    # the root itself never appears
+    ok = want(not has_str(walk(base, -1), "."), "walk-no-root") and ok
+
+    # ---- copy_file positives ----
+    var csrc: String = join([base, "c_src.txt"])
+    var cdst: String = join([base, "c_dst.txt"])
+    write_text(csrc, "hello copy")
+    copy_file(csrc, cdst, false)
+    ok = want(read_text(cdst) == "hello copy", "cp-new") and ok
+    ok = want(read_text(csrc) == "hello copy", "cp-src-unchanged") and ok
+    # overwrite=true replaces fully (no residue of the longer old content)
+    write_text(cdst, "AAAAAAAAAA")
+    copy_file(csrc, cdst, true)
+    ok = want(read_text(cdst) == "hello copy", "cp-overwrite") and ok
+    # same text: a no-op whatever overwrite says
+    copy_file(csrc, csrc, false)
+    ok = want(read_text(csrc) == "hello copy", "cp-same") and ok
+
+    # ---- copy_tree positives ----
+    var src2: String = join([temp_dir(), "jadeer_copy_src"])
+    var dst2: String = join([temp_dir(), "jadeer_copy_dst"])
+    mkdir(join([src2, "d1"]), true)
+    write_text(join([src2, "d1", "f1.txt"]), "one")
+    mkdir(join([src2, "d2", "sub"]), true)
+    write_text(join([src2, "d2", "sub", "f2.bin"]), "two")
+    mkdir(join([src2, "empty"]), true)
+    write_text(join([src2, "top.txt"]), "top")
+
+    copy_tree(src2, dst2, false)
+    var want_tree: Array[String] = [
+        "d1",
+        "d1" + sep_s + "f1.txt",
+        "d2",
+        "d2" + sep_s + "sub",
+        "d2" + sep_s + "sub" + sep_s + "f2.bin",
+        "empty",
+        "top.txt"
+    ]
+    ok = want(eq_arr(walk(dst2, -1), want_tree), "ct-fresh-structure") and ok
+    ok = want(read_text(join([dst2, "d1", "f1.txt"])) == "one", "ct-fresh-f1") and ok
+    ok = want(read_text(join([dst2, "top.txt"])) == "top", "ct-fresh-top") and ok
+    ok = want(is_dir(join([dst2, "empty"])), "ct-fresh-empty") and ok
+
+    # equal roots: a no-op that must not modify anything
+    copy_tree(src2, src2, false)
+    ok = want(eq_arr(walk(src2, -1), want_tree), "ct-equal-noop") and ok
+
+    # merge into an existing directory keeps unrelated files
+    var merge: String = join([temp_dir(), "jadeer_merge_dst"])
+    mkdir(join([merge, "d1"]), true)
+    write_text(join([merge, "keep.txt"]), "keep")
+    write_text(join([merge, "d1", "f1.txt"]), "old")
+    copy_tree(src2, merge, true)
+    ok = want(read_text(join([merge, "keep.txt"])) == "keep", "ct-merge-keep") and ok
+    ok = want(read_text(join([merge, "d1", "f1.txt"])) == "one", "ct-merge-overwrite") and ok
+    ok = want(read_text(join([merge, "top.txt"])) == "top", "ct-merge-new") and ok
+
+    # cleanup
+    remove(join([base, "a", "inner.txt"]))
+    remove(join([base, "a"]))
+    remove(join([base, "a.txt"]))
+    remove(join([base, "b", "x.bin"]))
+    remove(join([base, "b"]))
+    remove(join([base, "empty"]))
+    remove(join([base, "B.txt"]))
+    remove(join([base, "c_src.txt"]))
+    remove(join([base, "c_dst.txt"]))
+    remove(base)
+    remove(join([src2, "d1", "f1.txt"]))
+    remove(join([src2, "d1"]))
+    remove(join([src2, "d2", "sub", "f2.bin"]))
+    remove(join([src2, "d2", "sub"]))
+    remove(join([src2, "d2"]))
+    remove(join([src2, "empty"]))
+    remove(join([src2, "top.txt"]))
+    remove(src2)
+    remove(join([dst2, "d1", "f1.txt"]))
+    remove(join([dst2, "d1"]))
+    remove(join([dst2, "d2", "sub", "f2.bin"]))
+    remove(join([dst2, "d2", "sub"]))
+    remove(join([dst2, "d2"]))
+    remove(join([dst2, "empty"]))
+    remove(join([dst2, "top.txt"]))
+    remove(dst2)
+    remove(join([merge, "keep.txt"]))
+    remove(join([merge, "d1", "f1.txt"]))
+    remove(join([merge, "d1"]))
+    remove(join([merge, "d2", "sub", "f2.bin"]))
+    remove(join([merge, "d2", "sub"]))
+    remove(join([merge, "d2"]))
+    remove(join([merge, "empty"]))
+    remove(join([merge, "top.txt"]))
+    remove(merge)
+    ok = want(not exists(base) and not exists(src2) and not exists(dst2), "cleanup") and ok
+
+    if ok:
+        print("fs_pos_walk_copy: ok")
+    else:
+        print("fs_pos_walk_copy: FAIL")

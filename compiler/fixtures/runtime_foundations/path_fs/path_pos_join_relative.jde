@@ -1,0 +1,64 @@
+# Runtime Foundations t4: path.join rules (contract 5.1) and path.relative
+# (contract 5.3.6) for the running platform. Self-checking "ok" output.
+from std.path import join, relative, separator
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+func main() -> void:
+    var sep: String = separator()
+    var ok: bool = true
+    var parts: Array[String] = []
+
+    # empty/blank handling is platform independent
+    parts = []
+    ok = want(join(parts) == "", "j-empty-1") and ok
+    parts = [""]
+    ok = want(join(parts) == "", "j-empty-2") and ok
+    parts = ["", ""]
+    ok = want(join(parts) == "", "j-empty-3") and ok
+    parts = ["", "a"]
+    ok = want(join(parts) == "a", "j-skip-1") and ok
+    parts = ["a", ""]
+    ok = want(join(parts) == "a", "j-skip-2") and ok
+    parts = ["a", ".."]
+    ok = want(join(parts) == ".", "j-dotdot") and ok
+
+    if sep == "\\":
+        parts = ["a/", "\\b"]
+        ok = want(join(parts) == "a\\b", "j-w-1") and ok
+        parts = ["a", "C:\\b"]
+        ok = want(join(parts) == "a\\C:\\b", "j-w-drive-mid") and ok
+        parts = ["C:/a/b/"]
+        ok = want(join(parts) == "C:\\a\\b", "j-w-single") and ok
+        # relative (contract 5.3.6 Windows rows)
+        ok = want(relative("C:\\a\\b", "C:\\a\\c") == "..\\c", "r-w-1") and ok
+        ok = want(relative("C:\\a", "c:\\a\\b") == "b", "r-w-2") and ok
+        ok = want(relative("C:\\a\\b", "C:\\a\\b") == ".", "r-w-3") and ok
+        ok = want(relative("C:\\x\\..\\y", "C:\\y\\z") == "z", "r-w-4") and ok
+        ok = want(relative("\\\\server\\share\\a", "\\\\SERVER\\share\\b") == "..\\b", "r-w-5") and ok
+        ok = want(relative("\\\\srv\\sh\\a", "\\\\srv\\sh\\a") == ".", "r-w-6") and ok
+    else:
+        parts = ["a/", "/b"]
+        ok = want(join(parts) == "a/b", "j-p-1") and ok
+        parts = ["a", "/b"]
+        ok = want(join(parts) == "a/b", "j-p-noreset") and ok
+        parts = ["a//b/../c"]
+        ok = want(join(parts) == "a/c", "j-p-single") and ok
+        # relative (contract 5.3.6 POSIX rows)
+        ok = want(relative("/a/b", "/a/b/c") == "c", "r-p-1") and ok
+        ok = want(relative("/a/b", "/a") == "..", "r-p-2") and ok
+        ok = want(relative("/a", "/") == "..", "r-p-3") and ok
+        ok = want(relative("/", "/a/b") == "a/b", "r-p-4") and ok
+        ok = want(relative("/a/b", "/a/b") == ".", "r-p-5") and ok
+        ok = want(relative("/a/b/../c", "/a/c/d") == "d", "r-p-6") and ok
+        ok = want(relative("/a", "/b") == "../b", "r-p-7") and ok
+        ok = want(relative("/a/b/c/..", "/a/b/x") == "x", "r-p-8") and ok
+
+    if ok:
+        print("path_pos_join_relative: ok")
+    else:
+        print("path_pos_join_relative: FAIL")

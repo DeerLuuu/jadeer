@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: json.parse: bad-arg (exit 1, empty stdout)
+from std.json import parse
+func main() -> void:
+    var v: any = parse("{")
+    print("unreachable")

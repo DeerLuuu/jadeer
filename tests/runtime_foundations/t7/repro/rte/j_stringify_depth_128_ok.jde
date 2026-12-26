@@ -1,0 +1,13 @@
+﻿from std.json import stringify
+func main() -> void:
+    # exactly 128 containers: allowed -> "[[[...]]]" with 128 '[' + 128 ']' = 256 bytes
+    var root: Array[any] = []
+    var cur: Array[any] = root
+    var i: int = 0
+    while i < 127:
+        var nxt: Array[any] = []
+        cur.append(nxt)
+        cur = nxt
+        i = i + 1
+    var s: String = stringify(root)
+    print(len(s))

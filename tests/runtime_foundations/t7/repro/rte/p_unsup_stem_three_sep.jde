@@ -1,0 +1,4 @@
+﻿from std.path import stem
+func main() -> void:
+    # three leading separators -> malformed UNC -> unsupported shape
+    print(stem("\\\\\\b"))

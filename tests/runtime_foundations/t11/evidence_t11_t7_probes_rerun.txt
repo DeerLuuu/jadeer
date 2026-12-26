@@ -1,0 +1,14 @@
+﻿t7_random.jde          exit=0 FAIL-lines=0 :: t7_random: 0 fails
+t7_json.jde            exit=0 FAIL-lines=0 :: t7_json: done
+t7_path.jde            exit=0 FAIL-lines=1 :: t7_path: done
+t7_fs_pos.jde          exit=0 FAIL-lines=0 :: t7_fs_pos: 0 fails
+t7_junction.jde        exit=0 FAIL-lines=0 :: t7_junction: 0 fails
+t7_log.jde             exit=0 FAIL-lines=0 :: t7_log: 0 fails
+t7_log_streams.jde     exit=0 FAIL-lines=0 :: 
+t7_proc.jde            exit=0 FAIL-lines=0 :: T7_PROC_FAILS=0
+t7_proc_big.jde        exit=0 FAIL-lines=0 :: T7_PROC_BIG_FAILS=0
+rte/rte_json           RTE BATCH: PASS 35 FAIL 0
+rte/rte_path           RTE BATCH: PASS 22 FAIL 1
+rte/rte_fs             RTE BATCH: PASS 30 FAIL 1
+rte/rte_log            RTE BATCH: PASS 22 FAIL 0
+rte/rte_proc           RTE BATCH: PASS 16 FAIL 12

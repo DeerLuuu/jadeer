@@ -1,0 +1,12 @@
+# Runtime Foundations t5 (std.log negative): class instances are not JSON
+# values (contract 6.7) -> HostUnserializable "log.info: unserializable"
+# and no record bytes are written.
+from std.log import info
+
+class Box:
+    var x: int = 1
+
+func main() -> void:
+    var b: Box = Box.new()
+    var f: Dictionary[String, any] = {"b": b}
+    info("app", "msg", f)

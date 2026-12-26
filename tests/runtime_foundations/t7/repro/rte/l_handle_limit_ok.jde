@@ -1,0 +1,14 @@
+# live-cap: default(1) + 62 created = 63 live; create -> 64 live (handle 64) OK;
+# close(5) -> 63 live; create -> handle 65 (never reused).  The 65th create at the
+# cap is the separate exit-1 probe l_handle_limit.
+from std.log import create, close
+func main() -> void:
+    var i: int = 0
+    while i < 62:
+        create("stderr", "", "off")
+        i = i + 1
+    var h: int = create("stdout", "", "off")
+    close(5)
+    var g: int = create("stdout", "", "off")
+    print(h)
+    print(g)

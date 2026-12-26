@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: log.log: bad-arg (uppercase level)
+from std.log import log as emit
+func main() -> void:
+    emit(1, "WARN", "m", "x", null)
+    print("unreachable")

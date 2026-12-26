@@ -1,0 +1,7 @@
+# expect: Uncaught HostBadArg: fs.temp_file: bad-arg
+from std.fs import temp_file
+from std.json import parse, as_string
+func main() -> void:
+    var nul: String = as_string(parse("\"\\u0000\""))
+    var p: String = temp_file("a" + nul + "b")
+    print(p)

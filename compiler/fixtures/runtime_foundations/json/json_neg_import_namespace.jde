@@ -1,0 +1,6 @@
+# Runtime Foundations t2 (std.json) J-22: `import std.json` module-namespace
+# form is unsupported (StdNamespace).
+import std.json
+
+func main() -> void:
+    print("x")

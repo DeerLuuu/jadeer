@@ -1,0 +1,8 @@
+﻿from std.fs import read_text
+from std.json import parse, kind, as_array
+from std.env import get_or
+func main() -> void:
+    var t: String = read_text(get_or("T7_JSON", "x"))
+    var v: any = parse(t)
+    var a: Array[any] = as_array(v)
+    print(len(a))

@@ -1,0 +1,3 @@
+import std.process
+func main() -> void:
+    print("x")

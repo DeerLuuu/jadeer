@@ -1,0 +1,2 @@
+Uncaught HostNotFound: fs.copy_file: not-found
+  at main:0

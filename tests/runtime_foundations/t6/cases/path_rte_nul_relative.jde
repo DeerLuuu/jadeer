@@ -1,0 +1,6 @@
+# expect: Uncaught HostBadArg: path.relative: bad-arg
+from std.path import relative
+from std.json import parse, as_string
+func main() -> void:
+    var nul: String = as_string(parse("\"\\u0000\""))
+    print(relative("C:\\a" + nul, "C:\\b"))

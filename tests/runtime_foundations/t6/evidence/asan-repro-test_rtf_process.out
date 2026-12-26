@@ -1,0 +1,7 @@
+rtf_process registry anchors: OK
+rtf_process echo-argv (15 + 5 hard args): OK
+rtf_process exit codes 0/1/7/42/255: OK
+rtf_process text stdin (NUL/CJK/emoji/null/empty): OK
+rtf_process run_bytes (0..255 stdin, binary stdout/stderr): OK
+rtf_process run text decode (strict UTF-8, timeout partial): OK
+rtf_process cwd (absolute/relative/null/missing/file/parent): OK

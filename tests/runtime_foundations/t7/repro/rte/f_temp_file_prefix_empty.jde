@@ -1,0 +1,7 @@
+﻿# t7 fs error probe
+from std.fs import walk, copy_file, copy_tree, temp_file, temp_directory, write_text, mkdir
+from std.path import join
+from std.env import get_or
+func main() -> void:
+    print(temp_file(""))
+

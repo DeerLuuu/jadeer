@@ -1,0 +1,3 @@
+from std.path import separator
+func main() -> void:
+    print(separator(1))

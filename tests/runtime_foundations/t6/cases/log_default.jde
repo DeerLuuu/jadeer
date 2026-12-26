@@ -1,0 +1,10 @@
+# t6 independent verification - default logger (stderr, initial threshold info).
+# The driver asserts two records on stderr and validates timestamps against UTC now.
+from std.log import default_logger, set_level, info, debug
+func main() -> void:
+    print("DEFAULT " + String(default_logger()))
+    info("app", "hello-default")
+    debug("app", "filtered-debug")
+    set_level(1, "debug")
+    debug("app", "shown-after-set-level")
+    print("END")

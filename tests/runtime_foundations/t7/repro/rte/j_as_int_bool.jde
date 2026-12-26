@@ -1,0 +1,3 @@
+﻿from std.json import as_int
+func main() -> void:
+    var v: int = as_int(true)

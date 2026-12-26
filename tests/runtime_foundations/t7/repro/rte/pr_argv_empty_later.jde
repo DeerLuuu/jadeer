@@ -1,0 +1,8 @@
+﻿from std.process import run
+from std.env import get_or
+func main() -> void:
+    # an empty NON-first argv element is legal (contract 4.3); the child exits 0
+    var h: String = get_or("T7_HELPER", "")
+    var a: Array[String] = [h, "echo-argv", ""]
+    var r: Tuple[int, bool, String, String] = run(a)
+    print(r[0])

@@ -1,0 +1,3 @@
+from std.json import stringify_pretty
+func main() -> void:
+    print(stringify_pretty())

@@ -39,8 +39,13 @@ set(RT_SOURCES
     ../../src/platform.c
     # RN-J: the tool gate injects j_host_builtins_set(CORE) and
     # bc_format.c performs load-time binding (verifier adds the source).
-    ../../src/host_builtins.c
-    ../../src/signal.c
+../../src/host_builtins.c
+../../src/signal.c
+../../src/rtf_process.c
+../../src/rtf_path.c
+../../src/rtf_fs_ext.c
+../../src/rtf_log.c
+../../src/rtf_random.c
 )
 
 add_library(jadeer_rt_jci STATIC ${RT_SOURCES})

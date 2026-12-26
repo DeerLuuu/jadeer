@@ -1,0 +1,11 @@
+# Runtime Foundations t4 (negative): std.fs extension call shapes —
+# unknown name, arity, keyword argument and argument types.
+from std.fs import walk, copy_file, temp_file, temp_dir, walk2
+
+func main() -> void:
+    var a: Array[String] = walk(temp_dir())
+    copy_file("x")
+    var b: Array[String] = walk(root=temp_dir(), max_depth=1)
+    print(a)
+    print(b)
+    print(temp_file(1))

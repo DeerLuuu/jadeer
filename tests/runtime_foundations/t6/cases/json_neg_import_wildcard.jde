@@ -1,0 +1,3 @@
+from std.json import *
+func main() -> void:
+    print("x")

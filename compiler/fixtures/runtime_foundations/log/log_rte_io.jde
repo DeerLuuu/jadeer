@@ -1,0 +1,7 @@
+# Runtime Foundations t5 (std.log negative): opening an existing directory
+# as a file sink fails -> HostIO "log.create: io".
+from std.fs import temp_dir
+from std.log import create
+
+func main() -> void:
+    create("file", temp_dir(), "info")

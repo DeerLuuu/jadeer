@@ -1,0 +1,5 @@
+﻿from std.json import stringify_pretty
+func main() -> void:
+    var d: Dictionary[String, any] = {"x": 1}
+    d["self"] = d
+    print(stringify_pretty(d, 2))

@@ -1,0 +1,7 @@
+# P-17: bare name not found -> HostNotFound proc.run: not-found.
+from std.process import run
+
+func main() -> void:
+    var argv: Array[String] = ["jadeer_no_such_program_zz"]
+    var r = run(argv)
+    print(r[0])

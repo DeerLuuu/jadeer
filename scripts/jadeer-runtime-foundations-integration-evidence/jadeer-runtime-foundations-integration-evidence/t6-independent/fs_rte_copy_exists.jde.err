@@ -1,0 +1,2 @@
+Uncaught HostBadArg: fs.copy_file: bad-arg
+  at main:0

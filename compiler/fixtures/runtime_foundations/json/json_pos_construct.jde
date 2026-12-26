@@ -1,0 +1,40 @@
+# Runtime Foundations t2 (std.json) J-02: construct JSON values with
+# Dictionary[String, any] / Array[any] literals and container APIs, then
+# stringify compact exact bytes.
+from std.json import parse
+from std.json import stringify
+from std.json import stringify_pretty
+from std.json import kind
+from std.json import as_string
+from std.json import as_int
+from std.json import as_array
+from std.json import as_object
+
+func main() -> void:
+    var o: Dictionary[String, any] = {}
+    o["name"] = "Ada"
+    o["age"] = 36
+    o["active"] = true
+    o["nickname"] = null
+    o["pi"] = 2.5
+    var tags: Array[any] = ["x", "y", 2.5, true, null]
+    o["tags"] = tags
+    var nested: Dictionary[String, any] = {}
+    nested["deep"] = [1, [2, 3]]
+    o["nested"] = nested
+    print(stringify(o))
+    print(kind(o))
+    print(kind(tags))
+    # reference tree: mutating tags is visible through o
+    tags.append("z")
+    print(stringify(o))
+    # empty containers
+    var eo: Dictionary[String, any] = {}
+    var ea: Array[any] = []
+    print(stringify(eo))
+    print(stringify(ea))
+    # scalars stringify standalone
+    print(stringify(42))
+    print(stringify("a\"b"))
+    print(stringify(true))
+    print("done")

@@ -1,0 +1,10 @@
+# expect: Uncaught HostRange: json.as_float: range (10^400 int -> +inf)
+from std.json import parse, as_float
+func main() -> void:
+    var s: String = "1"
+    var i: int = 0
+    while i < 400:
+        s = s + "0"
+        i = i + 1
+    var f: float = as_float(parse(s))
+    print(f)

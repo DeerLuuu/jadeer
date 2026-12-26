@@ -1,0 +1,8 @@
+# Runtime Foundations t5 (std.log negative): a cyclic fields dictionary is
+# not JSON-serializable -> HostUnserializable "log.info: unserializable".
+from std.log import info
+
+func main() -> void:
+    var d: Dictionary[String, any] = {}
+    d["self"] = d
+    info("app", "msg", d)

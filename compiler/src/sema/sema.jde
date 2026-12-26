@@ -3118,6 +3118,26 @@ class Sema:
             elif original == "rename":
                 params.append(self.type_string)
                 params.append(self.type_string)
+            elif original == "temp_dir":
+                # Runtime Foundations（契约 §5.8/附录 B）：temp_dir() 无实参。
+                ret = self.type_string
+            elif original == "temp_file" or original == "temp_directory":
+                # prefix 可省略（缺省 "jadeer-"，lower 在调用点补字符串常量）。
+                params.append(self.type_string)
+                ret = self.type_string
+                required = 0
+            elif original == "walk":
+                # walk(root, max_depth=-1)；max_depth 合法域 -1 或 0..256。
+                params.append(self.type_string)
+                params.append(self.type_int)
+                ret = self.array_type(self.type_string)
+                required = 1
+            elif original == "copy_file" or original == "copy_tree":
+                # copy_*(from, to, overwrite=false)。
+                params.append(self.type_string)
+                params.append(self.type_string)
+                params.append(self.type_bool)
+                required = 2
             else:
                 return null
         elif module_name == "std.env":
@@ -3178,6 +3198,161 @@ class Sema:
                 ret = self.type_int
             else:
                 return null
+        elif module_name == "std.json":
+            # Runtime Foundations（契约 §3/附录 B）：JSON 值模型 = any +
+            # 类型化访问器；全部 positional-only；stringify_pretty 的 indent
+            # 可省略（缺省 2，lower 在调用点补 int 常量）。
+            if original == "parse":
+                params.append(self.type_string)
+                ret = self.type_any
+            elif original == "is_valid":
+                params.append(self.type_string)
+                ret = self.type_bool
+            elif original == "stringify" or original == "stringify_pretty":
+                params.append(self.type_any)
+                ret = self.type_string
+                if original == "stringify_pretty":
+                    params.append(self.type_int)
+                    required = 1
+            elif original == "kind" or original == "as_string":
+                params.append(self.type_any)
+                ret = self.type_string
+            elif original == "is_null" or original == "as_bool":
+                params.append(self.type_any)
+                ret = self.type_bool
+            elif original == "as_int":
+                params.append(self.type_any)
+                ret = self.type_int
+            elif original == "as_float":
+                params.append(self.type_any)
+                ret = self.type_float
+            elif original == "as_array":
+                params.append(self.type_any)
+                ret = self.array_type(self.type_any)
+            elif original == "as_object":
+                # Dictionary[String, any] 需手工构造（容器不协变；std 无合成类）。
+                params.append(self.type_any)
+                var json_obj: SemaType = SemaType.new()
+                json_obj.kind = TypeKind.Dictionary
+                json_obj.key_type = self.type_string
+                json_obj.value_type = self.type_any
+                ret = json_obj
+            else:
+                return null
+        elif module_name == "std.process":
+            # Runtime Foundations（契约 §4/附录 B）：同步 run / run_bytes，
+            # positional-only；尾部 cwd/env/stdin/timeout_ms 由 lower 补
+            # null/null/null/0 字面量（required=1）。返回元组静态类型精确。
+            if original == "run" or original == "run_bytes":
+                var proc_env: SemaType = SemaType.new()
+                proc_env.kind = TypeKind.Dictionary
+                proc_env.key_type = self.type_string
+                proc_env.value_type = self.type_string
+                params.append(self.array_type(self.type_string))
+                params.append(self.nullable_type(self.type_string))
+                params.append(self.nullable_type(proc_env))
+                if original == "run":
+                    params.append(self.nullable_type(self.type_string))
+                else:
+                    params.append(self.nullable_type(self.array_type(self.type_int)))
+                params.append(self.type_int)
+                var proc_elems: Array[SemaType] = []
+                proc_elems.append(self.type_int)
+                proc_elems.append(self.type_bool)
+                if original == "run":
+                    proc_elems.append(self.type_string)
+                    proc_elems.append(self.type_string)
+                else:
+                    proc_elems.append(self.array_type(self.type_int))
+                    proc_elems.append(self.array_type(self.type_int))
+                ret = self.make_tuple_type(proc_elems, false)
+                required = 1
+            else:
+                return null
+        elif module_name == "std.path":
+            # Runtime Foundations（契约 §5/附录 B）：纯词法路径函数，
+            # positional-only；无缺省实参；两平台语义由 host 侧按运行平台
+            # 实现（sema 只描述静态签名）。
+            if original == "join":
+                params.append(self.array_type(self.type_string))
+                ret = self.type_string
+            elif original == "relative":
+                params.append(self.type_string)
+                params.append(self.type_string)
+                ret = self.type_string
+            elif original == "separator":
+                ret = self.type_string
+            elif original == "is_absolute":
+                params.append(self.type_string)
+                ret = self.type_bool
+            elif original == "normalize" or original == "basename" or original == "dirname" or original == "extname" or original == "stem":
+                params.append(self.type_string)
+                ret = self.type_string
+            else:
+                return null
+        elif module_name == "std.log":
+            # Runtime Foundations（契约 §6/附录 B）：host builtin 合成模块，
+            # logger 用 int 句柄（默认 1）。log 的 fields 可省略（缺省 null），
+            # trace..error 的 fields 可省略；全部 positional-only。
+            if original == "default_logger":
+                ret = self.type_int
+            elif original == "create":
+                params.append(self.type_string)
+                params.append(self.type_string)
+                params.append(self.type_string)
+                ret = self.type_int
+            elif original == "set_level":
+                params.append(self.type_int)
+                params.append(self.type_string)
+            elif original == "log":
+                params.append(self.type_int)
+                params.append(self.type_string)
+                params.append(self.type_string)
+                params.append(self.type_string)
+                var log_fields: SemaType = SemaType.new()
+                log_fields.kind = TypeKind.Dictionary
+                log_fields.key_type = self.type_string
+                log_fields.value_type = self.type_any
+                params.append(self.nullable_type(log_fields))
+                required = 4
+            elif original == "trace" or original == "debug" or original == "info" or original == "warn" or original == "error":
+                params.append(self.type_string)
+                params.append(self.type_string)
+                var log_fields2: SemaType = SemaType.new()
+                log_fields2.kind = TypeKind.Dictionary
+                log_fields2.key_type = self.type_string
+                log_fields2.value_type = self.type_any
+                params.append(self.nullable_type(log_fields2))
+                required = 2
+            elif original == "close":
+                params.append(self.type_int)
+            else:
+                return null
+        elif module_name == "std.random":
+            # Runtime Foundations（契约 §7/附录 B）：JState 全局生成器；
+            # choice/shuffle 只接受 Array[any]（容器不协变）。
+            if original == "seed":
+                params.append(self.type_int)
+            elif original == "next_int":
+                params.append(self.type_int)
+                ret = self.type_int
+            elif original == "next_range":
+                params.append(self.type_int)
+                params.append(self.type_int)
+                ret = self.type_int
+            elif original == "randomize" or original == "next_u64":
+                ret = self.type_int
+            elif original == "next_float":
+                ret = self.type_float
+            elif original == "next_bool":
+                ret = self.type_bool
+            elif original == "choice":
+                params.append(self.array_type(self.type_any))
+                ret = self.type_any
+            elif original == "shuffle":
+                params.append(self.array_type(self.type_any))
+            else:
+                return null
         else:
             return null
         var ft: SemaType = SemaType.new()
@@ -3191,7 +3366,7 @@ class Sema:
         return ft
 
     func is_standard_signature_module(name: String) -> bool:
-        return name == "std.fs" or name == "std.env" or name == "std.text" or name == "std.num" or name == "std.bytes" or name == "std.io" or name == "std.time"
+        return name == "std.fs" or name == "std.env" or name == "std.text" or name == "std.num" or name == "std.bytes" or name == "std.io" or name == "std.time" or name == "std.json" or name == "std.process" or name == "std.path" or name == "std.log" or name == "std.random"
 
     # t7 (contract §10.2): the only element types accepted by Array.sort().
     # Type parameters and nullable element types never qualify.

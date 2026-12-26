@@ -1,0 +1,18 @@
+# Runtime Foundations t5 (negative): std.random call shapes - argument types,
+# arity, keyword argument (positional-only), container invariance
+# (Array[int] is not Array[any]) and float/bool return types.
+from std.random import seed, randomize, next_u64, next_int, next_range, next_float, next_bool, choice, shuffle
+
+func main() -> void:
+    seed("7")
+    next_int()
+    next_range(1)
+    next_u64(1)
+    var n: int = next_float()
+    var b: bool = next_bool()
+    var xs: Array[int] = [1, 2]
+    choice(xs)
+    shuffle(xs)
+    next_int(bound=5)
+    print(n)
+    print(b)

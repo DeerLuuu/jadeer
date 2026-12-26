@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: fs.temp_file: bad-arg
+from std.fs import temp_file
+func main() -> void:
+    var p: String = temp_file("a\\b")
+    print(p)

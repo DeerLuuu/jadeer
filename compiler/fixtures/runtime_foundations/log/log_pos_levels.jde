@@ -1,0 +1,20 @@
+# Runtime Foundations t5 (std.log): default logger handle 1, threshold
+# set_level("trace"), the five convenience rows and the explicit log.log row.
+# All records go to stderr (default sink); the check script normalizes the
+# 24-char UTC timestamp to <TS> and compares every other byte.
+from std.log import default_logger, set_level, log as emit, trace, debug, info, warn, error
+
+func main() -> void:
+    var lg: int = default_logger()
+    if lg != 1:
+        print("log_pos_levels: FAIL handle")
+        return
+    set_level(lg, "trace")
+    trace("mod", "t")
+    debug("mod", "d")
+    info("mod", "i")
+    warn("mod", "w")
+    error("mod", "e")
+    emit(lg, "info", "explicit", "x")
+    emit(lg, "error", "explicit", "y", null)
+    print("log_pos_levels: ok")

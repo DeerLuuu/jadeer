@@ -1,0 +1,17 @@
+rtf_process registry anchors: OK
+rtf_process echo-argv (15 + 5 hard args): OK
+rtf_process exit codes 0/1/7/42/255: OK
+rtf_process text stdin (NUL/CJK/emoji/null/empty): OK
+rtf_process run_bytes (0..255 stdin, binary stdout/stderr): OK
+rtf_process run text decode (strict UTF-8, timeout partial): OK
+rtf_process cwd (absolute/relative/null/missing/file/parent): OK
+rtf_process env (exact/empty/inherit/invalid/case/size): OK
+rtf_process PATH / program resolution: OK
+rtf_process timeout (kill/reap/partial/limits): OK
+rtf_process large output / duplex / capture limits: OK
+rtf_process grandchild pipe holder (timeout bounded / normal drains): OK
+rtf_process argument/limit errors (bad-arg/range): OK
+rtf_process 100 repeated calls (handles 99 -> 99, cwd/env kept): OK
+rtf_process GC stress (success/bytes/error/timeout): OK
+rtf_process two-JState isolation: OK
+rtf_process: PASS (121 checks)

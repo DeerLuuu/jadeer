@@ -1,0 +1,268 @@
+# t6 independent verification - std.process language-level semantics.
+# Uses the runtime's own helper binary (rtf_proc_helper) passed via environment.
+from std.process import run, run_bytes
+from std.env import get_or
+from std.text import utf8_bytes
+from std.num import float_bits
+from std.time import monotonic_ms
+from std.json import parse, as_string
+from std.fs import mkdir, remove, copy_file, exists
+
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+
+func tohex(s: String) -> String:
+    var digits: Array[String] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"]
+    var bs: Array[int] = utf8_bytes(s)
+    var res: String = ""
+    var i: int = 0
+    while i < len(bs):
+        var b: int = bs[i]
+        res = res + digits[b // 16] + digits[b % 16]
+        i = i + 1
+    return res
+
+func byteshex(bs: Array[int]) -> String:
+    var digits: Array[String] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"]
+    var res: String = ""
+    var i: int = 0
+    while i < len(bs):
+        var b: int = bs[i]
+        res = res + digits[b // 16] + digits[b % 16]
+        i = i + 1
+    return res
+
+func byteq(a: Array[int], b: Array[int]) -> bool:
+    if len(a) != len(b):
+        return false
+    var i: int = 0
+    while i < len(a):
+        if a[i] != b[i]:
+            return false
+        i = i + 1
+    return true
+
+func envline(value: String) -> String:
+    return "ENV " + String(len(utf8_bytes(value))) + " " + tohex(value) + "\n"
+
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var hdir: String = get_or("JADEER_T6_HELPER_DIR", "")
+    var hname: String = get_or("JADEER_T6_HELPER_NAME", "")
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var mark: String = get_or("JADEER_T6_MARK", "")
+    ck(len(helper) > 0, "proc-env-helper-available")
+
+    # ---- P-02 exit codes: nonzero is not an error
+    var a0: Array[String] = [helper, "exit", "0"]
+    var r0: Tuple[int, bool, String, String] = run(a0)
+    ck(r0[0] == 0 and r0[1] == false and len(r0[2]) == 0 and len(r0[3]) == 0, "p02-exit0")
+    var a1: Array[String] = [helper, "exit", "1"]
+    var r1: Tuple[int, bool, String, String] = run(a1)
+    ck(r1[0] == 1 and r1[1] == false and len(r1[2]) == 0 and len(r1[3]) == 0, "p02-exit1")
+    var a7: Array[String] = [helper, "exit", "7"]
+    var r7 = run(a7)
+    ck(r7[0] == 7 and r7[1] == false, "p02-exit7")
+    var a42: Array[String] = [helper, "exit", "42"]
+    var r42 = run(a42, null, null, null, 5000)
+    ck(r42[0] == 42, "p02-exit42")
+    var a255: Array[String] = [helper, "exit", "255"]
+    var r255 = run(a255)
+    ck(r255[0] == 255, "p02-exit255")
+    # inferred element types of the tuple
+    ck(r0[2].ends_with("") and r0[3].ends_with(""), "p02-tuple-string-elements")
+
+    # ---- P-01 argv: literal pass-through of spaces/quotes/backslashes/newline/Unicode/shell metachars
+    var special: Array[String] = []
+    special.append(helper)
+    special.append("echo-argv")
+    special.append("a b")
+    special.append("tab\there")
+    special.append("line\nbreak")
+    special.append("a\"b")
+    special.append("a\\b")
+    special.append("")
+    special.append("中文 😀")
+    special.append("x&y|z>w<q^r%PATH%s$t`u`(v);*?'[]")
+    special.append("trailing\\")
+    special.append("\\\"")
+    var before_len: int = len(special)
+    var rs: Tuple[int, bool, String, String] = run(special)
+    var ex: String = "argc=" + String(len(special)) + "\n"
+    var i: int = 0
+    while i < len(special):
+        ex = ex + String(i) + " " + String(len(utf8_bytes(special[i]))) + " " + tohex(special[i]) + "\n"
+        i = i + 1
+    ck(rs[0] == 0 and rs[1] == false and rs[2] == ex and rs[3] == "", "p01-argv-exact-no-shell")
+    ck(len(special) == before_len and as_string(special[8]) == "中文 😀", "p01-argv-not-modified")
+
+    # ---- P-03 stdin: text with Unicode/newlines, embedded NUL, null and empty
+    var ai: Array[String] = [helper, "echo-stdin"]
+    var rtext = run(ai, null, null, "hello 中文 😀\nline2")
+    ck(rtext[0] == 0 and rtext[2] == "hello 中文 😀\nline2" and rtext[3] == "", "p03-stdin-text")
+    var nul: String = as_string(parse("\"\\u0000\""))
+    var withnul: String = "a" + nul + "b"
+    var rnul = run(ai, null, null, withnul)
+    ck(len(utf8_bytes(rnul[2])) == 3 and rnul[2] == withnul, "p03-stdin-embedded-nul")
+    var rnone = run(ai)
+    ck(rnone[0] == 0 and rnone[2] == "", "p03-stdin-null-empty")
+    var rempty = run(ai, null, null, "")
+    ck(rempty[0] == 0 and rempty[2] == "", "p03-stdin-empty-string")
+
+    # ---- P-04 run_bytes: full byte range, arbitrary binary output, no UTF-8 validation
+    var allb: Array[int] = []
+    var bi: int = 0
+    while bi < 256:
+        allb.append(bi)
+        bi = bi + 1
+    var rb: Tuple[int, bool, Array[int], Array[int]] = run_bytes(ai, null, null, allb)
+    ck(rb[0] == 0 and rb[1] == false, "p04-bytes-status")
+    ck(byteq(rb[2], allb), "p04-bytes-stdin-0-to-255")
+    ck(len(rb[3]) == 0, "p04-bytes-stderr-empty")
+    ck(len(allb) == 256 and allb[255] == 255, "p04-stdin-array-not-modified")
+    var ae: Array[String] = [helper, "emit-bytes", "00ff80fe0a00"]
+    var rbe = run_bytes(ae)
+    var wantbe: Array[int] = [0, 255, 128, 254, 10, 0]
+    ck(byteq(rbe[2], wantbe), "p04-bytes-arbitrary-output")
+    var ae2: Array[String] = [helper, "emit-bytes-err", "c0af"]
+    var rbe2 = run_bytes(ae2)
+    var wanterr: Array[int] = [192, 175]
+    ck(byteq(rbe2[3], wanterr), "p04-bytes-stderr-arbitrary")
+
+    # ---- P-05 run text strict UTF-8 decode: valid NUL/CRLF kept bytes exact, invalid rejected in rte cases
+    var av: Array[String] = [helper, "emit-bytes", "610d0a00e4b8ad"]
+    var rv = run(av)
+    var wantv: Array[int] = [97, 13, 10, 0, 228, 184, 173]
+    ck(rv[0] == 0 and len(utf8_bytes(rv[2])) == 7 and len(rv[2]) == 5, "p05-valid-utf8-nul-crlf-kept")
+    ck(utf8_bytes(rv[2])[1] == 13 and utf8_bytes(rv[2])[2] == 10 and utf8_bytes(rv[2])[3] == 0, "p05-crlf-nul-bytes-exact")
+
+    # ---- P-06 cwd: null inherit, absolute, relative; parent cwd unchanged
+    var acwd: Array[String] = [helper, "cwd"]
+    var rc0 = run(acwd)
+    var cwdabs: String = work + "\\cwdsub"
+    var rc1 = run(acwd, cwdabs, null, null, 0)
+    ck(rc1[0] == 0 and rc1[2].ends_with("cwdsub\n"), "p06-cwd-absolute")
+    var rc2 = run(acwd, "cwdsub", null, null, 0)
+    ck(rc2[0] == 0 and rc2[2].ends_with("cwdsub\n"), "p06-cwd-relative")
+    var rc3 = run(acwd)
+    ck(rc3[2] == rc0[2], "p06-parent-cwd-unchanged")
+    ck(rc0[2].ends_with("\n") and rc0[2] != rc1[2], "p06-cwd-inherit-differs-from-sub")
+
+    # ---- P-07 env: null inherit; custom replaces completely; empty value legal
+    var e1: Dictionary[String, String] = {"JADEER_T6_MARK": "only-mark", "PATH": hdir}
+    var aen: Array[String] = [helper, "env", "JADEER_T6_MARK"]
+    var re1 = run(aen, null, e1, null, 0)
+    ck(re1[0] == 0 and re1[2] == envline("only-mark"), "p07-env-custom-exact")
+    var aep: Array[String] = [helper, "env", "JADEER_T6_PARENT"]
+    var rep = run(aep, null, e1, null, 0)
+    ck(rep[2] == "MISSING\n", "p07-env-replaces-parent-no-leak")
+    var rei = run(aen)
+    ck(rei[2] == envline(mark), "p07-env-null-inherits")
+    var eempty: Dictionary[String, String] = {"JADEER_T6_MARK": ""}
+    var envhelper: String = get_or("JADEER_T6_ENV_HELPER", "")
+    var aenv2: Array[String] = [envhelper, "env-len", "JADEER_T6_MARK"]
+    var ree = run(aenv2, null, eempty, null, 0)
+    ck(ree[0] == 0 and ree[2] == "VALUE 0\n", "p07-env-empty-value-legal")
+    var aenv3: Array[String] = [envhelper, "env-len", "JADEER_T6_MARK"]
+    var ree2 = run(aenv3, null, e1, null, 0)
+    ck(ree2[0] == 0 and ree2[2] == "VALUE 9\n", "p07-env-helper-sees-custom-value")
+    var ree3 = run(aenv3, null, eempty, null, 0)
+    var aabsent: Array[String] = [envhelper, "env-len", "JADEER_T6_PARENT"]
+    var reab = run(aabsent, null, eempty, null, 0)
+    ck(reab[2] == "MISSING\n", "p07-env-helper-absent-in-custom-env")
+    # bare name resolved via child env PATH (Windows appends .exe, POSIX exact name)
+    var ab: Array[String] = [hname, "exit", "6"]
+    var rbare = run(ab, null, e1, null, 0)
+    ck(rbare[0] == 6, "p08-bare-name-via-env-path")
+
+    # ---- P-10 timeout: fields, elapsed bound, no error, fast-exit no false timeout
+    var sleepa: Array[String] = [helper, "sleep", "5000"]
+    var t0: int = monotonic_ms()
+    var rt: Tuple[int, bool, String, String] = run(sleepa, null, null, null, 150)
+    var elapsed: int = monotonic_ms() - t0
+    ck(rt[0] == -1 and rt[1] == true, "p10-timeout-fields")
+    ck(elapsed < 3000 and elapsed >= 100, "p10-timeout-elapsed-bounded")
+    ck(rt[2] == "" and rt[3] == "", "p10-timeout-empty-output")
+    var fasta: Array[String] = [helper, "exit", "3"]
+    var rfast = run(fasta, null, null, null, 5000)
+    ck(rfast[0] == 3 and rfast[1] == false, "p10-fast-exit-not-timeout")
+    var rzero = run(fasta, null, null, null, 0)
+    ck(rzero[0] == 3 and rzero[1] == false, "p10-timeout-zero-unlimited")
+    var rone = run(fasta, null, null, null, 1)
+    ck(rone[1] == true or (rone[1] == false and rone[0] == 3), "p10-timeout-1ms-legal")
+
+    # ---- P-11 partial output with timeout
+    var parta: Array[String] = [helper, "out-then-sleep", "5000", "3"]
+    var rpart = run(parta, null, null, null, 200)
+    ck(rpart[0] == -1 and rpart[1] == true and rpart[2] == "xxx" and rpart[3] == "", "p11-partial-output-on-timeout")
+    var rpartb = run_bytes(parta, null, null, null, 200)
+    ck(rpartb[0] == -1 and rpartb[1] == true and len(rpartb[2]) == 3 and rpartb[2][0] == 120, "p11-partial-bytes-timeout")
+
+    # ---- P-12 large output both streams, no deadlock
+    var aout: Array[String] = [helper, "out", "1048576"]
+    var rlo = run(aout)
+    ck(rlo[0] == 0 and len(utf8_bytes(rlo[2])) == 1048576 and rlo[3] == "", "p12-large-stdout-1MiB")
+    var aerr: Array[String] = [helper, "err", "65536"]
+    var rle = run(aerr)
+    ck(rle[0] == 0 and len(utf8_bytes(rle[3])) == 65536 and rle[2] == "", "p12-large-stderr-64KiB")
+    var aboth: Array[String] = [helper, "out-err", "131072", "131072"]
+    var rboth = run(aboth)
+    ck(rboth[0] == 0 and len(utf8_bytes(rboth[2])) == 131072 and len(utf8_bytes(rboth[3])) == 131072, "p12-both-streams-no-deadlock")
+    ck(rboth[2].starts_with("xxxx") and rboth[3].starts_with("yyyy"), "p12-streams-separate")
+
+    # ---- P-13 large stdin echoed to stdout (> pipe buffer, no deadlock)
+    var bigin: String = "x"
+    while len(bigin) < 1048576:
+        bigin = bigin + bigin
+    var rbig = run(ai, null, null, bigin, 60000)
+    ck(rbig[0] == 0 and rbig[1] == false and rbig[2] == bigin, "p13-1MiB-stdin-echo")
+    var rbigb = run_bytes(ai, null, null, allb, 60000)
+    ck(rbigb[0] == 0 and byteq(rbigb[2], allb), "p13-bytes-stdin-echo")
+
+    # ---- P-15 simultaneous stdin writing + both-stream output
+    var c2: String = "y"
+    while len(c2) < 200000:
+        c2 = c2 + c2
+    var aw: Array[String] = [helper, "write-then-echo", "200000", "200000"]
+    var rw = run(aw, null, null, c2, 60000)
+    ck(rw[0] == 0 and rw[1] == false, "p15-write-then-echo-status")
+    ck(len(utf8_bytes(rw[2])) == 200000 + len(c2) and rw[2].ends_with(c2), "p15-write-then-echo-stdout")
+    ck(len(utf8_bytes(rw[3])) == 200000, "p15-write-then-echo-stderr")
+
+    # ---- P-14 child closes stdin early while parent writes a large stdin
+    var aclose: Array[String] = [helper, "close-stdin-early", "300"]
+    var rclose = run(aclose, null, null, bigin, 30000)
+    ck(rclose[0] == 0 and rclose[1] == false, "p14-early-stdin-close-tolerated")
+    var bigb: Array[int] = []
+    while len(bigb) < 65536:
+        bigb.append(120)
+    var rcloseb = run_bytes(aclose, null, null, bigb, 30000)
+    ck(rcloseb[0] == 0 and rcloseb[1] == false, "p14-early-stdin-close-bytes-tolerated")
+
+    # ---- P-21 Unicode/space executable path and cwd
+    var udir: String = work + "\\目录 测试"
+    mkdir(udir, false)
+    var rucwd = run(acwd, udir, null, null, 0)
+    ck(rucwd[0] == 0 and rucwd[2].ends_with("目录 测试\n"), "p21-unicode-space-cwd")
+    var uexe: String = udir + "\\helper 副本.exe"
+    copy_file(helper, uexe, true)
+    var au: Array[String] = [uexe, "exit", "9"]
+    var ruexe = run(au, null, null, null, 0)
+    ck(ruexe[0] == 9 and ruexe[1] == false, "p21-unicode-space-executable-path")
+    # ---- P-19 repeated success/failure/timeout cycles stay stable
+    var repi: int = 0
+    var repok: bool = true
+    while repi < 12:
+        var ra = run(fasta, null, null, null, 5000)
+        if ra[0] != 3:
+            repok = false
+        var rbm = run([helper, "out", "1000"])
+        if len(utf8_bytes(rbm[2])) != 1000:
+            repok = false
+        repi = repi + 1
+    ck(repok, "p19-repeated-run-stable")
+
+    print("END")

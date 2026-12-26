@@ -1,0 +1,4 @@
+﻿from std.fs import list_dir
+from std.json import stringify
+func main() -> void:
+    print(stringify(list_dir("C:\\")))

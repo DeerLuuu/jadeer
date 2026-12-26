@@ -1,0 +1,6 @@
+# expect: Uncaught HostBadArg: json.parse: bad-arg (BOM after whitespace)
+from std.json import parse, as_string
+func main() -> void:
+    var bom: String = as_string(parse("\"\\uFEFF\""))
+    var v: any = parse(" " + bom + "1")
+    print("unreachable")

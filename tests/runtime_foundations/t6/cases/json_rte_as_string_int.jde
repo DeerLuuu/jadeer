@@ -1,0 +1,5 @@
+# expect: Uncaught HostBadArg: json.as_string: bad-arg
+from std.json import parse, as_string
+func main() -> void:
+    var s: String = as_string(parse("1"))
+    print(s)

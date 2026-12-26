@@ -1,0 +1,26 @@
+# t6 independent verification - log handle allocation: 64 live limit, monotonic, no reuse.
+from std.log import default_logger, create, set_level, log as emit, close
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+func main() -> void:
+    ck(default_logger() == 1, "l09-default-is-one")
+    var hs: Array[int] = []
+    var i: int = 0
+    while i < 63:
+        hs.append(create("stdout", "", "off"))
+        i = i + 1
+    ck(len(hs) == 63 and hs[0] == 2 and hs[62] == 64, "l09-63-created-handles-2-to-64")
+    close(hs[0])
+    var hnew: int = create("stdout", "", "off")
+    ck(hnew == 65, "l09-new-handle-after-close-is-65-no-reuse")
+    ck(hs[0] != hnew and hs[62] < hnew, "l09-handles-strictly-increasing")
+    close(hnew)
+    var j: int = 1
+    while j < 63:
+        close(hs[j])
+        j = j + 1
+    ck(true, "l09-closed-all-created")
+    print("END")

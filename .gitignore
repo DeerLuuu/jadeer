@@ -15,6 +15,9 @@
 !/tests/vscode-toolkit/**
 !/tests/lsp-independent/
 !/tests/lsp-independent/**
+# t8 (Runtime Foundations batch, 2026-12-26): t6/t7/t11/t13 verification, audit and repair evidence is a deliverable.
+!/tests/runtime_foundations/
+!/tests/runtime_foundations/**
 /src/
 /examples/
 /snippets/
@@ -66,6 +69,8 @@ runtime-native/.vs/
 # the LSP integration regression evidence (logs/scripts) are deliverables.
 !scripts/jadeer-lsp-verification-evidence/**
 !scripts/jadeer-lsp-integration-evidence/**
+# t8 (Runtime Foundations batch, 2026-12-26): fixed-point, gates, fixtures and independent-run logs/scripts.
+!scripts/jadeer-runtime-foundations-integration-evidence/**
 # t7: the bootstrap fixed-point rebuild evidence lives next to the images.
 !/build/selfhost/logs/
 !/build/selfhost/logs/**

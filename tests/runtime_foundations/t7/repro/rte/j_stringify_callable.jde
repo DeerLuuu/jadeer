@@ -1,0 +1,6 @@
+﻿from std.json import stringify
+func f(x: int) -> int:
+    return x
+func main() -> void:
+    var xs: Array[any] = [f]
+    print(stringify(xs))

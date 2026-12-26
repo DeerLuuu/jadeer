@@ -1,0 +1,119 @@
+# t6 independent verification - std.path POSIX semantics (run on Linux/WSL).
+from std.path import join, normalize, basename, dirname, extname, stem, is_absolute, relative, separator
+
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+
+func main() -> void:
+    ck(separator() == "/", "posix-separator")
+    # POSIX table (contract 5.4) + normalize rules
+    ck(normalize("") == ".", "posix-normalize-empty")
+    ck(normalize(".") == ".", "posix-normalize-dot")
+    ck(normalize("a/b/") == "a/b", "posix-normalize-trailing")
+    ck(normalize("a//b/../c") == "a/c", "posix-normalize-mixed")
+    ck(normalize("/") == "/", "posix-normalize-root")
+    ck(normalize("/a/b/../c") == "/a/c", "posix-normalize-abs")
+    ck(normalize("../a") == "../a", "posix-normalize-leading-dotdot")
+    ck(normalize("a/../../b") == "../b", "posix-normalize-relative-dotdot")
+    ck(normalize("a") == "a", "posix-normalize-a")
+    ck(normalize(".bashrc") == ".bashrc", "posix-normalize-dotfile")
+    ck(normalize("a.b.c") == "a.b.c", "posix-normalize-dots")
+    ck(normalize("a.") == "a.", "posix-normalize-trailing-dot")
+    ck(normalize("..") == "..", "posix-normalize-dotdot")
+    ck(normalize("/..") == "/", "posix-normalize-clamp-root")
+    ck(normalize("//a") == "/a", "posix-normalize-double-slash")
+    ck(normalize("///a//b/") == "/a/b", "posix-normalize-many-slashes")
+    ck(normalize("\\a\\b") == "\\a\\b", "posix-backslash-is-ordinary")
+    ck(normalize("a\\..\\b") == "a\\..\\b", "posix-backslash-dotdot-ordinary")
+    ck(normalize("~") == "~", "posix-tilde-not-expanded")
+    ck(normalize("/./a/./b/") == "/a/b", "posix-normalize-drop-dots")
+    ck(normalize("a/b/..") == "a", "posix-normalize-parent-back")
+    ck(normalize("/../..") == "/", "posix-normalize-root-clamp-twice")
+
+    # basename
+    ck(basename("a/b/") == "b", "posix-basename-trailing")
+    ck(basename("/") == "", "posix-basename-root")
+    ck(basename("") == "", "posix-basename-empty")
+    ck(basename(".") == ".", "posix-basename-dot")
+    ck(basename("..") == "..", "posix-basename-dotdot")
+    ck(basename("a/..") == "..", "posix-basename-a-dotdot")
+    ck(basename(".bashrc") == ".bashrc", "posix-basename-dotfile")
+    ck(basename("a\\b") == "a\\b", "posix-basename-backslash-not-separator")
+    ck(basename("/a/b") == "b", "posix-basename-abs")
+    ck(basename("a//b") == "b", "posix-basename-double-slash")
+
+    # dirname
+    ck(dirname("/a/b") == "/a", "posix-dirname-abs")
+    ck(dirname("/a") == "/", "posix-dirname-one")
+    ck(dirname("/") == "/", "posix-dirname-root")
+    ck(dirname("a/b") == "a", "posix-dirname-rel")
+    ck(dirname("a") == ".", "posix-dirname-single")
+    ck(dirname("") == ".", "posix-dirname-empty")
+    ck(dirname(".") == ".", "posix-dirname-dot")
+    ck(dirname("..") == ".", "posix-dirname-dotdot")
+    ck(dirname("a/..") == "a", "posix-dirname-keeps-dotdot")
+    ck(dirname("a//b") == "a", "posix-dirname-double-slash")
+    ck(dirname("a/./b") == "a/.", "posix-dirname-keeps-dot")
+    ck(dirname("//a") == "/", "posix-dirname-double-slash-abs")
+    ck(dirname("a/..") == "a", "posix-dirname-a-parent")
+
+    # extname / stem
+    ck(extname("a.b.c") == ".c" and stem("a.b.c") == "a.b", "posix-ext-multi")
+    ck(extname(".bashrc") == "" and stem(".bashrc") == ".bashrc", "posix-ext-dotfile")
+    ck(extname("a..b") == ".b" and stem("a..b") == "a.", "posix-ext-twodots")
+    ck(extname("a.") == "." and stem("a.") == "a", "posix-ext-trailing-dot")
+    ck(extname("..") == "" and stem("..") == "..", "posix-ext-dotdot")
+    ck(extname("a/b.tar.gz") == ".gz" and stem("a/b.tar.gz") == "b.tar", "posix-ext-path")
+    ck(extname("") == "" and stem("") == "", "posix-ext-empty")
+    ck(extname("a\\b.txt") == ".txt" and stem("a\\b.txt") == "a\\b", "posix-ext-backslash-name")
+    ck(extname("...") == "" and stem("...") == "...", "posix-ext-alldots")
+
+    # is_absolute
+    ck(is_absolute("/") == true, "posix-abs-root")
+    ck(is_absolute("/a") == true, "posix-abs-a")
+    ck(is_absolute("//a") == true, "posix-abs-double-slash")
+    ck(is_absolute("a/b") == false, "posix-abs-rel")
+    ck(is_absolute("\\a") == false, "posix-abs-backslash-rel")
+    ck(is_absolute("C:\\a") == false, "posix-abs-drive-text-is-relative")
+    ck(is_absolute("") == false, "posix-abs-empty")
+    ck(is_absolute("~/a") == false, "posix-abs-tilde")
+
+    # join
+    var j0: Array[String] = []
+    ck(join(j0) == "", "posix-join-empty")
+    ck(join(["", ""]) == "", "posix-join-all-empty")
+    ck(join(["a/", "/b"]) == "a/b", "posix-join-seps")
+    ck(join(["a", ".."]) == ".", "posix-join-dotdot")
+    ck(join(["a", "/b"]) == "a/b", "posix-join-later-absolute-not-reset")
+    ck(join(["/", "x"]) == "/x", "posix-join-root")
+    ck(join(["a", "b/", "../c"]) == "a/c", "posix-join-normalizes")
+    ck(join(["a", "b", "..", "c"]) == "a/c", "posix-join-mid-dotdot")
+    ck(join(["a//", "//b"]) == "a/b", "posix-join-many-seps")
+    ck(join(["", "a"]) == "a", "posix-join-leading-empty")
+
+    # relative (POSIX examples)
+    ck(relative("/a/b", "/a/b/c") == "c", "posix-relative-descendant")
+    ck(relative("/a/b", "/a") == "..", "posix-relative-parent")
+    ck(relative("/a", "/") == "..", "posix-relative-to-root")
+    ck(relative("/", "/a/b") == "a/b", "posix-relative-from-root")
+    ck(relative("/a/b", "/a/b") == ".", "posix-relative-same")
+    ck(relative("/a/b/../c", "/a/c/d") == "d", "posix-relative-normalizes")
+    ck(relative("/a", "/b") == "../b", "posix-relative-diff")
+    ck(relative("/a/B", "/a/b/c") == "../b/c", "posix-relative-case-sensitive")
+    ck(relative("/a/b/c", "/a") == "../..", "posix-relative-ancestor")
+    ck(relative("/foo", "/foobar") == "../foobar", "posix-relative-no-prefix-confusion")
+    ck(relative("/a/中", "/a/文") == "../文", "posix-relative-unicode")
+
+    # big input
+    var big: String = "a"
+    while len(big) < 1048576:
+        big = big + big
+    ck(normalize(big) == big, "posix-normalize-1MiB")
+    ck(is_absolute(big) == false, "posix-is-absolute-1MiB")
+    ck(join([big, "b"]) == big + "/b", "posix-join-1MiB")
+    ck(relative("/x", "/x/" + big) == big, "posix-relative-1MiB")
+    ck(normalize("/no/such/dir/../b") == "/no/such/b", "posix-pure-lexical")
+    print("END")

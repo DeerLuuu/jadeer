@@ -1,0 +1,167 @@
+# t6 independent verification - std.random deterministic output compared against
+# an independent Python implementation of the frozen SplitMix64 + xoshiro256**
+# algorithm (tests/runtime_foundations/t6/reference/random_ref.py).
+# Output lines have the form "<kind> <seed> <value> ..." and are diffed by the
+# driver against the reference's stdout. Float values are compared as exact
+# little-endian IEEE-754 binary64 bit patterns (std.num.float_bits).
+from std.random import seed, randomize, next_u64, next_int, next_range, next_float, next_bool, choice, shuffle
+from std.num import float_bits
+from std.json import as_array, as_int, as_string, kind
+from std.text import utf8_bytes
+
+var lastline: String = ""
+
+func emit(line: String) -> void:
+    print(line)
+
+func hexbytes(bs: Array[int]) -> String:
+    var digits: Array[String] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"]
+    var res: String = ""
+    var i: int = 0
+    while i < len(bs):
+        var b: int = bs[i]
+        res = res + digits[b // 16] + digits[b % 16]
+        i = i + 1
+    return res
+
+func fbits(f: float) -> String:
+    return hexbytes(float_bits(f))
+
+func do_u64(s: int) -> void:
+    seed(s)
+    var line: String = "u64 " + String(s)
+    var k: int = 0
+    while k < 8:
+        line = line + " " + String(next_u64())
+        k = k + 1
+    emit(line)
+
+func do_int10(s: int) -> void:
+    seed(s)
+    var line: String = "int10 " + String(s)
+    var k: int = 0
+    while k < 8:
+        line = line + " " + String(next_int(10))
+        k = k + 1
+    emit(line)
+
+func do_float(s: int) -> void:
+    seed(s)
+    var line: String = "floatbits " + String(s)
+    var k: int = 0
+    while k < 5:
+        line = line + " " + fbits(next_float())
+        k = k + 1
+    emit(line)
+
+func tf(b: bool) -> String:
+    if b:
+        return "T"
+    return "F"
+
+func do_bool(s: int) -> void:
+    seed(s)
+    var line: String = "bool " + String(s) + " "
+    var k: int = 0
+    while k < 16:
+        line = line + tf(next_bool())
+        k = k + 1
+    emit(line)
+
+func do_choice(s: int) -> void:
+    seed(s)
+    var xs: Array[any] = [10, 20, 30, 40]
+    var line: String = "choice " + String(s)
+    var k: int = 0
+    while k < 5:
+        var c: any = choice(xs)
+        line = line + " " + String(as_int(c))
+        k = k + 1
+    emit(line)
+
+func do_shuffle(s: int) -> void:
+    seed(s)
+    var xs: Array[any] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    shuffle(xs)
+    var line: String = "shuffle " + String(s)
+    var k: int = 0
+    while k < 10:
+        var c: any = xs[k]
+        line = line + " " + String(as_int(c))
+        k = k + 1
+    emit(line)
+
+func do_int7(s: int) -> void:
+    seed(s)
+    var line: String = "int7 " + String(s)
+    var k: int = 0
+    while k < 8:
+        line = line + " " + String(next_int(7))
+        k = k + 1
+    emit(line)
+
+func do_range(s: int) -> void:
+    seed(s)
+    var line: String = "range " + String(s)
+    var k: int = 0
+    while k < 8:
+        line = line + " " + String(next_range(-3, 4))
+        k = k + 1
+    emit(line)
+
+func do_mixed() -> void:
+    seed(42)
+    var a: int = next_u64()
+    var b: int = next_u64()
+    emit("mixed-u64 42 " + String(a) + " " + String(b))
+    var line: String = "mixed-int10 42"
+    var k: int = 0
+    while k < 4:
+        line = line + " " + String(next_int(10))
+        k = k + 1
+    emit(line)
+    line = "mixed-range 42"
+    k = 0
+    while k < 4:
+        line = line + " " + String(next_range(-5, 5))
+        k = k + 1
+    emit(line)
+    line = "mixed-floatbits 42"
+    k = 0
+    while k < 4:
+        line = line + " " + fbits(next_float())
+        k = k + 1
+    emit(line)
+    line = "mixed-bool 42 "
+    k = 0
+    while k < 8:
+        line = line + tf(next_bool())
+        k = k + 1
+    emit(line)
+
+func main() -> void:
+    seed(0)
+    var seeds: Array[int] = [0, 1, 42]
+    var si: int = 0
+    while si < 3:
+        do_u64(seeds[si])
+        do_int10(seeds[si])
+        do_float(seeds[si])
+        do_bool(seeds[si])
+        do_choice(seeds[si])
+        do_shuffle(seeds[si])
+        do_int7(seeds[si])
+        do_range(seeds[si])
+        si = si + 1
+    do_mixed()
+
+    seed(-1)
+    emit("wrap -1 " + String(next_u64()))
+    seed(18446744073709551615)
+    emit("wrap 2p64minus1 " + String(next_u64()))
+    seed(7)
+    emit("wrap 7 " + String(next_u64()))
+    seed(18446744073709551623)
+    emit("wrap 2p64plus7 " + String(next_u64()))
+
+    print("END")

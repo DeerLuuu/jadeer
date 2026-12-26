@@ -1,0 +1,7 @@
+# Runtime Foundations t2 (std.json) J-22: names outside the frozen export
+# table are rejected (UnresolvedImportName); wildcard import from a std
+# module is rejected as well.
+from std.json import nope
+
+func main() -> void:
+    print("x")

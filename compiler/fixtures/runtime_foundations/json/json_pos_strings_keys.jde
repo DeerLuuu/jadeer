@@ -1,0 +1,58 @@
+# Runtime Foundations t2 (std.json) J-08/J-09/J-10/J-23: string escapes,
+# surrogate pairs, raw CJK/emoji, NUL via \u0000, repeated keys (last value
+# wins, first position kept), escaped-key equivalence, key order, and full
+# parse -> stringify -> parse round trips.
+from std.json import parse
+from std.json import stringify
+from std.json import kind
+from std.json import as_string
+from std.json import as_int
+from std.json import as_array
+from std.json import as_object
+
+func main() -> void:
+    # escape round trip through parse/stringify
+    var esc: any = parse("\"a\\b\\f\\n\\r\\t\\/\\\"\\\\\\u0001\\u001f\"")
+    print(kind(esc))
+    print(len(as_string(esc)))
+    var round: String = stringify(esc)
+    print(round)
+    # surrogate pairs decode to astral scalars (emoji)
+    var emoji: any = parse("\"\\uD83D\\uDE00\"")
+    print(len(as_string(emoji)))
+    print(stringify(emoji))
+    var music: any = parse("\"\\uD834\\uDD1E\"")
+    print(len(as_string(music)))
+    # lowercase hex escapes are accepted
+    var lower: any = parse("\"\\ud83d\\ude00\"")
+    print(len(as_string(lower)))
+    # raw CJK and emoji pass through byte-identically (no normalization)
+    var raw: any = parse("\"\\u4E2D\\u6587\"")
+    print(len(as_string(raw)))
+    print(stringify(raw))
+    # \u0000 produces an embedded NUL (length counts bytes)
+    var nul: any = parse("\"a\\u0000b\"")
+    print(len(as_string(nul)))
+    print(stringify(nul))
+    # repeated keys: last value wins, first position kept
+    var dup: any = parse("{\"a\":1,\"b\":2,\"a\":3}")
+    print(stringify(dup))
+    var dupobj: Dictionary[String, any] = as_object(dup)
+    print(as_int(dupobj["a"]))
+    # escaped-key equivalence: "\u0062" == "b"
+    var eq: any = parse("{\"\\u0062\":1,\"a\":2,\"b\":3}")
+    print(stringify(eq))
+    # key order: insertion order preserved, no sorting
+    var order: any = parse("{\"z\":1,\"A\":2,\"a\":3,\"m\":4}")
+    print(stringify(order))
+    var keys: Array[String] = as_object(order).keys()
+    print(len(keys))
+    print(keys[0])
+    print(keys[3])
+    # round trip stability: stringify(parse(x)) parses to the same text
+    var doc: String = "{\"b\":{\"c\":[1.25,-2e-3]},\"a\":\"x\"}"
+    var t1: String = stringify(parse(doc))
+    var t2: String = stringify(parse(t1))
+    print(t1 == t2)
+    print(t1)
+    print("done")

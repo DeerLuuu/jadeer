@@ -1,0 +1,4 @@
+from std.process import run
+func main() -> void:
+    var r = run()
+    print(r[0])

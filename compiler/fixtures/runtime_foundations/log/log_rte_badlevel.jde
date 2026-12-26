@@ -1,0 +1,6 @@
+# Runtime Foundations t5 (std.log negative): "warning" is not a level name
+# (the six exact lowercase names are trace/debug/info/warn/error/off).
+from std.log import default_logger, set_level
+
+func main() -> void:
+    set_level(default_logger(), "warning")

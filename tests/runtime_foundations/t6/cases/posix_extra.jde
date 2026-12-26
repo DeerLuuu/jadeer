@@ -1,0 +1,129 @@
+# t6 independent verification - POSIX-language smoke for std.process/std.fs
+# (complements the Windows-only proc_core/fs_core and the POSIX C tests).
+from std.process import run, run_bytes
+from std.fs import mkdir, write_text, read_text, remove, exists, walk, temp_dir, temp_file, temp_directory, copy_file, copy_tree, is_dir, is_file
+from std.env import get_or
+from std.text import utf8_bytes
+from std.time import monotonic_ms
+
+func ck(cond: bool, id: String) -> void:
+    if cond:
+        print("OK " + id)
+    else:
+        print("FAIL " + id)
+
+func tohex(s: String) -> String:
+    var digits: Array[String] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"]
+    var bs: Array[int] = utf8_bytes(s)
+    var res: String = ""
+    var i: int = 0
+    while i < len(bs):
+        var b: int = bs[i]
+        res = res + digits[b // 16] + digits[b % 16]
+        i = i + 1
+    return res
+
+func byteq(a: Array[int], b: Array[int]) -> bool:
+    if len(a) != len(b):
+        return false
+    var i: int = 0
+    while i < len(a):
+        if a[i] != b[i]:
+            return false
+        i = i + 1
+    return true
+
+func main() -> void:
+    var helper: String = get_or("JADEER_T6_HELPER", "")
+    var work: String = get_or("JADEER_T6_WORK", "")
+    var mark: String = get_or("JADEER_T6_MARK", "")
+
+    # process: argv no shell, literal metacharacters
+    var args: Array[String] = [helper, "echo-argv"]
+    args.append("a b")
+    args.append("a\"b")
+    args.append("a\\b")
+    args.append("")
+    args.append("中文 😀")
+    args.append("x&y|z;w<q>$t`u`(v)*?")
+    var r = run(args)
+    var ex: String = "argc=" + String(len(args)) + "\n"
+    var i: int = 0
+    while i < len(args):
+        ex = ex + String(i) + " " + String(len(utf8_bytes(args[i]))) + " " + tohex(args[i]) + "\n"
+        i = i + 1
+    ck(r[0] == 0 and r[1] == false and r[2] == ex and r[3] == "", "posix-proc-argv-exact-no-shell")
+    var a7: Array[String] = [helper, "exit", "7"]
+    var r7 = run(a7)
+    ck(r7[0] == 7 and r7[1] == false, "posix-proc-exit7")
+    var ai: Array[String] = [helper, "echo-stdin"]
+    var ri = run(ai, null, null, "hello 中文\nline2")
+    ck(ri[0] == 0 and ri[2] == "hello 中文\nline2", "posix-proc-stdin-text")
+    var ae: Array[String] = [helper, "emit-bytes", "00ff80fe"]
+    var re = run_bytes(ae)
+    var want: Array[int] = [0, 255, 128, 254]
+    ck(re[0] == 0 and byteq(re[2], want), "posix-proc-run-bytes")
+    var asl: Array[String] = [helper, "sleep", "5000"]
+    var t0: int = monotonic_ms()
+    var rt = run(asl, null, null, null, 150)
+    ck(rt[0] == -1 and rt[1] == true and (monotonic_ms() - t0) < 3000, "posix-proc-timeout-kill-reap")
+    var asig: Array[String] = [helper, "signal-self", "15"]
+    var rsig = run(asig)
+    ck(rsig[0] == 143 and rsig[1] == false, "posix-proc-signal-exit-128plus15")
+    var asig9: Array[String] = [helper, "signal-self", "9"]
+    var rsig9 = run(asig9)
+    ck(rsig9[0] == 137 and rsig9[1] == false, "posix-proc-signal-exit-128plus9")
+    var acwd: Array[String] = [helper, "cwd"]
+    mkdir(work + "/sub", false)
+    var rcw = run(acwd, work + "/sub", null, null, 0)
+    ck(rcw[0] == 0 and rcw[2].ends_with("sub\n"), "posix-proc-cwd-abs")
+    var e: Dictionary[String, String] = {"JADEER_T6_MARK": "only"}
+    var aenv: Array[String] = [helper, "env", "JADEER_T6_MARK"]
+    var renv = run(aenv, null, e, null, 0)
+    ck(renv[0] == 0 and renv[2] == "ENV 4 6f6e6c79\n", "posix-proc-env-custom-exact")
+    var renvi = run(aenv)
+    ck(renvi[0] == 0 and renvi[2] == "ENV " + String(len(utf8_bytes(mark))) + " " + tohex(mark) + "\n", "posix-proc-env-inherit")
+
+    # fs: temp / walk ordering / copy
+    var td: String = temp_dir()
+    ck(len(utf8_bytes(td)) > 0 and is_dir(td) == true, "posix-fs-temp-dir")
+    var tf: String = temp_file()
+    ck(is_file(tf) == true and exists(tf) == true, "posix-fs-temp-file")
+    remove(tf)
+    var tdir: String = temp_directory("t6p-")
+    ck(is_dir(tdir) == true, "posix-fs-temp-directory")
+    remove(tdir)
+    var root: String = work + "/fs"
+    mkdir(root, false)
+    mkdir(root + "/a", false)
+    write_text(root + "/a/b.txt", "B")
+    write_text(root + "/a.txt", "A")
+    write_text(root + "/z.txt", "Z")
+    var w: Array[String] = walk(root)
+    ck(len(w) == 4 and w[0] == "a" and w[1] == "a/b.txt" and w[2] == "a.txt" and w[3] == "z.txt", "posix-fs-walk-order")
+    var w1: Array[String] = walk(root, 1)
+    ck(len(w1) == 3, "posix-fs-walk-depth1")
+    var src: String = work + "/src.bin"
+    var dst: String = work + "/dst.bin"
+    write_text(src, "payload")
+    copy_file(src, dst)
+    ck(read_text(dst) == "payload" and read_text(src) == "payload", "posix-fs-copy-file")
+    var ct: String = work + "/ct"
+    copy_tree(root, ct)
+    ck(len(walk(ct)) == 4 and read_text(ct + "/a/b.txt") == "B", "posix-fs-copy-tree")
+    # cleanup
+    remove(dst)
+    remove(src)
+    remove(ct + "/a/b.txt")
+    remove(ct + "/a.txt")
+    remove(ct + "/z.txt")
+    remove(ct + "/a")
+    remove(ct)
+    remove(root + "/a/b.txt")
+    remove(root + "/a.txt")
+    remove(root + "/z.txt")
+    remove(root + "/a")
+    remove(root)
+    remove(work + "/sub")
+    ck(exists(root) == false, "posix-fs-cleanup")
+    print("END")

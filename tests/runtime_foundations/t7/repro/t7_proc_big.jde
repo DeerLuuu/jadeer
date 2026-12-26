@@ -1,0 +1,32 @@
+# t7 process probe: bidirectional 150 KiB x3 and early-stdin-close tolerance (split from t7_proc.jde to stay under the 10M step budget)
+from std.process import run_bytes
+from std.env import get_or
+from std.json import stringify
+
+func main() -> void:
+    var h: String = get_or("T7_HELPER", "")
+    var fails: int = 0
+    var i: int = 0
+    # ---- 9. bidirectional: 300 KiB stdout + 300 KiB stderr + 300 KiB stdin ----
+    var big: Array[int] = []
+    i = 0
+    while i < 150000:
+        big.append(i % 251)
+        i = i + 1
+    var lb: Tuple[int, bool, Array[int], Array[int]] = run_bytes([h, "write-then-echo", "150000", "150000"], null, null, big, 60000)
+    var okb: bool = lb[0] == 0 and not lb[1] and len(lb[2]) == 300000 and len(lb[3]) == 150000
+    if okb:
+        i = 0
+        while i < 150000:
+            if lb[2][i] != 120 or lb[3][i] != 121 or lb[2][150000 + i] != big[i]:
+                okb = false
+            i = i + 1
+    if not okb:
+        fails = fails + 1
+        print("FAIL bidirectional: out=" + stringify(len(lb[2])) + " err=" + stringify(len(lb[3])))
+    # ---- 10. child closes stdin early while parent writes 300 KiB: no error ----
+    var ep: Tuple[int, bool, Array[int], Array[int]] = run_bytes([h, "close-stdin-early", "300"], null, null, big, 10000)
+    if ep[0] != 0 or ep[1]:
+        fails = fails + 1
+        print("FAIL close-stdin-early: " + stringify(ep[0]))
+    print("T7_PROC_BIG_FAILS=" + stringify(fails))

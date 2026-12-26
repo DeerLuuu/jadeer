@@ -1,0 +1,5 @@
+# P-22: wildcard import from a std module is rejected.
+from std.process import *
+
+func main() -> void:
+    print("x")

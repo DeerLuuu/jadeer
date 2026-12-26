@@ -1,0 +1,43 @@
+# Runtime Foundations t5 (std.log): structured fields - compact JSON suffix
+# in insertion order (shared json.stringify rules), numbers/bool/null,
+# nested arrays/objects with escapes and Unicode, empty dict == no suffix,
+# DAG sharing allowed, module "" renders "-", empty message stays empty.
+from std.log import create, log as emit, close
+from std.fs import temp_file, read_text, remove
+
+func want(cond: bool, what: String) -> bool:
+    if cond:
+        return true
+    print("FAIL " + what)
+    return false
+
+func main() -> void:
+    var ok: bool = true
+    var p: String = temp_file("jadeer-rtf-log-fields-")
+    var h: int = create("file", p, "trace")
+    var f: Dictionary[String, any] = {"port": 8080, "ok": true}
+    emit(h, "info", "app", "listening", f)
+    var arr: Array[any] = [1, 2, {"b": null}]
+    var eo: Dictionary[String, any] = {}
+    var nested: Dictionary[String, any] = {"a": arr, "e": eo, "s": "x\ny\"z\\", "u": "中"}
+    emit(h, "warn", "app", "nested", nested)
+    var empty: Dictionary[String, any] = {}
+    emit(h, "info", "app", "empty", empty)
+    var shared: Array[any] = [1]
+    var dag: Dictionary[String, any] = {"a": shared, "b": shared}
+    emit(h, "info", "app", "dag", dag)
+    emit(h, "info", "", "nomod")
+    emit(h, "info", "app", "", null)
+    close(h)
+    var text: String = read_text(p)
+    ok = want(text.contains(" INFO app: listening {\"port\":8080,\"ok\":true}\n"), "simple") and ok
+    ok = want(text.contains(" WARN app: nested {\"a\":[1,2,{\"b\":null}],\"e\":{},\"s\":\"x\\ny\\\"z\\\\\",\"u\":\"中\"}\n"), "nested") and ok
+    ok = want(text.contains(" INFO app: empty\n"), "empty") and ok
+    ok = want(text.contains(" INFO app: dag {\"a\":[1],\"b\":[1]}\n"), "dag") and ok
+    ok = want(text.contains(" INFO -: nomod\n"), "nomod") and ok
+    ok = want(text.contains(" INFO app: \n"), "emptymsg") and ok
+    remove(p)
+    if ok:
+        print("log_pos_fields: ok")
+    else:
+        print("log_pos_fields: FAIL")

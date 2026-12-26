@@ -1,0 +1,6 @@
+﻿t7_fs_pos.jde      exit=0 FAIL-lines=0 :: t7_fs_pos: 0 fails
+t7_path.jde        exit=0 FAIL-lines=1 :: t7_path: done
+t7_json.jde        exit=0 FAIL-lines=0 :: t7_json: done
+t7_random.jde      exit=0 FAIL-lines=0 :: t7_random: 0 fails
+t7_junction.jde    exit=0 :: t7_junction: 0 fails
+rte/rte_fs         RTE BATCH: PASS 31 FAIL 0

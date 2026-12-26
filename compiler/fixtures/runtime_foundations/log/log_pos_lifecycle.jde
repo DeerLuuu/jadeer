@@ -1,0 +1,32 @@
+# Runtime Foundations t5 (std.log): handle lifecycle - default_logger() == 1
+# always; create handles 2,3,4,... in order; close is idempotent; a closed
+# handle is never reused (next create gets the next number); close(1) only
+# invalidates the default logger and default_logger() still returns 1.
+from std.log import default_logger, create, set_level, log as emit, close
+from std.fs import temp_file, remove
+
+func main() -> void:
+    var ok: bool = true
+    var d: int = default_logger()
+    ok = ok and d == 1
+    var a: int = create("stdout", "", "info")
+    var b: int = create("stderr", "", "debug")
+    var p: String = temp_file("jadeer-rtf-log-life-")
+    var c: int = create("file", p, "off")
+    ok = ok and a == 2 and b == 3 and c == 4
+    ok = ok and default_logger() == 1
+    close(a)
+    close(a)
+    var e: int = create("file", p, "trace")
+    ok = ok and e == 5
+    close(e)
+    close(b)
+    close(c)
+    close(1)
+    close(1)
+    ok = ok and default_logger() == 1
+    remove(p)
+    if ok:
+        print("log_pos_lifecycle: ok")
+    else:
+        print("log_pos_lifecycle: FAIL")

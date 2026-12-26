@@ -1,0 +1,5 @@
+﻿# t7 path error probe
+from std.path import basename
+func main() -> void:
+    print(basename("a\x00b"))
+

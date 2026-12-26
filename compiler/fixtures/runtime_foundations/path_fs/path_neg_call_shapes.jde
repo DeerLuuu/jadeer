@@ -1,0 +1,10 @@
+# Runtime Foundations t4 (negative): std.path call shapes — arity,
+# keyword arguments and argument types (contract 2.2; positional-only).
+from std.path import join, relative, normalize, separator
+
+func main() -> void:
+    var p: String = join("a")
+    print(relative("/a"))
+    print(normalize("a", "b"))
+    print(separator("x"))
+    print(p)

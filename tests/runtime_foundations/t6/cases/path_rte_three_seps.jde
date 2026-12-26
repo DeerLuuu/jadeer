@@ -1,0 +1,4 @@
+# expect: Uncaught HostBadArg: path.stem: bad-arg
+from std.path import stem
+func main() -> void:
+    print(stem("\\\\\\a"))

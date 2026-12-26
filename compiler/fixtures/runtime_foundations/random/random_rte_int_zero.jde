@@ -1,0 +1,6 @@
+# Runtime Foundations t5 (std.random negative): next_int bound must be
+# 1 <= bound <= 2^64 -> bound 0 is HostRange "random.next_int: range".
+from std.random import next_int
+
+func main() -> void:
+    next_int(0)

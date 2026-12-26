@@ -1,0 +1,8 @@
+# t6 independent verification - stdout sink via the existing j_io sink path.
+# The driver asserts exactly one record line (24-char UTC timestamp + suffix).
+from std.log import create, set_level, log as emit, close
+func main() -> void:
+    var h: int = create("stdout", "", "info")
+    emit(h, "info", "outmod", "hello-out", null)
+    close(h)
+    print("END")

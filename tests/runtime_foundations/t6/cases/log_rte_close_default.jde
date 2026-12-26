@@ -1,0 +1,9 @@
+# expect: Uncaught HostBadArg: log.info: bad-arg ; stdout "1\n1\n"
+# default_logger() still returns 1 after close(1), but the closed handle is invalid.
+from std.log import default_logger, close, info
+func main() -> void:
+    print(default_logger())
+    close(1)
+    print(default_logger())
+    info("app", "after-close")
+    print("unreachable")

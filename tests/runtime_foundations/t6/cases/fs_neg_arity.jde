@@ -1,0 +1,3 @@
+from std.fs import temp_dir
+func main() -> void:
+    print(temp_dir(1))
