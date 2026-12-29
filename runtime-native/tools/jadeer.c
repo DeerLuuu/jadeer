@@ -3220,7 +3220,7 @@ static const char* k_new_help =
     "The target directory must either not exist or be an existing empty directory;\n"
     "an existing non-directory, a non-empty directory, or a filesystem root is\n"
     "rejected. No version control repository is created. The project manifest\n"
-    "jadeer.json is created with {\"semaRoot\": \".\"}.\n"
+    "jadeer.json is created with name, semaRoot, entry, build and run defaults.\n"
     "\n"
     "Options:\n"
     "  -h, --help   Show this help and exit.\n"
@@ -3277,14 +3277,6 @@ static const char k_project_template[] =
 
 #define PROJECT_TEMPLATE_LEN (sizeof(k_project_template) - 1u)
 
-/* The project manifest template written next to main.jde by new/init. */
-static const char k_project_json_template[] =
-    "{\n"
-    "  \"semaRoot\": \".\"\n"
-    "}\n";
-
-#define PROJECT_JSON_TEMPLATE_LEN (sizeof(k_project_json_template) - 1u)
-
 #if defined(_WIN32)
 #define PROJECT_NATIVE_SEP '\\'
 #else
@@ -3335,6 +3327,71 @@ static char* project_json_display(const char* display) {
         buf_putc(&b, PROJECT_NATIVE_SEP);
     }
     buf_puts(&b, "jadeer.json");
+    if (b.oom || b.data == NULL) {
+        buf_free(&b);
+        return NULL;
+    }
+    return buf_take(&b);
+}
+
+/* Basename of an absolute normalized directory path. */
+static char* project_dir_name(const char* abs) {
+    const char* base = abs;
+    const char* p;
+    for (p = abs; *p != '\0'; ++p) {
+        if (*p == '/' || *p == '\\') {
+            base = p + 1;
+        }
+    }
+    return xstrdup(base);
+}
+
+static void project_json_put_string(Buf* b, const char* s) {
+    buf_putc(b, '"');
+    for (; *s != '\0'; ++s) {
+        unsigned char c = (unsigned char)*s;
+        switch (c) {
+            case '"': buf_puts(b, "\\\""); break;
+            case '\\': buf_puts(b, "\\\\"); break;
+            case '\b': buf_puts(b, "\\b"); break;
+            case '\f': buf_puts(b, "\\f"); break;
+            case '\n': buf_puts(b, "\\n"); break;
+            case '\r': buf_puts(b, "\\r"); break;
+            case '\t': buf_puts(b, "\\t"); break;
+            default:
+                if (c < 0x20u) {
+                    static const char hex[] = "0123456789abcdef";
+                    buf_puts(b, "\\u00");
+                    buf_putc(b, hex[(c >> 4) & 0x0fu]);
+                    buf_putc(b, hex[c & 0x0fu]);
+                } else {
+                    buf_putc(b, (char)c);
+                }
+                break;
+        }
+    }
+    buf_putc(b, '"');
+}
+
+/* Full default manifest template for a project directory name. */
+static char* project_json_template_for_name(const char* name) {
+    Buf b;
+    buf_init(&b);
+    buf_puts(&b, "{\n  \"name\": ");
+    project_json_put_string(&b, name);
+    buf_puts(&b,
+             ",\n"
+             "  \"description\": \"\",\n"
+             "  \"semaRoot\": \".\",\n"
+             "  \"entry\": \"main.jde\",\n"
+             "  \"build\": {\n"
+             "    \"outDir\": \"build\",\n"
+             "    \"artifactName\": \"main.jbc\"\n"
+             "  },\n"
+             "  \"run\": {\n"
+             "    \"maxSteps\": \"unlimited\"\n"
+             "  }\n"
+             "}\n");
     if (b.oom || b.data == NULL) {
         buf_free(&b);
         return NULL;
@@ -3462,18 +3519,29 @@ static bool project_write_main(const char* main_abs) {
                                PROJECT_TEMPLATE_LEN);
 }
 
-/* Exclusive creation of jadeer.json.  Never overwrites; plat_write_new_file
- * removes a partial file it created when writing fails. */
-static bool project_write_json(const char* json_abs) {
+/* Exclusive creation of jadeer.json with the full default manifest for the
+ * project directory name.  Never overwrites; plat_write_new_file removes a
+ * partial file it created when writing fails. */
+static bool project_write_json(const char* json_abs, const char* project_name) {
+    char* text;
+    size_t text_len;
+    bool ok;
 #if defined(JADEER_CLI_TESTING)
     if (g_project_test_fail_json_write) {
         g_os_error = 5u;
         return false;
     }
 #endif
+    text = project_json_template_for_name(project_name);
+    if (text == NULL) {
+        g_os_error = 5u;
+        return false;
+    }
+    text_len = strlen(text);
     g_os_error = 0;
-    return plat_write_new_file(json_abs, (const unsigned char*)k_project_json_template,
-                               PROJECT_JSON_TEMPLATE_LEN);
+    ok = plat_write_new_file(json_abs, (const unsigned char*)text, text_len);
+    free(text);
+    return ok;
 }
 
 /* stdout success block shared by `new` and a first-time `init`. */
@@ -3496,6 +3564,7 @@ static int project_command_new(const char* display) {
     char* main_display = NULL;
     char* json_abs = NULL;
     char* json_display = NULL;
+    char* project_name = NULL;
     StrList missing; /* directories to create, deepest first */
     size_t i;
     int rc = 3;
@@ -3523,6 +3592,11 @@ static int project_command_new(const char* display) {
     }
     json_display = project_json_display(display);
     if (json_display == NULL) {
+        err_printf("out of memory while resolving the project path");
+        goto done;
+    }
+    project_name = project_dir_name(abs);
+    if (project_name == NULL) {
         err_printf("out of memory while resolving the project path");
         goto done;
     }
@@ -3627,7 +3701,7 @@ static int project_command_new(const char* display) {
         err_printf("cannot write main.jde: %s: %s", main_display, reason);
         goto done;
     }
-    if (!project_write_json(json_abs)) {
+    if (!project_write_json(json_abs, project_name)) {
         char reason[640];
         project_os_reason(reason, sizeof(reason));
         /* main.jde was created by this call; remove it before rolling back
@@ -3644,6 +3718,7 @@ static int project_command_new(const char* display) {
 
 done:
     sl_free(&missing);
+    free(project_name);
     free(json_display);
     free(json_abs);
     free(main_display);
@@ -3661,6 +3736,7 @@ static int project_command_init(const char* display) {
     char* main_display = NULL;
     char* json_abs = NULL;
     char* json_display = NULL;
+    char* project_name = NULL;
     int rc = 3;
 
     cwd = plat_get_cwd();
@@ -3685,6 +3761,11 @@ static int project_command_init(const char* display) {
     }
     json_display = project_json_display(display);
     if (json_display == NULL) {
+        err_printf("out of memory while resolving the project path");
+        goto done;
+    }
+    project_name = project_dir_name(abs);
+    if (project_name == NULL) {
         err_printf("out of memory while resolving the project path");
         goto done;
     }
@@ -3715,7 +3796,7 @@ static int project_command_init(const char* display) {
         if (len == PROJECT_TEMPLATE_LEN && memcmp(data, k_project_template, len) == 0) {
             free(data);
             if (!project_entry_exists(json_abs)) {
-                if (!project_write_json(json_abs)) {
+                if (!project_write_json(json_abs, project_name)) {
                     char reason[640];
                     project_os_reason(reason, sizeof(reason));
                     err_printf("cannot write jadeer.json: %s: %s", json_display, reason);
@@ -3740,7 +3821,7 @@ static int project_command_init(const char* display) {
         goto done;
     }
     if (!project_entry_exists(json_abs)) {
-        if (!project_write_json(json_abs)) {
+        if (!project_write_json(json_abs, project_name)) {
             char reason[640];
             project_os_reason(reason, sizeof(reason));
             /* Only roll back the main.jde created by this call.  Any existing
@@ -3754,6 +3835,7 @@ static int project_command_init(const char* display) {
     rc = 0;
 
 done:
+    free(project_name);
     free(json_display);
     free(json_abs);
     free(main_display);

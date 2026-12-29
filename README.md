@@ -83,7 +83,7 @@ cd demo
 
 ## jadeer.json 项目配置
 
-`jadeer new` / `init` 会生成 `jadeer.json`。当前支持字段：
+`jadeer new` / `init` 会生成完整默认 `jadeer.json`：`name` 取目标目录名，`description` 为 `""`，`semaRoot` 为 `"."`，`entry` 为 `"main.jde"`，`build.outDir` 为 `"build"`、`build.artifactName` 为 `"main.jbc"`，`run.maxSteps` 为 `"unlimited"`。当前支持字段：
 
 - `$schema`、`name`、`description`：元数据 / 编辑器提示
 - `semaRoot`：源码根（默认清单所在目录）

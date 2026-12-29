@@ -440,13 +440,37 @@ function Assert-FileIsTemplate {
     Assert-Bytes $bytes $script:TBytes ($Label + ': bytes equal the frozen 90-byte template')
 }
 
+function Get-JsonTemplateBytes {
+    param([string]$ProjectDir)
+    $name = Split-Path -Leaf ($ProjectDir -replace '[\\/]+$', '')
+    $escaped = $name.Replace('\', '\\').Replace('"', '\"')
+    $text = (@(
+        '{',
+        ('  "name": "{0}",' -f $escaped),
+        '  "description": "",',
+        '  "semaRoot": ".",',
+        '  "entry": "main.jde",',
+        '  "build": {',
+        '    "outDir": "build",',
+        '    "artifactName": "main.jbc"',
+        '  },',
+        '  "run": {',
+        '    "maxSteps": "unlimited"',
+        '  }',
+        '}',
+        ''
+    ) -join "`n")
+    return Get-Utf8Bytes $text
+}
+
 function Assert-FileIsJsonTemplate {
     param([string]$Path, [string]$Label)
     $exists = Test-Path -LiteralPath $Path -PathType Leaf
     Assert $exists ($Label + ': file exists: ' + $Path)
     if (-not $exists) { return }
     $bytes = Read-FileBytes $Path
-    Assert-Bytes $bytes $script:JBytes ($Label + ': bytes equal the jadeer.json template')
+    $expected = Get-JsonTemplateBytes (Split-Path -Parent $Path)
+    Assert-Bytes $bytes $expected ($Label + ': bytes equal the generated jadeer.json template')
 }
 
 function Assert-NewRejectsNonEmpty {
@@ -470,7 +494,7 @@ $script:NewHelpText = (@(
     'The target directory must either not exist or be an existing empty directory;',
     'an existing non-directory, a non-empty directory, or a filesystem root is',
     'rejected. No version control repository is created. The project manifest',
-    'jadeer.json is created with {"semaRoot": "."}.',
+    'jadeer.json is created with name, semaRoot, entry, build and run defaults.',
     '',
     'Options:',
     '  -h, --help   Show this help and exit.',
@@ -507,15 +531,7 @@ $script:TemplateText = (@(
 ) -join "`n")
 $script:TBytes = Get-Utf8Bytes $script:TemplateText
 $script:TemplateSha = 'b86d0ea4b5f0c9ccb85512b9b19e536584b8a7ae374f46941399f51f0f16bc2d'
-$script:JsonTemplateText = (@(
-    '{',
-    '  "semaRoot": "."',
-    '}',
-    ''
-) -join "`n")
-$script:JBytes = Get-Utf8Bytes $script:JsonTemplateText
-$script:JsonTemplateSha = '5a79723455b02171cdca6d38ed489da417271977b8c75703a2d43f6a8d38c7c2'
-$script:NewHelpSha = '02da75869b25977a236ef3e652813327af393b496a834b2a5a5ccf928c3604c3'
+$script:NewHelpSha = '528e938d49d91bf8390fdba4eddfbf433dab55cd539426b283ed1b3f8d447185'
 $script:InitHelpSha = 'dd025310080ba706dca9fe5624399879b456638f69af7aa4496db5aaf0a8bfb1'
 # Byte-exact baseline of the build/Release 0.5.0 help texts.  build/check are
 # unchanged from the pre-Batch1 output; run --help gained the --max-steps
@@ -532,7 +548,7 @@ $script:RunHelpSha = '8e1ef2965b6b88f2503f4c5b8855b2f065d2a2bd5d7fdb64942a195e4c
 # ===========================================================================
 Section 'Fixtures: template and help constants match the frozen hashes' {
     Assert ($script:TBytes.Length -eq 90 -and (Get-Sha256Hex $script:TBytes) -eq $script:TemplateSha) ('template constant is 90 bytes with SHA-256 ' + $script:TemplateSha)
-    Assert ($script:NewHelpBytes.Length -eq 590 -and (Get-Sha256Hex $script:NewHelpBytes) -eq $script:NewHelpSha) ('new help constant is 532 bytes with SHA-256 ' + $script:NewHelpSha)
+    Assert ($script:NewHelpBytes.Length -eq 618 -and (Get-Sha256Hex $script:NewHelpBytes) -eq $script:NewHelpSha) ('new help constant is 532 bytes with SHA-256 ' + $script:NewHelpSha)
     Assert ($script:InitHelpBytes.Length -eq 570 -and (Get-Sha256Hex $script:InitHelpBytes) -eq $script:InitHelpSha) ('init help constant is 493 bytes with SHA-256 ' + $script:InitHelpSha)
 }
 
@@ -1056,7 +1072,8 @@ Section 'I-03 init adds main.jde to a busy directory without modifying anything 
     Assert-OutText $r (Get-InitializedBlock 'busy') 'I-03 init busy'
     Assert-ErrEmpty $r 'I-03 init busy'
     Assert-FileIsTemplate (Join-Path $busy 'main.jde') 'I-03 busy\main.jde'
-    $expected = @((@($before) + @('F|main.jde|90|' + $script:TemplateSha) + @('F|jadeer.json|22|' + $script:JsonTemplateSha)) | Sort-Object)
+    $__j = Get-JsonTemplateBytes $busy
+    $expected = @((@($before) + @('F|main.jde|90|' + $script:TemplateSha) + @('F|jadeer.json|' + $__j.Length + '|' + (Get-Sha256Hex $__j))) | Sort-Object)
     $after = @(Get-TreeSnapshot $busy)
     Assert (Test-SnapshotEqual $expected $after) ('I-03 busy recursive snapshot equals the old snapshot plus main.jde only; got [' + ($after -join ' ; ') + ']')
     Assert-Entries (Join-Path $busy '.git') @('config') 'I-03 .git contains only the pre-existing config (no git init, no added files)'
@@ -1079,7 +1096,8 @@ Section 'I-04 init works for an absolute Unicode directory that already contains
     Assert-Bytes $r.Out (Get-Utf8Bytes (Get-InitializedBlock $target)) 'I-04 stdout echoes the absolute path verbatim'
     Assert-ErrEmpty $r 'I-04 init'
     Assert-FileIsTemplate (Join-Path $target 'main.jde') 'I-04 main.jde'
-    $expected = @((@($before) + @('F|main.jde|90|' + $script:TemplateSha) + @('F|jadeer.json|22|' + $script:JsonTemplateSha)) | Sort-Object)
+    $__j = Get-JsonTemplateBytes $target
+    $expected = @((@($before) + @('F|main.jde|90|' + $script:TemplateSha) + @('F|jadeer.json|' + $__j.Length + '|' + (Get-Sha256Hex $__j))) | Sort-Object)
     Assert (Test-SnapshotEqual $expected @(Get-TreeSnapshot $target)) 'I-04 only main.jde was added; notes.txt is byte-identical'
     $rr = Invoke-Jadeer -Arguments @('run', 'main.jde') -Cwd $target
     Assert-Exit $rr 0 'I-04 run main.jde'
@@ -1152,7 +1170,7 @@ Section 'I-07 repeated init is an exact no-op (fresh, made, cwd and Windows case
     $cased = Join-Path $case 'cased'
     New-Dir $cased
     Write-BytesFile (Join-Path $cased 'MAIN.JDE') $script:TBytes
-    Write-BytesFile (Join-Path $cased 'jadeer.json') $script:JBytes
+    Write-BytesFile (Join-Path $cased 'jadeer.json') (Get-JsonTemplateBytes $cased)
     $snapCased = @(Get-TreeSnapshot $cased)
     $r6 = Invoke-Jadeer -Arguments @('init', 'cased') -Cwd $case
     Assert-Exit $r6 0 'I-07 case-insensitive MAIN.JDE equality / no-op'

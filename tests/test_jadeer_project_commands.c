@@ -257,8 +257,13 @@ int main(void) {
         TB_CHECK(data != NULL && len == 90u && memcmp(data, k_project_template, 90u) == 0);
         free(data);
         TB_CHECK(plat_read_file("ok" TB_SEP "sub" TB_SEP "jadeer.json", &data, &len));
-        TB_CHECK(data != NULL && len == PROJECT_JSON_TEMPLATE_LEN &&
-                 memcmp(data, k_project_json_template, len) == 0);
+        {
+            char* expected_json = project_json_template_for_name("sub");
+            TB_CHECK(expected_json != NULL);
+            TB_CHECK(data != NULL && expected_json != NULL &&
+                     len == strlen(expected_json) && memcmp(data, expected_json, len) == 0);
+            free(expected_json);
+        }
         free(data);
         TB_CHECK(project_scan_dir("ok" TB_SEP "sub") == 2);
         plat_remove_file("ok" TB_SEP "sub" TB_SEP "main.jde");
