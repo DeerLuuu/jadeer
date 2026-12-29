@@ -41,11 +41,11 @@
 /* ---- compile-time anchors (append-only std.log + std.random batch) ---- */
 
 _Static_assert(J_HOST_ABI_VERSION == 1u, "host ABI version stays 1");
-_Static_assert(J_HOST_BUILTIN_COUNT == 148u,
+_Static_assert(J_HOST_BUILTIN_COUNT == 152u,
                "Runtime Foundations: 100 frozen rows + 12 json + 2 process"
                " + 9 path + 6 fs + 10 log + 9 random");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "no new Host class");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 157u, "148 builtins + 9 classes");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 161u, "152 builtins + 9 classes");
 _Static_assert(J_HOST_CAP_RANDOM == (1u << 11), "J_HOST_CAP_RANDOM bit");
 _Static_assert(J_HOST_CAP_LOG == (1u << 12), "J_HOST_CAP_LOG bit");
 _Static_assert(J_HOST_CAP_PATH == (1u << 10), "earlier cap bit unchanged");

@@ -14,7 +14,16 @@
 #include <stdbool.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -1759,7 +1768,7 @@ static void test_gc_stress(void) {
     /* RN-H-P-GC1: unrooting results lets sweep reclaim them. */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_gc_set_stress(s, false);
     j_rt_free(s);
 }
@@ -1864,7 +1873,7 @@ static void test_gc_churn(void) {
         }
         /* No roots are held here: a full collection must reclaim all of it. */
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 }

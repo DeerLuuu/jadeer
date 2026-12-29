@@ -1,0 +1,10 @@
+## src/state_like.jde — common contract for board drivers.
+##
+## Module docs end here.
+
+## Common contract for drivers used by FastBoard.
+interface StateMachineLike:
+    ## Start the machine in the given state.
+    func start(state_name: String) -> bool
+    ## Deliver an event to the machine.
+    func send(event_name: String) -> bool

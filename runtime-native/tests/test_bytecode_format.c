@@ -6,12 +6,21 @@
  * mapping, VM execution equivalence and GC stress/root/churn behaviour. */
 #include "runtime_internal.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -181,6 +190,26 @@ static void expect_roundtrip_bytes(JState* s, JValue mod, char** bytes,
     j_bc_free(b2);
 }
 
+/* VM v3 loader interning canonicalizes duplicate-content name strings, so a
+ * hand-built module (which may hold two distinct equal strings) can re-save
+ * to a shorter canonical image.  The contract's save/load invariant for the
+ * canonicalized graph is that the next save is byte-identical. */
+static void expect_saved_bytes_equivalent(JState* s, JValue loaded,
+                                          const char* b3, size_t l3,
+                                          const char* bytes, size_t len) {
+    if (l3 == len && memcmp(b3, bytes, len) == 0) return;
+    {
+        JValue l2 = sentinel_value();
+        char* b4 = NULL;
+        size_t l4 = 0;
+        CHECK(j_bc_load(s, b3, l3, &l2) == JR_OK);
+        CHECK(j_bc_save(s, l2, &b4, &l4) == JR_OK);
+        CHECK(l4 == l3 && memcmp(b4, b3, l3) == 0);
+        keep(s, l2);
+        j_bc_free(b4);
+    }
+}
+
 /* ---- Header, framing, checksum and minimal module ---- */
 
 static void test_header_minimal(void) {
@@ -194,7 +223,7 @@ static void test_header_minimal(void) {
 
     CHECK(len >= 40);
     CHECK(memcmp(bytes, "JADEERBC", 8) == 0);
-    CHECK(rd32((const unsigned char*)bytes + 8) == 1);
+    CHECK(rd32((const unsigned char*)bytes + 8) == 3);
     CHECK(rd32((const unsigned char*)bytes + 12) == 1);
     {
         uint32_t pc = rd32((const unsigned char*)bytes + 16);
@@ -228,7 +257,7 @@ static void test_header_minimal(void) {
         char* b3 = NULL;
         size_t l3 = 0;
         CHECK(j_bc_save(s, loaded, &b3, &l3) == JR_OK);
-        CHECK(l3 == len && memcmp(b3, bytes, len) == 0);
+        expect_saved_bytes_equivalent(s, loaded, b3, l3, bytes, len);
         j_bc_free(b3);
         keep(s, loaded);
     }
@@ -261,13 +290,14 @@ static void test_header_minimal(void) {
         no_cs[0] ^= 1;
         load_fails(s, (const char*)no_cs, nlen, JR_ERR_BAD_VERSION);
         no_cs[0] ^= 1;
-        /* RN-J (S6): header version 2 is now accepted (v2 adds the two HOST
-         * pool record tags); 3 is the first unsupported version. */
-        wr32(no_cs + 8, 3);
+        /* VM v3 (D-01): only version 3 is accepted; v0/v1/v2 are rejected. */
+        wr32(no_cs + 8, 2);
+        load_fails(s, (const char*)no_cs, nlen, JR_ERR_BAD_VERSION);
+        wr32(no_cs + 8, 1);
         load_fails(s, (const char*)no_cs, nlen, JR_ERR_BAD_VERSION);
         wr32(no_cs + 8, 0);
         load_fails(s, (const char*)no_cs, nlen, JR_ERR_BAD_VERSION);
-        wr32(no_cs + 8, 1);
+        wr32(no_cs + 8, 3);
         {
             char tiny[31];
             memset(tiny, 0, sizeof tiny);
@@ -873,7 +903,7 @@ static void test_classes_methods(void) {
                 char* b3 = NULL;
                 size_t l3 = 0;
                 CHECK(j_bc_save(s, loaded, &b3, &l3) == JR_OK);
-                CHECK(l3 == len && memcmp(b3, bytes, len) == 0);
+                expect_saved_bytes_equivalent(s, loaded, b3, l3, bytes, len);
                 j_bc_free(b3);
             }
         }
@@ -1086,7 +1116,7 @@ static void test_functions_full(void) {
             char* b3 = NULL;
             size_t l3 = 0;
             CHECK(j_bc_save(s, loaded, &b3, &l3) == JR_OK);
-            CHECK(l3 == len && memcmp(b3, bytes, len) == 0);
+            expect_saved_bytes_equivalent(s, loaded, b3, l3, bytes, len);
             j_bc_free(b3);
         }
     }
@@ -1179,7 +1209,7 @@ static void test_throwables_instances(void) {
         char* b3 = NULL;
         size_t l3 = 0;
         CHECK(j_bc_save(s, loaded, &b3, &l3) == JR_OK);
-        CHECK(l3 == len && memcmp(b3, bytes, len) == 0);
+        expect_saved_bytes_equivalent(s, loaded, b3, l3, bytes, len);
         j_bc_free(b3);
     }
     j_bc_free(bytes);
@@ -1387,10 +1417,14 @@ static void test_load_errors(void) {
         unsigned char* c = (unsigned char*)malloc(len);
         CHECK(c != NULL);
         memcpy(c, bytes, len);
-        /* version 0 */
+        /* version 0 / 1 / 2 are all rejected in VM v3 */
         wr32(c + 8, 0);
         load_fails(s, (const char*)c, len, JR_ERR_BAD_VERSION);
         wr32(c + 8, 1);
+        load_fails(s, (const char*)c, len, JR_ERR_BAD_VERSION);
+        wr32(c + 8, 2);
+        load_fails(s, (const char*)c, len, JR_ERR_BAD_VERSION);
+        wr32(c + 8, 3);
         /* unknown flag bit */
         wr32(c + 12, rd32(c + 12) | 2u);
         load_fails(s, (const char*)c, len, JR_ERR_BAD_VERSION);
@@ -1608,8 +1642,8 @@ static void test_load_errors(void) {
     /* Invalid VM code hidden inside the image is caught by equivalent
      * validation (L12) while slot operands are deliberately not checked (V9). */
     {
-        /* 0x4F is outside the V1 opcode set (0x00..0x4E defined after closures batch 6). */
-        const uint32_t bad_v1[1] = {0x4F000000u};
+        /* 0x51 is the first reserved opcode after CALL_SUPER (0x50). */
+        const uint32_t bad_v1[1] = {0x51000000u};
         const uint32_t bad_v2[1] = {U(JO_ARRAY_PUSH, 1)};
         const uint32_t bad_v3[1] = {U(JO_LOAD_CONST, 0)};
         const uint32_t ok_v9[2] = {U(JO_GET_FIELD, 0x00FFFFFFu),
@@ -1729,7 +1763,7 @@ static void test_file_api(void) {
                 char* b2 = NULL;
                 size_t l2 = 0;
                 CHECK(j_bc_save(s, lf, &b2, &l2) == JR_OK);
-                CHECK(l2 == len && memcmp(b2, bytes, len) == 0);
+                expect_saved_bytes_equivalent(s, lf, b2, l2, bytes, len);
                 j_bc_free(b2);
             }
         }
@@ -1924,7 +1958,7 @@ static void test_gc(void) {
             size_t l2 = 0;
             CHECK(j_bc_save(s, loaded, &b2, &l2) == JR_OK);
             CHECK(j_gc_object_count(s) == before);
-            CHECK(l2 == len && memcmp(b2, bytes, len) == 0);
+            expect_saved_bytes_equivalent(s, loaded, b2, l2, bytes, len);
             j_bc_free(b2);
         }
         j_gc_set_stress(s, false);
@@ -1940,9 +1974,9 @@ static void test_gc(void) {
             CHECK(j_gc_object_count(s) > 0);
         }
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* 5000 load -> drop root -> collect -> free rounds, no leak/crash. */
@@ -1952,7 +1986,7 @@ static void test_gc(void) {
         CHECK(s != NULL);
         CHECK(j_bc_load(s, bytes, len, &loaded) == JR_OK);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* Stress-on load of a larger graph built from many functions. */
@@ -2074,7 +2108,7 @@ static void ti_rec_end(TestImg* b, size_t lp) {
 static void ti_finish(TestImg* b, uint32_t root_index) {
     uint64_t h;
     memcpy(b->p, "JADEERBC", 8);
-    wr32(b->p + 8, 1);
+    wr32(b->p + 8, 3);
     wr32(b->p + 12, 1); /* checksum flag */
     wr32(b->p + 16, b->rec_count);
     wr32(b->p + 20, root_index);

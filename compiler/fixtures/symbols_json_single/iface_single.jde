@@ -1,0 +1,14 @@
+## iface_single.jde — single-file interface dispatch and normalization fixture.
+
+interface Greeter:
+    func greet(name: String) -> String
+
+class Person:
+    implements Greeter
+    func greet(name: String) -> String:
+        return "hi " + name
+
+func main() -> void:
+    var p: Person = Person.new()
+    var g: Greeter = p
+    print(g.greet("x"))

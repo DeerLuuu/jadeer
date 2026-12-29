@@ -1,3 +1,0 @@
-from std.log import nope
-func main() -> void:
-    print("x")

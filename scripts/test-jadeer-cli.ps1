@@ -62,9 +62,9 @@ if ($Stage1) {
 $script:Repo = Split-Path -Parent $PSScriptRoot
 if (-not $Jadeer) {
     $cands = @(
-        (Join-Path $script:Repo 'runtime-native\out\build\x64-Debug\jadeer.exe'),
         (Join-Path $script:Repo 'build\Release\jadeer.exe'),
-        (Join-Path $script:Repo 'runtime-native\build\Release\jadeer.exe')
+        (Join-Path $script:Repo 'runtime-native\build\Release\jadeer.exe'),
+        (Join-Path $script:Repo 'runtime-native\out\build\x64-Debug\jadeer.exe')
     )
     foreach ($c in $cands) {
         if (Test-Path -LiteralPath $c -PathType Leaf) { $Jadeer = (Resolve-Path -LiteralPath $c).Path; break }
@@ -362,6 +362,17 @@ func main() -> void:
     while true:
         pass
 '@
+# N-01 (0.5.0): bounded loop whose step count exceeds the VM's legacy
+# 10,000,000-step default, so only an unlimited `jadeer run` budget completes.
+$longLoop = @'
+func main() -> void:
+    var i: int = 0
+    var acc: int = 0
+    while i < 3000000:
+        acc = acc + 1
+        i = i + 1
+    print("long " + String(acc))
+'@
 $readRel = @'
 from std.fs import read_text
 func main() -> void:
@@ -377,6 +388,7 @@ Write-Utf8 (W 'args.jde') $argsJde
 Write-Utf8 (W 'runtime_throw.jde') $runtimeThrow
 Write-Utf8 (W 'uni.jde') $uni
 Write-Utf8 (W 'loop.jde') $loop
+Write-Utf8 (W 'long_loop.jde') $longLoop
 Write-Utf8 (W 'readrel.jde') $readRel
 Write-Utf8 (W 'outside.jde') $hello
 Write-Utf8 (W 'rundir\data.txt') 'relative-data'
@@ -416,9 +428,9 @@ Section 'A-01/02 top-level help and version' {
     $r = J -Arguments @('-h')
     Assert ($r.ExitCode -eq 0 -and $r.Out.Length -gt 0 -and $r.Err -eq '') '-h works'
     $r = J -Arguments @('--version')
-    Assert ($r.ExitCode -eq 0 -and $r.Out -eq "jadeer 1.0.0`n" -and $r.Err -eq '') '--version exact line'
+    Assert ($r.ExitCode -eq 0 -and $r.Out -eq "jadeer 1.0.0`nVM 0.3.0`n" -and $r.Err -eq '') '--version exact line'
     $r = J -Arguments @('--version', 'extra')
-    Assert ($r.ExitCode -eq 0 -and $r.Out -eq "jadeer 1.0.0`n") '--version ignores trailing tokens'
+    Assert ($r.ExitCode -eq 0 -and $r.Out -eq "jadeer 1.0.0`nVM 0.3.0`n") '--version ignores trailing tokens'
 }
 
 Section 'A-03 subcommand help' {
@@ -936,9 +948,12 @@ Section 'R-04/05/06/07/08/09 failure classes and diagnostics' {
     Assert ($r.Err -match 'Uncaught' -and ($r.Err -match 'HostNotFound' -or $r.Err -match 'not-found')) "R-06 VM uncaught text: $($r.Err.Trim())"
 
     if (-not $SkipSlow) {
-        $r = J -Arguments @('run', (W 'loop.jde'))
+        # 0.5.0 (B1-13): `jadeer run` defaults to an unlimited step budget, so
+        # the infinite loop fixture needs an explicit --max-steps override to
+        # reproduce the step-limit runtime failure.
+        $r = J -Arguments @('run', (W 'loop.jde'), '--max-steps', '100000')
         Assert ($r.ExitCode -eq 5) "R-07 VM runtime error exit 5 (got $($r.ExitCode))"
-        Assert ($r.Err -match 'runtime error') "R-07 VM runtime error text: $($r.Err.Trim())"
+        Assert ($r.Err -match 'runtime error' -and $r.Err -match 'step-limit') "R-07 VM runtime error text: $($r.Err.Trim())"
     }
 
     $r8 = W 'out\r8.json'
@@ -967,6 +982,42 @@ Section 'R-10..R-12 program cwd and project run' {
     $r = J -Arguments @('run', (Join-Path $script:ProjBad 'app\main.jde'), '--sema-root', $script:ProjBad)
     Assert ($r.ExitCode -eq 4 -and $r.Out -eq '') "R-12 project compile failure exit 4 (got $($r.ExitCode))"
     Assert ($r.Err -match "lib[\\/]util\.jde:2:12: error\[sema:UndefinedName\]: undefined name 'missing_var'" -and $r.Err -match 'jadeer: compilation failed: 1 error\(s\)') "R-12 human stderr shows the lib/util.jde diagnostic: $($r.Err.Trim())"
+}
+
+Section 'N-01 jadeer run default unlimited step budget (0.5.0)' {
+    # Default budget is unlimited: a program above 10,000,000 VM steps completes.
+    $r = J -Arguments @('run', (W 'long_loop.jde'))
+    Assert ($r.ExitCode -eq 0) "N-01 default unlimited long loop exit 0 (got $($r.ExitCode); stderr: $($r.Err.Trim()))"
+    Assert ($r.Out -eq "long 3000000`n" -and $r.Err -eq '') "N-01 long loop stdout/stderr (got '$($r.Out)')"
+
+    # Explicit --max-steps reproduces the legacy 10,000,000-budget failure class.
+    $r = J -Arguments @('run', (W 'long_loop.jde'), '--max-steps', '100000')
+    Assert ($r.ExitCode -eq 5) "N-01 --max-steps 100000 exit 5 (got $($r.ExitCode))"
+    Assert ($r.Out -eq '' -and $r.Err -match 'step-limit') "N-01 --max-steps 100000 step-limit stderr: $($r.Err.Trim())"
+
+    # Explicit unlimited works and may precede the entry file.
+    $r = J -Arguments @('run', '--max-steps', 'unlimited', (W 'long_loop.jde'))
+    Assert ($r.ExitCode -eq 0 -and $r.Out -eq "long 3000000`n") 'N-01 explicit unlimited before entry exits 0'
+
+    # Direct jadeer-vm invocations keep their own 10,000,000-step default:
+    # the same long_loop image must hit step-limit without VM options.
+    $r = J -Arguments @('build', (W 'long_loop.jde'), '-o', (W 'out\long_loop.jbc'))
+    Assert ($r.ExitCode -eq 0 -and (Test-Path -LiteralPath (W 'out\long_loop.jbc'))) "N-01 build long loop image (got $($r.ExitCode); stderr: $($r.Err.Trim()))"
+    $vmr = Run-Exe -Exe $script:VmPath -Arguments @((W 'out\long_loop.jbc'))
+    Assert ($vmr.ExitCode -eq 5) "N-01 direct jadeer-vm default 10,000,000 budget exits 5 (got $($vmr.ExitCode))"
+    Assert ($vmr.Out -eq '' -and $vmr.Err -match 'step-limit') "N-01 direct jadeer-vm default step-limit stderr: $($vmr.Err.Trim())"
+    $vmr = Run-Exe -Exe $script:VmPath -Arguments @((W 'out\long_loop.jbc'), '--max-steps', 'unlimited')
+    Assert ($vmr.ExitCode -eq 0 -and $vmr.Out -eq "long 3000000`n") 'N-01 direct jadeer-vm explicit unlimited exits 0'
+
+    # Program args after '--' are still forwarded verbatim with the option present.
+    $r = J -Arguments @('run', '--max-steps', 'unlimited', (W 'args.jde'), '--', '--max-steps', '5')
+    Assert ($r.ExitCode -eq 0 -and $r.Out -eq "arg: --max-steps`narg: 5`n") "N-01 args after -- are program args: [$($r.Out)]"
+
+    # Value/shape validation and command scoping.
+    $null = Expect-UsageError @('run', (W 'hello.jde'), '--max-steps', 'abc') 'N-01 non-numeric --max-steps'
+    $null = Expect-UsageError @('run', (W 'hello.jde'), '--max-steps') 'N-01 missing --max-steps value'
+    $null = Expect-UsageError @('run', (W 'hello.jde'), '--max-steps', '1', '--max-steps', '2') 'N-01 duplicate --max-steps'
+    $null = Expect-UsageError @('build', (W 'hello.jde'), '--max-steps', '1') 'N-01 --max-steps on build'
 }
 
 Section 'R-13/J: workspace cleanup and no stray .jbc' {

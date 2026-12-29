@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-F JO_YIELD semantics 鈥?re-enqueue at the
+/* Independent verification: RN-F JO_YIELD semantics 鈥?re-enqueue at the
  * FIFO tail, deterministic interleaving, the void convention with operand
  * fidelity across the suspension, and repeated yields with per-slice full
  * budgets.
@@ -6,6 +6,15 @@
  * Contract: docs/RUNTIME_NATIVE_SUSPEND_CONTRACT.md sections 2.2/5/7 and
  * matrix rows RN-F-P-10..13. */
 #include "rnf_check.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 static char g_ylog[64];
 static size_t g_ylog_len;
@@ -111,7 +120,7 @@ static void test_p10_basic_yield_tail(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

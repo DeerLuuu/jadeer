@@ -1,0 +1,1207 @@
+# 结构化符号导出（JSON：schemaVersion 1，format "jadeer-symbols"）。
+# 契约：docs/JSON_SYMBOL_EXPORT_CONTRACT.md（v1.0）。
+#
+# 数据来源（禁止解析 --dump/--hir 文本）：
+#   - 符号/签名/span/doc：同一源文本重新 Lex+Parse 得到的未 lowering AST（lowering 会
+#     就地擦除 type_params/类型，必须用解析后的原始 AST）；文档注释从 Lexer.comments
+#     重建（自举 parser 不填 Decl.doc，见契约 §6.7）；
+#   - imports：[].imports（AST）+ import_target_name；
+#   - extends/implements/uses：AST 类型表达式 + 本模块顶层符号 / import_bindings；
+#   - calls/references：HirModuleUnit.program.functions 的函数体（HIR 节点上的稳定
+#     symbol_id / field_symbol_id；iface_method 从槽名还原）。
+#
+# 输出是确定性的：所有数组按契约固定规则排序（Array[String].sort() 为 UTF-8 字节序
+# 升序），对象键顺序固定，紧凑单行 JSON + 一个结尾 LF。
+
+from std.fs import read_text
+from ..lexer.lexer import Lexer
+from ..lexer.token import Span, Token, Comment
+from ..parser.parser import Parser
+from ..ast.ast import *
+from ..hir.hir import *
+from ..sema.sema import import_target_name, is_external_module
+from ..diagnostics.json import jd_escape, jd_int_text
+
+# ---------------------------------------------------------------------------
+# 输出模型
+# ---------------------------------------------------------------------------
+
+class SymFile:
+    var path: String = ""
+    var module: String = ""
+
+class SymImportName:
+    var name: String = ""
+    var has_alias: bool = false
+    var alias: String = ""
+
+class SymImport:
+    var kind: String = ""
+    var target: String = ""
+    var external: bool = false
+    var level: int = 0
+    var has_alias: bool = false
+    var alias: String = ""
+    var wildcard: bool = false
+    var names: Array[SymImportName] = []
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class SymModule:
+    var name: String = ""
+    var file: String = ""
+    var has_doc: bool = false
+    var doc: String = ""
+    var imports: Array[SymImport] = []
+
+class SymSymbol:
+    var name: String = ""
+    var qname: String = ""
+    var kind: String = ""
+    var module: String = ""
+    var has_container: bool = false
+    var container: String = ""
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    var has_doc: bool = false
+    var doc: String = ""
+    var signature: String = ""
+    var has_type: bool = false
+    var type_text: String = ""
+
+class SymEdge:
+    var kind: String = ""
+    var source: String = ""
+    var target: String = ""
+    var span: Span = Span.new(0, 0, 1, 1, 1, 1)
+
+class SymDocBlock:
+    var start_line: int = 0
+    var end_line: int = 0
+    var start_col: int = 0
+    var text: String = ""
+    var used: bool = false
+
+class SymBuilder:
+    var mode: String = ""
+    var entry: String = ""
+    var units: Array[HirModuleUnit] = []
+    # 每个 unit 对应的“未 lowering”AST（见 sym_collect_module 说明）。
+    var asts: Array[Module] = []
+    var files: Array[SymFile] = []
+    var modules: Array[SymModule] = []
+    var symbols: Array[SymSymbol] = []
+    var symbol_index: Dictionary[String, int] = {}
+    var edges: Array[SymEdge] = []
+    var edge_index: Dictionary[String, int] = {}
+
+class SymWalk:
+    var b: SymBuilder = SymBuilder.new()
+    var source: String = ""
+    var module_name: String = ""
+
+# ---------------------------------------------------------------------------
+# 小工具
+# ---------------------------------------------------------------------------
+
+func sym_slice(s: String, start: int, end: int) -> String:
+    if start < 0:
+        start = 0
+    if end > len(s):
+        end = len(s)
+    if end <= start:
+        return ""
+    return s.substr(start, end - start)
+
+func sym_basename(path: String) -> String:
+    var i: int = len(path) - 1
+    while i >= 0:
+        var ch: String = path[i]
+        if ch == "/" or ch == "\\":
+            return sym_slice(path, i + 1, len(path))
+        i = i - 1
+    return path
+
+func sym_project_rel_path(module_name: String) -> String:
+    var s: String = ""
+    var i: int = 0
+    while i < len(module_name):
+        var ch: String = module_name[i]
+        if ch == ".":
+            s = s + "/"
+        else:
+            s = s + ch
+        i = i + 1
+    return s + ".jde"
+
+func sym_file_path(module_name: String, mode: String, file_path: String) -> String:
+    if mode == "project":
+        return sym_project_rel_path(module_name)
+    return sym_basename(file_path)
+
+func sym_bool_text(v: bool) -> String:
+    if v:
+        return "true"
+    return "false"
+
+func sym_json_string(s: String) -> String:
+    return "\"" + jd_escape(s) + "\""
+
+func sym_json_opt_string(has: bool, s: String) -> String:
+    if has:
+        return "\"" + jd_escape(s) + "\""
+    return "null"
+
+func sym_norm_id(raw: String, module_name: String) -> String:
+    if raw == "":
+        return ""
+    if raw.find("::") >= 0:
+        return raw
+    return module_name + "::" + raw
+
+func sym_pad_offset(n: int) -> String:
+    var s: String = jd_int_text(n)
+    while len(s) < 12:
+        s = "0" + s
+    return s
+
+# ---------------------------------------------------------------------------
+# 类型文本 / 签名（契约 §6.6）
+# ---------------------------------------------------------------------------
+
+func sym_path_text(path: NamePath) -> String:
+    var s: String = ""
+    var i: int = 0
+    while i < len(path.segments):
+        if i > 0:
+            s = s + "."
+        s = s + path.segments[i].name
+        i = i + 1
+    return s
+
+func sym_last_segment(path: NamePath) -> String:
+    if len(path.segments) == 0:
+        return ""
+    return path.segments[len(path.segments) - 1].name
+
+func sym_type_text(t: TypeExpr?) -> String:
+    if t == null:
+        return ""
+    if t is NamedType:
+        var nt: NamedType = t as NamedType
+        return sym_path_text(nt.name)
+    if t is AppliedType:
+        var at: AppliedType = t as AppliedType
+        var s: String = sym_path_text(at.base) + "["
+        var i: int = 0
+        while i < len(at.args):
+            if i > 0:
+                s = s + ", "
+            var arg: TypeArg = at.args[i]
+            if arg.is_ellipsis:
+                s = s + "..."
+            elif arg.ty != null:
+                var arg_ty: TypeExpr = arg.ty as TypeExpr
+                s = s + sym_type_text(arg_ty)
+            i = i + 1
+        return s + "]"
+    if t is NullableType:
+        var nn: NullableType = t as NullableType
+        return sym_type_text(nn.inner) + "?"
+    return ""
+
+func sym_type_base_name(t: TypeExpr?) -> String:
+    if t == null:
+        return ""
+    if t is NullableType:
+        var nn: NullableType = t as NullableType
+        return sym_type_base_name(nn.inner)
+    if t is AppliedType:
+        var at: AppliedType = t as AppliedType
+        return sym_last_segment(at.base)
+    if t is NamedType:
+        var nt: NamedType = t as NamedType
+        return sym_last_segment(nt.name)
+    return ""
+
+func sym_type_params_text(tps: Array[TypeParam]) -> String:
+    if len(tps) == 0:
+        return ""
+    var s: String = "["
+    var i: int = 0
+    while i < len(tps):
+        if i > 0:
+            s = s + ", "
+        var tp: TypeParam = tps[i]
+        s = s + tp.name.name
+        if tp.bound != null:
+            var bound: TypeExpr = tp.bound as TypeExpr
+            s = s + ": " + sym_type_text(bound)
+        i = i + 1
+    return s + "]"
+
+func sym_param_text(p: Param) -> String:
+    var s: String = ""
+    if p.is_out:
+        s = s + "out "
+    if p.kind == ParamKind.VarArgs:
+        s = s + "*"
+    elif p.kind == ParamKind.KwArgs:
+        s = s + "**"
+    s = s + p.name.name
+    if p.ty != null:
+        var pty: TypeExpr = p.ty as TypeExpr
+        s = s + ": " + sym_type_text(pty)
+    return s
+
+func sym_params_text(params: Array[Param]) -> String:
+    var s: String = ""
+    var i: int = 0
+    while i < len(params):
+        if i > 0:
+            s = s + ", "
+        s = s + sym_param_text(params[i])
+        i = i + 1
+    return s
+
+func sym_return_text(fd: FuncDecl) -> String:
+    if fd.ret_ty != null:
+        var rt: TypeExpr = fd.ret_ty as TypeExpr
+        return sym_type_text(rt)
+    return "void"
+
+func sym_function_signature(fd: FuncDecl) -> String:
+    var sig: String = ""
+    if fd.is_async:
+        sig = "async "
+    sig = sig + "func " + fd.name.name + sym_type_params_text(fd.type_params) + "(" + sym_params_text(fd.params) + ") -> " + sym_return_text(fd)
+    return sig
+
+func sym_method_signature(fd: FuncDecl) -> String:
+    var sig: String = ""
+    if fd.is_static:
+        sig = sig + "static "
+    if fd.is_async:
+        sig = sig + "async "
+    sig = sig + "func "
+    if fd.qualifier != "":
+        sig = sig + fd.qualifier + "."
+    sig = sig + fd.name.name + sym_type_params_text(fd.type_params) + "(" + sym_params_text(fd.params) + ") -> " + sym_return_text(fd)
+    return sig
+
+func sym_signal_signature(sd: SignalDecl) -> String:
+    return "signal " + sd.name.name + "(" + sym_params_text(sd.params) + ")"
+
+# ---------------------------------------------------------------------------
+# 文档注释重建（契约 §6.7）
+# ---------------------------------------------------------------------------
+
+# 每行首标量下标（line 1 的“列 1”从 BOM 之后开始；BOM 不计入第一行列号）。
+func sym_line_starts(source: String) -> Array[int]:
+    var starts: Array[int] = []
+    starts.append(0)
+    var i: int = 0
+    while i < len(source):
+        if source[i] == "\n":
+            starts.append(i + 1)
+        i = i + 1
+    if len(source) > 0 and source[0] == "\uFEFF":
+        starts[0] = 1
+    return starts
+
+# 有效文档注释行：is_doc 且该行 `#` 之前只有空格/制表符。
+func sym_doc_line_valid(source: String, starts: Array[int], c: Comment) -> bool:
+    if not c.is_doc:
+        return false
+    var line: int = c.span.start_line
+    if line < 1 or line > len(starts):
+        return false
+    var line_start: int = starts[line - 1]
+    var before: int = c.span.start_col - 1
+    var j: int = 0
+    while j < before:
+        var idx: int = line_start + j
+        if idx >= len(source):
+            return false
+        var ch: String = source[idx]
+        if ch != " " and ch != "\t":
+            return false
+        j = j + 1
+    return true
+
+# 块文本的一行：去掉开头 "##"，紧随其后的恰好一个空格也去掉。
+func sym_doc_line_text(raw: String) -> String:
+    if len(raw) <= 2:
+        return ""
+    var t: String = raw.substr(2)
+    if len(t) > 0 and t[0] == " ":
+        t = t.substr(1)
+    return t
+
+func sym_doc_blocks(source: String, comments: Array[Comment]) -> Array[SymDocBlock]:
+    var starts: Array[int] = sym_line_starts(source)
+    var blocks: Array[SymDocBlock] = []
+    var i: int = 0
+    while i < len(comments):
+        var c: Comment = comments[i]
+        if sym_doc_line_valid(source, starts, c):
+            var line_text: String = sym_doc_line_text(c.text)
+            var extended: bool = false
+            if len(blocks) > 0:
+                var prev: SymDocBlock = blocks[len(blocks) - 1]
+                if prev.end_line + 1 == c.span.start_line and prev.start_col == c.span.start_col:
+                    prev.end_line = c.span.end_line
+                    prev.text = prev.text + "\n" + line_text
+                    extended = true
+            if not extended:
+                var blk: SymDocBlock = SymDocBlock.new()
+                blk.start_line = c.span.start_line
+                blk.end_line = c.span.end_line
+                blk.start_col = c.span.start_col
+                blk.text = line_text
+                blocks.append(blk)
+        i = i + 1
+    return blocks
+
+func sym_attach_doc(blocks: Array[SymDocBlock], s: SymSymbol) -> void:
+    var i: int = 0
+    while i < len(blocks):
+        var blk: SymDocBlock = blocks[i]
+        if not blk.used and blk.end_line + 1 == s.span.start_line and blk.start_col == s.span.start_col:
+            blk.used = true
+            s.has_doc = true
+            s.doc = blk.text
+            return
+        i = i + 1
+
+# ---------------------------------------------------------------------------
+# symbols 收集（AST 驱动）
+# ---------------------------------------------------------------------------
+
+func sym_add_symbol(b: SymBuilder, module_name: String, name: String, kind: String, container: String, span: Span, signature: String, has_type: bool, type_text: String) -> SymSymbol:
+    var s: SymSymbol = SymSymbol.new()
+    s.name = name
+    s.kind = kind
+    s.module = module_name
+    if container != "":
+        s.has_container = true
+        s.container = container
+        s.qname = container + "." + name
+    else:
+        s.qname = module_name + "::" + name
+    s.span = span
+    s.signature = signature
+    s.has_type = has_type
+    s.type_text = type_text
+    b.symbols.append(s)
+    b.symbol_index[s.qname] = len(b.symbols) - 1
+    return s
+
+func sym_collect_member(b: SymBuilder, module_name: String, owner_q: String, m: Member, blocks: Array[SymDocBlock]) -> void:
+    if m is VarMember:
+        var vm: VarMember = m as VarMember
+        var vd: VarDecl = vm.decl
+        var sig: String = "var " + vd.name.name
+        var has_type: bool = false
+        var ttext: String = ""
+        if vd.ty != null:
+            var vty: TypeExpr = vd.ty as TypeExpr
+            ttext = sym_type_text(vty)
+            has_type = true
+            sig = sig + ": " + ttext
+        if vd.is_static:
+            sig = "static " + sig
+        var vs: SymSymbol = sym_add_symbol(b, module_name, vd.name.name, "field", owner_q, m.span, sig, has_type, ttext)
+        sym_attach_doc(blocks, vs)
+    elif m is ConstMember:
+        var cm: ConstMember = m as ConstMember
+        var cd: ConstDecl = cm.decl
+        var csig: String = "const " + cd.name.name
+        var chas_type: bool = false
+        var ctext: String = ""
+        if cd.ty != null:
+            var cty: TypeExpr = cd.ty as TypeExpr
+            ctext = sym_type_text(cty)
+            chas_type = true
+            csig = csig + ": " + ctext
+        var cs: SymSymbol = sym_add_symbol(b, module_name, cd.name.name, "const", owner_q, m.span, csig, chas_type, ctext)
+        sym_attach_doc(blocks, cs)
+    elif m is FuncMember:
+        var fm: FuncMember = m as FuncMember
+        var fd: FuncDecl = fm.decl
+        var fsig: String = sym_method_signature(fd)
+        var fs: SymSymbol = sym_add_symbol(b, module_name, fd.name.name, "method", owner_q, m.span, fsig, true, sym_return_text(fd))
+        sym_attach_doc(blocks, fs)
+    elif m is SignalMember:
+        var sm: SignalMember = m as SignalMember
+        var sd: SignalDecl = sm.decl
+        var ssig: String = sym_signal_signature(sd)
+        var ss: SymSymbol = sym_add_symbol(b, module_name, sd.name.name, "signal", owner_q, m.span, ssig, false, "")
+        sym_attach_doc(blocks, ss)
+
+func sym_collect_members(b: SymBuilder, module_name: String, owner_q: String, members: Array[Member], blocks: Array[SymDocBlock]) -> void:
+    var i: int = 0
+    while i < len(members):
+        sym_collect_member(b, module_name, owner_q, members[i], blocks)
+        i = i + 1
+
+func sym_collect_interface_member(b: SymBuilder, module_name: String, owner_q: String, m: InterfaceMember, blocks: Array[SymDocBlock]) -> void:
+    if m is InterfaceMethodMember:
+        var im: InterfaceMethodMember = m as InterfaceMethodMember
+        var fd: FuncDecl = im.decl
+        var msig: String = sym_method_signature(fd)
+        var ms: SymSymbol = sym_add_symbol(b, module_name, fd.name.name, "method", owner_q, m.span, msig, true, sym_return_text(fd))
+        sym_attach_doc(blocks, ms)
+    elif m is InterfacePropertyMember:
+        var ip: InterfacePropertyMember = m as InterfacePropertyMember
+        var psig: String = "var " + ip.name.name
+        var phas_type: bool = false
+        var ptext: String = ""
+        if ip.ty != null:
+            var pty: TypeExpr = ip.ty as TypeExpr
+            ptext = sym_type_text(pty)
+            phas_type = true
+            psig = psig + ": " + ptext
+        var ps: SymSymbol = sym_add_symbol(b, module_name, ip.name.name, "property", owner_q, m.span, psig, phas_type, ptext)
+        sym_attach_doc(blocks, ps)
+    elif m is InterfaceSignalMember:
+        var ism: InterfaceSignalMember = m as InterfaceSignalMember
+        var isd: SignalDecl = ism.decl
+        var isig: String = sym_signal_signature(isd)
+        var isym: SymSymbol = sym_add_symbol(b, module_name, isd.name.name, "signal", owner_q, m.span, isig, false, "")
+        sym_attach_doc(blocks, isym)
+
+func sym_collect_decls(b: SymBuilder, module_name: String, decls: Array[Decl], blocks: Array[SymDocBlock]) -> void:
+    var di: int = 0
+    while di < len(decls):
+        var d: Decl = decls[di]
+        if d is ClassDecl:
+            var cd: ClassDecl = d as ClassDecl
+            var cq: String = module_name + "::" + cd.name.name
+            var csig: String = "class " + cd.name.name + sym_type_params_text(cd.type_params)
+            if cd.is_abstract:
+                csig = "abstract " + csig
+            var cs: SymSymbol = sym_add_symbol(b, module_name, cd.name.name, "class", "", cd.span, csig, false, "")
+            sym_attach_doc(blocks, cs)
+            sym_collect_members(b, module_name, cq, cd.members, blocks)
+        elif d is InterfaceDecl:
+            var idl: InterfaceDecl = d as InterfaceDecl
+            var iq: String = module_name + "::" + idl.name.name
+            var isig: String = "interface " + idl.name.name + sym_type_params_text(idl.type_params)
+            var isym: SymSymbol = sym_add_symbol(b, module_name, idl.name.name, "interface", "", idl.span, isig, false, "")
+            sym_attach_doc(blocks, isym)
+            var mi: int = 0
+            while mi < len(idl.members):
+                sym_collect_interface_member(b, module_name, iq, idl.members[mi], blocks)
+                mi = mi + 1
+        elif d is EnumDecl:
+            var ed: EnumDecl = d as EnumDecl
+            var eq: String = module_name + "::" + ed.name.name
+            var esig: String = "enum " + ed.name.name
+            var es: SymSymbol = sym_add_symbol(b, module_name, ed.name.name, "enum", "", ed.span, esig, false, "")
+            sym_attach_doc(blocks, es)
+            var vi: int = 0
+            while vi < len(ed.variants):
+                var ev: EnumVariant = ed.variants[vi]
+                var vs: SymSymbol = sym_add_symbol(b, module_name, ev.name.name, "enumMember", eq, ev.span, ev.name.name, false, "")
+                sym_attach_doc(blocks, vs)
+                vi = vi + 1
+        elif d is TraitDecl:
+            var td: TraitDecl = d as TraitDecl
+            var tq: String = module_name + "::" + td.name.name
+            var ts: SymSymbol = sym_add_symbol(b, module_name, td.name.name, "trait", "", td.span, "trait " + td.name.name, false, "")
+            sym_attach_doc(blocks, ts)
+            sym_collect_members(b, module_name, tq, td.members, blocks)
+        elif d is FuncDecl:
+            var fd: FuncDecl = d as FuncDecl
+            var fsig: String = sym_function_signature(fd)
+            var fs: SymSymbol = sym_add_symbol(b, module_name, fd.name.name, "function", "", fd.span, fsig, true, sym_return_text(fd))
+            sym_attach_doc(blocks, fs)
+        elif d is VarDecl:
+            var vd: VarDecl = d as VarDecl
+            var vsig: String = "var " + vd.name.name
+            var vhas_type: bool = false
+            var vtext: String = ""
+            if vd.ty != null:
+                var vty: TypeExpr = vd.ty as TypeExpr
+                vtext = sym_type_text(vty)
+                vhas_type = true
+                vsig = vsig + ": " + vtext
+            var vs: SymSymbol = sym_add_symbol(b, module_name, vd.name.name, "variable", "", vd.span, vsig, vhas_type, vtext)
+            sym_attach_doc(blocks, vs)
+        elif d is ConstDecl:
+            var cd2: ConstDecl = d as ConstDecl
+            var c2sig: String = "const " + cd2.name.name
+            var c2has_type: bool = false
+            var c2text: String = ""
+            if cd2.ty != null:
+                var c2ty: TypeExpr = cd2.ty as TypeExpr
+                c2text = sym_type_text(c2ty)
+                c2has_type = true
+                c2sig = c2sig + ": " + c2text
+            var c2s: SymSymbol = sym_add_symbol(b, module_name, cd2.name.name, "const", "", cd2.span, c2sig, c2has_type, c2text)
+            sym_attach_doc(blocks, c2s)
+        elif d is SignalDecl:
+            var sd2: SignalDecl = d as SignalDecl
+            var s2sig: String = sym_signal_signature(sd2)
+            var s2s: SymSymbol = sym_add_symbol(b, module_name, sd2.name.name, "signal", "", sd2.span, s2sig, false, "")
+            sym_attach_doc(blocks, s2s)
+        di = di + 1
+
+# ---------------------------------------------------------------------------
+# imports / files / modules
+# ---------------------------------------------------------------------------
+
+func sym_make_import(module_name: String, imp: ImportDecl) -> SymImport:
+    var si: SymImport = SymImport.new()
+    if imp.kind == ImportKind.Module:
+        si.kind = "module"
+    else:
+        si.kind = "from"
+    si.target = import_target_name(module_name, imp)
+    si.external = is_external_module(si.target)
+    si.level = imp.level
+    if imp.alias != null:
+        var aid: Ident = imp.alias as Ident
+        si.has_alias = true
+        si.alias = aid.name
+    si.wildcard = imp.is_wildcard
+    if imp.kind == ImportKind.From and not imp.is_wildcard:
+        var i: int = 0
+        while i < len(imp.items):
+            var item: ImportItem = imp.items[i]
+            var nm: SymImportName = SymImportName.new()
+            nm.name = item.name.name
+            if item.alias != null:
+                var nma: Ident = item.alias as Ident
+                nm.has_alias = true
+                nm.alias = nma.name
+            si.names.append(nm)
+            i = i + 1
+    si.span = imp.span
+    return si
+
+func sym_collect_module(b: SymBuilder, unit: HirModuleUnit) -> void:
+    b.units.append(unit)
+    var mod: SymModule = SymModule.new()
+    mod.name = unit.name
+    mod.file = sym_file_path(unit.name, b.mode, unit.file_path)
+
+    var frec: SymFile = SymFile.new()
+    frec.path = mod.file
+    frec.module = unit.name
+    b.files.append(frec)
+
+    # 重要：project lowering 会就地“擦除”AST（清空 type_params、把类型改写成 any 等，
+    # 见 hir/lower.jde 的 erase_push_type_params）。契约要求 signature/type 来自声明的
+    # 原始文本（§6.6），因此这里对同一源文本重新 Lex+Parse 得到未经 lowering 改写的
+    # 独立 AST，只用于 AST 派生事实（符号/签名/类型/span/import/类型关系）。
+    # 源文本没有任何诊断（调用方只在诊断为空时导出），重新解析是确定性的。
+    var source: String = read_text(unit.file_path)
+    var lx: Lexer = Lexer.new(source)
+    var toks: Array[Token] = lx.tokenize()
+    var fresh_ast: Module = Parser.new(toks).parse_module()
+    b.asts.append(fresh_ast)
+
+    var ii: int = 0
+    while ii < len(fresh_ast.imports):
+        var imp: ImportDecl = fresh_ast.imports[ii]
+        mod.imports.append(sym_make_import(unit.name, imp))
+        ii = ii + 1
+
+    var blocks: Array[SymDocBlock] = sym_doc_blocks(source, lx.comments)
+
+    sym_collect_decls(b, unit.name, fresh_ast.decls, blocks)
+
+    # 模块文档：仍未附着、且完全位于第一条顶层声明/import 之前的块。
+    var min_line: int = 1000000000
+    var ai: int = 0
+    while ai < len(fresh_ast.imports):
+        var aimp: ImportDecl = fresh_ast.imports[ai]
+        if aimp.span.start_line < min_line:
+            min_line = aimp.span.start_line
+        ai = ai + 1
+    var di: int = 0
+    while di < len(fresh_ast.decls):
+        var adecl: Decl = fresh_ast.decls[di]
+        if adecl.span.start_line < min_line:
+            min_line = adecl.span.start_line
+        di = di + 1
+    var doc_text: String = ""
+    var doc_any: bool = false
+    var bi: int = 0
+    while bi < len(blocks):
+        var blk: SymDocBlock = blocks[bi]
+        if not blk.used and blk.end_line < min_line:
+            if doc_any:
+                doc_text = doc_text + "\n"
+            doc_text = doc_text + blk.text
+            doc_any = true
+        bi = bi + 1
+    if doc_any:
+        mod.has_doc = true
+        mod.doc = doc_text
+    b.modules.append(mod)
+
+# ---------------------------------------------------------------------------
+# 边
+# ---------------------------------------------------------------------------
+
+func sym_edge_key(kind: String, source: String, target: String, span: Span) -> String:
+    var sep: String = "\u0001"
+    return kind + sep + source + sep + target + sep + sym_pad_offset(span.start) + sep + sym_pad_offset(span.end)
+
+func sym_add_edge(b: SymBuilder, kind: String, source: String, target: String, span: Span) -> void:
+    var key: String = sym_edge_key(kind, source, target, span)
+    if b.edge_index.has(key):
+        return
+    var e: SymEdge = SymEdge.new()
+    e.kind = kind
+    e.source = source
+    e.target = target
+    e.span = span
+    b.edges.append(e)
+    b.edge_index[key] = len(b.edges) - 1
+
+func sym_kind_allowed(kind: String, rule: int) -> bool:
+    # rule: 1=extends (class|interface), 2=implements (interface), 3=uses (trait)
+    if rule == 1:
+        return kind == "class" or kind == "interface"
+    if rule == 2:
+        return kind == "interface"
+    if rule == 3:
+        return kind == "trait"
+    return false
+
+func sym_resolve_type(b: SymBuilder, unit: HirModuleUnit, name: String, rule: int) -> String:
+    if name == "":
+        return ""
+    var local_q: String = unit.name + "::" + name
+    var local_idx: int = b.symbol_index.get(local_q, -1)
+    if local_idx >= 0:
+        var ls: SymSymbol = b.symbols[local_idx]
+        if not ls.has_container and sym_kind_allowed(ls.kind, rule):
+            return ls.qname
+        return ""
+    var bi: int = 0
+    while bi < len(unit.import_bindings):
+        var ib: HirImportBinding = unit.import_bindings[bi]
+        if ib.local_name == name:
+            var tid: String = sym_norm_id(ib.symbol_id, unit.name)
+            var ti: int = b.symbol_index.get(tid, -1)
+            if ti >= 0:
+                var ts: SymSymbol = b.symbols[ti]
+                if not ts.has_container and sym_kind_allowed(ts.kind, rule):
+                    return ts.qname
+            return ""
+        bi = bi + 1
+    return ""
+
+func sym_collect_type_edges(b: SymBuilder) -> void:
+    var ui: int = 0
+    while ui < len(b.units):
+        var unit: HirModuleUnit = b.units[ui]
+        var ast: Module = b.asts[ui]
+        var di: int = 0
+        while di < len(ast.decls):
+            var d: Decl = ast.decls[di]
+            if d is ClassDecl:
+                var cd: ClassDecl = d as ClassDecl
+                var src: String = unit.name + "::" + cd.name.name
+                if cd.extends_type != null:
+                    var et: TypeExpr = cd.extends_type as TypeExpr
+                    var etgt: String = sym_resolve_type(b, unit, sym_type_base_name(et), 1)
+                    if etgt != "":
+                        sym_add_edge(b, "extends", src, etgt, et.span)
+                var ii: int = 0
+                while ii < len(cd.implements_types):
+                    var it: TypeExpr = cd.implements_types[ii]
+                    var itgt: String = sym_resolve_type(b, unit, sym_type_base_name(it), 2)
+                    if itgt != "":
+                        sym_add_edge(b, "implements", src, itgt, it.span)
+                    ii = ii + 1
+                var ti: int = 0
+                while ti < len(cd.trait_uses):
+                    var tu: Ident = cd.trait_uses[ti]
+                    var utgt: String = sym_resolve_type(b, unit, tu.name, 3)
+                    if utgt != "":
+                        sym_add_edge(b, "uses", src, utgt, tu.span)
+                    ti = ti + 1
+            elif d is InterfaceDecl:
+                var idl: InterfaceDecl = d as InterfaceDecl
+                var isrc: String = unit.name + "::" + idl.name.name
+                var ei: int = 0
+                while ei < len(idl.extends_types):
+                    var ety: TypeExpr = idl.extends_types[ei]
+                    var igt: String = sym_resolve_type(b, unit, sym_type_base_name(ety), 1)
+                    if igt != "":
+                        sym_add_edge(b, "extends", isrc, igt, ety.span)
+                    ei = ei + 1
+            elif d is TraitDecl:
+                var td: TraitDecl = d as TraitDecl
+                var tsrc: String = unit.name + "::" + td.name.name
+                var tri: int = 0
+                while tri < len(td.trait_uses):
+                    var tru: Ident = td.trait_uses[tri]
+                    var trt: String = sym_resolve_type(b, unit, tru.name, 3)
+                    if trt != "":
+                        sym_add_edge(b, "uses", tsrc, trt, tru.span)
+                    tri = tri + 1
+            di = di + 1
+        ui = ui + 1
+
+func sym_collect_import_edges(b: SymBuilder) -> void:
+    var module_names: Dictionary[String, bool] = {}
+    var mi: int = 0
+    while mi < len(b.modules):
+        var mm: SymModule = b.modules[mi]
+        module_names[mm.name] = true
+        mi = mi + 1
+    var ui: int = 0
+    while ui < len(b.modules):
+        var m: SymModule = b.modules[ui]
+        var ii: int = 0
+        while ii < len(m.imports):
+            var imp: SymImport = m.imports[ii]
+            if imp.target != "" and module_names.has(imp.target):
+                sym_add_edge(b, "imports", m.name, imp.target, imp.span)
+            ii = ii + 1
+        ui = ui + 1
+
+# ---------------------------------------------------------------------------
+# HIR 遍历：calls / references（契约 §6.8）
+# ---------------------------------------------------------------------------
+
+func sym_add_ref(w: SymWalk, raw_id: String, span: Span) -> void:
+    var tid: String = sym_norm_id(raw_id, w.module_name)
+    if tid == "":
+        return
+    if w.b.symbol_index.has(tid):
+        sym_add_edge(w.b, "references", w.source, tid, span)
+
+# `$iface$<Owner>$<name>` 槽名 → `<Owner>.<name>`；get$/set$ 属性槽自然落空。
+func sym_iface_target(method_name: String) -> String:
+    if not method_name.starts_with("$iface$"):
+        return ""
+    var rest: String = method_name.substr(7)
+    var cut: int = rest.rfind("$")
+    if cut <= 0 or cut + 1 >= len(rest):
+        return ""
+    var owner: String = rest.substr(0, cut)
+    var member: String = rest.substr(cut + 1)
+    if owner == "" or member == "":
+        return ""
+    return owner + "." + member
+
+func sym_walk_call(w: SymWalk, c: HirCallExpr) -> void:
+    if c.kind == "iface_method":
+        var cand: String = sym_iface_target(c.method_name)
+        if cand != "":
+            var norm: String = sym_norm_id(cand, w.module_name)
+            var idx: int = w.b.symbol_index.get(norm, -1)
+            if idx >= 0:
+                var ts: SymSymbol = w.b.symbols[idx]
+                if ts.kind == "method":
+                    sym_add_edge(w.b, "calls", w.source, norm, c.span)
+    else:
+        var tid: String = sym_norm_id(c.target_symbol_id, w.module_name)
+        if tid != "" and w.b.symbol_index.has(tid):
+            sym_add_edge(w.b, "calls", w.source, tid, c.span)
+
+func sym_walk_lvalue(w: SymWalk, lv: HirLValue?) -> void:
+    if lv == null:
+        return
+    if lv is HirGlobalTarget:
+        var gt: HirGlobalTarget = lv as HirGlobalTarget
+        sym_add_ref(w, gt.symbol_id, gt.span)
+    elif lv is HirMemberTarget:
+        var mt: HirMemberTarget = lv as HirMemberTarget
+        sym_walk_expr(w, mt.object)
+    elif lv is HirFieldTarget:
+        var ft: HirFieldTarget = lv as HirFieldTarget
+        sym_add_ref(w, ft.field_symbol_id, ft.span)
+        sym_walk_expr(w, ft.object)
+    elif lv is HirStaticFieldTarget:
+        var sft: HirStaticFieldTarget = lv as HirStaticFieldTarget
+        sym_add_ref(w, sft.symbol_id, sft.span)
+    elif lv is HirIndexTarget:
+        var it: HirIndexTarget = lv as HirIndexTarget
+        sym_walk_expr(w, it.object)
+        sym_walk_expr(w, it.index)
+    elif lv is HirIfacePropTarget:
+        var ipt: HirIfacePropTarget = lv as HirIfacePropTarget
+        sym_walk_expr(w, ipt.object)
+
+func sym_walk_exprs(w: SymWalk, exprs: Array[HirExpr]) -> void:
+    var i: int = 0
+    while i < len(exprs):
+        sym_walk_expr(w, exprs[i])
+        i = i + 1
+
+func sym_walk_expr(w: SymWalk, e: HirExpr?) -> void:
+    if e == null:
+        return
+    if e is HirGlobalExpr:
+        var g: HirGlobalExpr = e as HirGlobalExpr
+        sym_add_ref(w, g.symbol_id, g.span)
+    elif e is HirFunctionRefExpr:
+        var fr: HirFunctionRefExpr = e as HirFunctionRefExpr
+        sym_add_ref(w, fr.symbol_id, fr.span)
+    elif e is HirMethodRefExpr:
+        var mr: HirMethodRefExpr = e as HirMethodRefExpr
+        sym_add_ref(w, mr.symbol_id, mr.span)
+        sym_walk_expr(w, mr.receiver)
+    elif e is HirEnumValueExpr:
+        var ev: HirEnumValueExpr = e as HirEnumValueExpr
+        sym_add_ref(w, ev.symbol_id, ev.span)
+    elif e is HirUnaryExpr:
+        var ue: HirUnaryExpr = e as HirUnaryExpr
+        sym_walk_expr(w, ue.operand)
+    elif e is HirBinaryExpr:
+        var be: HirBinaryExpr = e as HirBinaryExpr
+        sym_walk_expr(w, be.left)
+        sym_walk_expr(w, be.right)
+    elif e is HirConditionalExpr:
+        var ce: HirConditionalExpr = e as HirConditionalExpr
+        sym_walk_expr(w, ce.condition)
+        sym_walk_expr(w, ce.then_branch)
+        sym_walk_expr(w, ce.else_branch)
+    elif e is HirIsExpr:
+        var ie: HirIsExpr = e as HirIsExpr
+        sym_walk_expr(w, ie.expr)
+    elif e is HirAsExpr:
+        var ae: HirAsExpr = e as HirAsExpr
+        sym_walk_expr(w, ae.expr)
+    elif e is HirCallExpr:
+        var hc: HirCallExpr = e as HirCallExpr
+        sym_walk_call(w, hc)
+        sym_walk_expr(w, hc.receiver)
+        sym_walk_expr(w, hc.callee_expr)
+        sym_walk_exprs(w, hc.args)
+        var ei: int = 0
+        while ei < len(hc.ext_args):
+            var exa: HirExtArg = hc.ext_args[ei]
+            if exa.kind != "default" and exa.kind != "sentinel":
+                sym_walk_expr(w, exa.expr)
+            sym_walk_lvalue(w, exa.target)
+            ei = ei + 1
+    elif e is HirStdFsBytesCallExpr:
+        var sfe: HirStdFsBytesCallExpr = e as HirStdFsBytesCallExpr
+        sym_walk_exprs(w, sfe.args)
+    elif e is HirHostBuiltinCallExpr:
+        var hbe: HirHostBuiltinCallExpr = e as HirHostBuiltinCallExpr
+        sym_walk_exprs(w, hbe.args)
+    elif e is HirSignalOpExpr:
+        var soe: HirSignalOpExpr = e as HirSignalOpExpr
+        sym_walk_expr(w, soe.receiver)
+        sym_walk_exprs(w, soe.args)
+    elif e is HirMemberExpr:
+        var me: HirMemberExpr = e as HirMemberExpr
+        sym_walk_expr(w, me.object)
+    elif e is HirFieldExpr:
+        var fe: HirFieldExpr = e as HirFieldExpr
+        sym_add_ref(w, fe.field_symbol_id, fe.span)
+        sym_walk_expr(w, fe.object)
+    elif e is HirStaticFieldExpr:
+        var sfe2: HirStaticFieldExpr = e as HirStaticFieldExpr
+        sym_add_ref(w, sfe2.symbol_id, sfe2.span)
+    elif e is HirIndexExpr:
+        var ixe: HirIndexExpr = e as HirIndexExpr
+        sym_walk_expr(w, ixe.object)
+        sym_walk_expr(w, ixe.index)
+    elif e is HirArrayExpr:
+        var are: HirArrayExpr = e as HirArrayExpr
+        sym_walk_exprs(w, are.elements)
+    elif e is HirTupleExpr:
+        var tue: HirTupleExpr = e as HirTupleExpr
+        sym_walk_exprs(w, tue.elements)
+    elif e is HirDictExpr:
+        var de: HirDictExpr = e as HirDictExpr
+        sym_walk_exprs(w, de.keys)
+        sym_walk_exprs(w, de.values)
+    elif e is HirSetExpr:
+        var se: HirSetExpr = e as HirSetExpr
+        sym_walk_exprs(w, se.elements)
+    elif e is HirNewExceptionExpr:
+        var ne: HirNewExceptionExpr = e as HirNewExceptionExpr
+        var nid: String = sym_norm_id(ne.class_symbol_id, w.module_name)
+        if nid != "" and w.b.symbol_index.has(nid):
+            sym_add_edge(w.b, "calls", w.source, nid, ne.span)
+        sym_walk_expr(w, ne.message)
+    elif e is HirExceptionMessageExpr:
+        var eme: HirExceptionMessageExpr = e as HirExceptionMessageExpr
+        sym_walk_expr(w, eme.object)
+    elif e is HirAwaitExpr:
+        var awe: HirAwaitExpr = e as HirAwaitExpr
+        sym_walk_expr(w, awe.operand)
+    elif e is HirAsyncSpawnExpr:
+        var ase: HirAsyncSpawnExpr = e as HirAsyncSpawnExpr
+        sym_walk_expr(w, ase.arg)
+
+func sym_walk_block(w: SymWalk, blk: HirBlock) -> void:
+    var i: int = 0
+    while i < len(blk.stmts):
+        sym_walk_stmt(w, blk.stmts[i])
+        i = i + 1
+
+func sym_walk_stmt(w: SymWalk, st: HirStmt) -> void:
+    if st is HirExprStmt:
+        var ss: HirExprStmt = st as HirExprStmt
+        sym_walk_expr(w, ss.expr)
+    elif st is HirVarInitStmt:
+        var vs: HirVarInitStmt = st as HirVarInitStmt
+        sym_walk_expr(w, vs.value)
+    elif st is HirAssignStmt:
+        var asg: HirAssignStmt = st as HirAssignStmt
+        sym_walk_lvalue(w, asg.target)
+        sym_walk_expr(w, asg.value)
+    elif st is HirAugAssignStmt:
+        var aug: HirAugAssignStmt = st as HirAugAssignStmt
+        sym_walk_lvalue(w, aug.target)
+        sym_walk_expr(w, aug.value)
+    elif st is HirIfStmt:
+        var ifs: HirIfStmt = st as HirIfStmt
+        var bi: int = 0
+        while bi < len(ifs.branches):
+            var br: HirIfBranch = ifs.branches[bi]
+            sym_walk_expr(w, br.condition)
+            sym_walk_block(w, br.body)
+            bi = bi + 1
+        if ifs.else_body != null:
+            var eb: HirBlock = ifs.else_body as HirBlock
+            sym_walk_block(w, eb)
+    elif st is HirWhileStmt:
+        var wh: HirWhileStmt = st as HirWhileStmt
+        sym_walk_expr(w, wh.condition)
+        sym_walk_block(w, wh.body)
+    elif st is HirForStmt:
+        var fs: HirForStmt = st as HirForStmt
+        sym_walk_expr(w, fs.iterable)
+        sym_walk_block(w, fs.body)
+    elif st is HirReturnStmt:
+        var rs: HirReturnStmt = st as HirReturnStmt
+        sym_walk_expr(w, rs.value)
+    elif st is HirTryStmt:
+        var ts: HirTryStmt = st as HirTryStmt
+        sym_walk_block(w, ts.body)
+        var hi: int = 0
+        while hi < len(ts.handlers):
+            var hd: HirExceptHandler = ts.handlers[hi]
+            sym_walk_block(w, hd.body)
+            hi = hi + 1
+        if ts.else_body != null:
+            var teb: HirBlock = ts.else_body as HirBlock
+            sym_walk_block(w, teb)
+        if ts.finally_body != null:
+            var tfb: HirBlock = ts.finally_body as HirBlock
+            sym_walk_block(w, tfb)
+    elif st is HirRaiseStmt:
+        var rai: HirRaiseStmt = st as HirRaiseStmt
+        sym_walk_expr(w, rai.value)
+        sym_walk_expr(w, rai.cause)
+    elif st is HirMatchStmt:
+        var ms: HirMatchStmt = st as HirMatchStmt
+        sym_walk_expr(w, ms.subject)
+        var mi: int = 0
+        while mi < len(ms.arms):
+            var arm: HirMatchArm = ms.arms[mi]
+            sym_walk_expr(w, arm.guard)
+            sym_walk_block(w, arm.body)
+            mi = mi + 1
+    elif st is HirWithStmt:
+        var ws: HirWithStmt = st as HirWithStmt
+        var wi: int = 0
+        while wi < len(ws.entries):
+            var we: HirWithEntry = ws.entries[wi]
+            sym_walk_expr(w, we.manager)
+            wi = wi + 1
+        sym_walk_block(w, ws.body)
+
+func sym_collect_hir_edges(b: SymBuilder) -> void:
+    var ui: int = 0
+    while ui < len(b.units):
+        var unit: HirModuleUnit = b.units[ui]
+        var fi: int = 0
+        while fi < len(unit.program.functions):
+            var fn: HirFunction = unit.program.functions[fi]
+            if not fn.is_lambda:
+                var sid: String = sym_norm_id(fn.symbol_id, unit.name)
+                if sid != "":
+                    var idx: int = b.symbol_index.get(sid, -1)
+                    if idx >= 0:
+                        var fs: SymSymbol = b.symbols[idx]
+                        if fs.kind == "function" or fs.kind == "method":
+                            var w: SymWalk = SymWalk.new()
+                            w.b = b
+                            w.source = sid
+                            w.module_name = unit.name
+                            sym_walk_block(w, fn.body)
+            fi = fi + 1
+        ui = ui + 1
+
+# ---------------------------------------------------------------------------
+# JSON 序列化（固定键序、紧凑、确定性）
+# ---------------------------------------------------------------------------
+
+func sym_render_span(span: Span) -> String:
+    return "{\"startLine\":" + jd_int_text(span.start_line) + ",\"startColumn\":" + jd_int_text(span.start_col) + ",\"endLine\":" + jd_int_text(span.end_line) + ",\"endColumn\":" + jd_int_text(span.end_col) + ",\"startOffset\":" + jd_int_text(span.start) + ",\"endOffset\":" + jd_int_text(span.end) + "}"
+
+func sym_import_name_json(n: SymImportName) -> String:
+    return "{\"name\":" + sym_json_string(n.name) + ",\"alias\":" + sym_json_opt_string(n.has_alias, n.alias) + "}"
+
+func sym_import_json(imp: SymImport) -> String:
+    var s: String = "{\"kind\":" + sym_json_string(imp.kind)
+    s = s + ",\"target\":" + sym_json_string(imp.target)
+    s = s + ",\"external\":" + sym_bool_text(imp.external)
+    s = s + ",\"level\":" + jd_int_text(imp.level)
+    s = s + ",\"alias\":" + sym_json_opt_string(imp.has_alias, imp.alias)
+    s = s + ",\"wildcard\":" + sym_bool_text(imp.wildcard)
+    s = s + ",\"names\":["
+    var i: int = 0
+    while i < len(imp.names):
+        if i > 0:
+            s = s + ","
+        s = s + sym_import_name_json(imp.names[i])
+        i = i + 1
+    s = s + "],\"span\":" + sym_render_span(imp.span) + "}"
+    return s
+
+func sym_module_json(m: SymModule) -> String:
+    var s: String = "{\"name\":" + sym_json_string(m.name)
+    s = s + ",\"file\":" + sym_json_string(m.file)
+    s = s + ",\"doc\":" + sym_json_opt_string(m.has_doc, m.doc)
+    s = s + ",\"imports\":["
+    var i: int = 0
+    while i < len(m.imports):
+        if i > 0:
+            s = s + ","
+        s = s + sym_import_json(m.imports[i])
+        i = i + 1
+    s = s + "]}"
+    return s
+
+func sym_symbol_json(s: SymSymbol) -> String:
+    var sbuf: String = "{\"name\":" + sym_json_string(s.name)
+    sbuf = sbuf + ",\"qualifiedName\":" + sym_json_string(s.qname)
+    sbuf = sbuf + ",\"kind\":" + sym_json_string(s.kind)
+    sbuf = sbuf + ",\"module\":" + sym_json_string(s.module)
+    sbuf = sbuf + ",\"container\":" + sym_json_opt_string(s.has_container, s.container)
+    sbuf = sbuf + ",\"span\":" + sym_render_span(s.span)
+    sbuf = sbuf + ",\"doc\":" + sym_json_opt_string(s.has_doc, s.doc)
+    sbuf = sbuf + ",\"signature\":" + sym_json_string(s.signature)
+    sbuf = sbuf + ",\"type\":" + sym_json_opt_string(s.has_type, s.type_text)
+    sbuf = sbuf + "}"
+    return sbuf
+
+func sym_edge_json(e: SymEdge) -> String:
+    return "{\"kind\":" + sym_json_string(e.kind) + ",\"source\":" + sym_json_string(e.source) + ",\"target\":" + sym_json_string(e.target) + ",\"span\":" + sym_render_span(e.span) + "}"
+
+func sym_render_document(b: SymBuilder) -> String:
+    var parts: Array[String] = []
+    parts.append("{\"schemaVersion\":1,\"format\":\"jadeer-symbols\",\"mode\":" + sym_json_string(b.mode) + ",\"entry\":" + sym_json_string(b.entry))
+
+    # files：按 path 升序
+    var fmap: Dictionary[String, int] = {}
+    var fkeys: Array[String] = []
+    var fi: int = 0
+    while fi < len(b.files):
+        var f: SymFile = b.files[fi]
+        fmap[f.path] = fi
+        fkeys.append(f.path)
+        fi = fi + 1
+    fkeys.sort()
+    parts.append(",\"files\":[")
+    var fk: int = 0
+    while fk < len(fkeys):
+        if fk > 0:
+            parts.append(",")
+        var fobj: SymFile = b.files[fmap.get(fkeys[fk], 0)]
+        parts.append("{\"path\":" + sym_json_string(fobj.path) + ",\"module\":" + sym_json_string(fobj.module) + "}")
+        fk = fk + 1
+    parts.append("]")
+
+    # modules：按 name 升序
+    var mmap: Dictionary[String, int] = {}
+    var mkeys: Array[String] = []
+    var mi: int = 0
+    while mi < len(b.modules):
+        var m: SymModule = b.modules[mi]
+        mmap[m.name] = mi
+        mkeys.append(m.name)
+        mi = mi + 1
+    mkeys.sort()
+    parts.append(",\"modules\":[")
+    var mk: int = 0
+    while mk < len(mkeys):
+        if mk > 0:
+            parts.append(",")
+        var mobj: SymModule = b.modules[mmap.get(mkeys[mk], 0)]
+        parts.append(sym_module_json(mobj))
+        mk = mk + 1
+    parts.append("]")
+
+    # symbols：按 qualifiedName 升序
+    var skeys: Array[String] = []
+    var si: int = 0
+    while si < len(b.symbols):
+        var sym: SymSymbol = b.symbols[si]
+        skeys.append(sym.qname)
+        si = si + 1
+    skeys.sort()
+    parts.append(",\"symbols\":[")
+    var sk: int = 0
+    var prev_skey: String = ""
+    var have_prev: bool = false
+    while sk < len(skeys):
+        var skey: String = skeys[sk]
+        if not have_prev or skey != prev_skey:
+            if have_prev:
+                parts.append(",")
+            var sidx: int = b.symbol_index.get(skey, -1)
+            if sidx >= 0:
+                parts.append(sym_symbol_json(b.symbols[sidx]))
+            prev_skey = skey
+            have_prev = true
+        sk = sk + 1
+    parts.append("]")
+
+    # edges：按 (kind, source, target, startOffset, endOffset) 升序；键已去重
+    var ekeys: Array[String] = b.edge_index.keys()
+    ekeys.sort()
+    parts.append(",\"edges\":[")
+    var ek: int = 0
+    while ek < len(ekeys):
+        if ek > 0:
+            parts.append(",")
+        var eidx: int = b.edge_index.get(ekeys[ek], -1)
+        if eidx >= 0:
+            parts.append(sym_edge_json(b.edges[eidx]))
+        ek = ek + 1
+    parts.append("]}")
+    parts.append("\n")
+    var sep: String = ""
+    return sep.join(parts)
+
+# ---------------------------------------------------------------------------
+# 入口
+# ---------------------------------------------------------------------------
+
+func sym_build_document(units: Array[HirModuleUnit], mode: String, entry: String) -> String:
+    var b: SymBuilder = SymBuilder.new()
+    b.mode = mode
+    b.entry = entry
+    var ui: int = 0
+    while ui < len(units):
+        sym_collect_module(b, units[ui])
+        ui = ui + 1
+    sym_collect_type_edges(b)
+    sym_collect_import_edges(b)
+    sym_collect_hir_edges(b)
+    return sym_render_document(b)
+
+# 项目模式：proj = lower_project_with_modules(...) 的结果（诊断必须为空）。
+func symbols_project_json(proj: HirProject, entry: String) -> String:
+    return sym_build_document(proj.modules, "project", entry)
+
+# 单文件模式：unit.name / entry = 入口 basename 去 ".jde"；unit.program 已 lowering。
+func symbols_single_json(unit: HirModuleUnit, entry: String) -> String:
+    var units: Array[HirModuleUnit] = [unit]
+    return sym_build_document(units, "single", entry)

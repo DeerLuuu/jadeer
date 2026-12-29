@@ -1,4 +1,4 @@
-﻿/* Independent verification: VM-0 bytecode function construction, encoding,
+/* Independent verification: VM-0 bytecode function construction, encoding,
  * constant pool, structural validation and module registry.
  *
  * Contract: docs/RUNTIME_NATIVE_VM_CORE_CONTRACT.md sections 2/3/8.2,
@@ -8,6 +8,14 @@
 #include "vm0_check.h"
 #include "runtime_internal.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 #include <stddef.h>
 
 #if defined(_WIN32)
@@ -16,6 +24,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 /* ---- Frozen VM-0 internal layouts (contract 2.1 / 3.1) ---- */
@@ -144,7 +153,7 @@ static void test_copy_semantics_and_accessors(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -235,7 +244,7 @@ static void test_const_pool_all_types(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -292,7 +301,7 @@ static void test_validate_positive(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -367,7 +376,7 @@ static void test_modules(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -411,7 +420,7 @@ static void test_value_semantics(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -561,7 +570,7 @@ static void test_validation_negatives(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

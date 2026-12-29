@@ -30,6 +30,209 @@ static JBytecodeFunction* task_fn_checked(JState* s, JValue fn) {
     return (JBytecodeFunction*)header;
 }
 
+/* ======================================================================== */
+/* async v1: helper-task factories, timer queue and virtual clock           */
+/* (contract sections 4.4 / 5.1 / 6.1 / 6.2 / 7)                            */
+/* ======================================================================== */
+
+/* Explicit, complete initialization of a non-bytecode helper task.  GC node
+ * reuse (JADEER_GC_REUSE) can hand back a dirty node, so every field is
+ * written; no field is left to calloc. */
+static void task_init_helper(JTask* t, JTaskKind kind, JTaskState state) {
+    t->fn = NULL;
+    t->args = NULL;
+    t->argc = 0;
+    t->state = state;
+    t->result = j_value_null();
+    t->exception = j_value_null();
+    t->error = JR_OK;
+    t->snap = NULL;
+    t->wait_target = j_value_null();
+    t->waiters = NULL;
+    t->waiter_len = 0;
+    t->waiter_cap = 0;
+    t->waiter_root = 0;
+    t->resume_value = j_value_null();
+    t->resume_error = JR_OK;
+    t->resume_kind = JTRK_NONE;
+    t->kind = kind;
+    t->timer_deadline = 0;
+    t->timer_seq = 0;
+}
+
+/* Keep the unconditional buffer root's count equal to timer_len.  The root
+ * handle is lazy: it is registered on the first timer insertion.  The base
+ * is always &s->async.timer_items, so the root follows realloc. */
+static void async_timer_root_sync(JState* s) {
+    JAsyncState* a = &s->async;
+    if (a->timer_root != 0) {
+        j_root_buffer_set(s, a->timer_root, a->timer_len);
+    }
+}
+
+/* Grow the three parallel timer arrays (0 -> 4 -> x2) and account the new
+ * persistent bytes.  Failure is an OOM abort (j_rt_oom). */
+static void async_timer_reserve(JState* s, size_t need) {
+    JAsyncState* a = &s->async;
+    size_t new_cap;
+    size_t old_cap;
+    JValue* items;
+    uint64_t* deadlines;
+    uint64_t* seqs;
+    if (need <= a->timer_cap) return;
+    old_cap = a->timer_cap;
+    new_cap = (a->timer_cap == 0) ? 4 : a->timer_cap;
+    while (new_cap < need) {
+        if (new_cap > SIZE_MAX / 2) {
+            new_cap = need;
+            break;
+        }
+        new_cap *= 2;
+    }
+    if (new_cap > SIZE_MAX / sizeof(JValue)) j_rt_oom();
+    items = (JValue*)realloc(a->timer_items, new_cap * sizeof(JValue));
+    if (items == NULL) j_rt_oom();
+    a->timer_items = items;
+    deadlines = (uint64_t*)realloc(a->timer_deadlines,
+                                   new_cap * sizeof(uint64_t));
+    if (deadlines == NULL) j_rt_oom();
+    a->timer_deadlines = deadlines;
+    seqs = (uint64_t*)realloc(a->timer_seqs, new_cap * sizeof(uint64_t));
+    if (seqs == NULL) j_rt_oom();
+    a->timer_seqs = seqs;
+    a->timer_cap = new_cap;
+    j_gc_account(s, (new_cap - old_cap) *
+                        (sizeof(JValue) + 2u * sizeof(uint64_t)));
+}
+
+JResult j_async_task_new_immediate(JState* s, JValue* out) {
+    JTask* t;
+    JValue handle;
+    size_t mark;
+    if (s == NULL || out == NULL) abort();
+    /* The freshly created task is still PENDING and is not in any queue
+     * yet.  Keep it on the root stack across the remainder of the factory
+     * (no GC-triggering allocation happens here, but the discipline is
+     * unconditional). */
+    t = (JTask*)gc_alloc_object(s, OBJ_TASK, sizeof(JTask));
+    task_init_helper(t, JTASK_IMMEDIATE, JT_PENDING);
+    handle.tag = JV_TASK;
+    handle.as.ptr = t;
+    mark = j_root_mark(s);
+    j_root_push(s, &handle);
+    j_root_restore(s, mark);
+    *out = handle;
+    return JR_OK;
+}
+
+JResult j_async_task_new_timer(JState* s, uint64_t delay_ms, JValue* out) {
+    JAsyncState* a;
+    JTask* t;
+    JValue handle;
+    uint64_t deadline;
+    uint64_t seq;
+    size_t mark;
+    size_t pos;
+    if (s == NULL || out == NULL) abort();
+    a = &s->async;
+    /* Saturated add: deadline never wraps past UINT64_MAX. */
+    deadline = (delay_ms > UINT64_MAX - a->now_ms) ? UINT64_MAX
+                                                   : a->now_ms + delay_ms;
+    seq = ++a->next_seq; /* strictly increasing; 1-based first ordinal */
+
+    t = (JTask*)gc_alloc_object(s, OBJ_TASK, sizeof(JTask));
+    task_init_helper(t, JTASK_TIMER, JT_TIMED);
+    t->timer_deadline = deadline;
+    t->timer_seq = seq;
+
+    handle.tag = JV_TASK;
+    handle.as.ptr = t;
+    mark = j_root_mark(s);
+    j_root_push(s, &handle);
+
+    /* Lazily register the unconditional buffer root, then grow the parallel
+     * arrays and insert at the first position whose (deadline, seq) key is
+     * greater than the new one. */
+    if (a->timer_root == 0) {
+        a->timer_root = j_root_buffer(s, &a->timer_items, a->timer_len);
+    }
+    async_timer_reserve(s, a->timer_len + 1u);
+    pos = a->timer_len;
+    for (size_t i = 0; i < a->timer_len; ++i) {
+        if (a->timer_deadlines[i] > deadline ||
+            (a->timer_deadlines[i] == deadline && a->timer_seqs[i] > seq)) {
+            pos = i;
+            break;
+        }
+    }
+    for (size_t i = a->timer_len; i > pos; --i) {
+        a->timer_items[i] = a->timer_items[i - 1];
+        a->timer_deadlines[i] = a->timer_deadlines[i - 1];
+        a->timer_seqs[i] = a->timer_seqs[i - 1];
+    }
+    a->timer_items[pos] = handle;
+    a->timer_deadlines[pos] = deadline;
+    a->timer_seqs[pos] = seq;
+    a->timer_len++;
+    async_timer_root_sync(s);
+
+    j_root_restore(s, mark);
+    *out = handle;
+    return JR_OK;
+}
+
+bool j_async_has_timers(const JState* s) {
+    if (s == NULL) abort();
+    return s->async.timer_len != 0;
+}
+
+void j_async_remove_timer(JState* s, JTask* t) {
+    JAsyncState* a;
+    size_t idx;
+    if (s == NULL || t == NULL) abort();
+    a = &s->async;
+    idx = a->timer_len;
+    for (size_t i = 0; i < a->timer_len; ++i) {
+        if (a->timer_items[i].tag == JV_TASK &&
+            a->timer_items[i].as.ptr == (void*)t) {
+            idx = i;
+            break;
+        }
+    }
+    if (idx == a->timer_len) abort(); /* TIMED invariant: present exactly once */
+    for (size_t i = idx + 1; i < a->timer_len; ++i) {
+        a->timer_items[i - 1] = a->timer_items[i];
+        a->timer_deadlines[i - 1] = a->timer_deadlines[i];
+        a->timer_seqs[i - 1] = a->timer_seqs[i];
+    }
+    a->timer_len--;
+    async_timer_root_sync(s);
+}
+
+void j_async_promote_timers(JState* s) {
+    JAsyncState* a;
+    if (s == NULL) abort();
+    a = &s->async;
+    while (a->timer_len > 0 && a->timer_deadlines[0] <= a->now_ms) {
+        JValue handle = a->timer_items[0];
+        JTask* t = task_checked(s, handle);
+        size_t mark;
+        if (t->kind != JTASK_TIMER || t->state != JT_TIMED) abort();
+        mark = j_root_mark(s);
+        j_root_push(s, &handle);
+        for (size_t i = 1; i < a->timer_len; ++i) {
+            a->timer_items[i - 1] = a->timer_items[i];
+            a->timer_deadlines[i - 1] = a->timer_deadlines[i];
+            a->timer_seqs[i - 1] = a->timer_seqs[i];
+        }
+        a->timer_len--;
+        async_timer_root_sync(s);
+        t->state = JT_READY;
+        task_enqueue_ready(s, handle);
+        j_root_restore(s, mark);
+    }
+}
+
 /* Append one task handle to the ready FIFO. The queue buffer is registered
  * as a buffer root lazily on the first enqueue. Shared with vm.c (JO_YIELD,
  * JO_AWAIT auto-start and the wake protocol). */
@@ -234,6 +437,10 @@ JResult j_task_new(JState* s, JValue fn, const JValue* args, size_t argc,
     t->resume_value = j_value_null();
     t->resume_error = JR_OK;
     t->resume_kind = JTRK_NONE;
+    /* async v1: explicit, complete initialization (GC node reuse safety). */
+    t->kind = JTASK_BYTECODE;
+    t->timer_deadline = 0;
+    t->timer_seq = 0;
 
     j_root_restore(s, mark);
 
@@ -299,6 +506,16 @@ JResult j_task_cancel(JState* s, JValue task) {
         task_wake_waiters(s, task);
         return JR_OK;
     }
+    if (t->state == JT_TIMED) {
+        /* async v1: a TIMED timer leaves the timer queue first, so it can
+         * never be promoted after cancellation.  It never held a snapshot. */
+        if (t->kind != JTASK_TIMER) abort();
+        j_async_remove_timer(s, t);
+        t->state = JT_CANCELLED;
+        t->error = JR_ERR_CANCELLED;
+        task_wake_waiters(s, task);
+        return JR_OK;
+    }
     return JR_ERR_BAD_STATE;
 }
 
@@ -339,6 +556,21 @@ JValue j_task_drive(JState* s) {
      * host holds no root of its own. */
     size_t mark = j_root_mark(s);
     j_root_push(s, &task);
+
+    if (t->kind != JTASK_BYTECODE) {
+        /* async v1 helper task (IMMEDIATE / TIMER): zero-step completion.
+         * It never enters the VM; result is JV_NULL and waiters are woken
+         * by the normal wake protocol (COMPLETED -> JTRK_RESULT JV_NULL). */
+        if (t->kind != JTASK_IMMEDIATE && t->kind != JTASK_TIMER) abort();
+        if (t->snap != NULL) abort(); /* helpers never take a snapshot */
+        t->state = JT_COMPLETED;
+        t->result = j_value_null();
+        t->exception = j_value_null();
+        t->error = JR_OK;
+        task_wake_waiters(s, task);
+        j_root_restore(s, mark);
+        return task;
+    }
 
     JValue out = j_value_null();
     JResult rc = j_vm_task_slice(s, task, &out);
@@ -402,22 +634,169 @@ JResult j_task_await(JState* s, JValue task, JValue* out) {
             result = JR_ERR_CANCELLED;
             break;
         }
-        /* READY, WAITING or (defensively) PENDING: advance the FIFO by one
-         * slice. When the FIFO is empty while the target is still alive the
-         * scheduler is stuck; report it without touching last_error. */
-        if (s->tasks.len == 0) {
-            result = JR_ERR_DEADLOCK;
+        /* async v1: promote every timer that is due at the current virtual
+         * time, then re-check the target (a promoted timer task may now be
+         * READY; terminal delivery is unchanged). */
+        j_async_promote_timers(s);
+        if (t->state == JT_COMPLETED) {
+            *out = t->result;
+            result = JR_OK;
             break;
         }
-        {
+        if (t->state == JT_FAILED) {
+            result = t->error;
+            if (t->error == JR_ERR_UNCAUGHT) *out = t->exception;
+            break;
+        }
+        if (t->state == JT_CANCELLED) {
+            result = JR_ERR_CANCELLED;
+            break;
+        }
+        /* READY, WAITING or (defensively) PENDING: advance the FIFO by one
+         * slice.  When the FIFO is empty but timers remain, jump the virtual
+         * clock to the earliest deadline and retry (T3).  Only when neither
+         * a ready task nor a timer remains is the scheduler stuck; report
+         * DEADLOCK without touching last_error (RN-F). */
+        if (s->tasks.len != 0) {
             JValue drove = j_task_drive(s);
             if (j_value_is_null(drove)) {
                 result = JR_ERR_DEADLOCK;
                 break;
             }
+            continue;
         }
+        if (s->async.timer_len != 0) {
+            s->async.now_ms = s->async.timer_deadlines[0];
+            continue;
+        }
+        result = JR_ERR_DEADLOCK;
+        break;
     }
 
     j_root_restore(s, mark);
     return result;
+}
+
+/* ======================================================================== */
+/* async v1: the single-threaded event loop entry (contract section 6.4)   */
+/* ======================================================================== */
+
+JResult j_async_run_main(JState* s, JValue fn, const JValue* args,
+                         size_t argc, JValue* out) {
+    JValue entry = j_value_null();
+    JValue target;
+    JValue captured = j_value_null();
+    size_t mark;
+    bool adopted = false;
+    bool draining = false;
+    JResult rc;
+
+    if (s == NULL || out == NULL) abort();
+    if (s->vm.running || s->async.loop_active) abort();
+
+    /* Recoverable preflight failures (arity / bad encoding) leave *out
+     * untouched, return the same code and never enter the loop. */
+    rc = j_task_new(s, fn, args, argc, &entry);
+    if (rc != JR_OK) return rc;
+
+    /* Root slots: entry, current target (adopted task) and the captured
+     * main result.  All three stay rooted for the whole loop, so objects
+     * allocated by background tasks during DRAIN cannot collect them. */
+    mark = j_root_mark(s);
+    j_root_push(s, &entry);
+    rc = j_task_start(s, entry);
+    if (rc != JR_OK) {
+        j_root_restore(s, mark);
+        return rc;
+    }
+    target = entry;
+    j_root_push(s, &target);
+    j_root_push(s, &captured);
+
+    s->async.loop_active = true;
+    /* Read the effective whole-program budget once: max_steps == 0 means the
+     * VM default 10,000,000; UINT64_MAX means unlimited. */
+    s->async.steps_left =
+        (s->vm.max_steps == 0) ? UINT64_C(10000000) : s->vm.max_steps;
+
+    for (;;) {
+        j_async_promote_timers(s);
+
+        if (!draining) {
+            JTask* t = task_checked(s, target);
+            if (t->state == JT_COMPLETED) {
+                if (!adopted && t->result.tag == JV_TASK) {
+                    /* Adopt the returned Task exactly once and make it the
+                     * new target (kept rooted through the target slot). */
+                    JTask* nt = task_checked(s, t->result);
+                    target = t->result;
+                    adopted = true;
+                    if (nt->state == JT_PENDING) {
+                        JResult sr = j_task_start(s, target);
+                        if (sr != JR_OK) {
+                            rc = sr;
+                            goto finish;
+                        }
+                    }
+                    continue;
+                }
+                captured = t->result;
+                draining = true;
+                continue;
+            }
+            if (t->state == JT_FAILED) {
+                if (t->error == JR_ERR_UNCAUGHT) {
+                    rc = JR_ERR_UNCAUGHT;
+                    captured = t->exception;
+                } else {
+                    rc = t->error;
+                }
+                goto finish; /* main failed: do not drain background work */
+            }
+            if (t->state == JT_CANCELLED) {
+                rc = JR_ERR_CANCELLED;
+                goto finish;
+            }
+        }
+
+        if (s->tasks.len != 0) {
+            JValue drove = j_task_drive(s);
+            if (drove.tag == JV_TASK && drove.as.ptr != NULL) {
+                JTask* dt = (JTask*)drove.as.ptr;
+                /* The whole-program budget is the one failure that aborts
+                 * the loop even during DRAIN. */
+                if (dt->state == JT_FAILED &&
+                    dt->error == JR_ERR_STEP_LIMIT) {
+                    rc = JR_ERR_STEP_LIMIT;
+                    goto finish;
+                }
+            }
+            continue;
+        }
+
+        if (s->async.timer_len != 0) {
+            /* T3: the ready FIFO is empty; jump the virtual clock to the
+             * earliest deadline (0 steps) and let T1 promote on retry. */
+            s->async.now_ms = s->async.timer_deadlines[0];
+            continue;
+        }
+
+        /* T4 silent point. */
+        if (!draining) {
+            s->vm.last_error.code = JR_ERR_DEADLOCK;
+            s->vm.last_error.fn = j_value_null();
+            s->vm.last_error.ip = 0;
+            s->vm.last_error.line = 0;
+            rc = JR_ERR_DEADLOCK;
+            goto finish;
+        }
+        rc = JR_OK;
+        goto finish;
+    }
+
+finish:
+    s->async.loop_active = false;
+    if (rc == JR_OK || rc == JR_ERR_UNCAUGHT) *out = captured;
+    j_root_restore(s, mark);
+    return rc;
 }

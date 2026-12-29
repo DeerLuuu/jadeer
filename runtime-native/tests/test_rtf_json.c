@@ -38,12 +38,12 @@
 /* ---- compile-time anchors (append-only std.json batch) ---- */
 
 _Static_assert(J_HOST_ABI_VERSION == 1u, "host ABI version stays 1");
-_Static_assert(J_HOST_BUILTIN_COUNT == 148u,
+_Static_assert(J_HOST_BUILTIN_COUNT == 152u,
                "Runtime Foundations: 100 frozen rows + 12 json + 2 std.process"
                " rows + 9 std.path rows + 6 std.fs rows + 10 std.log rows"
                " + 9 std.random rows");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "no new Host class");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 157u, "148 builtins + 9 classes");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 161u, "152 builtins + 9 classes");
 _Static_assert(J_HOST_CAP_JSON == (1u << 9), "J_HOST_CAP_JSON bit");
 _Static_assert(J_HOST_CAP_SIGNAL == (1u << 8), "earlier cap bit unchanged");
 _Static_assert(J_JSON_MAX_INPUT_BYTES == ((size_t)1 << 24),

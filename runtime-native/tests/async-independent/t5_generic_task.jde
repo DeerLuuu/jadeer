@@ -1,0 +1,23 @@
+# t5 independent: generic coroutine functions and generic class methods keep
+# their coroutine-ness after instantiation.
+from std.async import spawn, yield_now
+
+func ident[T](x: T) -> T:
+    await yield_now()
+    return x
+
+class Box[T]:
+    var items: Array[T] = []
+    func _init(v: T) -> void:
+        self.items.append(v)
+    func get() -> T:
+        await yield_now()
+        return self.items[0]
+
+func main() -> void:
+    print(await ident[int](5))
+    var t: Task[int] = ident[int](7)
+    spawn[int](t)
+    print(await t)
+    var bx: Box[int] = Box[int].new(11)
+    print(await bx.get())

@@ -6,6 +6,8 @@
  * matrix rows T-JBC-P-08, T-JBC-P-09, T-JBC-GC-02, T-JBC-GC-05. */
 #include "jci_check.h"
 
+
+
 #define TIMEOUT_LONG 300000u
 
 /* ---- T-JBC-P-08: 120000-level tuple and throwable-cause chains ----
@@ -171,7 +173,7 @@ static void test_deep_chains(void) {
         JciBuf p;
         memset(&p, 0, sizeof p);
         jci_deep_tuple_payload(&p);
-        jci_write_crafted(path_tuple, 1u, 1u, tuple_pool, tuple_pool - 1u,
+        jci_write_crafted(path_tuple, 3u, 1u, tuple_pool, tuple_pool - 1u,
                           0u, 0u, &p, 1, 0);
         free(p.data);
     }
@@ -179,7 +181,7 @@ static void test_deep_chains(void) {
         JciBuf p;
         memset(&p, 0, sizeof p);
         jci_deep_cause_payload(&p);
-        jci_write_crafted(path_cause, 1u, 1u, cause_pool, cause_pool - 1u,
+        jci_write_crafted(path_cause, 3u, 1u, cause_pool, cause_pool - 1u,
                           0u, 0u, &p, 1, 0);
         free(p.data);
     }
@@ -277,7 +279,7 @@ static void test_big_pool(void) {
         CHECK_C(r.exit_code == 0);
         CHECK_C(r.err_len == 0);
         CHECK(snprintf(expected_head, sizeof expected_head,
-                       "image: %s\nsize: %ld bytes\nformat: JADEERBC v1\n"
+                       "image: %s\nsize: %ld bytes\nformat: JADEERBC v3\n"
                        "flags: checksum\nchecksum: present\npool: %u records\n",
                        path, jci_file_size(path), pool_count) >= 0);
         CHECK_C(r.out_len >= strlen(expected_head));
@@ -320,7 +322,7 @@ static void test_big_pool(void) {
     remove(path);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -417,7 +419,7 @@ static void test_16mib_string(void) {
     free(text);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

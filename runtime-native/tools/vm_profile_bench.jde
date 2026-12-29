@@ -1,0 +1,104 @@
+## VM v3 Phase 0 profiling microbenchmarks.
+##
+## Each bench_* entry is a standalone 0-argument workload: run it with
+##   jadeer-vm <image> --entry vm_profile_bench::bench_xxx --max-steps unlimited \
+##       --max-depth unlimited --max-stack-slots unlimited
+## and read one "name|iters|ms|checksum" line from stdout plus the
+## VM-PROFILE / JADEER_GC_DEBUG=stats lines from stderr.
+##
+## The call shapes target the v3 call-centric optimizations:
+##   method_empty  -> LOAD_METHOD + CALL (bound-method materialization + lookup)
+##   method_bump   -> same, plus field access and int arithmetic in the callee
+##   func_empty    -> CALL a 0-argument bytecode function (no argument malloc)
+##   func_args     -> CALL a 2-argument bytecode function (one argument malloc)
+##   loop_arith    -> pure opcode throughput without any call
+##
+## Output is deterministic: the checksum column must not change when the
+## profiling/report channel is toggled.  Iteration counts are literals inside
+## each arity-0 entry function: the runner requires arity 0, and running a
+## non-main entry directly skips the module-global initialisation that the
+## compiler emits at the start of main (so module constants must not be used).
+
+from std.time import monotonic_ms
+
+
+class Counter:
+    var value: int = 0
+
+    func _init() -> void:
+        self.value = 0
+
+    func empty() -> void:
+        return
+
+    func bump() -> int:
+        self.value += 1
+        return self.value
+
+
+func add_pair(a: int, b: int) -> int:
+    return a + b
+
+
+func noop() -> void:
+    return
+
+
+func emit(name: String, iters: int, ms: int, checksum: int) -> void:
+    print(name + "|" + String(iters) + "|" + String(ms) + "|" + String(checksum))
+
+
+func bench_method_empty() -> void:
+    var n: int = 200000
+    var c: Counter = Counter.new()
+    var t0: int = monotonic_ms()
+    for i in range(n):
+        c.empty()
+    var ms: int = monotonic_ms() - t0
+    emit("method_empty", n, ms, c.value)
+
+
+func bench_method_bump() -> void:
+    var n: int = 200000
+    var c: Counter = Counter.new()
+    var total: int = 0
+    var t0: int = monotonic_ms()
+    for i in range(n):
+        total += c.bump()
+    var ms: int = monotonic_ms() - t0
+    emit("method_bump", n, ms, total)
+
+
+func bench_func_empty() -> void:
+    var n: int = 200000
+    var total: int = 0
+    var t0: int = monotonic_ms()
+    for i in range(n):
+        noop()
+        total += 1
+    var ms: int = monotonic_ms() - t0
+    emit("func_empty", n, ms, total)
+
+
+func bench_func_args() -> void:
+    var n: int = 200000
+    var total: int = 0
+    var t0: int = monotonic_ms()
+    for i in range(n):
+        total += add_pair(i, 1)
+    var ms: int = monotonic_ms() - t0
+    emit("func_args", n, ms, total)
+
+
+func bench_loop_arith() -> void:
+    var n: int = 1000000
+    var x: int = 0
+    var t0: int = monotonic_ms()
+    for i in range(n):
+        x = (x + i) % 1000003
+    var ms: int = monotonic_ms() - t0
+    emit("loop_arith", n, ms, x)
+
+
+func main() -> void:
+    print("vm_profile_bench: run with --entry vm_profile_bench::bench_method_empty|bench_method_bump|bench_func_empty|bench_func_args|bench_loop_arith")

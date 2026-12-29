@@ -39,12 +39,12 @@
 
 /* ---- compile-time anchors (append-only signal batch v1) ---- */
 
-_Static_assert(J_HOST_BUILTIN_COUNT == 148u,
+_Static_assert(J_HOST_BUILTIN_COUNT == 152u,
                "100 frozen rows + 4 signal rows + 12 json rows + 2 std.process"
                " rows + 9 std.path rows + 6 std.fs rows + 10 std.log rows"
                " + 9 std.random rows");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "Host class count unchanged");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 157u, "148 builtins + 9 classes");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 161u, "152 builtins + 9 classes");
 _Static_assert(J_HOST_ABI_VERSION == 1u, "host ABI version unchanged");
 _Static_assert(J_HOST_CAP_SIGNAL == (1u << 8), "J_HOST_CAP_SIGNAL bit");
 _Static_assert(J_HOST_CAP_BYTES == (1u << 7), "earlier cap bit unchanged");
@@ -368,9 +368,9 @@ static void test_abi_anchors(void) {
     JState* s;
     size_t i;
 
-    CHECK(J_HOST_BUILTIN_COUNT == 148u);
+    CHECK(J_HOST_BUILTIN_COUNT == 152u);
     CHECK(J_HOST_CLASS_COUNT == 9u);
-    CHECK(J_HOST_REGISTRY_SLOTS == 157u);
+    CHECK(J_HOST_REGISTRY_SLOTS == 161u);
     CHECK(J_HOST_ABI_VERSION == 1u);
     CHECK(J_HOST_CAP_SIGNAL == (1u << 8));
     /* the earlier 96 rows keep their ids/names (spot anchors) */

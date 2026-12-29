@@ -9,6 +9,8 @@
  * from the fixture file itself (it is the frozen meaning of the field). */
 #include "jci_check.h"
 
+
+
 #define TIMEOUT 120000u
 
 static char g_expected[8192];
@@ -21,7 +23,7 @@ static void build_canonical_info_golden(const JciCanonical* c) {
     int w = snprintf(g_expected, sizeof g_expected,
                      "image: %s\n"
                      "size: %ld bytes\n"
-                     "format: JADEERBC v1\n"
+                     "format: JADEERBC v3\n"
                      "flags: checksum\n"
                      "checksum: present\n"
                      "pool: 45 records\n"
@@ -29,7 +31,7 @@ static void build_canonical_info_golden(const JciCanonical* c) {
                      "module: \"app\" functions=3 globals=1\n"
                      "counts: null=1 bool=1 float=3 bigint=3 string=20 "
                      "array=1 tuple=1 dict=1 set=1 class=5 throwable=2 "
-                     "object=1 fn=4\n"
+                     "object=1 fn=4 builtin=0 hostclass=0\n"
                      "functions:\n"
                      "  #32 \"main\" arity=0 locals=0 consts=14 code=16 "
                      "ex=0 flags=-\n"
@@ -131,7 +133,7 @@ static void test_info_paths(void) {
     remove(c.path);
     j_root_restore(c.s, c.mark);
     j_gc_collect(c.s);
-    CHECK(j_gc_object_count(c.s) == 0);
+    CHECK(j_gc_object_count(c.s) == jadeer_v3_interned_count(c.s));
     j_rt_free(c.s);
 
     /* Relative name under the child CWD: the path echoes as given. */
@@ -172,7 +174,7 @@ static void test_info_utf8_path(void) {
     remove(c.path);
     j_root_restore(c.s, c.mark);
     j_gc_collect(c.s);
-    CHECK(j_gc_object_count(c.s) == 0);
+    CHECK(j_gc_object_count(c.s) == jadeer_v3_interned_count(c.s));
     j_rt_free(c.s);
 
     {
@@ -185,7 +187,7 @@ static void test_info_utf8_path(void) {
     {
         const char* args[] = {"info", path};
         CHECK(snprintf(expected, sizeof expected, "image: %s\nsize: %ld "
-                       "bytes\nformat: JADEERBC v1\n", path,
+                       "bytes\nformat: JADEERBC v3\n", path,
                        jci_file_size(path)) >= 0);
         jci_run(args, 2, NULL, TIMEOUT, &r);
         CHECK_C(r.exit_code == 0);
@@ -223,7 +225,7 @@ static void test_info_duplicate_registration(void) {
         int w = snprintf(g_expected, sizeof g_expected,
                          "image: %s\n"
                          "size: %ld bytes\n"
-                         "format: JADEERBC v1\n"
+                         "format: JADEERBC v3\n"
                          "flags: checksum\n"
                          "checksum: present\n"
                          "pool: 45 records\n"
@@ -231,7 +233,7 @@ static void test_info_duplicate_registration(void) {
                          "module: \"app\" functions=4 globals=1\n"
                          "counts: null=1 bool=1 float=3 bigint=3 string=20 "
                          "array=1 tuple=1 dict=1 set=1 class=5 throwable=2 "
-                         "object=1 fn=4\n"
+                         "object=1 fn=4 builtin=0 hostclass=0\n"
                          "functions:\n"
                          "  #32 \"main\" arity=0 locals=0 consts=14 code=16 "
                          "ex=0 flags=-\n"

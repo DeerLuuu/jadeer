@@ -1,3 +1,0 @@
-from std.path import normalize
-func main() -> void:
-    print(normalize(path="a"))

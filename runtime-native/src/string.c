@@ -12,6 +12,34 @@ static JString* string_check(JState* s, JValue v) {
     return (JString*)v.as.ptr;
 }
 
+/* VM v3: cached frozen RN-B string hash.  Formula is exactly the old
+ * j_value_hash JV_STRING branch: FNV-1a 64 over the little-endian u64
+ * byte_len followed by the raw bytes.  Never allocates, never triggers GC. */
+uint64_t j_string_hash(JState* s, JValue v) {
+    const uint64_t offset = UINT64_C(0xcbf29ce484222325);
+    const uint64_t prime = UINT64_C(0x100000001b3);
+    JString* str = string_check(s, v);
+    if (str->hash_valid) {
+        return str->hash;
+    }
+    {
+        uint64_t h = offset;
+        uint64_t n = (uint64_t)str->byte_len;
+        for (int i = 0; i < 8; ++i) {
+            h ^= (uint64_t)(unsigned char)(n & UINT64_C(0xFF));
+            h *= prime;
+            n >>= 8;
+        }
+        for (size_t i = 0; i < str->byte_len; ++i) {
+            h ^= (uint64_t)(unsigned char)str->data[i];
+            h *= prime;
+        }
+        str->hash = h;
+        str->hash_valid = true;
+        return h;
+    }
+}
+
 /* UTF-8 scalar width from its lead byte. JString guarantees valid RFC 3629
  * UTF-8, so callers only use this on bytes of a validated JString. */
 static size_t utf8_seq_len(unsigned char lead) {
@@ -134,6 +162,8 @@ JResult j_string_new(JState* s, const char* bytes, size_t len, JValue* out) {
     str->data = data;
     str->cp_count = J_STRING_CP_UNKNOWN;
     str->cp_offsets = NULL;
+    str->hash = 0;
+    str->hash_valid = false;
     /* Byte accounting (contract section 4.3 / appendix B): len + 1. */
     j_gc_account(s, len + 1);
 
@@ -265,6 +295,8 @@ JValue j_string_concat(JState* s, JValue av, JValue bv) {
     str->data = data;
     str->cp_count = J_STRING_CP_UNKNOWN;
     str->cp_offsets = NULL;
+    str->hash = 0;
+    str->hash_valid = false;
     /* Byte accounting (contract section 4.3 / appendix B): total + 1. */
     j_gc_account(s, total + 1);
 

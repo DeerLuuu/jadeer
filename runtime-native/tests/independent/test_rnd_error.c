@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-D error boundary (VM internal errors never
+/* Independent verification: RN-D error boundary (VM internal errors never
  * consult exception tables), native bridge JR_ERR_THROWN, direct-call
  * pass-through, limits (consume-time slot overflow, depth boundary) and the
  * consumption-time class-slot recheck.
@@ -8,6 +8,15 @@
  * Built on the public API; VM state is checked white-box where frozen. */
 #include "rnd_check.h"
 #include "runtime_internal.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 static JValue sentinel_value(void) {
     return j_value_float(98765.25);
@@ -231,7 +240,7 @@ static void test_bridge_caught(void) {
     g_br_cls = j_value_null();
     g_br_out = j_value_null();
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -315,7 +324,7 @@ static void test_bridge_uncaught(void) {
     g_br_cls = j_value_null();
     g_br_out = j_value_null();
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -407,7 +416,7 @@ static void test_bridge_protocol_violations(void) {
     g_br_cls = j_value_null();
     g_br_out = j_value_null();
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -573,7 +582,7 @@ static void test_vm0_boundary(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -632,7 +641,7 @@ static void test_consume_slot_overflow(void) {
     g_br_cls = j_value_null();
     g_br_out = j_value_null();
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -685,7 +694,7 @@ static void test_throwable_not_operand(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -778,7 +787,7 @@ static void test_depth_boundary(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -837,7 +846,7 @@ static void test_consumption_recheck(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

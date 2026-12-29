@@ -1,0 +1,7 @@
+# t5 independent check negative: await in a module-level variable initializer.
+from std.async import yield_now
+
+var g: Task[void] = await yield_now()
+
+func main() -> void:
+    print("unreachable")

@@ -1,0 +1,17 @@
+## main.jde — entry of the extra symbols-export coverage fixture.
+
+from mixins import *
+from shapes import Metric
+from errors import guard
+
+## Entry point using imported definitions.
+func main() -> void:
+    var d: Dog = Dog.new()
+    print(d.label())
+    print(identity[int](3))
+    var acc: int = 0
+    fill(out acc, 5)
+    print(collect(1, 2, 3, k = "v"))
+    var m: Metric = Metric.Height
+    print(d.size())
+    print(guard(false))

@@ -1,0 +1,22 @@
+# t5 independent: a synchronous main that spawns background work drains until
+# the ready FIFO and timer queue are empty; a never-started PENDING Task is
+# ignored; a background failure is silent.
+from std.async import spawn, sleep, yield_now
+
+func late() -> void:
+    await sleep(20)
+    print("late")
+
+func bad() -> void:
+    await yield_now()
+    raise ValueError.new("bg-boom")
+
+func pending() -> void:
+    print("PENDING-RAN")
+    await yield_now()
+
+func main() -> void:
+    spawn[void](late())
+    spawn[void](bad())
+    var ignored: Task[void] = pending()
+    print("main-done")

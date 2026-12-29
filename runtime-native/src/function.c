@@ -121,7 +121,10 @@ JResult j_function_call(JState* s, JValue fn,
         j_root_push(s, (JValue*)&args[i]);
     }
 
+    void* saved_ctx = s->native_ctx;
+    s->native_ctx = (void*)f;
     JResult result = f->fn(s, args, argc, out);
+    s->native_ctx = saved_ctx;
 
     j_root_restore(s, mark);
     return result;
@@ -253,7 +256,10 @@ JResult j_callable_call(JState* s, JValue callable,
         j_root_push(s, (JValue*)&args[i]);
     }
 
+    void* saved_ctx = s->native_ctx;
+    s->native_ctx = (void*)f;
     JResult result = f->fn(s, args, argc, out);
+    s->native_ctx = saved_ctx;
 
     j_root_restore(s, mark);
     return result;

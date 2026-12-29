@@ -1,0 +1,114 @@
+## mixins.jde — traits, interfaces, signals, imports and doc-comment rules.
+##
+## Module documentation for the mixins module.
+
+from .shapes import Metric
+from .shapes import Shape as ShapeBase
+import shapes as shape_ns
+from std.async import yield_now
+
+## A named thing.
+interface Named:
+    ## The name.
+    var name: String
+    ## A label for the thing.
+    func label() -> String
+
+## A named and sized thing.
+interface Sized:
+    extends Named
+    ## Required width.
+    var width: int
+    ## The size.
+    func size() -> int
+
+## A tagged thing (implemented explicitly below).
+interface Tagged:
+    func tag() -> String
+
+## Async worker contract.
+interface Worker:
+    ## Body-less async method (coroutine contract).
+    async func work() -> int
+
+## Worker implementation with a coroutine body.
+class WorkerImpl:
+    implements Worker
+    func work() -> int:
+        await yield_now()
+        return 9
+
+## Generic identity helper.
+func identity[T](value: T) -> T:
+    return value
+
+## Generic pair with two type parameters.
+func pair[A, B](a: A, b: B) -> Tuple[A, B]:
+    return (a, b)
+
+## Write n into an out parameter and return it.
+func fill(out acc: int, n: int = 1) -> int:
+    acc = n
+    return n
+
+## Variadic function with keyword rest parameters.
+func collect(first: int, *rest: int, **kw: String) -> int:
+    return first
+
+## Trait with a field, a signal and a method.
+trait Loud:
+    ## Volume level.
+    var volume: int = 3
+    signal shouted(level: int)
+    func speak() -> String:
+        return "loud"
+
+## A trait that uses another trait.
+trait VeryLoud:
+    uses Loud
+    func yell() -> String:
+        return "very loud"
+
+## A dog is named, sized, loud and explicitly tagged.
+class Dog:
+    uses VeryLoud
+    implements Sized, Tagged
+    var name: String = "dog"
+    var width: int = 1
+    ## Two-parameter signal.
+    signal barked(volume: int, times: int)
+
+    ## Public implementation of the interface method.
+    func label() -> String:
+        return "dog:" + self.name
+
+    ## Explicit interface implementation (qualifier kept in signature).
+    func Tagged.tag() -> String:
+        return "tag"
+
+    func size() -> int:
+        return self.width
+
+## Documentation edge cases inside a class body.
+class DocCases:
+    ## orphan first part.
+
+    ## Attached doc for a.
+    var a: int = 0
+    var b: int = 0  ## inline trailing text is not a doc comment
+    ## Attached doc for c.
+    var c: int = 0
+
+    ### Heading with three hashes.
+    func heading() -> void:
+        pass
+
+    ## Paragraph one.
+    ##
+    ## Paragraph two with trailing space   
+    func paragraphs() -> void:
+        pass
+
+## Build a named thing.
+func make(name: String) -> Named:
+    return Dog.new()

@@ -49,6 +49,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -2023,6 +2024,143 @@ static bool jv_is_string(const JsonValue* v) {
     return v != NULL && v->type == JSON_STRING;
 }
 
+/* Resolve the optional jadeer.json project manifest for automatic project
+ * mode.  The nearest manifest at or above the entry directory wins.
+ *
+ * Returns 1 and sets *out_sema_abs to the resolved source root when a valid
+ * manifest is found; returns 0 when no manifest exists; returns -1 after
+ * printing an error (exit 3) for an unreadable or invalid manifest.
+ *
+ * Manifest schema (v1):
+ *   { "semaRoot": "relative/or/absolute/path" }
+ * `semaRoot` is optional: when absent/null the manifest directory itself is
+ * the source root. Non-string/empty values and malformed JSON are config
+ * errors. Unknown fields are ignored for forward compatibility.
+ */
+static int resolve_manifest_sema_root(const char* entry_abs, char** out_sema_abs) {
+    char* dir = NULL;
+    char* manifest = NULL;
+    char* manifest_dir = NULL;
+    unsigned char* data = NULL;
+    size_t data_len = 0;
+    JsonValue* root = NULL;
+    char jerr[256];
+    char* result = NULL;
+    int status = 0;
+
+    *out_sema_abs = NULL;
+    dir = path_dirname(entry_abs);
+    if (dir == NULL) {
+        err_printf("out of memory");
+        return -1;
+    }
+    for (;;) {
+        char* candidate = path_join(dir, "jadeer.json");
+        if (candidate == NULL) {
+            err_printf("out of memory");
+            free(dir);
+            return -1;
+        }
+        if (plat_is_regular_file(candidate)) {
+            manifest = candidate;
+            manifest_dir = dir;
+            dir = NULL;
+            break;
+        }
+        free(candidate);
+        {
+            char* parent = path_parent_new(dir);
+            if (parent == NULL) {
+                break;
+            }
+            free(dir);
+            dir = parent;
+        }
+    }
+    free(dir);
+    if (manifest == NULL) {
+        return 0;
+    }
+
+    if (!plat_read_file(manifest, &data, &data_len)) {
+        err_printf("cannot read jadeer.json: %s: %s", manifest, os_error_text());
+        status = -1;
+        goto done;
+    }
+    jerr[0] = '\0';
+    {
+        /* Accept a UTF-8 BOM: Windows editors/PowerShell commonly write one. */
+        const unsigned char* json_data = data;
+        size_t json_len = data_len;
+        if (json_len >= 3u && json_data[0] == 0xEFu && json_data[1] == 0xBBu && json_data[2] == 0xBFu) {
+            json_data += 3u;
+            json_len -= 3u;
+        }
+        if (!json_parse(json_data, json_len, &root, jerr, sizeof(jerr))) {
+            err_printf("invalid jadeer.json: %s: %s", manifest, jerr);
+            status = -1;
+            goto done;
+        }
+    }
+    if (root == NULL || root->type != JSON_OBJECT) {
+        err_printf("invalid jadeer.json: %s: top-level value must be an object", manifest);
+        status = -1;
+        goto done;
+    }
+    {
+        const JsonValue* sr = obj_get(root, "semaRoot");
+        if (sr == NULL || sr->type == JSON_NULL) {
+            result = xstrdup(manifest_dir);
+            manifest_dir = NULL;
+            if (result == NULL) {
+                err_printf("out of memory");
+                status = -1;
+                goto done;
+            }
+        } else if (sr->type != JSON_STRING) {
+            err_printf("invalid jadeer.json: %s: semaRoot must be a non-empty string", manifest);
+            status = -1;
+            goto done;
+        } else {
+            const JStr* s = &sr->as.string;
+            char* raw;
+            if (s->len == 0 || memchr(s->data, '\0', s->len) != NULL) {
+                err_printf("invalid jadeer.json: %s: semaRoot must be a non-empty string", manifest);
+                status = -1;
+                goto done;
+            }
+            raw = (char*)malloc(s->len + 1u);
+            if (raw == NULL) {
+                err_printf("out of memory");
+                status = -1;
+                goto done;
+            }
+            memcpy(raw, s->data, s->len);
+            raw[s->len] = '\0';
+            result = normalize_abs(manifest_dir, raw);
+            free(raw);
+            if (result == NULL) {
+                err_printf("out of memory");
+                status = -1;
+                goto done;
+            }
+        }
+    }
+    *out_sema_abs = result;
+    result = NULL;
+    status = 1;
+
+done:
+    free(result);
+    if (root != NULL) {
+        json_free(root);
+    }
+    free(data);
+    free(manifest);
+    free(manifest_dir);
+    return status;
+}
+
 static bool jv_is_int(const JsonValue* v, long long* out) {
     if (v != NULL && v->type == JSON_NUMBER && v->as.number.is_int) {
         if (out != NULL) {
@@ -2283,6 +2421,59 @@ static bool doc_is_ok(const JsonValue* root) {
     return v != NULL && v->type == JSON_TRUE;
 }
 
+/* Light structural validation of a symbols document (docs/JSON_SYMBOL_EXPORT_CONTRACT.md
+ * section 6.1): object root, fixed format, schemaVersion 1, mode/entry strings and the
+ * five array fields.  A compiler that cannot produce this shape is an internal failure
+ * (exit 3), never a successful export. */
+static bool validate_symbols_document(const JsonValue* root, char* err, size_t err_cap) {
+    const JsonValue* v;
+    long long ver = 0;
+    if (root == NULL || root->type != JSON_OBJECT) {
+        (void)snprintf(err, err_cap, "document is not a JSON object");
+        return false;
+    }
+    v = obj_get(root, "format");
+    if (!jv_is_string(v) || !jstr_is(&v->as.string, "jadeer-symbols")) {
+        (void)snprintf(err, err_cap, "format is not \"jadeer-symbols\"");
+        return false;
+    }
+    v = obj_get(root, "schemaVersion");
+    if (!jv_is_int(v, &ver) || ver != 1) {
+        (void)snprintf(err, err_cap, "schemaVersion is not the integer 1");
+        return false;
+    }
+    v = obj_get(root, "mode");
+    if (!jv_is_string(v) || !(jstr_is(&v->as.string, "single") || jstr_is(&v->as.string, "project"))) {
+        (void)snprintf(err, err_cap, "mode is not \"single\" or \"project\"");
+        return false;
+    }
+    if (!jv_is_string(obj_get(root, "entry"))) {
+        (void)snprintf(err, err_cap, "entry is not a string");
+        return false;
+    }
+    v = obj_get(root, "files");
+    if (v == NULL || v->type != JSON_ARRAY) {
+        (void)snprintf(err, err_cap, "files is not an array");
+        return false;
+    }
+    v = obj_get(root, "modules");
+    if (v == NULL || v->type != JSON_ARRAY) {
+        (void)snprintf(err, err_cap, "modules is not an array");
+        return false;
+    }
+    v = obj_get(root, "symbols");
+    if (v == NULL || v->type != JSON_ARRAY) {
+        (void)snprintf(err, err_cap, "symbols is not an array");
+        return false;
+    }
+    v = obj_get(root, "edges");
+    if (v == NULL || v->type != JSON_ARRAY) {
+        (void)snprintf(err, err_cap, "edges is not an array");
+        return false;
+    }
+    return true;
+}
+
 /* ==========================================================================
  * Human-readable rendering of the structured document (contract section 8)
  * ========================================================================== */
@@ -2372,7 +2563,8 @@ typedef enum Command {
     CMD_CHECK,
     CMD_RUN,
     CMD_NEW,
-    CMD_INIT
+    CMD_INIT,
+    CMD_SYMBOLS
 } Command;
 
 typedef struct CliOptions {
@@ -2386,8 +2578,11 @@ typedef struct CliOptions {
     bool diag_seen;
     bool json_mode;
     bool json_seen;
+    bool stdout_seen;           /* --stdout seen (only for 'jadeer symbols') */
     const char* const* prog_args;
     int prog_argc;
+    const char* max_steps;      /* raw --max-steps value for run, NULL = unlimited */
+    bool max_steps_seen;
     bool help;                  /* --help/-h seen at an unconsumed position */
     bool usage_error;
     char usage[512];            /* first usage error detail */
@@ -2411,6 +2606,32 @@ static bool token_is(const char* t, const char* lit) {
     return strcmp(t, lit) == 0;
 }
 
+/* 'unlimited' or a non-negative decimal integer that fits in uint64_t
+ * (same value grammar as jadeer-vm's --max-steps). */
+static bool step_budget_value_valid(const char* v) {
+    uint64_t accum = 0;
+    size_t i;
+    if (v == NULL || v[0] == '\0') {
+        return false;
+    }
+    if (strcmp(v, "unlimited") == 0) {
+        return true;
+    }
+    for (i = 0; v[i] != '\0'; ++i) {
+        unsigned char c = (unsigned char)v[i];
+        uint64_t digit;
+        if (c < (unsigned char)'0' || c > (unsigned char)'9') {
+            return false;
+        }
+        digit = (uint64_t)(c - (unsigned char)'0');
+        if (accum > (UINT64_MAX - digit) / 10u) {
+            return false;
+        }
+        accum = accum * 10u + digit;
+    }
+    return true;
+}
+
 static void parse_sub(Command cmd, char* const* toks, int n, CliOptions* o) {
     int i;
     memset(o, 0, sizeof(*o));
@@ -2431,6 +2652,23 @@ static void parse_sub(Command cmd, char* const* toks, int n, CliOptions* o) {
             return;
         }
         if (t[0] == '-') {
+            if (token_is(t, "--max-steps")) {
+                if (cmd != CMD_RUN) {
+                    set_usage_error(o, "option '--max-steps' is only valid for 'jadeer run'");
+                } else if (o->max_steps_seen) {
+                    set_usage_error(o, "option '--max-steps' may be given only once");
+                } else if (i + 1 >= n) {
+                    set_usage_error(o, "option '--max-steps' requires a value");
+                } else if (!step_budget_value_valid(toks[i + 1])) {
+                    ++i;
+                    set_usage_error(o,
+                            "option '--max-steps' requires 'unlimited' or a non-negative decimal step count");
+                } else {
+                    o->max_steps_seen = true;
+                    o->max_steps = toks[++i];
+                }
+                continue;
+            }
             if (token_is(t, "--sema-root") || token_is(t, "--diagnostics-json") || token_is(t, "-o")) {
                 const char* v = NULL;
                 const char* what = token_is(t, "-o") ? "output path"
@@ -2442,7 +2680,7 @@ static void parse_sub(Command cmd, char* const* toks, int n, CliOptions* o) {
                 }
                 v = toks[++i];
                 if (token_is(t, "-o")) {
-                    if (cmd != CMD_BUILD) {
+                    if (cmd != CMD_BUILD && cmd != CMD_SYMBOLS) {
                         set_usage_error(o, "option '-o' is only valid for 'jadeer build'");
                     } else if (o->out_seen) {
                         set_usage_error(o, "option '-o' may be given only once");
@@ -2462,6 +2700,10 @@ static void parse_sub(Command cmd, char* const* toks, int n, CliOptions* o) {
                         o->sema_root = v;
                     }
                 } else {
+                    if (cmd == CMD_SYMBOLS) {
+                        set_usage_error(o, "option '--diagnostics-json' is not valid for 'jadeer symbols'");
+                        continue;
+                    }
                     if (o->diag_seen) {
                         set_usage_error(o, "option '--diagnostics-json' may be given only once");
                     } else if (v[0] == '\0') {
@@ -2484,6 +2726,16 @@ static void parse_sub(Command cmd, char* const* toks, int n, CliOptions* o) {
                 }
                 continue;
             }
+            if (token_is(t, "--stdout")) {
+                if (cmd != CMD_SYMBOLS) {
+                    set_usage_error(o, "option '--stdout' is only valid for 'jadeer symbols'");
+                } else if (o->stdout_seen) {
+                    set_usage_error(o, "option '--stdout' may be given only once");
+                } else {
+                    o->stdout_seen = true;
+                }
+                continue;
+            }
             if (token_is(t, "--")) {
                 set_usage_error(o, "'--' is only supported by 'jadeer run'");
                 continue;
@@ -2502,6 +2754,11 @@ static void parse_sub(Command cmd, char* const* toks, int n, CliOptions* o) {
     }
     if (o->entry == NULL) {
         set_usage_error(o, "missing entry file");
+    }
+    if (cmd == CMD_SYMBOLS && !o->usage_error) {
+        if (o->out_seen == o->stdout_seen) {
+            set_usage_error(o, "exactly one of '-o <path>' or '--stdout' is required");
+        }
     }
 }
 
@@ -2556,23 +2813,34 @@ static const char* k_top_help =
     "  jadeer init [path]\n"
     "  jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
     "  jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]\n"
-    "  jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [-- <program args>...]\n"
+    "  jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>]\n"
+    "               [--max-steps <n|unlimited>] [-- <program args>...]\n"
+    "  jadeer symbols <entry.jde> [--sema-root <dir>] (-o <out.json> | --stdout)\n"
     "  jadeer --help | -h\n"
     "  jadeer --version\n"
     "\n"
     "Commands:\n"
     "  new     Create a new project directory with a main.jde template\n"
     "  init    Add the main.jde template to an existing directory\n"
-    "  build   Compile an entry file (or a project with --sema-root) and atomically publish a .jbc image\n"
+    "  build   Compile an entry file (or a project in project mode) and atomically publish a .jbc image\n"
     "  run     Compile, then run the program on jadeer-vm; tokens after -- are program arguments\n"
     "  check   Run the complete compile pipeline (through bytecode emission) without publishing a .jbc\n"
+    "  symbols Export structured symbols JSON (schemaVersion 1) for an entry file or project\n"
     "\n"
     "Top-level options:\n"
     "  -h, --help   Show this help and exit (use 'jadeer <command> --help' for command help)\n"
     "  --version    Print 'jadeer 1.0.0' and exit\n"
     "\n"
     "Run 'jadeer new --help', 'jadeer init --help', 'jadeer build --help',\n"
-    "'jadeer check --help' or 'jadeer run --help' for the options of a command.\n"
+    "'jadeer check --help', 'jadeer run --help' or 'jadeer symbols --help' for the\n"
+    "options of a command.\n"
+    "\n"
+    "Project mode:\n"
+    "  build/check/run use project mode when --sema-root is given, or automatically\n"
+    "  when a jadeer.json manifest is found in the entry directory or an ancestor.\n"
+    "  The manifest is a JSON object; optional string field semaRoot is resolved\n"
+    "  relative to the manifest directory and defaults to that directory.\n"
+    "  An explicit --sema-root overrides jadeer.json.\n"
     "\n"
     "Toolchain discovery:\n"
     "  jadeer drives the native jadeer-vm with the self-hosted compiler image stage1.jbc.\n"
@@ -2595,13 +2863,16 @@ static const char* k_build_help =
     "Usage: jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
     "\n"
     "Compile one entry file (single-file mode), or the import graph rooted at the\n"
-    "entry (project mode, with --sema-root), through bytecode emission, then\n"
+    "entry (project mode: --sema-root, or automatic jadeer.json discovery), through\n"
+    "bytecode emission, then\n"
     "atomically publish the resulting .jbc image.\n"
     "\n"
     "Options:\n"
     "  -o <out.jbc>               Output image path. Default: the entry path with a trailing\n"
     "                             '.jde' replaced by '.jbc' (otherwise '.jbc' appended).\n"
     "  --sema-root <dir>          Project mode: the source root that contains the entry.\n"
+    "                             Without it, jadeer searches upward from the entry for\n"
+    "                             jadeer.json and uses its semaRoot or its directory.\n"
     "  --diagnostics-json <path>  Write the schemaVersion 1 diagnostics document to <path>\n"
     "                             (published for both successful and failed compilations).\n"
     "  -h, --help                 Show this help and exit.\n"
@@ -2622,6 +2893,8 @@ static const char* k_check_help =
     "\n"
     "Options:\n"
     "  --sema-root <dir>          Project mode: the source root that contains the entry.\n"
+    "                             Without it, jadeer searches upward from the entry for\n"
+    "                             jadeer.json and uses its semaRoot or its directory.\n"
     "  --json                     Write the compiler's raw diagnostics JSON document to stdout\n"
     "                             (exit 0 when ok=true, 4 when ok=false; nothing else is printed).\n"
     "  --diagnostics-json <path>  Also publish the schemaVersion 1 diagnostics document to <path>.\n"
@@ -2634,16 +2907,26 @@ static const char* k_check_help =
     "            3 environment/toolchain/input error, 4 compilation failed.\n";
 
 static const char* k_run_help =
-    "Usage: jadeer run <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>] [-- <program args>...]\n"
+    "Usage: jadeer run <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>]\n"
+    "                  [--max-steps <n|unlimited>] [-- <program args>...]\n"
     "\n"
     "Compile the entry to a private temporary .jbc image and, when compilation\n"
     "succeeds, run it on jadeer-vm from the caller's current directory. All tokens\n"
     "after '--' are passed verbatim, in order, to the program as its arguments.\n"
+    "The program runs with an unlimited VM step budget by default.\n"
     "\n"
     "Options:\n"
     "  --sema-root <dir>          Project mode: the source root that contains the entry.\n"
+    "                             Without it, jadeer searches upward from the entry for\n"
+    "                             jadeer.json and uses its semaRoot or its directory.\n"
     "  --diagnostics-json <path>  Publish the schemaVersion 1 diagnostics document of the\n"
     "                             compilation to <path> (also when the program then fails).\n"
+    "  --max-steps <n|unlimited>  Override the VM step budget of the program run. The\n"
+    "                             default is 'unlimited' (the compile stage also runs\n"
+    "                             unlimited). A non-negative decimal count sets a finite\n"
+    "                             budget; exceeding it is reported as a step-limit runtime\n"
+    "                             failure (exit 5). Direct jadeer-vm invocations keep\n"
+    "                             their own 10,000,000 default.\n"
     "  -- <program args>...       Everything after '--' belongs to the program (never to jadeer).\n"
     "  -h, --help                 Show this help and exit (only before '--').\n"
     "\n"
@@ -2654,6 +2937,32 @@ static const char* k_run_help =
     "Exit codes: 0 program exited normally, 1 uncaught throwable, 2 usage error,\n"
     "            3 environment/toolchain/input error, 4 compilation failed,\n"
     "            5 runtime failure.\n";
+
+static const char* k_symbols_help =
+    "Usage: jadeer symbols <entry.jde> [--sema-root <dir>] (-o <out.json> | --stdout)\n"
+    "\n"
+    "Run the compiler front end (lex, parse, sema, HIR lowering) for one entry file or a\n"
+    "project and export a deterministic structured symbols JSON document (schemaVersion 1,\n"
+    "format \"jadeer-symbols\"). No .jbc image is written and no user program is run.\n"
+    "\n"
+    "Options:\n"
+    "  -o <out.json>              Atomically publish the symbols document to <out.json>.\n"
+    "                             Exactly one of -o and --stdout must be given. stdout stays\n"
+    "                             empty on success and on every failure.\n"
+    "  --stdout                   Write the symbols document bytes to stdout. Nothing else is\n"
+    "                             written to stdout; diagnostics go to stderr.\n"
+    "  --sema-root <dir>          Project mode: the source root that contains the entry.\n"
+    "                             Without it, jadeer searches upward from the entry for\n"
+    "                             jadeer.json and uses its semaRoot or its directory. With\n"
+    "                             no manifest the entry is exported in single-file mode.\n"
+    "  -h, --help                 Show this help and exit.\n"
+    "\n"
+    "Options may appear before or after the entry file. Option values must be passed\n"
+    "as a separate argument ('--opt value'; '--opt=value' is not supported).\n"
+    "On failure the -o target is left untouched and no temporary file is left behind.\n"
+    "\n"
+    "Exit codes: 0 export succeeded, 2 usage error,\n"
+    "            3 environment/toolchain/input/output error, 4 compilation failed.\n";
 
 static const char* k_new_help =
     "Usage: jadeer new <path>\n"
@@ -2691,6 +3000,8 @@ static const char* help_for_command(Command cmd) {
             return k_check_help;
         case CMD_RUN:
             return k_run_help;
+        case CMD_SYMBOLS:
+            return k_symbols_help;
         case CMD_NEW:
             return k_new_help;
         case CMD_INIT:
@@ -3613,6 +3924,7 @@ typedef struct RunCtx {
     char* ws_diag;
     char* ws_stdout;
     char* ws_stderr;
+    char* ws_symbols;
     char* tmp_image;
     bool tmp_image_is_build_publish;
     char* tmp_diag_publish;
@@ -3643,6 +3955,27 @@ static char* pick_first_file(StrList* candidates) {
     return NULL;
 }
 
+/* VM v3 contract section 4.4: reject a pre-v3 stage1 image before spawning
+ * the VM, naming the version and pointing at the bootstrap script. */
+static bool stage1_header_is_v3(const char* path) {
+    unsigned char* data = NULL;
+    size_t len = 0;
+    bool ok = true;
+    if (!plat_read_file(path, &data, &len)) {
+        return true; /* let the VM report the read/load failure */
+    }
+    if (data != NULL && len >= 12 && memcmp(data, "JADEERBC", 8) == 0) {
+        unsigned v = (unsigned)data[8] | ((unsigned)data[9] << 8) |
+                     ((unsigned)data[10] << 16) | ((unsigned)data[11] << 24);
+        if (v != 3u) {
+            err_printf("stage1.jbc is .jbc v%u; this CLI needs a .jbc v3 stage1 (rebuild it with scripts/selfhost-bootstrap.ps1, see docs/JADEER_VM_V3_CALL_CENTRIC_CONTRACT_2026-12-26.md section 14)", v);
+            ok = false;
+        }
+    }
+    free(data);
+    return ok;
+}
+
 static char* resolve_stage1(const char* cwd, const char* exe_dir) {
     char* env = plat_getenv_utf8("JADEER_STAGE1");
     StrList cands;
@@ -3658,6 +3991,10 @@ static char* resolve_stage1(const char* cwd, const char* exe_dir) {
             return NULL;
         }
         free(env);
+        if (!stage1_header_is_v3(abs)) {
+            free(abs);
+            return NULL;
+        }
         return abs;
     }
     free(env);
@@ -3681,6 +4018,9 @@ static char* resolve_stage1(const char* cwd, const char* exe_dir) {
     sl_free(&cands);
     if (result == NULL) {
         err_printf("stage1.jbc not found (searched relative to executable directory and its ancestors; set JADEER_STAGE1)");
+    } else if (!stage1_header_is_v3(result)) {
+        free(result);
+        result = NULL;
     }
     return result;
 }
@@ -3887,7 +4227,7 @@ static void cleanup_ctx(RunCtx* c) {
     }
     if (c->workspace != NULL) {
         static const char* const ws_files[] = {
-            "diagnostics.json", "image.jbc", "compiler.out", "compiler.err"
+            "diagnostics.json", "image.jbc", "symbols.json", "compiler.out", "compiler.err"
         };
         for (i = 0; i < sizeof(ws_files) / sizeof(ws_files[0]); ++i) {
             char* f = path_join(c->workspace, ws_files[i]);
@@ -3903,6 +4243,7 @@ static void cleanup_ctx(RunCtx* c) {
     free(c->ws_diag);
     free(c->ws_stdout);
     free(c->ws_stderr);
+    free(c->ws_symbols);
     free(c->cwd);
     free(c->entry_abs);
     free(c->sema_abs);
@@ -3942,6 +4283,30 @@ static bool publish_document(RunCtx* c, const char* dest_abs, const char* dest_d
     return true;
 }
 
+/* Atomic publication of a symbols document: same-directory temporary file, then a
+ * replace.  On any failure the temporary file is removed by cleanup_ctx and the
+ * destination keeps its previous contents (or stays absent). */
+static bool publish_symbols(RunCtx* c, const char* dest_abs, const char* dest_display,
+                            const unsigned char* data, size_t len) {
+    char* tmp = make_publish_tmp(dest_abs, c->pid, &c->counter);
+    if (tmp == NULL) {
+        err_printf("cannot write output: %s: cannot create a unique temporary file", dest_display);
+        return false;
+    }
+    c->tmp_diag_publish = tmp;
+    if (!plat_write_new_file(c->tmp_diag_publish, data, len)) {
+        err_printf("cannot write output: %s: %s", dest_display, os_error_text());
+        return false;
+    }
+    if (!plat_move_replace(c->tmp_diag_publish, dest_abs)) {
+        err_printf("cannot write output: %s: %s", dest_display, os_error_text());
+        return false;
+    }
+    free(c->tmp_diag_publish);
+    c->tmp_diag_publish = NULL;
+    return true;
+}
+
 /* ==========================================================================
  * The build/check/run pipeline
  * ========================================================================== */
@@ -3963,6 +4328,37 @@ static bool stage1_supports_project_modules(const char* stage1_path) {
     unsigned char* data = NULL;
     size_t len = 0;
     const char* needle = "--project-modules";
+    size_t nl = strlen(needle);
+    bool found = false;
+    size_t i;
+    if (stage1_path == NULL) {
+        return false;
+    }
+    if (!plat_read_file(stage1_path, &data, &len)) {
+        return false;
+    }
+    if (data != NULL && len >= nl) {
+        for (i = 0; i + nl <= len; ++i) {
+            if (memcmp(data + i, needle, nl) == 0) {
+                found = true;
+                break;
+            }
+        }
+    }
+    free(data);
+    return found;
+}
+
+/* Generic extension cwd plumbing: a stage1 image built from a compiler that
+ * understands "--extension-cwd" carries that literal in main.jde; old images
+ * do not, so their argv stays untouched.  The CLI runs the self-hosted
+ * compiler with its source root as process cwd, which is the wrong base for
+ * JADEER_EXTENSION_PATH / <cwd>/extensions; this option passes the invoking
+ * working directory through. */
+static bool stage1_supports_extension_cwd(const char* stage1_path) {
+    unsigned char* data = NULL;
+    size_t len = 0;
+    const char* needle = "--extension-cwd";
     size_t nl = strlen(needle);
     bool found = false;
     size_t i;
@@ -4169,8 +4565,13 @@ static char** build_compiler_argv(RunCtx* c) {
     a[n++] = (char*)"unlimited";
     a[n++] = (char*)"--";
     a[n++] = c->entry_abs;
-    a[n++] = (char*)"--emit-jbc";
-    a[n++] = c->tmp_image;
+    if (c->o->cmd == CMD_SYMBOLS) {
+        a[n++] = (char*)"--symbols-json";
+        a[n++] = c->ws_symbols;
+    } else {
+        a[n++] = (char*)"--emit-jbc";
+        a[n++] = c->tmp_image;
+    }
     a[n++] = (char*)"--diagnostics-json";
     a[n++] = c->ws_diag;
     if (c->sema_abs != NULL) {
@@ -4185,20 +4586,30 @@ static char** build_compiler_argv(RunCtx* c) {
             }
         }
     }
+    if (c->cwd != NULL && stage1_supports_extension_cwd(c->stage1)) {
+        a[n++] = (char*)"--extension-cwd";
+        a[n++] = c->cwd;
+    }
     a[n] = NULL;
     return a;
 }
 
 static char** build_run_argv(RunCtx* c) {
     const CliOptions* o = c->o;
+    const char* steps = (o->max_steps != NULL) ? o->max_steps : "unlimited";
     size_t extra = (o->prog_argc > 0) ? (size_t)o->prog_argc + 1u : 0u;
-    char** a = (char**)calloc(3u + extra + 1u, sizeof(char*));
+    char** a = (char**)calloc(4u + extra + 1u, sizeof(char*));
     size_t n = 0;
     int i;
     if (a == NULL) {
         return NULL;
     }
     a[n++] = c->vm;
+    /* jadeer run programs get an unlimited step budget by default (same policy
+     * as the compile stage); --max-steps <n|unlimited> overrides it. Direct
+     * jadeer-vm invocations keep their 10,000,000 default. */
+    a[n++] = (char*)"--max-steps";
+    a[n++] = (char*)steps;
     a[n++] = c->tmp_image;
     if (o->prog_argc > 0) {
         a[n++] = (char*)"--";
@@ -4289,6 +4700,12 @@ static int run_command(const CliOptions* o) {
     c.entry_abs = normalize_abs(c.cwd, o->entry);
     if (o->sema_seen) {
         c.sema_abs = normalize_abs(c.cwd, o->sema_root);
+    } else if (c.entry_abs != NULL) {
+        int manifest = resolve_manifest_sema_root(c.entry_abs, &c.sema_abs);
+        if (manifest < 0) {
+            rc = 3;
+            goto done;
+        }
     }
     if (o->diag_seen) {
         c.diag_abs = normalize_abs(c.cwd, o->diag_json);
@@ -4304,10 +4721,14 @@ static int run_command(const CliOptions* o) {
                 c.out_abs = normalize_abs(c.cwd, c.derived_out);
             }
         }
+    } else if (o->cmd == CMD_SYMBOLS && o->out_seen) {
+        c.out_display = o->out;
+        c.out_abs = normalize_abs(c.cwd, o->out);
     }
     if (c.entry_abs == NULL || (o->diag_seen && c.diag_abs == NULL) ||
         (o->sema_seen && c.sema_abs == NULL) ||
-        (o->cmd == CMD_BUILD && c.out_abs == NULL)) {
+        (o->cmd == CMD_BUILD && c.out_abs == NULL) ||
+        (o->cmd == CMD_SYMBOLS && o->out_seen && c.out_abs == NULL)) {
         err_printf("out of memory");
         goto done;
     }
@@ -4323,6 +4744,17 @@ static int run_command(const CliOptions* o) {
         }
         if (clash) {
             print_usage_error("the output path must not be the entry file, the --sema-root directory or the --diagnostics-json path");
+            rc = 2;
+            goto done;
+        }
+    }
+    if (o->cmd == CMD_SYMBOLS && o->out_seen) {
+        bool clash = path_equal(c.out_abs, c.entry_abs);
+        if (!clash && c.sema_abs != NULL) {
+            clash = path_equal(c.out_abs, c.sema_abs);
+        }
+        if (clash) {
+            print_usage_error("the output path must not be the entry file or the --sema-root directory");
             rc = 2;
             goto done;
         }
@@ -4348,16 +4780,20 @@ static int run_command(const CliOptions* o) {
     }
     if (c.sema_abs != NULL) {
         if (!plat_is_directory(c.sema_abs) || !plat_dir_readable(c.sema_abs)) {
-            err_printf("sema root is not a readable directory: %s", o->sema_root);
+            err_printf("sema root is not a readable directory: %s", o->sema_seen ? o->sema_root : c.sema_abs);
             goto done;
         }
     }
-    if (o->cmd == CMD_BUILD) {
+    if (o->cmd == CMD_BUILD || (o->cmd == CMD_SYMBOLS && o->out_seen)) {
         char* parent = path_dirname(c.out_abs);
         bool ok_parent = (parent != NULL) && plat_is_directory(parent);
         free(parent);
         if (!ok_parent) {
             err_printf("cannot write output: %s: parent directory does not exist or is not accessible", c.out_display);
+            goto done;
+        }
+        if (o->cmd == CMD_SYMBOLS && plat_is_directory(c.out_abs)) {
+            err_printf("cannot write output: %s: path is a directory", c.out_display);
             goto done;
         }
     }
@@ -4419,18 +4855,19 @@ static int run_command(const CliOptions* o) {
     c.ws_diag = path_join(c.workspace, "diagnostics.json");
     c.ws_stdout = path_join(c.workspace, "compiler.out");
     c.ws_stderr = path_join(c.workspace, "compiler.err");
-    if (c.ws_diag == NULL || c.ws_stdout == NULL || c.ws_stderr == NULL) {
+    c.ws_symbols = path_join(c.workspace, "symbols.json");
+    if (c.ws_diag == NULL || c.ws_stdout == NULL || c.ws_stderr == NULL || c.ws_symbols == NULL) {
         err_printf("out of memory");
         goto done;
     }
     if (o->cmd == CMD_BUILD) {
         c.tmp_image = make_publish_tmp(c.out_abs, c.pid, &c.counter);
         c.tmp_image_is_build_publish = true;
-    } else {
+    } else if (o->cmd != CMD_SYMBOLS) {
         c.tmp_image = path_join(c.workspace, "image.jbc");
         c.tmp_image_is_build_publish = false;
     }
-    if (c.tmp_image == NULL) {
+    if (o->cmd != CMD_SYMBOLS && c.tmp_image == NULL) {
         err_printf("cannot create temporary workspace: cannot allocate a temporary image path");
         goto done;
     }
@@ -4506,6 +4943,43 @@ static int run_command(const CliOptions* o) {
         goto done;
     }
 
+    if (o->cmd == CMD_SYMBOLS) {
+        unsigned char* symdata = NULL;
+        size_t symlen = 0;
+        JsonValue* symroot = NULL;
+        char sym_err[256];
+        if (!plat_file_has_bytes(c.ws_symbols)) {
+            err_printf("compiler reported success but produced no symbols document");
+            goto done;
+        }
+        if (!plat_read_file(c.ws_symbols, &symdata, &symlen)) {
+            err_printf("compiler reported success but the symbols document is unreadable: %s", os_error_text());
+            goto done;
+        }
+        if (!json_parse(symdata, symlen, &symroot, sym_err, sizeof(sym_err))) {
+            err_printf("compiler produced an invalid symbols document: %s", sym_err);
+            free(symdata);
+            goto done;
+        }
+        if (!validate_symbols_document(symroot, sym_err, sizeof(sym_err))) {
+            err_printf("compiler produced an invalid symbols document: %s", sym_err);
+            json_free(symroot);
+            free(symdata);
+            goto done;
+        }
+        json_free(symroot);
+        if (o->stdout_seen) {
+            out_write((const char*)symdata, symlen);
+            (void)fflush(g_out);
+        } else if (!publish_symbols(&c, c.out_abs, c.out_display, symdata, symlen)) {
+            free(symdata);
+            goto done;
+        }
+        free(symdata);
+        rc = 0;
+        goto done;
+    }
+
     /* ok == true: the compiler must have produced a non-empty image. */
     if (!plat_file_has_bytes(c.tmp_image)) {
         err_printf("compiler reported success but produced no bytecode image");
@@ -4565,6 +5039,8 @@ done:
  * Entry point
  * ========================================================================== */
 
+#include "jadeer_cli_ext.c"
+
 static int jcli_run(int argc, char** argv) {
     const char* sub;
     Command cmd = CMD_NONE;
@@ -4582,12 +5058,10 @@ static int jcli_run(int argc, char** argv) {
     }
     sub = argv[1];
     if (strcmp(sub, "--help") == 0 || strcmp(sub, "-h") == 0) {
-        out_puts(k_top_help);
-        (void)fflush(g_out);
-        return 0;
+        return cli_ext_top_help();
     }
     if (strcmp(sub, "--version") == 0) {
-        out_puts("jadeer 1.0.0\n");
+        out_puts("jadeer 1.0.0\nVM 0.3.0\n");
         (void)fflush(g_out);
         return 0;
     }
@@ -4601,7 +5075,13 @@ static int jcli_run(int argc, char** argv) {
         cmd = CMD_NEW;
     } else if (strcmp(sub, "init") == 0) {
         cmd = CMD_INIT;
+    } else if (strcmp(sub, "symbols") == 0) {
+        cmd = CMD_SYMBOLS;
     } else {
+        int ext_rc = 0;
+        if (cli_ext_handle_command(argc, argv, &ext_rc)) {
+            return ext_rc;
+        }
         print_usage_error("unknown subcommand (expected build, run, check, new or init)");
         return 2;
     }

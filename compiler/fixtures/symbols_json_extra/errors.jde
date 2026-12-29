@@ -1,0 +1,20 @@
+## errors.jde — user exception construction and guarded call coverage.
+
+## An application error.
+class AppError:
+    extends Exception
+    func _init(message: String) -> void:
+        super._init(message)
+
+## Raise an error when flag is true.
+func fail(flag: bool) -> void:
+    if flag:
+        raise AppError.new("boom")
+
+## Guarded call; returns the caught message.
+func guard(flag: bool) -> String:
+    try:
+        fail(flag)
+    except AppError as e:
+        return e.message
+    return "ok"

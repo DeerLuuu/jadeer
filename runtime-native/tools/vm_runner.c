@@ -42,8 +42,10 @@ static const char k_help_text[] =
     "  --max-depth <n|unlimited>    VM call depth limit; 0 = default (256).\n"
     "  --max-stack-slots <n|unlimited>\n"
     "                               VM stack slot limit; 0 = default (1048576).\n"
-    "  --no-builtins                Run without host builtins; v2 images that\n"
+    "  --no-builtins                Run without host builtins; v3 images that\n"
     "                               reference builtins fail to load.\n"
+    "  --profile                    Print a one-line VM-PROFILE summary to\n"
+    "                               stderr at exit (like JADEER_VM_PROFILE=1).\n"
     "  --help                       Print this help and exit 0.\n"
     "  --version                    Print the version and exit 0.\n"
     "\n"
@@ -56,7 +58,7 @@ static const char k_help_text[] =
     "  0 success; 1 uncaught exception; 2 usage error; 3 module load\n"
     "  failure; 4 entry resolution failure; 5 runtime error.\n";
 
-static const char k_version_text[] = "jadeer-vm 0.2.0\n";
+static const char k_version_text[] = "jadeer-vm 0.3.0\n";
 
 /* ---- Raw byte output helpers ------------------------------------------------
  *
@@ -184,6 +186,14 @@ static const char* load_failure_reason(JResult result) {
         return "unsupported .jbc version";
     case JR_ERR_MISSING_BUILTIN:
         return "missing builtin";
+    case JR_ERR_MISSING_EXTENSION:
+        return "missing extension";
+    case JR_ERR_EXTENSION_LOAD:
+        return "extension load failed";
+    case JR_ERR_EXTENSION_ABI:
+        return "extension ABI mismatch";
+    case JR_ERR_EXTENSION_INIT:
+        return "extension initialization failed";
     case JR_ERR_BAD_ENCODING:
     case JR_ERR_UNSERIALIZABLE:
     default:
@@ -194,11 +204,57 @@ static const char* load_failure_reason(JResult result) {
 static int report_load_failure(JState* s, const char* path,
                                JResult result) {
     const char* reason = load_failure_reason(result);
+    /* VM v3 contract section 4.4: BAD_VERSION gets a dedicated diagnostic
+     * that names the image's version and points at the v3 compiler. */
+    if (result == JR_ERR_BAD_VERSION) {
+        FILE* f = fopen(path, "rb");
+        if (f != NULL) {
+            unsigned char hdr[12];
+            size_t n = fread(hdr, 1, 12, f);
+            (void)fclose(f);
+            if (n == 12 && memcmp(hdr, "JADEERBC", 8) == 0) {
+                uint32_t ver = (uint32_t)hdr[8] |
+                               ((uint32_t)hdr[9] << 8) |
+                               ((uint32_t)hdr[10] << 16) |
+                               ((uint32_t)hdr[11] << 24);
+                if (ver == 3u) {
+                    /* version 3 but rejected by another header rule: keep
+                     * the generic load-failure diagnostic. */
+                    goto generic_failure;
+                }
+                diag_bytes(s, LIT("jadeer-vm: "));
+                diag_bytes(s, path, strlen(path));
+                diag_bytes(s, LIT(": unsupported .jbc version "));
+                diag_u64(s, (uint64_t)ver);
+                diag_bytes(s, LIT(" (this runtime reads .jbc v3 only; "
+                                  "rebuild the image with the v3 compiler)\n"));
+                return 3;
+            }
+        }
+    }
+generic_failure:
     diag_bytes(s, LIT("jadeer-vm: cannot load module '"));
     diag_bytes(s, path, strlen(path));
     diag_bytes(s, LIT("': "));
     diag_bytes(s, reason, strlen(reason));
     diag_bytes(s, LIT("\n"));
+    if (result == JR_ERR_MISSING_EXTENSION) {
+        /* Generic missing-extension detail recorded by the runtime: the
+         * missing canonical name plus why it is unavailable (unavailable
+         * manifest reason, or the roots that were searched). */
+        const char* mname = j_ext_missing_name(s);
+        const char* mdetail = j_ext_missing_detail(s);
+        if (mname != NULL && mname[0] != '\0') {
+            diag_bytes(s, LIT("jadeer-vm: missing extension: "));
+            diag_bytes(s, mname, strlen(mname));
+            if (mdetail != NULL && mdetail[0] != '\0') {
+                diag_bytes(s, LIT(" ("));
+                diag_bytes(s, mdetail, strlen(mdetail));
+                diag_bytes(s, LIT(")"));
+            }
+            diag_bytes(s, LIT("\n"));
+        }
+    }
     return 3;
 }
 
@@ -268,6 +324,14 @@ static const char* result_code_name(JResult result) {
         return "unserializable";
     case JR_ERR_MISSING_BUILTIN:
         return "missing-builtin";
+    case JR_ERR_MISSING_EXTENSION:
+        return "missing-extension";
+    case JR_ERR_EXTENSION_LOAD:
+        return "extension-load";
+    case JR_ERR_EXTENSION_ABI:
+        return "extension-abi";
+    case JR_ERR_EXTENSION_INIT:
+        return "extension-init";
     case JR_OK:
     default:
         return "unknown";
@@ -356,6 +420,8 @@ typedef struct CliOptions {
     bool limits_seen;
     bool no_builtins;
     bool seen_no_builtins;
+    bool profile;
+    bool seen_profile;
 } CliOptions;
 
 static bool is_limit_option(const char* token) {
@@ -503,6 +569,13 @@ static ParseOutcome parse_cli(int argc, char** argv, CliOptions* out) {
                 }
                 out->seen_no_builtins = true;
                 out->no_builtins = true;
+            } else if (strcmp(token, "--profile") == 0) {
+                if (out->seen_profile) {
+                    (void)usage_duplicate(NULL, token);
+                    return PARSE_ERROR;
+                }
+                out->seen_profile = true;
+                out->profile = true;
             } else if (strcmp(token, "--help") == 0 ||
                        strcmp(token, "--version") == 0) {
                 bool is_help = (strcmp(token, "--help") == 0);
@@ -685,8 +758,12 @@ static int run_with_state(JState* s, const CliOptions* cli) {
                         cli->max_stack_slots);
     }
 
-    /* Stage 9: exactly one run, no arguments, return value discarded. */
-    run_result = j_vm_run(s, entry, NULL, 0, &result);
+    /* Stage 9: exactly one event-loop run, no arguments, return value
+     * discarded.  async v1 (contract section 8.1): the entry function always
+     * runs as a task; a coroutine main wrapper's returned Task is adopted
+     * once, and a successful main drains background tasks/timers to idle.
+     * The result dispatch below is unchanged. */
+    run_result = j_async_run_main(s, entry, NULL, 0, &result);
     if (run_result == JR_OK) {
         return 0;
     }
@@ -742,6 +819,22 @@ static int runner_main(int argc, char** argv) {
      * before loading.  --no-builtins installs the empty registry. */
     j_host_builtins_set(s, cli.no_builtins ? J_HOST_SET_NONE
                                            : J_HOST_SET_CORE);
+    /* Generic native extensions: discover the manifests under
+     * JADEER_EXTENSION_PATH / <cwd>/extensions and load every valid one
+     * after the core host table is installed and before the image loads.
+     * Soft failures are recorded; only an image that actually references a
+     * missing extension name fails (JR_ERR_MISSING_EXTENSION, exit 3).
+     * --no-builtins skips discovery/loading entirely. */
+    if (!cli.no_builtins) {
+        (void)j_ext_load_all(s);
+    }
+    /* VM profiling (Phase 0): --profile turns on the one-line VM-PROFILE
+     * report printed to stderr by j_rt_free (same switch as the
+     * JADEER_VM_PROFILE=1 environment variable).  It never changes stdout or
+     * the exit code. */
+    if (cli.profile) {
+        j_vm_profile_set_enabled(s, true);
+    }
     exit_code = run_with_state(s, &cli);
 
     /* Stage 10: identical teardown on every exit path; flush results are

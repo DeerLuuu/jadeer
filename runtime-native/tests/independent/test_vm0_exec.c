@@ -4,6 +4,15 @@
  * matrix rows VM-0-P-05..08. Built only on the public API. */
 #include "vm0_check.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
+
 /* Native callback returning null (identity probes). */
 static JResult vm0_native_null(JState* s, const JValue* args, size_t argc,
                                JValue* out) {
@@ -103,7 +112,7 @@ static void test_bigint_arithmetic(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -138,7 +147,7 @@ static void test_float_arithmetic(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -170,7 +179,7 @@ static void test_operand_order(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -240,7 +249,7 @@ static void test_locals_and_args(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -311,7 +320,7 @@ static void test_stack_ops_and_returns(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -373,7 +382,7 @@ static void test_branches(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -425,7 +434,7 @@ static void test_backward_loop_sum(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -522,7 +531,7 @@ static void test_eq_matrix(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -578,7 +587,7 @@ static void test_cmp_matrix(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -636,7 +645,7 @@ static void test_not_and_le(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

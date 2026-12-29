@@ -1,0 +1,31 @@
+# t5 independent: await result types flow through call args, containers,
+# conditions, chained Task[Task[int]] and repeated await of a completed task.
+from std.async import yield_now
+
+func val(x: int) -> int:
+    await yield_now()
+    return x
+
+func flag() -> bool:
+    await yield_now()
+    return true
+
+func make(x: int) -> Task[int]:
+    return val(x)
+
+func nest(x: int) -> Task[int]:
+    await yield_now()
+    return make(x)
+
+func consume(a: int, b: int) -> void:
+    print("consume", a, b)
+
+func main() -> void:
+    var t: Task[int] = make(5)
+    var a: Array[int] = [await t, (await make(6)) + 1]
+    consume(await make(8), await t)
+    var n: int = await await nest(1)
+    var c: int = 10 if await flag() else 20
+    var first: int = await t
+    var again: int = await t
+    print(a, n, c, first, again)

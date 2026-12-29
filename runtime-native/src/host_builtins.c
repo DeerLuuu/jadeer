@@ -235,10 +235,17 @@ enum {
     HB_RANDOM_NEXT_FLOAT,
     HB_RANDOM_NEXT_BOOL,
     HB_RANDOM_CHOICE,
-    HB_RANDOM_SHUFFLE
+    HB_RANDOM_SHUFFLE,
+    /* ---- async v1: Appendix A ids 149..152 (append-only; contract
+     * section 4.2).  Compiler-internal names; users see only
+     * std.async.spawn / sleep / yield_now. ---- */
+    HB_ASYNC_NEW_TASK,
+    HB_ASYNC_TRY_START,
+    HB_ASYNC_SLEEP,
+    HB_ASYNC_YIELD_NOW
 };
 
-const JHostBuiltinDesc j_host_core_table[148] = {
+const JHostBuiltinDesc j_host_core_table[152] = {
     {"fs.read_text", 1u, 1u, false, J_HOST_CAP_FS},
     {"fs.write_text", 2u, 2u, false, J_HOST_CAP_FS},
     {"fs.list_dir", 3u, 1u, false, J_HOST_CAP_FS},
@@ -411,7 +418,15 @@ const JHostBuiltinDesc j_host_core_table[148] = {
     {"random.next_float", 145u, 0u, false, J_HOST_CAP_RANDOM},
     {"random.next_bool", 146u, 0u, false, J_HOST_CAP_RANDOM},
     {"random.choice", 147u, 1u, false, J_HOST_CAP_RANDOM},
-    {"random.shuffle", 148u, 1u, false, J_HOST_CAP_RANDOM}
+    {"random.shuffle", 148u, 1u, false, J_HOST_CAP_RANDOM},
+    /* async v1 rows: Appendix A ids 149..152 (append-only;
+     * J_HOST_CAP_ASYNC is descriptive metadata only).  async.new_task is
+     * variadic (minimum arity 1: fn + all arguments); it never starts the
+     * task. */
+    {"async.new_task", 149u, 1u, true, J_HOST_CAP_ASYNC},
+    {"async.try_start", 150u, 1u, false, J_HOST_CAP_ASYNC},
+    {"async.sleep", 151u, 1u, false, J_HOST_CAP_ASYNC},
+    {"async.yield_now", 152u, 0u, false, J_HOST_CAP_ASYNC}
 };
 
 const char* const j_host_class_names[9] = {
@@ -1355,6 +1370,10 @@ static int host_render_value(JState* s, JValue v, int nested, int depth,
         }
         return 0;
     }
+    case JV_TASK:
+        /* async v1: task handles render as the frozen oracle format. */
+        host_buf_puts(b, "<task>");
+        return 1;
     default:
         return 0;
     }
@@ -4614,6 +4633,54 @@ static JResult host_dispatch(JState* s, uint32_t index, const JValue* args,
         return rtf_random_dispatch(s,
                                    (int)(index - (uint32_t)HB_RANDOM_SEED),
                                    args, out);
+    /* ---- async v1 (append-only rows 149..152; contract section 4.2) ---- */
+    case HB_ASYNC_NEW_TASK: {
+        /* args[0] must be a bytecode function handle; the rest are the
+         * arguments of the new PENDING task.  Never starts it. */
+        if (args[0].tag != JV_BYTECODE_FN || args[0].as.ptr == NULL ||
+            ((const JGcObject*)args[0].as.ptr)->kind != OBJ_BYTECODE_FN) {
+            return JR_ERR_BAD_TAG;
+        }
+        return j_task_new(s, args[0], argc > 1u ? &args[1] : NULL,
+                          argc - 1u, out);
+    }
+    case HB_ASYNC_TRY_START: {
+        /* Read-only decision: only a PENDING task handle starts (READY at the
+         * FIFO tail -> true).  Every other value/state -> false, never throw,
+         * never abort, no allocation. */
+        JValue v = args[0];
+        bool started = false;
+        if (v.tag == JV_TASK && v.as.ptr != NULL &&
+            ((const JGcObject*)v.as.ptr)->kind == OBJ_TASK &&
+            ((const JTask*)v.as.ptr)->state == JT_PENDING) {
+            if (j_task_start(s, v) == JR_OK) started = true;
+        }
+        *out = j_value_bool(started);
+        return JR_OK;
+    }
+    case HB_ASYNC_SLEEP: {
+        /* Language int only (JV_INT or JV_BIGINT).  Clamp negative to 0 and
+         * values above INT64_MAX to INT64_MAX; creates an unstarted TIMED
+         * task for now_ms + delay (uint64 saturating). */
+        uint64_t delay;
+        if (!j_value_is_int(args[0])) return JR_ERR_BAD_TAG;
+        if (args[0].tag == JV_INT) {
+            delay = (args[0].as.i <= 0) ? UINT64_C(0)
+                                        : (uint64_t)args[0].as.i;
+        } else if (j_bigint_cmp(s, args[0], j_value_int(0)) <= 0) {
+            delay = UINT64_C(0);
+        } else if (j_bigint_cmp(s, args[0],
+                                j_bigint_from_i64(s, INT64_MAX)) > 0) {
+            delay = (uint64_t)INT64_MAX;
+        } else {
+            int64_t ms = 0;
+            (void)j_value_to_i64(s, args[0], &ms);
+            delay = (uint64_t)ms;
+        }
+        return j_async_task_new_timer(s, delay, out);
+    }
+    case HB_ASYNC_YIELD_NOW:
+        return j_async_task_new_immediate(s, out);
     default:
         abort();
     }
@@ -4887,8 +4954,13 @@ HOST_DEFINE_THUNK(144)
 HOST_DEFINE_THUNK(145)
 HOST_DEFINE_THUNK(146)
 HOST_DEFINE_THUNK(147)
+/* async v1: append-only thunks for ids 149..152 (0-based 148..151). */
+HOST_DEFINE_THUNK(148)
+HOST_DEFINE_THUNK(149)
+HOST_DEFINE_THUNK(150)
+HOST_DEFINE_THUNK(151)
 
-static const JNativeFn host_thunk_table[148] = {
+static const JNativeFn host_thunk_table[152] = {
     host_thunk_0, host_thunk_1, host_thunk_2, host_thunk_3,
     host_thunk_4, host_thunk_5, host_thunk_6, host_thunk_7,
     host_thunk_8, host_thunk_9, host_thunk_10, host_thunk_11,
@@ -4926,7 +4998,8 @@ static const JNativeFn host_thunk_table[148] = {
     host_thunk_133, host_thunk_134, host_thunk_135, host_thunk_136,
     host_thunk_137, host_thunk_138, host_thunk_139, host_thunk_140,
     host_thunk_141, host_thunk_142, host_thunk_143, host_thunk_144,
-    host_thunk_145, host_thunk_146, host_thunk_147
+    host_thunk_145, host_thunk_146, host_thunk_147,
+    host_thunk_148, host_thunk_149, host_thunk_150, host_thunk_151
 };
 
 /* Compile-time guard: the thunk table must stay parallel to the core table,

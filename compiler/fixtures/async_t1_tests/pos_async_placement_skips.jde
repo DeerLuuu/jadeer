@@ -1,0 +1,19 @@
+# async v1 / C-ASY-06: `_init` never becomes a coroutine; a default expression with an
+# invalid await does not make its function a coroutine (the declaration keeps its
+# synchronous call type). Clean companion to neg_await_placement.jde.
+
+class C:
+    var v: int = 0
+    func _init(v: int) -> void:
+        self.v = v
+    func plain() -> int:
+        return self.v
+
+func normal(x: int = 3) -> int:
+    return x
+
+func main() -> void:
+    var c: C = C.new(4)
+    var r: int = c.plain()
+    var n: int = normal()
+    print(r, n)

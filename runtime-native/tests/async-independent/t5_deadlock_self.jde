@@ -1,0 +1,11 @@
+# t5 independent: a task awaits itself -> JR_ERR_DEADLOCK, CLI exit 5.
+from std.async import yield_now
+
+func spin(box: Array[Task[void]]) -> void:
+    await box[0]
+
+func main() -> void:
+    var box: Array[Task[void]] = []
+    var t: Task[void] = spin(box)
+    box.append(t)
+    await t

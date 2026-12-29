@@ -1,0 +1,6 @@
+# async v1 / C-ASY-01: `import std.async` is not a valid std namespace form ->
+# existing UnsupportedSemanticFeature(StdNamespace) (only from-import is supported).
+import std.async
+
+func main() -> void:
+    pass

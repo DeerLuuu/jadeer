@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-J registry/ABI layer, the frozen error ->
+/* Independent verification: RN-J registry/ABI layer, the frozen error ->
  * exception bridge, load-time binding, v2 format/roundtrip behavior, and
  * the GC/root/stress/churn matrix (contract
  * docs/JADEER_HOST_BUILTINS_CONTRACT.md sections 2/3/4/6/7/12, matrix rows
@@ -191,7 +191,7 @@ static void test_core_table_anchors(void) {
         size_t arity;
         bool variadic;
         uint32_t caps;
-    } want[148] = {
+    } want[152] = {
         {"fs.read_text", 1u, 1, false, J_HOST_CAP_FS},
         {"fs.write_text", 2u, 2, false, J_HOST_CAP_FS},
         {"fs.list_dir", 3u, 1, false, J_HOST_CAP_FS},
@@ -346,7 +346,12 @@ static void test_core_table_anchors(void) {
         {"random.next_float", 145u, 0, false, J_HOST_CAP_RANDOM},
         {"random.next_bool", 146u, 0, false, J_HOST_CAP_RANDOM},
         {"random.choice", 147u, 1, false, J_HOST_CAP_RANDOM},
-        {"random.shuffle", 148u, 1, false, J_HOST_CAP_RANDOM}
+        {"random.shuffle", 148u, 1, false, J_HOST_CAP_RANDOM},
+        /* async v1 append-only rows: Appendix A ids 149..152. */
+        {"async.new_task", 149u, 1, true, J_HOST_CAP_ASYNC},
+        {"async.try_start", 150u, 1, false, J_HOST_CAP_ASYNC},
+        {"async.sleep", 151u, 1, false, J_HOST_CAP_ASYNC},
+        {"async.yield_now", 152u, 0, false, J_HOST_CAP_ASYNC}
     };
     static const char* const want_classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg",
@@ -354,10 +359,10 @@ static void test_core_table_anchors(void) {
         "AssertionError"
     };
     size_t i;
-    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 148);
+    CHECK_C((size_t)J_HOST_BUILTIN_COUNT == 152);
     CHECK_C((size_t)J_HOST_CLASS_COUNT == 9);
-    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 157);
-    for (i = 0; i < 148; ++i) {
+    CHECK_C((size_t)J_HOST_REGISTRY_SLOTS == 161);
+    for (i = 0; i < 152; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK_C(d->name != NULL);
         CHECK_C(strlen(d->name) == strlen(want[i].name));
@@ -376,7 +381,7 @@ static void test_core_table_anchors(void) {
 /* ---- RN-J-P-01: registry semantics ------------------------------------------ */
 
 static void test_registry(void) {
-    static const char* const names[148] = {
+    static const char* const names[152] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -423,7 +428,9 @@ static void test_registry(void) {
         /* Runtime Foundations std.random rows: ids 140..148. */
         "random.seed", "random.randomize", "random.next_u64",
         "random.next_int", "random.next_range", "random.next_float",
-        "random.next_bool", "random.choice", "random.shuffle"
+        "random.next_bool", "random.choice", "random.shuffle",
+        /* async v1 append-only rows: ids 149..152. */
+        "async.new_task", "async.try_start", "async.sleep", "async.yield_now"
     };
     JState* s;
     size_t i;
@@ -439,7 +446,7 @@ static void test_registry(void) {
 
     s = j_rt_new();
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 148; ++i) {
+    for (i = 0; i < 152; ++i) {
         JValue h1 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue h2 = j_host_builtin(s, names[i], strlen(names[i]));
         JValue nm;
@@ -840,7 +847,7 @@ static void test_load_binding(void) {
         /* Read the header fields from the in-memory image (independent
          * framing parse, contract 3.1 minimal version emission). */
         CHECK_C(img_len >= 32);
-        CHECK_C(hbi_rd_u32((const unsigned char*)img + 8) == 2u);
+        CHECK_C(hbi_rd_u32((const unsigned char*)img + 8) == 3u);
     }
 
     /* Unconfigured state: MISSING_BUILTIN, zero side effects. */
@@ -890,7 +897,8 @@ static void test_load_binding(void) {
     }
     j_rt_free(s);
 
-    /* A v1 image loads in a NONE state: the binding channel stays off. */
+    /* A plain (no HOST) v3 image loads in a NONE state: the binding channel
+     * stays off. */
     {
         JState* v1 = j_rt_new();
         char* v1_img = NULL;
@@ -914,7 +922,7 @@ static void test_load_binding(void) {
             CHECK(j_bc_save(v1, m, &v1_img, &v1_len) == JR_OK);
             j_root_restore(v1, mark);
         }
-        CHECK_C(hbi_rd_u32((const unsigned char*)v1_img + 8) == 1u);
+        CHECK_C(hbi_rd_u32((const unsigned char*)v1_img + 8) == 3u);
         j_host_builtins_set(nb, J_HOST_SET_NONE);
         CHECK_C(j_bc_load(nb, v1_img, v1_len, &v1_mod) == JR_OK);
         CHECK_C(v1_mod.tag == JV_OBJECT);
@@ -1015,7 +1023,7 @@ static void test_format_and_roundtrip(void) {
     CHECK(j_vm_module_add_function(s, mod, fn) == JR_OK);
 
     CHECK(j_bc_save(s, mod, &img, &len) == JR_OK);
-    CHECK_C(hbi_rd_u32((const unsigned char*)img + 8) == 2u);
+    CHECK_C(hbi_rd_u32((const unsigned char*)img + 8) == 3u);
     /* determinism */
     CHECK(j_bc_save(s, mod, &img2, &len2) == JR_OK);
     CHECK_C(len == len2);
@@ -1156,9 +1164,9 @@ static void test_format_and_roundtrip(void) {
         }
     }
 
-    /* v1 compat in-process: a no-HOST closure stays version 1 and loads
-     * bit-identically; the v1-declaring-0x0C corpus is BAD_ENCODING and
-     * version 3 is BAD_VERSION (contract 3.6). */
+    /* VM v3: a no-HOST closure saves as version 3, loads bit-identically
+     * and round-trips deterministically; v1-declaring bytes are rejected as
+     * BAD_VERSION (v3-only loader, contract 4.4). */
     {
         JState* v1s = j_rt_new();
         char* v1_img = NULL;
@@ -1179,7 +1187,7 @@ static void test_format_and_roundtrip(void) {
         j_vm_function_set_home(v1s, vfn, vm);
         CHECK(j_vm_module_add_function(v1s, vm, vfn) == JR_OK);
         CHECK(j_bc_save(v1s, vm, &v1_img, &v1_len) == JR_OK);
-        CHECK_C(hbi_rd_u32((const unsigned char*)v1_img + 8) == 1u);
+        CHECK_C(hbi_rd_u32((const unsigned char*)v1_img + 8) == 3u);
         CHECK(j_bc_save(v1s, vm, &v1_img2, &v1_len2) == JR_OK);
         CHECK_C(v1_len == v1_len2);
         CHECK_C(memcmp(v1_img, v1_img2, v1_len) == 0);
@@ -1207,7 +1215,7 @@ static void test_format_and_roundtrip(void) {
             CHECK_C(hbi_rd_u32((const unsigned char*)crafted + 8) == 1u);
         }
         CHECK_C(j_bc_load(s, (const char*)crafted, clen, &out) ==
-                JR_ERR_BAD_ENCODING);
+                JR_ERR_BAD_VERSION);
         remove(path);
         free(crafted);
         free(payload.data);
@@ -1269,7 +1277,7 @@ static void test_duplicate_records(void) {
         hbi_rec(&payload, 0x0C, host, 4);    /* #6 */
     }
     hbi_temp_name("_duphost.jbc", path, sizeof path);
-    hbi_write_crafted(path, 2u, 1u, 7u, 3u, 0u, 0u, &payload, 1, 0);
+    hbi_write_crafted(path, 3u, 1u, 7u, 3u, 0u, 0u, &payload, 1, 0);
     hbi_read_file_bytes(path, &crafted, &clen);
     CHECK_C(j_bc_load(s, crafted, clen, &mod) == JR_OK);
     main_fn = j_vm_module_find_function(s, mod, hbi_str(s, "f"));
@@ -1684,7 +1692,7 @@ static void test_gc1_stress(void) {
 
 static void test_gc2_registry_root(void) {
     JState* s = j_rt_new();
-    static const char* const names[148] = {
+    static const char* const names[152] = {
         "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
         "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
         "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -1731,20 +1739,22 @@ static void test_gc2_registry_root(void) {
         /* Runtime Foundations std.random rows: ids 140..148. */
         "random.seed", "random.randomize", "random.next_u64",
         "random.next_int", "random.next_range", "random.next_float",
-        "random.next_bool", "random.choice", "random.shuffle"
+        "random.next_bool", "random.choice", "random.shuffle",
+        /* async v1 append-only rows: ids 149..152. */
+        "async.new_task", "async.try_start", "async.sleep", "async.yield_now"
     };
     static const char* const classes[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
         "HostInvalidUtf8", "HostBadState", "HostUnserializable",
         "AssertionError"
     };
-    JValue handles[148];
+    JValue handles[152];
     JValue cls[9];
     size_t count_before;
     size_t count_after;
     size_t i;
     j_host_builtins_set(s, J_HOST_SET_CORE);
-    for (i = 0; i < 148; ++i) {
+    for (i = 0; i < 152; ++i) {
         handles[i] = j_host_builtin(s, names[i], strlen(names[i]));
     }
     for (i = 0; i < 9; ++i) {
@@ -1765,7 +1775,7 @@ static void test_gc2_registry_root(void) {
     j_gc_collect(s);
     count_after = j_gc_object_count(s);
     CHECK_C(count_before == count_after); /* only registry objects remain */
-    for (i = 0; i < 148; ++i) {
+    for (i = 0; i < 152; ++i) {
         CHECK_C(j_host_builtin(s, names[i], strlen(names[i])).as.ptr ==
                 handles[i].as.ptr);
     }
@@ -2083,7 +2093,7 @@ static void test_ex_hostclass_capture(void) {
         j_vm_function_set_home(s, fn, mod1);
         CHECK(j_vm_module_add_function(s, mod1, fn) == JR_OK);
         CHECK(j_bc_save(s, mod1, &img, &len) == JR_OK);
-        CHECK_C(hbi_rd_u32((const unsigned char*)img + 8) == 2u);
+        CHECK_C(hbi_rd_u32((const unsigned char*)img + 8) == 3u);
         j_root_restore(s, mark);
     }
     CHECK_C(j_bc_load(s, img, len, &mod) == JR_OK);

@@ -10,6 +10,14 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
 
 #define CHECK(cond)                                                    \
@@ -27,6 +35,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 /* ---- White-box assertions for the frozen RN-E layouts ---- */
@@ -36,15 +45,20 @@ _Static_assert(JV_TASK == 12 && OBJ_TASK == 10,
 _Static_assert(JR_ERR_CANCELLED == 12 && JR_ERR_BAD_STATE == 13,
                "RN-E JResult values appended");
 _Static_assert(JT_PENDING == 0 && JT_READY == 1 && JT_RUNNING == 2 &&
-                   JT_COMPLETED == 3 && JT_FAILED == 4 && JT_CANCELLED == 5,
+                   JT_COMPLETED == 3 && JT_FAILED == 4 && JT_CANCELLED == 5 &&
+                   JT_WAITING == 6 && JT_TIMED == 7,
                "JTaskState values");
-_Static_assert(sizeof(JTask) == 176, "JTask size on x64 (RN-F append)");
+_Static_assert(sizeof(JTask) == 200,
+               "JTask size on x64 (async v1: RN-F 176 + kind/deadline/seq)");
 _Static_assert(offsetof(JTask, fn) == 24 && offsetof(JTask, args) == 32 &&
                    offsetof(JTask, argc) == 40 &&
                    offsetof(JTask, state) == 48 &&
                    offsetof(JTask, result) == 56 &&
                    offsetof(JTask, exception) == 72 &&
-                   offsetof(JTask, error) == 88,
+                   offsetof(JTask, error) == 88 &&
+                   offsetof(JTask, kind) == 176 &&
+                   offsetof(JTask, timer_deadline) == 184 &&
+                   offsetof(JTask, timer_seq) == 192,
                "JTask layout");
 _Static_assert(sizeof(JValue) == 16, "JValue unchanged");
 _Static_assert(sizeof(JVm) == 240 && sizeof(JBytecodeFunction) == 152,
@@ -784,7 +798,7 @@ static void test_spawn_and_in_run_cancel(void) {
         CHECK(j_task_drive(s).tag == JV_NULL);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     {
@@ -1328,7 +1342,7 @@ static void test_gc_roots(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     {
@@ -1357,7 +1371,7 @@ static void test_gc_roots(void) {
         CHECK(r.as.ptr == arg.as.ptr);
         j_gc_set_stress(s, false);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     {
@@ -1395,7 +1409,7 @@ static void test_gc_roots(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     {
@@ -1432,7 +1446,7 @@ static void test_gc_roots(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     printf("gc_roots: OK\n");
@@ -1477,7 +1491,7 @@ static void test_gc_stress_and_cycles(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     {
@@ -1510,9 +1524,9 @@ static void test_gc_stress_and_cycles(void) {
         CHECK(j_task_state(s, t) == JT_COMPLETED);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     printf("gc_stress_and_cycles: OK\n");
@@ -1540,7 +1554,7 @@ static void test_gc_churn(void) {
     }
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     /* j_rt_free must release queued/ready and pending tasks, their args
      * buffers and the FIFO buffer without double free or leak. */

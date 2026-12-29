@@ -9,7 +9,16 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -157,7 +166,7 @@ static void test_function_metadata(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("function_metadata: OK\n");
 }
@@ -249,7 +258,7 @@ static void test_function_call_success(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("function_call_success: OK\n");
 }
@@ -348,7 +357,7 @@ static void test_function_call_errors(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("function_call_errors: OK\n");
 }
@@ -415,7 +424,7 @@ static void test_callable_from_function(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("callable_from_function: OK\n");
 }
@@ -535,7 +544,7 @@ static void test_bind_and_call(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("bind_and_call: OK\n");
 }
@@ -624,7 +633,7 @@ static void test_callable_call_errors(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("callable_call_errors: OK\n");
 }
@@ -700,7 +709,7 @@ static void test_callable_identity_and_containers(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("callable_identity_and_containers: OK\n");
 }
@@ -755,7 +764,7 @@ static void test_callable_call_under_stress(void) {
     j_root_restore(s, mark);
     j_gc_collect(s);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_gc_set_stress(s, false);
     j_rt_free(s);

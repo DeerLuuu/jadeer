@@ -655,13 +655,16 @@ static void test_p15_enum_constants(void) {
 /* ---- RN-I-A-P-16: frozen layout runtime record ---- */
 
 static void test_p16_layouts(void) {
-    CHECK_C(sizeof(JClass) == 160);
+    CHECK_C(sizeof(JClass) == 176);
     CHECK_C(sizeof(JModule) == 88);
     CHECK_C(sizeof(JBytecodeFunction) == 152);
     CHECK_C(sizeof(JBoundMethod) == 56);
     CHECK_C(sizeof(JVm) == 240);
     CHECK_C(sizeof(JVmFrame) == 24);
-    CHECK_C(sizeof(JTask) == 176);
+    CHECK_C(sizeof(JTask) == 200);
+    CHECK_C(offsetof(JTask, kind) == 176);
+    CHECK_C(offsetof(JTask, timer_deadline) == 184);
+    CHECK_C(offsetof(JTask, timer_seq) == 192);
     CHECK_C(sizeof(JTaskSnapshot) == 152);
     CHECK_C(sizeof(JValue) == 16);
     CHECK_C(offsetof(JClass, method_names) == 72);

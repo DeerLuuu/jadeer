@@ -96,7 +96,7 @@ int main(int argc, char** argv) {
             j_root_restore(v1, mark);
             j_rt_free(v1);
         }
-        CHECK_C(rnj_rd_u32((const unsigned char*)img + 8) == 1u);
+        CHECK_C(rnj_rd_u32((const unsigned char*)img + 8) == 3u);
         free(img);
     }
     {
@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
             int saw_builtin = 0;
             int saw_class = 0;
             CHECK(j_bc_save(s, mod, &img, &len) == JR_OK);
-            CHECK_C(rnj_rd_u32((const unsigned char*)img + 8) == 2u);
+            CHECK_C(rnj_rd_u32((const unsigned char*)img + 8) == 3u);
             CHECK(j_bc_save(s, mod, &img2, &len2) == JR_OK);
             CHECK_C(len == len2 && memcmp(img, img2, len) == 0);
             p = (const unsigned char*)img;
@@ -287,7 +287,7 @@ int main(int argc, char** argv) {
         rnj_rec(&p, 0x0C, host, 4);             /* #5 */
         rnj_rec(&p, 0x0C, host, 4);             /* #6 */
         rnj_temp("_dup.jbc", path, sizeof path);
-        rnj_write_crafted(path, 2u, 7u, 3u, &p);
+        rnj_write_crafted(path, 3u, 7u, 3u, &p);
         {
             char* bytes = NULL;
             size_t blen = 0;
@@ -319,7 +319,7 @@ int main(int argc, char** argv) {
             size_t blen = 0;
             JValue mod = j_value_float(-1.0);
             JResult expect;
-            uint32_t version = 2u;
+            uint32_t version = 3u;
             uint32_t pool = 4u;
             uint32_t root = 3u;
             memset(&p, 0, sizeof p);
@@ -330,10 +330,10 @@ int main(int argc, char** argv) {
                 rnj_host_payload(&p, 0x0C, "fs.read_text");
                 version = 1u; /* v1 header declaring 0x0C */
                 pool = 6u;
-                expect = JR_ERR_BAD_ENCODING;
+                expect = JR_ERR_BAD_VERSION;
             } else if (variant == 2) {
                 rnj_min_payload(&p);
-                version = 3u;
+                version = 2u;
                 expect = JR_ERR_BAD_VERSION;
             } else {
                 unsigned char str_f[] = {0x01, 0x00, 0x00, 0x00, 'f'};

@@ -68,6 +68,15 @@
 static int g_checks = 0;
 #define CHECK_C(cond) do { CHECK(cond); g_checks++; } while (0)
 
+/* VM v3 (t3/t9-B2): interned name strings are GC roots and intentionally
+ * outlive dropped caller roots; the only-objects-expected identity checks
+ * must count them as legitimately held. */
+static HBI_MAYBE_UNUSED size_t hbi_interned_count(JState* s) {
+    JGcStats v3_gc_stats;
+    j_gc_stats(s, &v3_gc_stats);
+    return v3_gc_stats.interned_strings;
+}
+
 /* ---- Frozen RN-J contract constants (sections 1.1/2/3) ------------------- */
 
 _Static_assert(JR_ERR_MISSING_BUILTIN == 22,
@@ -194,6 +203,18 @@ static HBI_MAYBE_UNUSED const char* hbi_load_msg(const char* path,
     CHECK(snprintf(g_msg, sizeof g_msg,
                    "jadeer-vm: cannot load module '%s': %s\n",
                    path, reason) >= 0);
+    return g_msg;
+}
+
+/* VM v3 contract 4.4: numbered BAD_VERSION diagnostic when the header magic
+ * is JADEERBC and the version word is not 3. */
+static HBI_MAYBE_UNUSED const char* hbi_version_number_msg(const char* path,
+                                                           uint32_t version) {
+    CHECK(snprintf(g_msg, sizeof g_msg,
+                   "jadeer-vm: %s: unsupported .jbc version %lu "
+                   "(this runtime reads .jbc v3 only; rebuild the image with "
+                   "the v3 compiler)\n",
+                   path, (unsigned long)version) >= 0);
     return g_msg;
 }
 
@@ -619,6 +640,11 @@ static HBI_MAYBE_UNUSED void hbi_expect_load(const HbiRun* r, const char* path,
     hbi_expect_full(r, 3, NULL, hbi_load_msg(path, reason));
 }
 
+static HBI_MAYBE_UNUSED void hbi_expect_version_number_reject(
+    const HbiRun* r, const char* path, uint32_t version) {
+    hbi_expect_full(r, 3, NULL, hbi_version_number_msg(path, version));
+}
+
 static HBI_MAYBE_UNUSED void hbi_expect_usage(const HbiRun* r,
                                               const char* specific) {
     hbi_expect_full(r, 2, NULL, hbi_usage_msg(specific));
@@ -791,21 +817,51 @@ static HBI_MAYBE_UNUSED void hbi_fixture_end(HbiFixture* f) {
      * its name string per non-empty registry slot. */
     {
         size_t reg_held = 0;
-        size_t i;
+        size_t interned = hbi_interned_count(f->s);
+        size_t overlap = 0;
+        size_t i, k;
         if (f->s->builtins.slots != NULL) {
             for (i = 0; i < (size_t)J_HOST_REGISTRY_SLOTS; ++i) {
-                if (f->s->builtins.slots[i].tag != JV_NULL) {
-                    reg_held += 2;
+                JValue v = f->s->builtins.slots[i];
+                if (v.tag == JV_NULL) {
+                    continue;
+                }
+                reg_held += 2; /* binding handle + its name string */
+                /* VM v3 (t3): a binding's name string can itself be interned
+                 * (Host classes: 'HostError'/'HostNotFound'; a builtin's
+                 * JFunction name may be).  Interned strings are GC roots, so
+                 * the same JString may be reachable from the registry and
+                 * from the intern table: count it once
+                 * (union = reg_held + interned - overlap). */
+                {
+                    JString* nm = NULL;
+                    if (v.tag == JV_FUNCTION) {
+                        nm = ((JFunction*)v.as.ptr)->name;
+                    } else if (v.tag == JV_OBJECT) {
+                        /* Host class slots hold the JClass* itself (tagged
+                         * JV_OBJECT); its name is the interned class name. */
+                        nm = ((JClass*)v.as.ptr)->name;
+                    }
+                    if (nm != NULL) {
+                        for (k = 0; k < f->s->intern.cap; ++k) {
+                            if (f->s->intern.slots[k] == nm) {
+                                overlap++;
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }
-        if (j_gc_object_count(f->s) != reg_held) {
+        if (j_gc_object_count(f->s) != reg_held + interned - overlap) {
             fprintf(stderr,
-                    "hbi fixture leak: objects=%lu registry-held=%lu\n",
+                    "hbi fixture leak: objects=%lu registry-held=%lu "
+                    "interned=%lu overlap=%lu\n",
                     (unsigned long)j_gc_object_count(f->s),
-                    (unsigned long)reg_held);
+                    (unsigned long)reg_held, (unsigned long)interned,
+                    (unsigned long)overlap);
         }
-        CHECK(j_gc_object_count(f->s) == reg_held);
+        CHECK(j_gc_object_count(f->s) == reg_held + interned - overlap);
     }
     j_rt_free(f->s);
 }

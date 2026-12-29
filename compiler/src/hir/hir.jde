@@ -88,6 +88,9 @@ class HirFunction:
     # （kind="capture"、is_boxed=true），其余局部从 param_count+capture_count 起。
     var is_lambda: bool = false
     var capture_count: int = 0
+    # async/await 批次 v1：该函数是协程（Sema 签名 is_coroutine / AST 写回）。Emitter
+    # 为它发射 wrapper（可见名）+ 合成名 body（`<name>$async`）双函数。
+    var is_coroutine: bool = false
     # 调用语法增强（batch 3）：与声明形参一一对齐的扩展签名信息（旧函数为空）。
     #   param_kinds[i] ∈ "normal" | "out" | "varargs" | "kwargs"
     #   default_exprs[i] 为声明上下文 lower 的默认表达式（无默认为 null）；
@@ -149,6 +152,8 @@ class HirMethod:
     var param_types: Array[String] = []
     var param_kinds: Array[String] = []
     var default_exprs: Array[HirExpr?] = []
+    # async/await 批次 v1：接口/抽象协程契约（实现类方法同）。
+    var is_coroutine: bool = false
 
 # t4：接口记录自身声明的属性要求/方法签名（供 Lowerer 槽名/返回类型和属性类型使用；
 # 接口不发射函数体，这些不是 HirMethod）。
@@ -680,6 +685,18 @@ class HirNewExceptionExpr:
 class HirExceptionMessageExpr:
     extends HirExpr
     var object: HirExpr? = null
+
+# async/await 批次 v1：`await <operand>` → 求值 operand 后 JO_AWAIT。type_name 为
+# await 的结果类型（元素类型；可为 "void"）。
+class HirAwaitExpr:
+    extends HirExpr
+    var operand: HirExpr? = null
+
+# async/await 批次 v1：`spawn[T](task)` → 求值 arg（恰好一次）→ async.try_start →
+# false 时抛可捕获 TypeError（@ spawn 调用 span）→ 成功压 void。type_name = "void"。
+class HirAsyncSpawnExpr:
+    extends HirExpr
+    var arg: HirExpr? = null
 
 # ---------------------------------------------------------------------------
 # Places / lvalues

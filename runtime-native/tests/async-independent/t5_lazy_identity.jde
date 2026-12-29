@@ -1,0 +1,22 @@
+# t5 independent: a coroutine call is lazy and creates a fresh Task identity;
+# print renders <task>; spawn from a saved variable starts the body once.
+from std.async import spawn, yield_now
+
+func never() -> void:
+    print("never-ran")
+    await yield_now()
+
+func main() -> void:
+    var a: Task[void] = never()
+    var b: Task[void] = never()
+    print(a == b)
+    print(a == a)
+    print(a)
+    var xs: Array[Task[void]] = [a, b]
+    print(xs)
+    spawn[void](a)
+    print("spawned")
+    await a
+    b = a
+    print(a == b)
+    print("done")

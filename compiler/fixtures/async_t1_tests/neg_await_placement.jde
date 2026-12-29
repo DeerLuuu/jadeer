@@ -1,0 +1,27 @@
+# async v1 / C-ASY-06: illegal await positions -> InvalidAwaitPlacement (@ await span),
+# and none of these makes its enclosing declaration a coroutine.
+from std.async import yield_now
+
+var gv: int = await yield_now()
+const gc: int = await yield_now()
+
+class C:
+    var f: int = await yield_now()
+    static var sf: int = await yield_now()
+    const kc: int = await yield_now()
+
+    func _init() -> void:
+        await yield_now()
+
+func withdefault(x: int = await yield_now()) -> int:
+    return 1
+
+func main() -> void:
+    var lam: Callable = func () -> int:
+        var q: int = await 1
+        return q
+    var z: int = lam()
+    # withdefault() keeps its declared call type int (it did NOT become a coroutine),
+    # and C.new() returns a C instance (an _init await does not make it a coroutine).
+    var wv: int = withdefault()
+    var cc: C = C.new()

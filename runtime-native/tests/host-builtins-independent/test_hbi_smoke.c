@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
     {
         HbiHeader h;
         hbi_read_header(f.path, &h);
-        CHECK_C(h.version == 2u); /* closure references builtins -> v2 */
+        CHECK_C(h.version == 3u); /* VM v3: single accepted format (builtins -> HOST records) */
     }
     hbi_run_fixture(&f, NULL, 0, TIMEOUT, &r);
     hbi_expect_full(&r, 0, k_src_bytes, NULL);
@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
     args[1] = copy;
     hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
     CHECK_C(r.exit_code == 0 && r.err_len == 0);
-    hbi_expect_out_contains(&r, "format: JADEERBC v2\n");
+    hbi_expect_out_contains(&r, "format: JADEERBC v3\n");
     hbi_expect_out_contains(&r, " builtin=4 hostclass=0\n");
     hbi_run_free(&r);
     args[0] = "validate";

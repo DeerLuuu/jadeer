@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-F snapshot/resume 鈥?frozen white-box layout
+/* Independent verification: RN-F snapshot/resume 鈥?frozen white-box layout
  * (RN-F-P-14), frame/local/operand/pending_ex/cursor fidelity with zero-copy
  * pointer transfer (P-15), finally and await-failure supersede across a
  * suspension (P-16), ret_pending/pending_ret across a yield (P-17),
@@ -7,6 +7,15 @@
  *
  * Contract: docs/RUNTIME_NATIVE_SUSPEND_CONTRACT.md sections 4/5/8.2. */
 #include "rnf_check.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 /* ---- RN-F-P-14: frozen x64 layouts (contract 4.1/4.2/4.4/4.5) ---- */
 
@@ -26,7 +35,8 @@ _Static_assert(offsetof(JTaskSnapshot, stack) == 0 &&
                    offsetof(JTaskSnapshot, ex_root) == 96 &&
                    offsetof(JTaskSnapshot, ret_root) == 104,
                "JTaskSnapshot field offsets on x64");
-_Static_assert(sizeof(JTask) == 176, "JTask size on x64 (RN-F)");
+_Static_assert(sizeof(JTask) == 200,
+               "JTask size on x64 (async v1: RN-F 176 + kind/deadline/seq)");
 _Static_assert(offsetof(JTask, fn) == 24 && offsetof(JTask, args) == 32 &&
                    offsetof(JTask, argc) == 40 &&
                    offsetof(JTask, state) == 48 &&
@@ -42,8 +52,11 @@ _Static_assert(offsetof(JTask, snap) == 96 &&
                    offsetof(JTask, waiter_root) == 144 &&
                    offsetof(JTask, resume_value) == 152 &&
                    offsetof(JTask, resume_error) == 168 &&
-                   offsetof(JTask, resume_kind) == 172,
-               "JTask nine appended RN-F offsets on x64");
+                   offsetof(JTask, resume_kind) == 172 &&
+                   offsetof(JTask, kind) == 176 &&
+                   offsetof(JTask, timer_deadline) == 184 &&
+                   offsetof(JTask, timer_seq) == 192,
+               "JTask nine appended RN-F offsets + async v1 tail on x64");
 _Static_assert(sizeof(JVm) == 240, "JVm size on x64 (RN-F + Exceptions v1 E-05)");
 _Static_assert(offsetof(JVm, scan_ip) == 184 && offsetof(JVm, owner) == 192,
                "JVm.owner appended at 192; legacy tail offsets unchanged");
@@ -62,8 +75,8 @@ _Static_assert(sizeof(JVmFrame) == 24 && sizeof(JValue) == 16 &&
                 "RN-I-A contract 1.3 append-only migration)");
 
 #if defined(_M_X64) || defined(_M_AMD64) || defined(__x86_64__)
-_Static_assert(sizeof(JTask) == 176 && sizeof(JVm) == 240,
-               "x64-guarded RN-F sizes");
+_Static_assert(sizeof(JTask) == 200 && sizeof(JVm) == 240,
+               "x64-guarded sizes (JTask 176 -> 200 by async v1)");
 #endif
 
 /* ---- native observation callback: records the live VM buffers just
@@ -156,6 +169,10 @@ static void test_p14_layout_runtime(void) {
     volatile int v_completed = JT_COMPLETED;
     volatile int v_failed = JT_FAILED;
     volatile int v_cancelled = JT_CANCELLED;
+    volatile int v_timed = JT_TIMED;
+    volatile size_t t_kind_off = offsetof(JTask, kind);
+    volatile size_t t_deadline_off = offsetof(JTask, timer_deadline);
+    volatile size_t t_seq_off = offsetof(JTask, timer_seq);
     volatile int v_jtrk[4] = {JTRK_NONE, JTRK_RESULT, JTRK_THROW, JTRK_ERROR};
     volatile int v_uncaught = JR_ERR_UNCAUGHT;
     volatile int v_badstate = JR_ERR_BAD_STATE;
@@ -163,7 +180,9 @@ static void test_p14_layout_runtime(void) {
     volatile int v_bfn14 = JV_BYTECODE_FN;
     volatile int v_throw_op = JO_THROW;
     volatile int v_endfin_op = JO_END_FINALLY;
-    CHECK_C(s_snap == 152 && s_task == 176 && s_vm == 240);
+    CHECK_C(s_snap == 152 && s_task == 200 && s_vm == 240);
+    CHECK_C(v_timed == 7 && t_kind_off == 176 && t_deadline_off == 184 &&
+            t_seq_off == 192);
     CHECK_C(s_frame == 24 && s_val == 16 && s_queue == 32 && s_bfn == 152);
     CHECK_C(t_off[0] == 96 && t_off[1] == 104 && t_off[2] == 120 &&
             t_off[3] == 128 && t_off[4] == 136 && t_off[5] == 144 &&
@@ -320,7 +339,7 @@ static void test_p15_snapshot_fidelity(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -433,7 +452,7 @@ static void test_p16_finally_suspend_supersede(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -530,7 +549,7 @@ static void test_p17_return_pending(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -637,7 +656,7 @@ static void test_p18_independent_snapshots(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

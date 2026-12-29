@@ -1,10 +1,19 @@
-﻿/* Independent verification: JString UTF-8 (contract RN-A-P-11..13,
+/* Independent verification: JString UTF-8 (contract RN-A-P-11..13,
  * RN-A-N-03, RN-A-P-GC2, RN-A-N-04 comment). Public API only. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -324,7 +333,7 @@ static void test_string_gc(void) {
     /* Unroot everything. */
     j_root_restore(s, mark0);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);                                    /* data buffers destroyed */
 }
 
@@ -353,7 +362,7 @@ static void test_string_buffer_copy(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -377,7 +386,7 @@ static void test_string_churn(void) {
     CHECK_C(j_gc_object_count(s) == 1);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

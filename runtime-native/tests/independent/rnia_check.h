@@ -1,4 +1,4 @@
-﻿/* Shared helpers for the independent RN-I-A verification tests (language
+/* Shared helpers for the independent RN-I-A verification tests (language
  * level VM opcodes: containers, objects/classes/method dispatch/globals,
  * numeric RN-H pass-throughs, validation/limits/compat and GC integration).
  *
@@ -22,6 +22,14 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "runtime_internal.h"
 
 #if defined(_WIN32)
@@ -37,6 +45,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 /* ---- Frozen public constants (contract 1.1 / 1.4 / 2.3 / 3.5 / 11) ---- */
@@ -69,7 +78,7 @@ _Static_assert(OBJ_CLASS == 11 && OBJ_BYTECODE_FN == 12 &&
 
 _Static_assert(sizeof(JGcObject) == 24 && sizeof(JValue) == 16,
                "GC header / value layouts unchanged");
-_Static_assert(sizeof(JClass) == 160, "JClass size on x64 (RN-I-A)");
+_Static_assert(sizeof(JClass) == 176, "JClass size on x64 (VM v3)");
 _Static_assert(offsetof(JClass, method_names) == 72 &&
                    offsetof(JClass, method_fns) == 80 &&
                    offsetof(JClass, method_count) == 88 &&
@@ -101,9 +110,10 @@ _Static_assert(sizeof(JBoundMethod) == 56 && offsetof(JBoundMethod, fn) == 24 &&
 /* Zero-change guarantee (contract 1.3 frozen key point): the suspend
  * protocol structs gained no fields. */
 _Static_assert(sizeof(JVm) == 240 && sizeof(JVmFrame) == 24 &&
-               sizeof(JTask) == 176 && sizeof(JTaskSnapshot) == 152,
-               "JVm/JVmFrame/JTask/JTaskSnapshot unchanged (snapshot "
-               "protocol untouched)");
+               sizeof(JTask) == 200 && sizeof(JTaskSnapshot) == 152,
+               "JVm/JVmFrame/JTaskSnapshot unchanged (snapshot protocol "
+               "untouched); JTask 176 -> 200 by async v1 append-only "
+               "kind/timer_deadline/timer_seq (Erratum A1)");
 
 /* ---- CHECK / CHECK_C macros (rnd_check.h style) ---- */
 
@@ -329,7 +339,7 @@ static inline void rnia_vm_idle(JState* s) {
 static inline void rnia_state_free(JState* s, size_t mark) {
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

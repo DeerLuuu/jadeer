@@ -6,7 +6,16 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -50,7 +59,7 @@ static void check_kinds(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);               /* limbs/data freed */
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));               /* limbs/data freed */
     j_rt_free(s);
 }
 
@@ -87,7 +96,7 @@ static void test_repeated_collect(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -121,7 +130,7 @@ static void test_mass_churn(void) {
     CHECK_C(j_gc_object_count(s) == 1);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -159,7 +168,7 @@ static void test_arrays_and_rt_free(void) {
     CHECK_C(j_bigint_parse(s2, "1", 1, &v) == JR_OK);
     CHECK_C(j_value_is_int(v));
     j_gc_collect(s2);
-    CHECK_C(j_gc_object_count(s2) == 0);
+    CHECK_C(j_gc_object_count(s2) == jadeer_v3_interned_count(s2));
     j_rt_free(s2);
 }
 

@@ -1,9 +1,18 @@
-﻿/* Independent RN-G verification: GC interaction of the platform APIs --
+/* Independent RN-G verification: GC interaction of the platform APIs --
  * contract matrix RN-G-P-GC1..RN-G-P-GC4 (root rules, stress construction,
  * churn with alternating JStates, mixed stress incl. a native callback).
  *
  * Contract: docs/RUNTIME_NATIVE_PLATFORM_CONTRACT.md (frozen round 1). */
 #include "rng_check.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 static const char g_payload[] = "gc-payload-\xE4\xB8\x96\xE7\x95\x8C";
 static const char g_utf8_name[] =
@@ -56,7 +65,7 @@ static void gc1_read_string_root(JState* s) {
     rng_check_jstring(s, out, g_payload, sizeof(g_payload) - 1);
     CHECK_C(j_gc_object_count(s) == 1);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     /* Rooted result: survives four further stress allocations. */
     mark = j_root_mark(s);
@@ -71,7 +80,7 @@ static void gc1_read_string_root(JState* s) {
     rng_check_jstring(s, out, g_payload, sizeof(g_payload) - 1);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     printf("RN-G-P-GC1 read_string root/stress: OK\n");
 }
@@ -119,7 +128,7 @@ static void gc2_list_dir_stress(JState* s) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     CHECK_C(j_root_mark(s) == mark);
     CHECK_C(rng_used_buffers(s) == buflen);
 
@@ -306,7 +315,7 @@ static void gc4_mixed_stress(JState* s) {
     CHECK_C(j_root_mark(s) == mark);
     CHECK_C(rng_used_buffers(s) == buflen);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     printf("RN-G-P-GC4 mixed stress + native callback: OK\n");
 }

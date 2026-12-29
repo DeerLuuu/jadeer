@@ -1,0 +1,25 @@
+# async v1 / C-ASY-05: await non-Task / any / Callable-result -> InvalidAwaitTarget;
+# nullable Task not narrowed -> existing NullableAccess.
+from std.async import yield_now
+
+func co() -> int:
+    await yield_now()
+    return 1
+
+class Emitter:
+    signal ping(x: int)
+    func go() -> Task[int]:
+        var t: Task[int] = co()
+        var x: int = await self.ping
+        return t
+
+func main() -> void:
+    await 1
+    var a: any = co()
+    await a
+    var c: Callable = co
+    await c()
+    var opt: Task[int]? = null
+    await opt
+    var t: Task[int] = co()
+    await t

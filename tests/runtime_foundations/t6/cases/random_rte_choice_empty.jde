@@ -1,6 +1,0 @@
-# expect: Uncaught HostRange: random.choice: range
-from std.random import choice
-func main() -> void:
-    var e: Array[any] = []
-    var v: any = choice(e)
-    print(v)

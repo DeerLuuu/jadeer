@@ -299,7 +299,10 @@ static void test_runtime_error_classes(void) {
         vmri_fixture_end(&f);
     }
 
-    /* bad-state: JO_AWAIT with no driving task (line table probe). */
+    /* async v1 migration (contract section 8.1 + 9.2 item 4): the runner now
+     * always enters through j_async_run_main, so the entry runs as a task.
+     * AWAIT of a non-task value (JV_NULL here) is bad-tag at the same unit,
+     * not the old direct-j_vm_run bad-state. */
     {
         VmriFixture f;
         uint32_t c[3];
@@ -318,12 +321,14 @@ static void test_runtime_error_classes(void) {
         }
         vmri_fixture_write(&f);
         vmri_run_fixture(&f, NULL, 0, VMRI_TIMEOUT, &r);
-        vmri_expect_full(&r, 5, NULL, vmri_runtime_msg("bad-state", "main", 5));
+        vmri_expect_full(&r, 5, NULL, vmri_runtime_msg("bad-tag", "main", 5));
         vmri_run_free(&r);
         vmri_fixture_end(&f);
     }
 
-    /* bad-state: JO_YIELD, no line table -> line 0. */
+    /* async v1 migration: the entry runs as a task, so JO_YIELD is a legal
+     * cooperative yield.  [YIELD, RET] resumes after the yield and completes
+     * normally (exit 0, empty stdout/stderr) instead of the old bad-state. */
     {
         VmriFixture f;
         uint32_t c[2];
@@ -333,7 +338,7 @@ static void test_runtime_error_classes(void) {
         vmri_add(f.s, f.mod, vmri_fn(f.s, "main", 0, 0, NULL, 0, c, 2));
         vmri_fixture_write(&f);
         vmri_run_fixture(&f, NULL, 0, VMRI_TIMEOUT, &r);
-        vmri_expect_full(&r, 5, NULL, vmri_runtime_msg("bad-state", "main", 0));
+        vmri_expect_full(&r, 0, NULL, NULL);
         vmri_run_free(&r);
         vmri_fixture_end(&f);
     }

@@ -1,4 +1,4 @@
-﻿/* Independent verification: VM-0 calls 鈥?bytecode-to-bytecode, recursion,
+/* Independent verification: VM-0 calls 鈥?bytecode-to-bytecode, recursion,
  * native JFunction and JCallable dynamic dispatch, step accounting.
  *
  * Contract: docs/RUNTIME_NATIVE_VM_CORE_CONTRACT.md sections 4.3/5.5/7,
@@ -6,6 +6,15 @@
  * observes the frozen JVm layout (contract 5.1). */
 #include "vm0_check.h"
 #include "runtime_internal.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 /* ---- Native callback instrumentation ---- */
 
@@ -144,7 +153,7 @@ static void test_bytecode_calls(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -198,7 +207,7 @@ static void test_recursion_factorial(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -292,7 +301,7 @@ static void test_native_calls(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -375,7 +384,7 @@ static void test_callable_calls(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -480,7 +489,7 @@ static void test_step_counting(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

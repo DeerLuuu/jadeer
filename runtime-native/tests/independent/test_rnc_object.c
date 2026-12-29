@@ -1,9 +1,18 @@
-﻿/* Independent verification: JObject instances (RN-C contract section 8.2,
+/* Independent verification: JObject instances (RN-C contract section 8.2,
  * matrix RN-C-P-05..07). White-box assertions use the frozen JObject layout
  * (contract 2.1). RN-C-N-02 (out-of-range get/set abort) is a documented
  * programming error and is intentionally not triggered here. */
 #include "rnc_check.h"
 #include "runtime_internal.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 /* RN-C-P-05: all field slots default JV_NULL; field_count matches the class;
  * white-box: header kind, class pointer, fields buffer size. */
@@ -47,7 +56,7 @@ static void test_default_fields(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -123,7 +132,7 @@ static void test_set_get_roundtrip(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -169,7 +178,7 @@ static void test_reference_semantics(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

@@ -318,7 +318,7 @@ static void test_image_roundtrip(void) {
     }
     CHECK(bytes != NULL && len > 40);
     CHECK(memcmp(bytes, "JADEERBC", 8) == 0);
-    CHECK(rd32((const unsigned char*)bytes + 8) == 1); /* saver's default */
+    CHECK(rd32((const unsigned char*)bytes + 8) == 3); /* VM v3 only */
 
     /* v2 save -> load roundtrip keeps validity and behaviour. */
     JValue loaded = j_value_null();

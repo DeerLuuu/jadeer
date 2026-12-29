@@ -1,0 +1,15 @@
+# async v1 / C-ASY-13 + t8 regression: spawn[int](t) on a plain local.
+# JO_CALL's stack order is [callee][args...], so the emitter must produce
+#   LOAD_CONST <async.try_start>; LOAD_LOCAL <t>; CALL 1; JUMP_IF_TRUE ...
+# (the old t8 bug emitted LOAD_LOCAL first and called the Task as callee -> BAD_TAG).
+from std.async import spawn, yield_now
+
+func co() -> int:
+    await yield_now()
+    return 1
+
+func main() -> void:
+    var t: Task[int] = co()
+    spawn[int](t)
+    await t
+    print("spawn-ok")

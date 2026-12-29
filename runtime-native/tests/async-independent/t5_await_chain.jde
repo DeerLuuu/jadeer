@@ -1,0 +1,30 @@
+# t5 independent: an exception raised in an awaited coroutine unwinds through
+# the awaited finally (which awaits) and is rethrown at each await point; a
+# bare raise in an except block keeps propagating.
+from std.async import yield_now
+
+func c() -> int:
+    await yield_now()
+    raise ValueError.new("boom")
+
+func b() -> int:
+    try:
+        return await c()
+    finally:
+        print("b-fin")
+        await yield_now()
+        print("b-fin2")
+
+func a() -> int:
+    try:
+        return await b()
+    except ValueError as e:
+        print("caught", e.message)
+        raise
+
+func main() -> void:
+    try:
+        await a()
+    except ValueError as e:
+        print("outer", e.message)
+    print("after")

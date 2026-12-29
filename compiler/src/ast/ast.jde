@@ -71,6 +71,27 @@ func builtin_exception_parent(name: String) -> String:
     return ""
 
 # ---------------------------------------------------------------------------
+# Host exception classes (runtime host-builtin bridge; frozen 9-name host
+# class table minus AssertionError, which is already one of the 19 emitted
+# builtin exception classes).  These are *catch-only* type names: the emitter
+# references them as HOST_CLASS pool records so the runtime binds them to the
+# exact host class handles used by host_throw / extension dispatch.
+# ---------------------------------------------------------------------------
+func is_host_exception_class_name(name: String) -> bool:
+    if name == "HostError" or name == "HostNotFound" or name == "HostIO" or name == "HostBadArg":
+        return true
+    if name == "HostRange" or name == "HostInvalidUtf8" or name == "HostBadState" or name == "HostUnserializable":
+        return true
+    return false
+
+func host_exception_class_parent(name: String) -> String:
+    if name == "HostError":
+        return ""
+    if is_host_exception_class_name(name):
+        return "HostError"
+    return ""
+
+# ---------------------------------------------------------------------------
 # 共享叶子
 # ---------------------------------------------------------------------------
 
@@ -219,6 +240,11 @@ class FuncDecl:
     var qualifier: String = ""
     var is_static: bool = false
     var is_async: bool = false
+    # async 修饰符 token 的 span（诊断 AsyncModifierNotAllowed 用；非 async 时为默认 span）。
+    var async_span: Span = Span.new(0, 0, 1, 1, 1, 1)
+    # Sema 写回：该有体函数/方法为协程（体内存在合法 await）。Lower 读取它写
+    # HirFunction.is_coroutine；旧程序恒为 false。
+    var is_coroutine: bool = false
     var type_params: Array[TypeParam] = []
     var params: Array[Param] = []
     var ret_ty: TypeExpr? = null
@@ -755,3 +781,9 @@ class BraceExpr:
 class ErrorExpr:
     extends Expr
     var message: String = ""
+
+# async/await 批次（v1）：`await <operand>`；span 覆盖 await token 起点到操作数终点。
+# operand 静态类型必须是 Task[T]；sema_type 写回元素类型文本 T（可为 "void"）。
+class AwaitExpr:
+    extends Expr
+    var operand: Expr? = null

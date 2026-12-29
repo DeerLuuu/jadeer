@@ -1,0 +1,20 @@
+# async v1: generic coroutine function (explicit type args) and generic class method
+# keep coroutine-ness through subst_type / generic erasure.
+from std.async import yield_now
+
+func ident[T](x: T) -> T:
+    await yield_now()
+    return x
+
+class Box[T]:
+    func get(x: T) -> T:
+        await yield_now()
+        return x
+
+func main() -> void:
+    var t: Task[int] = ident[int](5)
+    var x: int = await t
+    var b: Box[String] = Box[String].new()
+    var bt: Task[String] = b.get("hi")
+    var s: String = await bt
+    print(x, s)

@@ -17,6 +17,8 @@ from ..lexer.token import Span, Radix
 from ..ast.ast import *
 from .hir import *
 from ..sema.tuple_index import TupleIndexResult, TupleIndexEnv, eval_tuple_index_expr
+from ..extension.registry import ext_find_function, ext_function_return
+from ..extension.registry import ExtFunction
 
 # ---------------------------------------------------------------------------
 # 小型局部作用域（按局部 slot 序号解析变量）
@@ -739,6 +741,25 @@ class Lowerer:
 
     # ------------------------------------------------------------------ std.fs 导入绑定
 
+    # 通用 Native Extension：13 个核心合成 std 模块名（不变）。其它 std.* 名字
+    # 都按清单驱动的扩展模块处理，核心不认识任何具体扩展名。
+    func is_builtin_std_module_name(name: String) -> bool:
+        return name == "std.fs" or name == "std.env" or name == "std.text" or name == "std.num" or name == "std.bytes" or name == "std.io" or name == "std.time" or name == "std.json" or name == "std.process" or name == "std.path" or name == "std.log" or name == "std.random" or name == "std.async"
+
+    # 清单签名类型名 -> HIR type_name（Jadeer 语言类型文本）。
+    func extension_hir_type(type_text: String) -> String:
+        if type_text == "void":
+            return "void"
+        if type_text == "bool":
+            return "bool"
+        if type_text == "i64":
+            return "int"
+        if type_text == "f64":
+            return "float"
+        if type_text == "String":
+            return "String"
+        return "any"
+
     func collect_std_imports() -> void:
         self.std_import_locals = []
         self.std_import_modules = []
@@ -749,12 +770,17 @@ class Lowerer:
             if imp.level != 0 or imp.is_wildcard:
                 continue
             var mod_name: String = self.path_text(imp.path)
-            if mod_name != "std.fs" and mod_name != "std.env" and mod_name != "std.text" and mod_name != "std.num" and mod_name != "std.bytes" and mod_name != "std.io" and mod_name != "std.time" and mod_name != "std.json" and mod_name != "std.process" and mod_name != "std.path" and mod_name != "std.log" and mod_name != "std.random":
+            if not self.is_builtin_std_module_name(mod_name) and not mod_name.starts_with("std."):
                 continue
             for item in imp.items:
                 var original: String = item.name.name
                 var known: bool = false
-                if mod_name == "std.fs":
+                if not self.is_builtin_std_module_name(mod_name):
+                    # 扩展导入：清单声明了该 (module, function) 才收集；与核心表无关。
+                    var ext_fn_opt: ExtFunction? = ext_find_function(mod_name, original)
+                    if ext_fn_opt != null:
+                        known = true
+                elif mod_name == "std.fs":
                     if original == "read_bytes" or original == "write_bytes" or original == "read_text" or original == "write_text" or original == "list_dir" or original == "exists" or original == "is_dir" or original == "is_file" or original == "mkdir" or original == "remove" or original == "rename" or original == "temp_dir" or original == "temp_file" or original == "temp_directory" or original == "walk" or original == "copy_file" or original == "copy_tree":
                         known = true
                 elif mod_name == "std.json":
@@ -789,6 +815,9 @@ class Lowerer:
                         known = true
                 elif mod_name == "std.bytes":
                     if original == "concat" or original == "fnv1a64":
+                        known = true
+                elif mod_name == "std.async":
+                    if original == "spawn" or original == "sleep" or original == "yield_now":
                         known = true
                 if not known:
                     continue
@@ -925,6 +954,10 @@ class Lowerer:
         if expr == null:
             return null
         var e: Expr = expr as Expr
+        if e is AwaitExpr:
+            var awe_e: AwaitExpr = e as AwaitExpr
+            awe_e.operand = self.erase_expr_tree(awe_e.operand)
+            return e
         if e is TypeApplyExpr:
             self.generic_erased = true
             var ta: TypeApplyExpr = e as TypeApplyExpr
@@ -1586,6 +1619,7 @@ class Lowerer:
                 fn.span = fn_decl.span
                 fn.module_name = self.module_name
                 fn.symbol_id = self.canonical_top_name(fn_decl.name.name)
+                fn.is_coroutine = fn_decl.is_coroutine
                 for p in fn_decl.params:
                     fn.param_names.append(p.name.name)
                     fn.param_types.append(self.type_text_or(p.ty, ""))
@@ -1854,6 +1888,8 @@ class Lowerer:
     # 类型文本是否为异常类型（内置异常名或 is_exception_class 的用户类；不带可空后缀）。
     func is_exception_type_name(type_name: String) -> bool:
         if is_builtin_exception_name(type_name):
+            return true
+        if is_host_exception_class_name(type_name):
             return true
         var hc_opt: HirClass? = self.find_class(type_name)
         if hc_opt != null:
@@ -2179,6 +2215,7 @@ class Lowerer:
         hm.symbol_id = hc.symbol_id + "." + hm.name
         hm.is_static = fd.is_static
         hm.return_type = self.type_text_or(fd.ret_ty, "void")
+        hm.is_coroutine = fd.is_coroutine
         for p_m in fd.params:
             hm.param_names.append(p_m.name.name)
             hm.param_types.append(self.type_text_or(p_m.ty, ""))
@@ -2190,8 +2227,6 @@ class Lowerer:
             hm.symbol_id = hc.symbol_id + "." + hm.name
         if len(fd.type_params) > 0:
             hc.unsupported_reasons.append("generic method '" + hm.name + "' is not supported by the minimal emitter")
-        if fd.is_async:
-            hc.unsupported_reasons.append("async method '" + hm.name + "' is not supported by the minimal emitter")
         if fd.is_static:
             # static func：普通字节码函数（is_method=false、无 self 槽、param_count=声明参数数）；
             # 不进入类记录的方法表（§4.5/§4.7）。
@@ -2225,6 +2260,7 @@ class Lowerer:
         fn.span = fd.span
         fn.module_name = self.module_name
         fn.symbol_id = hm.symbol_id
+        fn.is_coroutine = fd.is_coroutine
         for p in fd.params:
             fn.param_names.append(p.name.name)
             fn.param_types.append(self.type_text_or(p.ty, ""))
@@ -4101,6 +4137,21 @@ class Lowerer:
             herr.span = expr.span
             herr.type_name = ""
             return herr
+        if expr is AwaitExpr:
+            var awe: AwaitExpr = expr as AwaitExpr
+            var haw: HirAwaitExpr = HirAwaitExpr.new()
+            haw.span = expr.span
+            var haw_ty: String = expr.sema_type
+            if awe.operand != null:
+                var aop_e: Expr = awe.operand as Expr
+                haw.operand = self.lower_expr(aop_e)
+                if not self.sema_type_override_ok(haw_ty):
+                    # 泛型擦除后的元素类型（如无界 T → any）：从操作数的 Task[...] 文本取内层。
+                    var aop_h: HirExpr = haw.operand as HirExpr
+                    if aop_h.type_name.starts_with("Task[") and aop_h.type_name.ends_with("]"):
+                        haw_ty = self.bracket_inner_text(aop_h.type_name, "Task[")
+            haw.type_name = haw_ty
+            return haw
         if expr is LambdaExpr:
             return self.lower_lambda_expr(expr as LambdaExpr)
         var hunknown: HirErrorExpr = HirErrorExpr.new()
@@ -5066,6 +5117,50 @@ class Lowerer:
             var std_original: String = self.find_std_import_original(name)
             if std_original != "" and self.current_scope.find(name) == null and self.find_global_index(name) < 0 and self.find_binding(name) == null:
                 var std_module: String = self.find_std_import_module(name)
+                if not self.is_builtin_std_module_name(std_module):
+                    # 通用 Native Extension 调用：复用既有 HOST_BUILTIN 机制，规范名
+                    # 就是 "<module>.<function>"（清单声明），返回类型来自清单签名。
+                    var hext: HirHostBuiltinCallExpr = HirHostBuiltinCallExpr.new()
+                    hext.span = call.span
+                    hext.std_name = std_module + "." + std_original
+                    hext.builtin_name = std_module + "." + std_original
+                    hext.type_name = self.extension_hir_type(ext_function_return(hext.builtin_name))
+                    for ext_v in values:
+                        hext.args.append(ext_v)
+                    if has_special or has_keyword:
+                        hext.unsupported_args = true
+                    return hext
+                if std_module == "std.async":
+                    # async/await 批次 v1：std.async 最小 API。
+                    #   sleep / yield_now → HOST_BUILTIN 调用（返回 Task[void]）
+                    #   spawn → HirAsyncSpawnExpr（emitter 内联 try_start 守卫 + 可捕获 TypeError）
+                    if std_original == "sleep" or std_original == "yield_now":
+                        var hasync: HirHostBuiltinCallExpr = HirHostBuiltinCallExpr.new()
+                        hasync.span = call.span
+                        hasync.std_name = "std.async." + std_original
+                        if std_original == "sleep":
+                            hasync.builtin_name = "async.sleep"
+                        else:
+                            hasync.builtin_name = "async.yield_now"
+                        hasync.type_name = "Task[void]"
+                        for v in values:
+                            hasync.args.append(v)
+                        if has_special or has_keyword:
+                            hasync.unsupported_args = true
+                        return hasync
+                    if std_original == "spawn":
+                        self.program.uses_exceptions = true
+                        if has_special or has_keyword or len(values) != 1:
+                            var hsp_bad: HirErrorExpr = HirErrorExpr.new()
+                            hsp_bad.span = call.span
+                            hsp_bad.type_name = "void"
+                            return hsp_bad
+                        var hspawn: HirAsyncSpawnExpr = HirAsyncSpawnExpr.new()
+                        hspawn.span = call.span
+                        hspawn.type_name = "void"
+                        var hsp_arg: HirExpr = values[0]
+                        hspawn.arg = hsp_arg
+                        return hspawn
                 if std_module == "std.fs" and (std_original == "read_bytes" or std_original == "write_bytes"):
                     # std.fs 字节 API：专用 HIR 节点，按位置实参源码顺序保留实参表达式。
                     var hfs: HirStdFsBytesCallExpr = HirStdFsBytesCallExpr.new()

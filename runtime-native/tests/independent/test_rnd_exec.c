@@ -9,6 +9,15 @@
 #include "rnd_check.h"
 #include "runtime_internal.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
+
 static void expect_vm_idle(JState* s) {
     JVm* vm = &s->vm;
     CHECK_C(vm->frame_len == 0);
@@ -114,7 +123,7 @@ static void test_set_ex_table_copy(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -214,7 +223,7 @@ static void test_basic_capture(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -355,7 +364,7 @@ static void test_cross_frame(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -480,7 +489,7 @@ static void test_branch_order(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -562,7 +571,7 @@ static void test_rethrow(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -644,7 +653,7 @@ static void test_uncaught_and_reset(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -748,7 +757,7 @@ static void test_bad_throw(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -934,7 +943,7 @@ static void test_steps(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -956,11 +965,10 @@ static void test_validation_v1_v2(void) {
     CHECK(s != NULL);
     size_t mark = j_root_mark(s);
 
-    /* Raw 0x4F is reserved (closures batch 6 defines 0x00..0x4E; the
-     * reserved negative sample migrated from 0x4B to 0x4F). */
+    /* Raw 0x51 is the first reserved opcode (VM v3 defines 0x00..0x50). */
     {
         uint32_t code[2];
-        code[0] = 0x4F000000u;
+        code[0] = 0x51000000u;
         code[1] = rnd_u(JO_RET, 0);
         JValue fn = rnd_fn(s, "reserved47", 0, 0, NULL, 0, code, 2);
         uint32_t lines[2] = {31, 32};
@@ -1018,7 +1026,7 @@ static void test_validation_v1_v2(void) {
         k[0] = rnd_strz(s, "s");
         uint32_t code[3];
         code[0] = rnd_u(JO_NOP, 0);
-        code[1] = 0x4F000000u;
+        code[1] = 0x51000000u;
         code[2] = rnd_u(JO_RET, 0);
         JValue fn = rnd_fn(s, "order", 0, 0, k, 1, code, 3);
         uint32_t lines[3] = {4, 5, 6};
@@ -1030,7 +1038,7 @@ static void test_validation_v1_v2(void) {
     /* A module refuses invalid functions and does not register them. */
     {
         uint32_t code[2];
-        code[0] = 0x4F000000u;
+        code[0] = 0x51000000u;
         code[1] = rnd_u(JO_RET, 0);
         JValue fn = rnd_fn(s, "rejectme", 0, 0, NULL, 0, code, 2);
         JValue mod = j_vm_module_new(s, rnd_strz(s, "rejectmod"));
@@ -1041,7 +1049,7 @@ static void test_validation_v1_v2(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1147,7 +1155,7 @@ static void test_validation_v6_v7(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1275,7 +1283,7 @@ static void test_set_ex_timing(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

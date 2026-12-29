@@ -59,6 +59,7 @@ JResult jpl_env_get(const char* name, size_t name_len, char** out_value);
 /* Clocks. They cannot fail and never allocate; a failed OS clock query is a
  * defensive abort. */
 uint64_t jpl_monotonic_ms(void);
+uint64_t jpl_monotonic_us(void);
 int64_t jpl_unix_ms(void);
 
 /* Default stdout/stderr sinks and flushes are static functions in

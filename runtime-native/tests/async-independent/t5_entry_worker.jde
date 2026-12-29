@@ -1,0 +1,13 @@
+# t5 independent: --entry <coroutine> adopts the Task returned by the wrapper;
+# main is not run when --entry worker is given.
+from std.async import sleep, yield_now
+
+func worker() -> int:
+    print("worker-start")
+    await sleep(5)
+    await yield_now()
+    print("worker-end")
+    return 42
+
+func main() -> void:
+    print("main-should-not-run")

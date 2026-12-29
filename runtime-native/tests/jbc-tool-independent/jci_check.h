@@ -26,6 +26,14 @@
 
 #include "jadeer_rt.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN 1
@@ -41,6 +49,14 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #endif
 
 #if defined(__GNUC__) || defined(__clang__)
@@ -121,6 +137,17 @@ static JCI_MAYBE_UNUSED const char* jci_version_msg(const char* path) {
     return g_msg;
 }
 
+/* VM v3-only numbered diagnostic (t3 contract 4.4): used when the magic is
+ * JADEERBC and the version field is not 3. */
+static JCI_MAYBE_UNUSED const char* jci_version_number_reject_msg(
+    const char* path, uint32_t version) {
+    CHECK(snprintf(g_msg, sizeof g_msg,
+                   "jadeer-jbc: %s: unsupported .jbc version %lu "
+                   "(this tool reads .jbc v3 only)\n",
+                   path, (unsigned long)version) >= 0);
+    return g_msg;
+}
+
 static JCI_MAYBE_UNUSED const char* jci_invalid_msg(const char* path) {
     CHECK(snprintf(g_msg, sizeof g_msg,
                    "jadeer-jbc: invalid bytecode image '%s'\n", path) >= 0);
@@ -134,7 +161,7 @@ static JCI_MAYBE_UNUSED const char* jci_valid_line(const char* path) {
 }
 
 /* ---- Frozen --help / --version texts (A2 3.4 superseded by RN-J S7/S8:
- * first paragraph says "format v1 or v2", version 0.2.0), reconstructed
+ * first paragraph says "format v3 only", version 0.3.0 -- v3 wording per t9/B3), reconstructed
  * with explicit column arithmetic (description column = 23; the long
  * option wraps onto its own continuation line) ---- */
 
@@ -148,7 +175,7 @@ static JCI_MAYBE_UNUSED void jci_build_expected_text(void) {
     w = snprintf(g_help_expected + n, cap - n,
                  "jadeer-jbc <subcommand> <module.jbc> [options]\n"
                  "\n"
-                 "Inspect a Jadeer .jbc bytecode image (format v1 or v2). "
+                 "Inspect a Jadeer .jbc bytecode image (format v3 only). "
                  "The tool "
                  "never\nexecutes bytecode.\n"
                  "\n"
@@ -206,9 +233,9 @@ static JCI_MAYBE_UNUSED void jci_build_expected_text(void) {
     CHECK(w > 0);
     n += (size_t)w;
     CHECK(n < cap);
-    /* RN-J S7: version bumped to 0.2.0. */
+    /* RN-J S7: version bumped to 0.3.0. */
     CHECK(snprintf(g_version_expected, sizeof g_version_expected,
-                    "jadeer-jbc 0.2.0\n") >= 0);
+                    "jadeer-jbc 0.3.0\n") >= 0);
 }
 
 /* ---- Subprocess capture: stdout bytes, stderr bytes, exit code ---- */
@@ -611,6 +638,11 @@ static JCI_MAYBE_UNUSED void jci_expect_version_reject(const JciRun* r, const ch
     jci_expect_full(r, 3, NULL, jci_version_msg(path));
 }
 
+static JCI_MAYBE_UNUSED void jci_expect_version_number_reject(
+    const JciRun* r, const char* path, uint32_t version) {
+    jci_expect_full(r, 3, NULL, jci_version_number_reject_msg(path, version));
+}
+
 static JCI_MAYBE_UNUSED void jci_expect_invalid(const JciRun* r, const char* path) {
     jci_expect_full(r, 4, NULL, jci_invalid_msg(path));
 }
@@ -856,7 +888,7 @@ static JCI_MAYBE_UNUSED void jci_canonical_end(JciCanonical* c) {
     remove(c->path);
     j_root_restore(c->s, c->mark);
     j_gc_collect(c->s);
-    CHECK(j_gc_object_count(c->s) == 0);
+    CHECK(j_gc_object_count(c->s) == jadeer_v3_interned_count(c->s));
     j_rt_free(c->s);
 }
 

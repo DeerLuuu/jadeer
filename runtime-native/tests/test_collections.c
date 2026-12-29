@@ -6,7 +6,16 @@
 #include <stdint.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -280,7 +289,7 @@ static void test_value_equal_matrix(void) {
     CHECK(!j_value_equal(s, task1, task2));
 
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -478,7 +487,7 @@ static void test_value_hash_contract(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -493,7 +502,12 @@ static void test_array_basics(void) {
     CHECK(a.tag == JV_ARRAY);
     JArray* arr = (JArray*)a.as.ptr;
     CHECK(arr->header.kind == OBJ_ARRAY);
+#if J_ARRAY_INLINE_SLOTS > 0
+    CHECK(arr->len == 0 && arr->cap == (size_t)J_ARRAY_INLINE_SLOTS &&
+          arr->items == arr->inline_items);
+#else
     CHECK(arr->len == 0 && arr->cap == 0 && arr->items == NULL);
+#endif
     CHECK(j_array_len(s, a) == 0);
     CHECK(!j_array_contains(s, a, j_value_null()));
     CHECK(!j_array_contains(s, a, j_value_float(0.0)));
@@ -504,6 +518,18 @@ static void test_array_basics(void) {
         CHECK(j_array_len(s, a) == (size_t)i + 1);
         CHECK(j_array_get(s, a, (size_t)i).tag == JV_FLOAT);
         CHECK(j_array_get(s, a, (size_t)i).as.f == (double)i);
+#if J_ARRAY_INLINE_SLOTS > 0
+        /* Inline C1: 2 inline slots, then heap doubling 4 -> 8 -> 16 -> 32. */
+        if (i == 0) CHECK(arr->cap == 2);
+        if (i == 1) CHECK(arr->cap == 2);
+        if (i == 2) CHECK(arr->cap == 4);
+        if (i == 4) CHECK(arr->cap == 8);
+        if (i == 8) CHECK(arr->cap == 16);
+        if (i == 16) CHECK(arr->cap == 32);
+        if (i == 0) CHECK(arr->items == arr->inline_items);
+        if (i == 1) CHECK(arr->items == arr->inline_items);
+        if (i == 2) CHECK(arr->items != arr->inline_items);
+#else
         if (i == 0) CHECK(arr->cap == 1);
         if (i == 1) CHECK(arr->cap == 2);
         if (i == 2) CHECK(arr->cap == 4);
@@ -511,6 +537,7 @@ static void test_array_basics(void) {
         if (i == 4) CHECK(arr->cap == 8);
         if (i == 8) CHECK(arr->cap == 16);
         if (i == 16) CHECK(arr->cap == 32);
+#endif
     }
     CHECK(arr->len == 20 && arr->cap == 32 && arr->items != NULL);
     for (int i = 0; i < 20; ++i) {
@@ -539,6 +566,7 @@ static void test_array_basics(void) {
     JValue popped = j_array_pop(s, a);
     CHECK(popped.tag == JV_FLOAT && popped.as.f == 7.5);
     CHECK(j_array_len(s, a) == 20);
+    CHECK(arr->items[20].tag == JV_NULL); /* A1: popped slot is cleared */
     for (int i = 19; i >= 6; --i) {
         JValue v = j_array_pop(s, a);
         CHECK(v.tag == JV_FLOAT && v.as.f == (double)i);
@@ -552,6 +580,9 @@ static void test_array_basics(void) {
     }
     CHECK(j_array_len(s, a) == 0);
     CHECK(arr->cap == 32 && arr->items != NULL); /* pop does not shrink */
+    for (int i = 0; i < 21; ++i) {
+        CHECK(arr->items[i].tag == JV_NULL); /* A1: every popped slot cleared */
+    }
 
     /* contains: empty, miss, hit, NaN (never equal), embedded NUL strings. */
     CHECK(!j_array_contains(s, a, j_value_null()));
@@ -642,7 +673,7 @@ static void test_array_clone(void) {
     CHECK(j_gc_object_count(s) >= 5);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -687,7 +718,7 @@ static void test_array_stress(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -767,7 +798,7 @@ static void test_tuple_basics(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 
     /* An empty tuple is still a real GC object that can be collected. */
@@ -777,7 +808,7 @@ static void test_tuple_basics(void) {
     CHECK(e.tag == JV_TUPLE);
     CHECK(j_gc_object_count(s2) == 1);
     j_gc_collect(s2);
-    CHECK(j_gc_object_count(s2) == 0);
+    CHECK(j_gc_object_count(s2) == jadeer_v3_interned_count(s2));
     j_rt_free(s2);
 }
 
@@ -807,7 +838,7 @@ static void test_tuple_gc_stress(void) {
     CHECK(j_gc_object_count(s) == 1); /* the last tuple; the child is immediate */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -827,7 +858,7 @@ static void test_dict_put_get_order(void) {
     CHECK(dd->len == 0 && dd->cap == 0 && dd->entries == NULL);
     CHECK(dd->index_cap == 4 && dd->index != NULL);
     for (size_t i = 0; i < dd->index_cap; ++i) {
-        CHECK(dd->index[i] == SIZE_MAX);
+        CHECK(dd->index[i] == J_INDEX_EMPTY);
     }
     CHECK(j_dict_len(s, d) == 0);
 
@@ -913,7 +944,7 @@ static void test_dict_put_get_order(void) {
     size_t cap_before = dd->cap;
     size_t index_cap_before = dd->index_cap;
     JDictEntry* entries_before = dd->entries;
-    size_t* index_before = dd->index;
+    uint32_t* index_before = dd->index;
     j_dict_clear(s, d);
     CHECK(j_dict_len(s, d) == 0);
     CHECK(dd->len == 0);
@@ -922,7 +953,7 @@ static void test_dict_put_get_order(void) {
     CHECK(dd->index_cap == index_cap_before && dd->index == index_before &&
           dd->index != NULL);
     for (size_t i = 0; i < dd->index_cap; ++i) {
-        CHECK(dd->index[i] == SIZE_MAX);
+        CHECK(dd->index[i] == J_INDEX_EMPTY);
     }
     out = j_value_float(55.0);
     found = true;
@@ -949,7 +980,7 @@ static void test_dict_put_get_order(void) {
     CHECK(j_gc_object_count(s) > 0);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1043,7 +1074,7 @@ static void test_dict_remove_order(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1120,7 +1151,7 @@ static void test_dict_growth_threshold(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1183,7 +1214,7 @@ static void test_dict_collision_probe(void) {
     CHECK(j_dict_remove(s, d, vka, &removed) == JR_OK && removed);
     CHECK(dd->len == 1);
     CHECK(dd->index[slot] == 0);
-    CHECK(dd->index[(slot + 1) & 7u] == SIZE_MAX);
+    CHECK(dd->index[(slot + 1) & 7u] == J_INDEX_EMPTY);
     out = j_value_float(-1.0);
     found = false;
     CHECK(j_dict_get(s, d, vkb, &out, &found) == JR_OK);
@@ -1216,12 +1247,12 @@ static void test_dict_collision_probe(void) {
     CHECK(j_dict_remove(s, d, vka, &removed) == JR_OK && removed);
     CHECK(dd->len == 0);
     for (size_t i = 0; i < dd->index_cap; ++i) {
-        CHECK(dd->index[i] == SIZE_MAX);
+        CHECK(dd->index[i] == J_INDEX_EMPTY);
     }
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1404,7 +1435,7 @@ static void test_dict_unhashable(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1504,7 +1535,7 @@ static void test_dict_random_model(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1524,7 +1555,7 @@ static void test_set_basic(void) {
     CHECK(ss->len == 0 && ss->cap == 0 && ss->entries == NULL);
     CHECK(ss->index_cap == 8 && ss->index != NULL);
     for (size_t i = 0; i < ss->index_cap; ++i) {
-        CHECK(ss->index[i] == SIZE_MAX);
+        CHECK(ss->index[i] == J_INDEX_EMPTY);
     }
     CHECK(j_set_len(s, set) == 0);
 
@@ -1589,7 +1620,7 @@ static void test_set_basic(void) {
     size_t cap_before = ss->cap;
     size_t index_cap_before = ss->index_cap;
     JSetEntry* entries_before = ss->entries;
-    size_t* index_before = ss->index;
+    uint32_t* index_before = ss->index;
     j_set_clear(s, set);
     CHECK(j_set_len(s, set) == 0);
     CHECK(ss->len == 0);
@@ -1598,7 +1629,7 @@ static void test_set_basic(void) {
     CHECK(ss->index_cap == index_cap_before && ss->index == index_before &&
           ss->index != NULL);
     for (size_t i = 0; i < ss->index_cap; ++i) {
-        CHECK(ss->index[i] == SIZE_MAX);
+        CHECK(ss->index[i] == J_INDEX_EMPTY);
     }
     found = true;
     CHECK(j_set_contains(s, set, k1, &found) == JR_OK && !found);
@@ -1615,7 +1646,7 @@ static void test_set_basic(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1729,7 +1760,7 @@ static void test_set_collision_probe(void) {
     CHECK(j_set_remove(s, set, vka, &removed) == JR_OK && removed);
     CHECK(ss->len == 1);
     CHECK(ss->index[slot] == 0);
-    CHECK(ss->index[(slot + 1) & 7u] == SIZE_MAX);
+    CHECK(ss->index[(slot + 1) & 7u] == J_INDEX_EMPTY);
     found = false;
     CHECK(j_set_contains(s, set, vkb, &found) == JR_OK && found);
     found = true;
@@ -1750,7 +1781,7 @@ static void test_set_collision_probe(void) {
     CHECK(j_set_remove(s, set, vka, &removed) == JR_OK && removed);
     CHECK(j_set_len(s, set) == 0);
     for (int i = 0; i < 8; ++i) {
-        CHECK(ss->index[i] == SIZE_MAX);
+        CHECK(ss->index[i] == J_INDEX_EMPTY);
     }
 
     j_gc_collect(s);
@@ -1870,7 +1901,7 @@ static void test_set_unhashable(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -1938,7 +1969,7 @@ static void test_set_random_model(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -2016,7 +2047,7 @@ static void test_gc_family_survives_stress(void) {
     /* Drop the only root: the whole family is reclaimed. */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -2055,7 +2086,7 @@ static void test_gc_cleared_entries_not_marked(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 
     /* A dict/set whose last element was removed must also release it. */
@@ -2081,7 +2112,7 @@ static void test_gc_cleared_entries_not_marked(void) {
     CHECK(j_gc_object_count(s2) == 2); /* only d2 and st2 remain */
     j_root_restore(s2, mark2);
     j_gc_collect(s2);
-    CHECK(j_gc_object_count(s2) == 0);
+    CHECK(j_gc_object_count(s2) == jadeer_v3_interned_count(s2));
     j_rt_free(s2);
 }
 
@@ -2125,7 +2156,7 @@ static void test_gc_cycle_and_rooted_cycle(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s); /* the whole unreachable cycle is swept */
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -2166,11 +2197,11 @@ static void test_gc_churn_5000(void) {
         j_root_restore(s, mark);
         if ((i & 63) == 0) {
             j_gc_collect(s);
-            CHECK(j_gc_object_count(s) == 0);
+            CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         }
     }
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 
     /* j_rt_free with live containers must free their entries/index buffers. */
@@ -2194,11 +2225,212 @@ static void test_gc_churn_5000(void) {
     j_rt_free(s2);
 }
 
+/* A1 (contract section 12.3): the popped slot is cleared, so an object that
+ * was only reachable from that slot becomes collectable while the array
+ * itself stays rooted (no stale reference kept through the capacity area). */
+static void test_array_pop_clears_slot_gc(void) {
+    JState* s = j_rt_new();
+    size_t mark;
+    JValue arr;
+    JValue str;
+    size_t before;
+
+    CHECK(s != NULL);
+    mark = j_root_mark(s);
+    arr = j_array_new(s);
+    j_root_push(s, &arr);
+    CHECK(j_string_new(s, "popped-only-here", 16, &str) == JR_OK);
+    j_array_push(s, arr, str);
+    CHECK(j_array_pop(s, arr).tag == JV_STRING);
+    CHECK(((JArray*)arr.as.ptr)->len == 0);
+    CHECK(((JArray*)arr.as.ptr)->items[0].tag == JV_NULL);
+    before = j_gc_object_count(s);
+    j_gc_collect(s);
+    CHECK(before == 2);
+    CHECK(j_gc_object_count(s) == 1); /* only the rooted array survives */
+    j_root_restore(s, mark);
+    j_rt_free(s);
+}
+
+/* D1 deletion-chain regression: three keys whose hashes share the low two
+ * bits form one linear-probing chain.  Removing the head must shift both
+ * survivors back (backward-shift repair) so no lookup is cut short by a
+ * hole; the dense entries array keeps insertion order. */
+static void test_dict_delete_chain_colliders(void) {
+    JState* s = new_test_state();
+    size_t mark = j_root_mark(s);
+    JValue d = j_dict_new(s);
+    JDict* dd = (JDict*)d.as.ptr;
+    int picks[4][3];
+    int count[4];
+    int slot = -1;
+    int i;
+
+    CHECK(s != NULL);
+    j_root_push(s, &d);
+    memset(picks, 0, sizeof picks);
+    memset(count, 0, sizeof count);
+    for (i = 0; i < 10000 && slot < 0; ++i) {
+        JValue kv = j_value_float((double)i);
+        uint64_t h = 0;
+        size_t b;
+        CHECK(j_value_hash(s, kv, &h));
+        b = (size_t)(h & 3u);
+        if (count[b] < 3) {
+            picks[b][count[b]++] = i;
+            if (count[b] == 3) {
+                slot = (int)b;
+            }
+        }
+    }
+    CHECK(slot >= 0);
+
+    for (i = 0; i < 3; ++i) {
+        bool inserted = false;
+        CHECK(j_dict_put(s, d, j_value_float((double)picks[slot][i]),
+                          j_value_float((double)i), &inserted) == JR_OK &&
+              inserted);
+    }
+    CHECK(dd->len == 3 && dd->index_cap == 4);
+    for (i = 0; i < 3; ++i) {
+        CHECK(dd->index[((size_t)slot + (size_t)i) & 3u] == (uint32_t)i);
+    }
+
+    /* Remove the chain head: the two survivors shift back one bucket. */
+    {
+        bool removed = false;
+        CHECK(j_dict_remove(s, d, j_value_float((double)picks[slot][0]),
+                            &removed) == JR_OK && removed);
+    }
+    CHECK(dd->len == 2);
+    CHECK(dd->index[slot] == 0);
+    CHECK(dd->index[((size_t)slot + 1u) & 3u] == 1);
+    CHECK(dd->index[((size_t)slot + 2u) & 3u] == J_INDEX_EMPTY);
+    for (i = 1; i < 3; ++i) {
+        JValue out = j_value_float(-1.0);
+        bool found = false;
+        CHECK(j_dict_get(s, d, j_value_float((double)picks[slot][i]), &out,
+                         &found) == JR_OK && found);
+        CHECK(out.as.f == (double)i);
+    }
+    {
+        JValue keys_arr = j_dict_keys(s, d);
+        JArray* ka = (JArray*)keys_arr.as.ptr;
+        CHECK(ka->len == 2);
+        CHECK(ka->items[0].as.f == (double)picks[slot][1]);
+        CHECK(ka->items[1].as.f == (double)picks[slot][2]);
+    }
+
+    /* Remove the new head as well: the last survivor shifts back again. */
+    {
+        bool removed = false;
+        CHECK(j_dict_remove(s, d, j_value_float((double)picks[slot][1]),
+                            &removed) == JR_OK && removed);
+    }
+    CHECK(dd->len == 1);
+    CHECK(dd->index[slot] == 0);
+    CHECK(dd->index[((size_t)slot + 1u) & 3u] == J_INDEX_EMPTY);
+    {
+        JValue out = j_value_float(-1.0);
+        bool found = false;
+        CHECK(j_dict_get(s, d, j_value_float((double)picks[slot][2]), &out,
+                         &found) == JR_OK && found);
+        CHECK(out.as.f == 2.0);
+    }
+
+    j_root_restore(s, mark);
+    j_rt_free(s);
+}
+
+/* D1: randomized insert/update/remove/lookup model over String keys
+ * (cached j_string_hash + content equality), checked against a dense
+ * insertion-order reference model including periodic key order. */
+static void test_dict_string_key_model(void) {
+    enum { KEY_COUNT = 20, MAX_ENTRIES = 20 };
+    JState* s = new_test_state();
+    size_t mark = j_root_mark(s);
+    JValue dict = j_dict_new(s);
+    JValue keys[KEY_COUNT];
+    int model[MAX_ENTRIES];
+    int mlen = 0;
+    uint32_t rng = 0xC0FFEE11u;
+    int i;
+
+    CHECK(s != NULL);
+    j_root_push(s, &dict);
+    for (i = 0; i < KEY_COUNT; ++i) {
+        char buf[24];
+        snprintf(buf, sizeof buf, "skey-%d", i);
+        keys[i] = make_string(s, buf, strlen(buf));
+        j_root_push(s, &keys[i]);
+    }
+    for (i = 0; i < 6000; ++i) {
+        unsigned action;
+        int k;
+        int at = -1;
+        int j;
+        rng = rng * 1664525u + 1013904223u;
+        action = (rng >> 24) % 3u;
+        k = (int)((rng >> 8) % (uint32_t)KEY_COUNT);
+        for (j = 0; j < mlen; ++j) {
+            if (model[j] == k) {
+                at = j;
+                break;
+            }
+        }
+        if (action == 0) {
+            bool inserted = false;
+            CHECK(j_dict_put(s, dict, keys[k], j_value_int(k + 1),
+                              &inserted) == JR_OK);
+            if (at >= 0) {
+                CHECK(!inserted);
+            } else {
+                CHECK(inserted);
+                CHECK(mlen < MAX_ENTRIES);
+                model[mlen++] = k;
+            }
+        } else if (action == 1) {
+            bool removed = false;
+            CHECK(j_dict_remove(s, dict, keys[k], &removed) == JR_OK);
+            if (at >= 0) {
+                CHECK(removed);
+                for (j = at; j < mlen - 1; ++j) {
+                    model[j] = model[j + 1];
+                }
+                mlen--;
+            } else {
+                CHECK(!removed);
+            }
+        } else {
+            JValue out = j_value_null();
+            bool found = false;
+            CHECK(j_dict_get(s, dict, keys[k], &out, &found) == JR_OK);
+            CHECK(found == (at >= 0));
+            if (found) {
+                CHECK(out.tag == JV_INT && out.as.i == (int64_t)k + 1);
+            }
+        }
+        CHECK(j_dict_len(s, dict) == (size_t)mlen);
+        if ((i % 101) == 0) {
+            JValue ks = j_dict_keys(s, dict);
+            JArray* ka = (JArray*)ks.as.ptr;
+            CHECK(ka->len == (size_t)mlen);
+            for (j = 0; j < mlen; ++j) {
+                CHECK(j_string_equal(s, ka->items[j], keys[model[j]]));
+            }
+        }
+    }
+
+    j_root_restore(s, mark);
+    j_rt_free(s);
+}
+
 int main(void) {
     test_value_equal_matrix();
     test_value_hash_contract();
 
     test_array_basics();
+    test_array_pop_clears_slot_gc();
     test_array_clone();
     test_array_stress();
 
@@ -2209,6 +2441,8 @@ int main(void) {
     test_dict_remove_order();
     test_dict_growth_threshold();
     test_dict_collision_probe();
+    test_dict_delete_chain_colliders();
+    test_dict_string_key_model();
     test_dict_key_semantics();
     test_dict_unhashable();
     test_dict_random_model();

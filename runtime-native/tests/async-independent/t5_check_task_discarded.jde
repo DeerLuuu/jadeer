@@ -1,0 +1,5 @@
+# t5 independent check negative: a Task-valued expression statement.
+from std.async import sleep
+
+func main() -> void:
+    sleep(1)

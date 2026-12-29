@@ -124,7 +124,7 @@ static void test_help_and_version(void) {
         char* err = NULL;
         int rc = call_cli(a, 2, &out, &err);
         CHECK(rc == 0);
-        CHECK_STR(out, "jadeer 1.0.0\n");
+        CHECK_STR(out, "jadeer 1.0.0\nVM 0.3.0\n");
         CHECK_STR(err, "");
         free_pair(out, err);
     }
@@ -134,7 +134,7 @@ static void test_help_and_version(void) {
         char* err = NULL;
         int rc = call_cli(a, 4, &out, &err);
         CHECK(rc == 0);
-        CHECK_STR(out, "jadeer 1.0.0\n");
+        CHECK_STR(out, "jadeer 1.0.0\nVM 0.3.0\n");
         CHECK_STR(err, "");
         free_pair(out, err);
     }

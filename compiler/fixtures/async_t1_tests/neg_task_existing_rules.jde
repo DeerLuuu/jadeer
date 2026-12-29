@@ -1,0 +1,17 @@
+# async v1 / §2.1: Task keeps the existing type-system rules — not a condition,
+# not hashable, no members, and is/as Task[...] stays an explicit compile error
+# (recorded v1 limitation, never silently miscompiled).
+from std.async import yield_now
+
+func co() -> int:
+    await yield_now()
+    return 1
+
+func main() -> void:
+    var t: Task[int] = co()
+    if t:
+        pass
+    var d: Dictionary[Task[int], int] = {}
+    t.cancel()
+    var b: bool = t is Task[int]
+    var c: Task[int] = t as Task[int]

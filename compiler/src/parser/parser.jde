@@ -138,6 +138,25 @@ class Parser:
         path.span = start_tok.span.merge(self.previous().span)
         return path
 
+    # import 路径专用：路径以 `std` 开头时允许关键字 `async` 作为下一个路径段
+    # （`from std.async import spawn, ...` / `import std.async`）。其它位置（类型名、
+    # 限定表达式成员访问等）仍走 parse_name_path / parse_ident 的既有严格规则。
+    func parse_import_path() -> NamePath:
+        var path: NamePath = NamePath.new()
+        var start_tok: Token = self.current()
+        path.segments.append(self.parse_ident())
+        while self.accept(TokenKind.Dot):
+            if self.check(TokenKind.Async) and len(path.segments) == 1 and path.segments[0].name == "std":
+                var atok: Token = self.advance()
+                var aid: Ident = Ident.new()
+                aid.name = "async"
+                aid.span = atok.span
+                path.segments.append(aid)
+            else:
+                path.segments.append(self.parse_ident())
+        path.span = start_tok.span.merge(self.previous().span)
+        return path
+
     # ------------------------------------------------------------------ 类型
 
     func parse_type() -> TypeExpr:
@@ -214,7 +233,7 @@ class Parser:
             while self.accept(TokenKind.Dot):
                 imp.level = imp.level + 1
             if self.check(TokenKind.Identifier):
-                imp.path = self.parse_name_path()
+                imp.path = self.parse_import_path()
             self.expect(TokenKind.Import)
             if self.accept(TokenKind.Star):
                 imp.is_wildcard = true
@@ -233,7 +252,7 @@ class Parser:
         else:
             self.expect(TokenKind.Import)
             imp.kind = ImportKind.Module
-            imp.path = self.parse_name_path()
+            imp.path = self.parse_import_path()
             if self.accept(TokenKind.As):
                 imp.alias = self.parse_ident()
         imp.span = start_tok.span.merge(self.previous().span)
@@ -266,8 +285,10 @@ class Parser:
         var is_async: bool = false
         var is_static: bool = false
         var is_abstract: bool = false
+        var async_tok_span: Span = Span.new(0, 0, 1, 1, 1, 1)
         while self.check(TokenKind.Async) or self.check(TokenKind.Static) or self.check(TokenKind.Abstract):
             if self.check(TokenKind.Async):
+                async_tok_span = self.current().span
                 self.advance()
                 is_async = true
             elif self.check(TokenKind.Static):
@@ -283,7 +304,10 @@ class Parser:
             self.add_error("UnexpectedToken", "'abstract' is only allowed on a class declaration", bad_abs)
 
         if self.accept(TokenKind.Func):
-            return self.parse_func_after_keyword(start_tok, is_static, is_async, false)
+            var fd_top: FuncDecl = self.parse_func_after_keyword(start_tok, is_static, is_async, false)
+            if is_async:
+                fd_top.async_span = async_tok_span
+            return fd_top
         if self.accept(TokenKind.Var):
             return self.parse_var_decl_after_keyword(start_tok, is_static)
         if self.accept(TokenKind.Const):
@@ -382,8 +406,10 @@ class Parser:
         var is_static: bool = false
         var is_async: bool = false
         var saw_abstract: bool = false
+        var async_tok_span_m: Span = Span.new(0, 0, 1, 1, 1, 1)
         while self.check(TokenKind.Async) or self.check(TokenKind.Static) or self.check(TokenKind.Abstract):
             if self.check(TokenKind.Async):
+                async_tok_span_m = self.current().span
                 self.advance()
                 is_async = true
             elif self.check(TokenKind.Static):
@@ -418,6 +444,8 @@ class Parser:
             return cm
         if self.accept(TokenKind.Func):
             var fd: FuncDecl = self.parse_func_after_keyword(start_tok, is_static, is_async, true)
+            if is_async:
+                fd.async_span = async_tok_span_m
             var fm: FuncMember = FuncMember.new()
             fm.decl = fd
             fm.span = start_tok.span.merge(self.previous().span)
@@ -518,8 +546,18 @@ class Parser:
                 continue
             var if_before_pos: int = self.pos
             var mstart: Token = self.current()
+            # async/await 批次 v1：接口无体方法可带 `async` 修饰符（协程契约）。
+            var iface_is_async: bool = false
+            var iface_async_span: Span = Span.new(0, 0, 1, 1, 1, 1)
+            if self.check(TokenKind.Async) and self.peek(1).kind == TokenKind.Func:
+                var iface_async_tok: Token = self.advance()
+                iface_is_async = true
+                iface_async_span = iface_async_tok.span
             if self.accept(TokenKind.Func):
                 var fd: FuncDecl = FuncDecl.new()
+                fd.is_async = iface_is_async
+                if iface_is_async:
+                    fd.async_span = iface_async_span
                 fd.name = self.parse_ident()
                 fd.type_params = self.parse_type_params()
                 self.expect(TokenKind.LParen)
@@ -1495,6 +1533,18 @@ class Parser:
             left = be
         return left
 
+    # await 是一元前缀表达式，绑定强度位于一元 + - ~ not 之后、postfix 之前：
+    # `await f().x` / `await a[i]` / `await await t` 合法；`await -x` 不合法（需括号）。
+    func parse_await() -> Expr:
+        if self.check(TokenKind.Await):
+            var tok: Token = self.advance()
+            var operand: Expr = self.parse_await()
+            var ae: AwaitExpr = AwaitExpr.new()
+            ae.operand = operand
+            ae.span = tok.span.merge(operand.span)
+            return ae
+        return self.parse_postfix()
+
     func parse_unary() -> Expr:
         var start_tok: Token = self.current()
         var kind: TokenKind = start_tok.kind
@@ -1513,7 +1563,7 @@ class Parser:
             ue.operand = operand
             ue.span = start_tok.span.merge(operand.span)
             return ue
-        return self.parse_postfix()
+        return self.parse_await()
 
     # t10（F-1）：表达式位置的 `[...]` 类型实参试探里，多段 NamedType（如 obj.field）
     # 不是合法类型实参形态，置 type_ok=false 回退旧下标语义（xs[obj.field].m()）。

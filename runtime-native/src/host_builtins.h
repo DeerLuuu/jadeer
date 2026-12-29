@@ -56,7 +56,7 @@ typedef struct JHostBuiltinDesc {
  *               random.next_int, random.next_range, random.next_float,
  *               random.next_bool, random.choice, random.shuffle.
  * Binding is always by name; ids are the frozen registry/record ids. */
-extern const JHostBuiltinDesc j_host_core_table[148];
+extern const JHostBuiltinDesc j_host_core_table[152];
 
 /* The Host exception class names, base class first (9 rows; AssertionError
  * appended as index 8 for batch 1). */

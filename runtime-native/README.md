@@ -6,6 +6,10 @@ Jadeer 语言的 runtime-native C 库（`jadeer_rt`）：保守式 stop-the-worl
 
 已实现并冻结（契约见 `../docs/RUNTIME_NATIVE_VALUE_TYPES_CONTRACT.md`、`../docs/RUNTIME_NATIVE_COLLECTION_TYPES_CONTRACT.md`、`../docs/RUNTIME_NATIVE_OBJECT_TYPES_CONTRACT.md`、`../docs/RUNTIME_NATIVE_VM_CORE_CONTRACT.md`、`../docs/RUNTIME_NATIVE_EXCEPTIONS_CONTRACT.md`、`../docs/RUNTIME_NATIVE_TASKS_CONTRACT.md`、`../docs/RUNTIME_NATIVE_SUSPEND_CONTRACT.md`、`../docs/RUNTIME_NATIVE_PLATFORM_CONTRACT.md`、`../docs/RUNTIME_NATIVE_BIGINT_ARITHMETIC_CONTRACT.md`、`../docs/RUNTIME_NATIVE_VM_LANGUAGE_CONTRACT.md`、`../docs/RUNTIME_NATIVE_BYTECODE_FORMAT_CONTRACT.md`、`../docs/JADEER_VM_RUNNER_CONTRACT.md`（A1 运行器）、`../docs/JADEER_JBC_TOOL_CONTRACT.md`（A2 检查工具）与 `../docs/JADEER_HOST_BUILTINS_CONTRACT.md`（RN-J 宿主 builtin 层））：
 
+> **VM v3 call-centric（t3 core-dev 已实现；后记见文末）：** `.jbc` v3（只接受 v3）、`JO_CALL_METHOD=0x4F`/`JO_CALL_SUPER=0x50`、类方法哈希索引 + 名字 intern、原地帧（去参数 malloc）、fast/slow 帧、String 哈希缓存 / Array pop 清槽、GC/VM profiling；Dict/Set u32 索引与 Array 内联等内部表
+>
+> **最终状态（t8 集成，2026-12-26）：** t7 `needs_revision` → t9 修复 → t10 复审 **verdict=pass**；最终固定点 `1,372,098 B / 0E0D659E…C0880`（stage1=stage2=stage3）。最终报告 `../docs/JADEER_VM_V3_INTEGRATION_REPORT_2026-12-26.md`；审核 `VM_V3_FINAL_REVIEW_2026-12-26.md`（t7）、`VM_V3_FINAL_REVIEW_ROUND2_2026-12-26.md`（t10）；修复 `../docs/JADEER_VM_V3_T9_REPAIR_REPORT_2026-12-26.md`。示重做、GC 调参由后续任务接续；`J_HOST_ABI_VERSION` 保持 1。契约：[`../docs/JADEER_VM_V3_CALL_CENTRIC_CONTRACT_2026-12-26.md`](../docs/JADEER_VM_V3_CALL_CENTRIC_CONTRACT_2026-12-26.md)。
+
 - **JValue**：null/bool/float 构造、tag 查询、带错误码的安全访问（`JResult`）。
 - **JBigInt**：任意精度整数（小端 uint32 limbs）：构造、十进制解析/输出、比较、加/减/乘（RN-A）与完整数值运算（RN-H，见下）。
 - **JString**：UTF-8（RFC 3629 严格校验）：构造/字节长度/码点数/只读访问/字节相等与比较/拼接。
@@ -23,7 +27,7 @@ Jadeer 语言的 runtime-native C 库（`jadeer_rt`）：保守式 stop-the-worl
 - **JThrowable 异常对象（RN-D）**：不可变异常值（内部 kind `OBJ_THROWABLE=14`、JV_OBJECT 句柄）：class（JClass，`j_throwable_matches` 按 is_kind 匹配、JV_NULL 通配）/message（可缺省）/cause（JV_NULL 或 throwable，链结构性无环）；`j_value_is_throwable` 判定；身份相等、不可哈希（JV_OBJECT 既有语义）。
 - **VM 异常机制（RN-D）**：`JO_THROW=0x15`/`JO_END_FINALLY=0x16`；函数级异常表 `JVmExEntry`（窗口 [start,end) + handler + cls_const 走常量池，JV_NULL 通配；`j_vm_function_set_ex_table` 一次性设置；校验规则 V6/V7）；表序权威匹配/多分支；rethrow=同句柄重抛；跨帧 unwind（覆盖 ip=最近执行单元）；finally 五类控制流语义（throw/return 挂起/正常路由/隐式结束不触发/RET-in-finally 覆盖吞异常）；未捕获 → `JR_ERR_UNCAUGHT=11` + `*out`=throwable + last_error origin；原生回调桥 `JR_ERR_THROWN=10`（`*out` 必读唯一例外）。分界：VM 内部错误（类型/arity/栈/步数/校验）绝不查异常表、整次 unwind——语言异常唯一入口 JO_THROW/桥、唯一出口 JR_ERR_UNCAUGHT。
 - **JTask 与协作调度（RN-E）**：认领预留 `JV_TASK=12`/`OBJ_TASK=10`；`JTask`（fn/args/state/result/exception/error，x64 sizeof==96 → RN-F 起追加快照/等待/交付字段为 176）；状态机 `JTaskState`（PENDING/READY/RUNNING/COMPLETED/FAILED/CANCELLED，RN-F 追加 WAITING=6；任务至多完成一次）；`j_task_drive` 出队头任务执行一个切片（RN-E 为完整 run-to-completion；RN-F 起切片化，见下条；空队 → JV_NULL；运行任务由 drive root 保护）；`j_task_await`（PENDING 自动 start、按切片推进至目标终态、终态读取幂等；交付 = 返回错误码 + `*out` 约定，UNCAUGHT 时 `*out`=throwable；RN-F 起 FIFO 清空而目标未终态 → `JR_ERR_DEADLOCK`）；`j_task_new/start/cancel/state/result/exception`（构造校验 arity→validate 零副作用；cancel PENDING/READY 保序出队，RN-F 起含 WAITING）；`JR_ERR_CANCELLED=12/JR_ERR_BAD_STATE=13`。每 JState 恰一个就绪 FIFO（确定性顺序）；活动 VM run 内 new/start/cancel/读允许、drive/await abort。任务内异常交互：捕获不影响结局、未捕获 → FAILED（finally 先于 FAILED 标记）、VM 内部错误 → FAILED 不查表。
-- **可挂起任务（RN-F）**：`JO_AWAIT=0x17`（operand 恒 0、目标弹自值栈；7 步检查序：下溢/无任务上下文 BAD_STATE/坏句柄 BAD_TAG/自等待·等待链环 DEADLOCK/PENDING auto-start/终态即时交付或挂起。终态四映射：COMPLETED push result；FAILED-UNCAUGHT 在 await 单元重注入 throwable 走异常表（except/finally/supersede 全语义）；FAILED 内部码与 CANCELLED 走内部错误通道整片 unwind 不查表）与 `JO_YIELD=0x18`（void 让出、操作数区逐槽保真、重入就绪 FIFO 尾保持 READY⟺在队）；`JT_WAITING=6`（await 挂起：不在队、持快照、登记于目标 waiter 列表）与 `JR_ERR_DEADLOCK=14`；逐任务独立快照 `JTaskSnapshot`（帧/局部/操作数/pending_ex/pending_ret/派发游标，指针转移零拷贝；x64 sizeof(JTaskSnapshot)==112、sizeof(JTask)==176、sizeof(JVm)==200 含 owner@192）；每 `j_task_drive` 一个切片、每片满步数预算、limits live 生效；唤醒协议按登记序 FIFO 入队尾、outcome 唤醒时一次性复制交付（0 步，交付后与目标解耦）；校验 V1=0x00..0x18、V2 扩充（0x19..0xFF 保留）；直接 `j_vm_run` 遇 0x17/0x18 → `JR_ERR_BAD_STATE`；await/yield 可位于 try/except/finally 内（异常/返回挂起态跨挂起逐位保真）。
+- **可挂起任务（RN-F）**：`JO_AWAIT=0x17`（operand 恒 0、目标弹自值栈；7 步检查序：下溢/无任务上下文 BAD_STATE/坏句柄 BAD_TAG/自等待·等待链环 DEADLOCK/PENDING auto-start/终态即时交付或挂起。终态四映射：COMPLETED push result；FAILED-UNCAUGHT 在 await 单元重注入 throwable 走异常表（except/finally/supersede 全语义）；FAILED 内部码与 CANCELLED 走内部错误通道整片 unwind 不查表）与 `JO_YIELD=0x18`（void 让出、操作数区逐槽保真、重入就绪 FIFO 尾保持 READY⟺在队）；`JT_WAITING=6`（await 挂起：不在队、持快照、登记于目标 waiter 列表）与 `JR_ERR_DEADLOCK=14`；逐任务独立快照 `JTaskSnapshot`（帧/局部/操作数/pending_ex/pending_ret/派发游标，指针转移零拷贝；x64 sizeof(JTaskSnapshot)==112、sizeof(JTask)==176、sizeof(JVm)==200 含 owner@192；**这些是 RN-F 时点数值**，其后 Exceptions v1 与 async v1 再追加字段，当前为 `sizeof(JTaskSnapshot)==152`、`sizeof(JTask)==200`、`sizeof(JVm)==240`，见下方 async 节与 async 契约）；每 `j_task_drive` 一个切片、每片满步数预算、limits live 生效；唤醒协议按登记序 FIFO 入队尾、outcome 唤醒时一次性复制交付（0 步，交付后与目标解耦）；校验 V1=0x00..0x18、V2 扩充（0x19..0xFF 保留）；直接 `j_vm_run` 遇 0x17/0x18 → `JR_ERR_BAD_STATE`；await/yield 可位于 try/except/finally 内（异常/返回挂起态跨挂起逐位保真）。
 - **原生平台层（RN-G）**：OS port 层（`src/platform.{h,c}`，Windows/POSIX 条件编译，MSVC x64 为验证平台；OS 头仅出现在 platform.c）：UTF-8 路径文件 API——`j_fs_read_string`（整文件读为严格校验 JString，超 16 MiB → `JR_ERR_RANGE`）、`j_fs_read_bytes`（公开原始字节读：任意内容含 NUL/非 UTF-8 → 等长 `Array[int]`，每字节一个 0..255 BigInt；不做 UTF-8 校验，超 16 MiB → `JR_ERR_RANGE`，缺失/目录/坏路径键错误映射同 `j_fs_read_string`）、`j_fs_write_file`（创建/截断写、返回前关闭）、`j_fs_exists`/`j_fs_is_dir`（stat 语义，缺失 → `JR_OK`+false）、`j_fs_list_dir`（条目名 Array[String]，`.`/`..` 滤除，两阶段零副作用）；stdout/stderr 原始字节写/刷新（`j_io_write_*`/`j_io_flush_*`）与每 JState 可注入 sink（`j_io_set_*_sink`，`fn==NULL` 恢复默认；注入态 flush 为空操作）；argv 注册式（`j_process_set_args` 每进程恰一次、深拷贝、非法 UTF-8 零副作用且不消耗注册机会）与环境变量读取（`j_process_env`：缺失 → `JV_NULL`、空值 → len 0 JString、孤代理 → `JR_ERR_INVALID_UTF8`）；时钟（`j_time_monotonic_ms` 单调非降、`j_time_unix_ms` 墙钟毫秒，均无 JState、不失败）；错误模型追加 `JR_ERR_NOT_FOUND=15/JR_ERR_IO=16/JR_ERR_BAD_ARG=17`（粗类映射，不暴露 errno/GetLastError），全部可恢复失败零副作用；limits：路径/env 名 ≤ 4096 UTF-8 字节（`J_PLATFORM_MAX_TEXT_BYTES`）、整文件读 ≤ 16 MiB（`J_FS_MAX_FILE_BYTES`）；OOM 仍走 `j_rt_oom`（报告不经 sink、注入 sink 不可捕获）。
 - **GC**：所有对象/容器子对象追踪、析构释放缓冲、root 栈（`j_root_mark/push/restore`）、stress collection、OOM → abort；RN-C 扩展：OBJ_CLASS/OBJECT/FUNCTION/CALLABLE 标记与析构，对象图循环引用可回收。
 - **BigInt 数值运算层（RN-H）**：`src/bigint.c` 原地扩展（无新 src 文件）：floor 除法 `j_bigint_div`、取模 `j_bigint_mod`、商余同取 `j_bigint_divmod`（不变式 a == b·q + r、余数符号随除数、|q| ≤ |a|，INT64_MIN//−1 == 2^63）；乘方 `j_bigint_pow`（指数为 BigInt 且须 ≥0、`0**0 == 1`、平方-乘、符号按指数奇偶）；位运算 `j_bigint_and/or/xor/inv`（无穷二进制补码语义、`inv(x) == −x−1`、负号规则与 De Morgan 恒等式）；移位 `j_bigint_shl/shr`（`>>` 为 floor 算术右移，大移位收敛 0/−1，计数为 BigInt 且须 ≥0）；i64 转换 `j_bigint_fits_i64`/`j_bigint_to_i64`（[INT64_MIN, INT64_MAX] 判定与无 UB 精确转换、from_i64 往返）。错误模型追加 `JR_ERR_DIV_ZERO=18`（除零）与 `JR_ERR_BAD_VALUE=19`（负指数/负移位），i64 越界与幅度超限复用 `JR_ERR_RANGE=4`；全部可恢复失败零副作用（零对象、out 不写、操作数不变）。资源上限 `J_BIGINT_MAX_LIMBS = 2^24` limbs（64 MiB 幅度缓冲，≈1.6×10^8 位十进制）——pow/shl 按冻结判定序预检（pow 七步/shl 四步），超限拒绝；本层无指令步数预算。语义以 CPython int 为对照基准（dev-only 差分 harness 多轮多种子 0 不匹配）；全部结果经 bigint_make 规范化（恒返新对象、操作数不可变、别名安全）。
@@ -36,6 +40,47 @@ Jadeer 语言的 runtime-native C 库（`jadeer_rt`）：保守式 stop-the-worl
 - **GC（RN-F 扩展）**：OBJ_TASK mark 追加 wait_target/waiters/resume_value；挂起快照三缓冲（stack/pending_ex/pending_ret）与 waiter 列表经带内部 owner 的**条件** buffer-root 成根（owning 任务被标记期间生效——失根等待图含 waiter/wait_target 环可整体回收）；destroy 先注销条件 root 再 free 快照/waiter 缓冲（无悬挂注册表项）；`j_rt_free` 语义不变（运行中 abort）。
 
 **尚未实现（后续阶段）**：signal/事件循环/完整异步标准库、线程/真并行、超时/任务组/优先级/wait-all/wait-any、闭包/upvalue、**完整编译器前端（lexer/parser/sema/代码生成/CLI——明确后置，由用户后续用 Jadeer 自写；RN-I-A/RN-I-B 契约即其稳定目标面）**、快照（JTaskSnapshot）序列化与多模块镜像/导入表/惰性加载/压缩加密（RN-I-B v1 非目标，沿版本递增演进）、反射/动态语言特性；int 内联 i64 快路径与 BigInt 自动提升（JV_INT 保留）、float↔BigInt 互转（from_double、浮点指数 pow）、三参 pow/modpow 与 sqrt/gcd 等数学函数、非十进制 parse/格式化输出（RN-H 契约 §15 非目标）；String 多标量子串/大小写/编解码转换（单标量 `str.len`/`str.at` 与 `str.starts_with`/`str.ends_with` 已由 §18 提供；§19 追加只读的 `str.utf8_bytes` UTF-8 字节展开）；容器迭代器协议、深拷贝、值级序列化、并发；平台侧（RN-G 契约 §15 非目标）：网络/socket/TLS/HTTP、通用 FFI/dynamic loading、异步 I/O、stdin 读取、字节模式文件读与流式/随机访问 I/O、mkdir/rmdir/unlink/rename 等文件系统变更与元数据 API、路径词法处理/规范化、环境变量写入、可注入 fake 时钟、OS 错误细节（errno/GetLastError）查询、GUI、完整 stdlib（print/格式化层）；工具侧（A1/A2 契约 §14 非目标）：.jbc 汇编器/编码器、`--trace` 指令 trace 与 `--list-functions`、`--json` 机器可读输出、精细违规诊断（规则号/偏移）、diff/compare 子命令、多文件批处理/stdin；宿主侧（RN-J 契约 §14 非目标）：自定义/第三方宿主 builtin 表、从字节码加载镜像（`bc.load` 类 builtin）与从字节码构造模块（builder-from-bytecode ABI，即新编译模块落盘通道）、builtin 浮点/通用格式化与字符串 parse（十进制 int/bool→String 已由 §18 提供；§19 的 `num.float_bits` 只是 binary64 的 8 字节小端位模式视图，不是格式化）、可捕获的 arity/tag 错误（恒 VM 内部通道）、caps 能力强制与权限沙箱（`--no-builtins` 全有/全无是唯一注入开关）。
+
+### async v1 事件循环（2026-12-26，t3/t4 追加）
+
+> 上列"尚未实现"是更早批次的状态；语言级 async/await、`Task[T]`、单线程协作式事件循环与
+> `std.async` 最小 API 已由本批交付。完整冻结语义见
+> [`../docs/JADEER_ASYNC_EVENT_LOOP_CONTRACT_2026-12-26.md`](../docs/JADEER_ASYNC_EVENT_LOOP_CONTRACT_2026-12-26.md)，
+> 用户文档见 `../docs/JADEER_LANGUAGE_GUIDE.md` §21，t4 报告
+> `../docs/JADEER_ASYNC_EVENT_LOOP_API_REPORT_2026-12-26.md`；最终集成/固定点/复测见
+> [`../docs/JADEER_ASYNC_EVENT_LOOP_INTEGRATION_REPORT_2026-12-26.md`](../docs/JADEER_ASYNC_EVENT_LOOP_INTEGRATION_REPORT_2026-12-26.md)。
+
+- **语言面**：函数体出现 `await` 即隐式协程，调用得到惰性 `Task[T]`（wrapper 返回 PENDING Task，
+  body 名为 `<name>$async`）；`await` 挂起/恢复/异常重抛；`from std.async import spawn, sleep, yield_now`
+  是唯一用户 API（`spawn[T]` 只启动 PENDING，否则可捕获 `TypeError`；`sleep(ms)` 返回已 armed 的
+  TIMED timer task；`yield_now()` 返回零步完成的 immediate task）。`async` 修饰符只允许用于
+  abstract/interface 无体方法契约。细节与 v1 限制见语言指南 §21。
+- **运行时**（t3）：`JTaskKind` 三值、`JTask` 尾部 `kind@176/timer_deadline@184/timer_seq@192`
+  （sizeof 200）、`JT_TIMED=7`、`JState.async`（`JAsyncState`）；timer 队列三并行数组按
+  `(deadline, seq)` 升序并作为**无条件 buffer root**；虚拟时钟只在就绪 FIFO 空时跳到最早
+  deadline；ready FIFO + waiter 唤醒顺序沿用 RN-E/RN-F。helper（immediate/timer）出队后零步
+  COMPLETED(result=JV_NULL)；`j_task_drive` 不推进 timer，`j_task_await`/`j_async_run_main` 推进；
+  TIMED 可经 C 层 `j_task_cancel` 取消（语言面无取消 API）。`j_async_run_main`：入口任务 +
+  返回 Task 的 adopt 一次 + 主成功 drain 至 FIFO/timer 空 + 主失败不 drain + 静默死锁
+  `last_error={DEADLOCK,JV_NULL,0,0}` + 全局步数预算（`vm.c` 单点扣减，仅 loop_active 时）。
+  `j_rt_free` 释放 timer 三数组。
+- **host builtins 追加**：id 149 `async.new_task`(variadic, min arity 1)、150 `async.try_start`、
+  151 `async.sleep`、152 `async.yield_now`；计数 148/9/157 → **152/9/161**，
+  `J_HOST_CAP_ASYNC=1u<<13`；`print` 对 `JV_TASK` 渲染 `<task>`。旧 148 行不变，`.jbc` v3 /
+  opcode / validator 零变更。
+- **CLI**：`jadeer-vm`（及 `jadeer run` 拉起的它）唯一入口从 `j_vm_run` 换成
+  `j_async_run_main`，因此协程 `main`/`--entry <协程名>` 自然被 adopt 等待，同步 main 也能
+  `spawn` 后台任务并在完成后 drain；退出码 0（OK）/1（UNCAUGHT）/5（deadlock、step-limit 与
+  其它内部错误）沿用既有分派。同步程序行为/输出不变；`--no-builtins` 下 async 镜像在 load 期
+  报 missing builtin（exit 3）。
+- **示例**：`../examples/async_hello.jde`（`hello jadeer`）与
+  `../examples/async_event_loop.jde`
+  （`A1 B1 T1 M T2 B2 A2`，确定输出）——`jadeer run examples/async_event_loop.jde`。
+- **测试**：`test_async_event_loop`（R-ASY/G-ASY 白盒，t3 新增）、`test_async_cli_e2e`
+  （真实 `jadeer`/`jadeer-vm` 的 E-ASY 端到端，t4 新增）；root ctest 共 **48** 项。
+- **v1 限制**：无真实 sleep（`std.time.*` 仍是真实时钟）、无 `await sig`/协程 signal handler、无
+  `CancelledError`/超时/任务组、无 `is/as Task[...]`、lambda 内无 await、变参协程不支持；
+  协程错误位置显示 `<name>$async`（且既有行表策略下无行表函数显示 `:0`）。
 
 ## 构建与测试（MSVC x64-Debug）
 
@@ -170,3 +215,16 @@ jadeer-vm app.jbc --no-builtins                # 零 builtin 运行（v1 程序�
 ## 源码结构
 
 `include/jadeer_rt.h`（公开 API）· `src/runtime_internal.h`（冻结内部布局，含 `struct JState`/`JVm`/`JTask`/`JTaskSnapshot`/buffer-root 注册表/`JPlatform` sink 注册表）· `src/{gc,value,array,bigint,string,value_hash,tuple,dict,set,class,object,function,vm,throwable,task,lang_ops,bc_format}.c`（function.c 含 JCallable；vm.c 含字节码函数/模块/VM 执行、异常派发与切片挂起/恢复；throwable.c 含 JThrowable；task.c 含 JTask、就绪 FIFO 调度、唤醒协议与取消扩展；bigint.c 含 JBigInt——RN-A 基础 + RN-H 除法/取模/乘方/位运算/移位/i64 转换 + RN-I-A `j_bigint_to_double`；lang_ops.c 含 RN-I-A 语言级 opcode 执行与 JClass/JModule/JBytecodeFunction 元数据扩展 API；bc_format.c 含 RN-I-B .jbc 序列化/加载/校验五 API 与 RN-J v2 HOST 记录/绑定/最小版本发射）· `src/host_builtins.h` + `src/host_builtins.c`（RN-J：每 JState builtin 注册表、调用桥、26 builtin 实现（id 1..26；追加 fs.write_bytes/fs.read_bytes、str.len/at/starts_with/ends_with/from_int/from_bool、str.utf8_bytes/num.float_bits 与 bytes.concat/bytes.fnv1a64）、Host 异常类、核心表）· `src/platform.h` + `src/platform.c`（RN-G：port 层 `jpl_*` 与公开 `j_fs_*`/`j_io_*`/`j_process_*`/`j_time_*` 包装器，全部平台条件编译与 OS 头仅在此）· `tools/vm_runner.c`（A1/RN-J：`jadeer-vm` 0.2.0 运行器，含 builtin 注入与 `--no-builtins`，仅 include 公开头）· `tools/jbc_tool.c`（A2/RN-J：`jadeer-jbc` 0.2.0 info/validate/dump 检查工具（v1/v2），仅 include 公开头 + C stdio）· `tests/`（主仓 17 个 ctest 目标，含 test_host_builtins）· `tests/independent/`（RN-A…RN-J 独立验证，65 目标，含 5 个 test_rnj_*）· `tests/vm-runner-independent/` 与 `tests/jbc-tool-independent/`（工具独立验证，各 5 套件）· `tests/host-builtins-independent/`（RN-J 端到端独立验证，4 套件）。
+
+---
+
+## VM v3 call-centric 实现后记（t3 core-dev，2026-12-26；追加式）
+
+- `.jbc` 现在**只接受 v3**：`j_bc_load*` 对 v1/v2 返回 `JR_ERR_BAD_VERSION`；`j_bc_save*` 恒写 version=3（头/记录层/FNV 校验与 v2 同构）。新增 `J_BC_FORMAT_VERSION_3=3`、`J_BC_CURRENT_FORMAT_VERSION`。
+- 新增 `src/intern.c`（名字 intern 表，GC 根）与字符串哈希缓存（`sizeof(JString)=72`）；`JClass` 追加 `method_index/method_index_cap`（`sizeof(JClass)=176`），`j_class_resolve_method` 用开放寻址索引沿 base 链解析，`j_class_find_method` 同步改走 resolve。加载期 intern 类/字段/方法/static/trait/模块/全局/函数名及名字常量；`JADEER_INTERN=0` 可关闭（索引仍按内容比较，结果不变）。
+- 新增 `JO_CALL_METHOD=0x4F`、`JO_CALL_SUPER=0x50`（operand=`(argc<<16)|name_ci`；0x51 起保留）。字节码方法调用由 `vm_enter_frame` **原地**进帧：receiver 前缀上移一位，无 per-call `malloc/free`、无 `JBoundMethod`；native 方法只传声明实参（不注入 receiver）；spread/回退/BIND_METHOD 路径仍物化 BoundMethod。`JBytecodeFunction` 在 offset 89 的既有填充字节加 `frame_flags`（sizeof 仍 152）：fast/slow 由 ex_count||variadic 派生，fast 不写 pending、slow 弹出复位；`JO_ARRAY_POP`/`j_array_pop` 清空被弹槽。
+- 编译器 `compiler/src/bytecode/emitter.jde`：写 version=3；super/new `_init`/iface_method/method/iface 属性/with enter+exit/aug 赋值/扩展调用（含 new `_init`）全部发 `CALL_METHOD`/`CALL_SUPER`；D-07 回退（argc>255 或 name_ci>65535）发旧 `LOAD_METHOD/LOAD_SUPER + CALL`。spread 调用保持 `LOAD_METHOD + CALL_TUPLE`。`test_vm_v3_call` 新增并注册 ctest（根套件共 46 项）。
+- 工具：`jadeer-vm 0.3.0`、`jadeer-jbc 0.3.0`、`jadeer --version` 输出 `jadeer 1.0.0` + `VM 0.3.0` 两行；jbc 工具 opcode 名/注解扩到 0x50；旧版本诊断按合同 §4.4。统一 CLI 在运行 VM 前预检 stage1 头（version!=3 → 提示重跑 bridge）。
+- 自举：`scripts/selfhost-bootstrap.ps1` 新增 `-BridgeVm <旧 jadeer-vm>` / `-BridgeSeed <旧 v2 seed>`；旧编译器产出的 v2 记录层镜像由脚本把版本字改为 3 并重算 FNV-1a（格式层逐字节同构），然后每个 stage 断言 `JADEERBC`+v3。其余 stage 用 `-Vm`。本次新固定点：`build/selfhost/stage1.jbc = stage2 = stage3 = 1,372,098 B / 0E0D659E99BD2A0E8353605CEFC29206A5D72CDB54068DD580A4CEB0389C0880`（previous seed `build/v3-bridge/seed-v2.jbc = 1,399,284 B / 513A739D…A57479`；bridge raw stage1 `AC6D9C2D…AD6F` 保存在 build/v3-bridge/）。
+- 回归更新：`test_vm_profile` 的 v3 正期望（intern_hits、无 frame_bind malloc、索引探测数）；`test_bytecode_format` 的 v3 版本门与规范图重存断言；`test_host_builtins`/`test_tuple_from_array` 的保存版本；`test_vm_runner`/`test_jbc_tool`/CLI 的版本串与诊断；GC “只允许 intern 名字存活”断言统一为 `j_gc_object_count(s)==jadeer_v3_interned_count(s)`（helper 用公开 `j_gc_stats().interned_strings`）。
+- 本次未做（后续任务）：`JString` SSO/rope、Dict/Set u32 索引与单遍删除、Array 内联（C1，条件项）、GC 调参（Commit C）。`J_HOST_ABI_VERSION` 保持 1（148 builtins/9 Host 类/157 slots）。

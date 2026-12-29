@@ -12,6 +12,14 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
 
 #define CHECK(cond)                                                    \
@@ -29,6 +37,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 /* ---- White-box assertions for the frozen RN-D layouts ---- */
@@ -233,7 +242,7 @@ static void test_throwable_model(void) {
                  "boom") == 0);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     /* RN-D-P-05: accessors stay stable across GC churn while rooted. */
     JState* s2 = j_rt_new();
@@ -256,7 +265,7 @@ static void test_throwable_model(void) {
     CHECK(strcmp(j_string_data(s2, j_throwable_message(s2, root)), "churn") == 0);
     j_root_restore(s2, mark);
     j_gc_collect(s2);
-    CHECK(j_gc_object_count(s2) == 0);
+    CHECK(j_gc_object_count(s2) == jadeer_v3_interned_count(s2));
 
     j_rt_free(s2);
     j_rt_free(s);
@@ -1836,7 +1845,7 @@ static void test_bridge_success_uncaught_channel(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("bridge_success_uncaught_channel: OK\n");
 }
@@ -2051,7 +2060,7 @@ static void test_consume_time_errors(void) {
         j_vm_set_limits(s, 0, 0, 0);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
 
     /* RN-D-N-11: validated table; the class slot is later replaced with a
@@ -2270,7 +2279,7 @@ static void test_gc_rooted_family(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("gc_rooted_family: OK\n");
 }
@@ -2344,7 +2353,7 @@ static void test_gc_stress_run(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("gc_stress_run: OK\n");
 }
@@ -2394,7 +2403,7 @@ static void test_gc_pending_roots(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     /* RN-D-P-GC3 (return): the fresh value lives only in pending_ret while
      * the finally body allocates under stress; the original identity is
@@ -2438,7 +2447,7 @@ static void test_gc_pending_roots(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("gc_pending_roots: OK\n");
 }
@@ -2475,9 +2484,9 @@ static void test_gc_cycles(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("gc_cycles: OK\n");
 }
@@ -2513,7 +2522,7 @@ static void test_gc_churn(void) {
     check_vm_idle(s);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     /* j_rt_free with hundreds of live throwables (no prior collect) walks
      * the OBJ_THROWABLE destructor path without double free or leak.  The

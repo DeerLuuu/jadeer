@@ -1,0 +1,37 @@
+# async v1: a class's own method that overrides a used trait method with a different
+# coroutine contract -> OverrideCoroutineMismatch (@ derived class method name).
+# G uses the async trait method without overriding it: coroutine-ness is copied, clean.
+from std.async import yield_now
+
+trait A:
+    func m() -> int:
+        await yield_now()
+        return 1
+
+class C:
+    uses A
+    func m() -> int:
+        return 2
+
+trait B:
+    func n() -> int:
+        return 1
+
+class D:
+    uses B
+    func n() -> int:
+        await yield_now()
+        return 2
+
+trait E:
+    func p() -> int:
+        return 1
+
+class F:
+    uses E
+    func p() -> int:
+        await yield_now()
+        return 2
+
+class G:
+    uses A

@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-I-A GC integration (stress across the new
+/* Independent verification: RN-I-A GC integration (stress across the new
  * opcode layer, roots for the appended metadata buffers, cycles through
  * bound methods and self-referential pools, destructor churn, buffer-root
  * coverage across stack growth).
@@ -6,6 +6,8 @@
  * Contract: docs/RUNTIME_NATIVE_VM_LANGUAGE_CONTRACT.md section 10 and
  * matrix rows RN-I-A-P-GC1..GC5. */
 #include "rnia_check.h"
+
+
 
 /* Native variadic sink for the CALL_TUPLE growth test (GC5). */
 static size_t g_sink_argc = 999;
@@ -288,7 +290,7 @@ static void test_gc2_roots(void) {
 
     /* Unroot: everything reclaims. */
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -309,9 +311,9 @@ static void test_gc3_cycles(void) {
         j_object_set(s, inst, 0, arr);           /* inst.f -> arr */
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);      /* cycle reclaimed */
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));      /* cycle reclaimed */
         j_gc_collect(s);                         /* idempotent */
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -327,9 +329,9 @@ static void test_gc3_cycles(void) {
         j_vm_function_set_const(s, fn, 0, fn);   /* fn -> fn */
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -368,9 +370,9 @@ static void test_gc3_cycles(void) {
         /* inst -> bm -> receiver(inst): rooted only via inst until now. */
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -410,10 +412,11 @@ static void test_gc3_cycles(void) {
         j_root_restore(s, mark);
         j_root_push(s, &inst);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 9);      /* inst + cls + cls name +
-                                                    field "m" + table "m" +
-                                                    mfn + mfn name + "KEEP"
-                                                    const + bm */
+        /* VM v3: cls name "CycD" and the shared canonical "m" (field and
+         * method-table name collapse to one interned object) are GC roots;
+         * the 6 non-interned objects remain: inst, cls, mfn, mfn name,
+         * "KEEP" const, bm. */
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s) + 6);
         JValue bm = j_object_get(s, inst, 0);
         CHECK_C(bm.tag == JV_OBJECT);
         CHECK_C(((JGcObject*)bm.as.ptr)->kind == (uint32_t)OBJ_METHOD);
@@ -493,7 +496,7 @@ static void test_gc4_churn(void) {
         /* Drop every root; everything must reclaim, then j_rt_free. */
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 }

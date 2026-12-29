@@ -67,8 +67,8 @@ _Static_assert(J_HOST_CAP_FS == (1u << 0) && J_HOST_CAP_IO == (1u << 1) &&
                "capability bits frozen in descriptor order");
 _Static_assert((int)JV_FUNCTION == 10 && (int)JV_BIGINT == 13,
                "JTag values used by the bridge are frozen");
-_Static_assert(J_HOST_BUILTIN_COUNT == 148u && J_HOST_CLASS_COUNT == 9u &&
-                   J_HOST_REGISTRY_SLOTS == 157u,
+_Static_assert(J_HOST_BUILTIN_COUNT == 152u && J_HOST_CLASS_COUNT == 9u &&
+                   J_HOST_REGISTRY_SLOTS == 161u,
                "core registry sizes: 14 frozen RN-J rows + 2 appended "
                "raw-byte FS builtins + 6 appended string/format builtins + "
                "2 appended UTF-8-bytes / float-bits builtins + 2 appended "
@@ -76,8 +76,8 @@ _Static_assert(J_HOST_BUILTIN_COUNT == 148u && J_HOST_CLASS_COUNT == 9u &&
                "builtins + 7 t4 Range builtins + 19 t5 String methods, "
                "+ 4 signal batch v1 rows + 12 Runtime Foundations std.json "
                "+ 2 std.process rows + 9 std.path rows + 6 std.fs rows "
-               "+ 10 std.log rows + 9 std.random rows, "
-               "9 classes, 157 slots");
+               "+ 10 std.log rows + 9 std.random rows + 4 async v1 rows, "
+               "9 classes, 161 slots");
 _Static_assert(J_HOST_CAP_PATH == (1u << 10), "J_HOST_CAP_PATH bit");
 _Static_assert(J_HOST_CAP_RANDOM == (1u << 11), "J_HOST_CAP_RANDOM bit");
 _Static_assert(J_HOST_CAP_LOG == (1u << 12), "J_HOST_CAP_LOG bit");

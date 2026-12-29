@@ -1,0 +1,10 @@
+# t5 independent check negative: a coroutine declares an out parameter.
+from std.async import yield_now
+
+func f(out x: int) -> void:
+    x = 1
+    await yield_now()
+
+func main() -> void:
+    var n: int = 0
+    f(out n)

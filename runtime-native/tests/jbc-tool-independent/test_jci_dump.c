@@ -9,6 +9,8 @@
  * deterministic save order (see jci_check.h for the index derivation). */
 #include "jci_check.h"
 
+
+
 #define TIMEOUT 120000u
 
 static char g_expected[24576];
@@ -320,7 +322,7 @@ static void jci_trunc_end(JciTrunc* t) {
     remove(t->path);
     j_root_restore(t->s, t->mark);
     j_gc_collect(t->s);
-    CHECK(j_gc_object_count(t->s) == 0);
+    CHECK(j_gc_object_count(t->s) == jadeer_v3_interned_count(t->s));
     j_rt_free(t->s);
 }
 

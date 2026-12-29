@@ -1,0 +1,41 @@
+## shapes.jde — generic, abstract, enum and applied-type signature coverage.
+##
+## Module doc paragraph two.
+
+## A measurable shape.
+abstract class Shape[T: int]:
+    ## The shape label.
+    var label: String = ""
+    ## Optional note; null when absent.
+    var note: String? = null
+    ## Shared dimension count.
+    static var dimensions: int = 2
+    ## Kind tag.
+    const KIND: int = 7
+
+    ## Area of the shape at the given scale.
+    func area(scale: float = 1.0) -> float
+
+    ## Static generic helper with a type parameter.
+    static func tag[N](name: N) -> String:
+        return "shape"
+
+    ## Bounds as a variadic tuple.
+    func bounds() -> Tuple[int, ...]:
+        return ()
+
+## Measure metric.
+enum Metric { Width = 1, Height, Depth = 3 }
+
+## A rectangle.
+class Rect:
+    extends Shape[int]
+    var width: int = 0
+    var height: int = 0
+
+    ## Area override.
+    func area(scale: float = 1.0) -> float:
+        return scale
+
+    func bounds() -> Tuple[int, ...]:
+        return (self.width, self.height)

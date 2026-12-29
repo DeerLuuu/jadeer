@@ -1,0 +1,53 @@
+## C1 (Array inline storage, J_ARRAY_INLINE_SLOTS) microbenchmark.
+##
+## Each bench_* entry is a 0-argument workload.  Run with
+##   jadeer-vm <image> --entry array_inline_bench::bench_small_arrays \
+##       --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited
+## and read "name|iters|ms|checksum" from stdout.  The checksum must be
+## identical for J_ARRAY_INLINE_SLOTS=0 and =2 (only allocation layout and
+## capacity progression change; observable results do not).
+##
+##   small_arrays  : array literal of 2 elements + one append (inline fits)
+##   array_build   : empty array + two appends (inline fits)
+##   grow_array    : array growing to 64 elements (leaves inline storage)
+
+from std.time import monotonic_ms
+
+
+func bench_small_arrays() -> void:
+    var total: int = 0
+    var t0: int = monotonic_ms()
+    for i in range(300000):
+        var a: Array[int] = [i, i + 1]
+        a.append(i + 2)
+        total += a[0] + a[1] + a[2]
+    var ms: int = monotonic_ms() - t0
+    print("small_arrays|300000|" + String(ms) + "|" + String(total))
+
+
+func bench_array_build() -> void:
+    var total: int = 0
+    var t0: int = monotonic_ms()
+    for i in range(300000):
+        var a: Array[int] = []
+        a.append(i)
+        a.append(i + 1)
+        total += a[0] + a[1]
+    var ms: int = monotonic_ms() - t0
+    print("array_build|300000|" + String(ms) + "|" + String(total))
+
+
+func bench_grow_array() -> void:
+    var total: int = 0
+    var t0: int = monotonic_ms()
+    for i in range(2000):
+        var a: Array[int] = []
+        for j in range(64):
+            a.append(i + j)
+        total += a[63] + a[0]
+    var ms: int = monotonic_ms() - t0
+    print("grow_array|2000|" + String(ms) + "|" + String(total))
+
+
+func main() -> void:
+    print("array_inline_bench: run with --entry array_inline_bench::bench_small_arrays|bench_array_build|bench_grow_array")

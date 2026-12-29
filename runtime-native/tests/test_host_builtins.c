@@ -26,6 +26,14 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
 #include "../src/host_builtins.h"
 
@@ -43,6 +51,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 /* ---- Test macro ---- */
@@ -75,15 +84,18 @@ _Static_assert(J_HOST_CAP_BYTES == (1u << 7), "J_HOST_CAP_BYTES");
 _Static_assert(J_HOST_CAP_SIGNAL == (1u << 8), "J_HOST_CAP_SIGNAL");
 _Static_assert(J_BC_FORMAT_VERSION == 1u, "v1 format version unchanged");
 _Static_assert(J_BC_FORMAT_VERSION_2 == 2u, "v2 format version");
-_Static_assert(J_HOST_BUILTIN_COUNT == 148u,
+_Static_assert(J_BC_FORMAT_VERSION_3 == 3u, "VM v3 format version");
+_Static_assert(J_BC_CURRENT_FORMAT_VERSION == 3u, "VM v3 is the only current format");
+_Static_assert(J_HOST_BUILTIN_COUNT == 152u,
                "core table size (100 rows + 12 Runtime Foundations std.json "
                "rows + 2 std.process rows + 9 std.path rows + 6 std.fs rows "
-               "+ 10 std.log rows + 9 std.random rows)");
+               "+ 10 std.log rows + 9 std.random rows + 4 async v1 rows)");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "Host class count");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 157u, "registry slots (148 + 9)");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 161u, "registry slots (152 + 9)");
 _Static_assert(J_HOST_CAP_PATH == (1u << 10), "J_HOST_CAP_PATH bit");
 _Static_assert(J_HOST_CAP_RANDOM == (1u << 11), "J_HOST_CAP_RANDOM bit");
 _Static_assert(J_HOST_CAP_LOG == (1u << 12), "J_HOST_CAP_LOG bit");
+_Static_assert(J_HOST_CAP_ASYNC == (1u << 13), "J_HOST_CAP_ASYNC bit");
 
 /* ---- Process helper ---- */
 
@@ -466,7 +478,7 @@ static void make_host_image(TBuf* b, unsigned version, int is_class,
 /* RN-J-P-01: registry / frozen core table / lazy binding                    */
 /* ======================================================================== */
 
-static const char* const k_builtin_names[148] = {
+static const char* const k_builtin_names[152] = {
     "fs.read_text", "fs.write_text", "fs.list_dir", "fs.exists",
     "fs.is_dir", "stdout.write", "stdout.flush", "stderr.write",
     "stderr.flush", "proc.args", "proc.env", "time.monotonic_ms",
@@ -513,9 +525,11 @@ static const char* const k_builtin_names[148] = {
     /* Runtime Foundations std.random rows: Appendix A ids 140..148. */
     "random.seed", "random.randomize", "random.next_u64", "random.next_int",
     "random.next_range", "random.next_float", "random.next_bool",
-    "random.choice", "random.shuffle"
+    "random.choice", "random.shuffle",
+    /* async v1 append-only rows: Appendix A ids 149..152. */
+    "async.new_task", "async.try_start", "async.sleep", "async.yield_now"
 };
-static const size_t k_builtin_arity[148] = {
+static const size_t k_builtin_arity[152] = {
     1, 2, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 2, 1,
     1, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2,
     2, 1, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 2, 1, 1, 1,
@@ -537,9 +551,11 @@ static const size_t k_builtin_arity[148] = {
     0, 3, 2, 5, 3, 3, 3, 3, 3, 1,
     /* std.random: seed(1), randomize(0), next_u64(0), next_int(1),
      * next_range(2), next_float(0), next_bool(0), choice(1), shuffle(1). */
-    1, 0, 0, 1, 2, 0, 0, 1, 1
+    1, 0, 0, 1, 2, 0, 0, 1, 1,
+    /* async v1: new_task(1, variadic), try_start(1), sleep(1), yield_now(0). */
+    1, 1, 1, 0
 };
-static const uint32_t k_builtin_caps[148] = {
+static const uint32_t k_builtin_caps[152] = {
     J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS, J_HOST_CAP_FS,
     J_HOST_CAP_FS, J_HOST_CAP_IO, J_HOST_CAP_IO, J_HOST_CAP_IO,
     J_HOST_CAP_IO, J_HOST_CAP_PROC, J_HOST_CAP_PROC, J_HOST_CAP_TIME,
@@ -584,9 +600,11 @@ static const uint32_t k_builtin_caps[148] = {
     /* Runtime Foundations std.random: the new J_HOST_CAP_RANDOM bit. */
     J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM,
     J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM,
-    J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM
+    J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM, J_HOST_CAP_RANDOM,
+    /* async v1: the appended J_HOST_CAP_ASYNC bit on all four rows. */
+    J_HOST_CAP_ASYNC, J_HOST_CAP_ASYNC, J_HOST_CAP_ASYNC, J_HOST_CAP_ASYNC
 };
-static const bool k_builtin_variadic[148] = {
+static const bool k_builtin_variadic[152] = {
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
@@ -606,7 +624,9 @@ static const bool k_builtin_variadic[148] = {
     false, false, false, false, false, false,
     /* std.log (10) + std.random (9): every row is non-variadic. */
     false, false, false, false, false, false, false, false, false, false,
-    false, false, false, false, false, false, false, false, false
+    false, false, false, false, false, false, false, false, false,
+    /* async v1: async.new_task is variadic (min arity 1); the rest are not. */
+    true, false, false, false
 };
 static const char* const k_class_names[9] = {
     "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
@@ -621,7 +641,7 @@ static void test_registry_table(void) {
     /* Frozen table rows: id/name/arity/variadic/caps (100 frozen rows
      * plus the 12 append-only Runtime Foundations std.json rows and the
      * 2 append-only std.process rows). */
-    for (i = 0; i < 148; ++i) {
+    for (i = 0; i < 152; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK(d->id == (uint32_t)(i + 1u));
         CHECK(strcmp(d->name, k_builtin_names[i]) == 0);
@@ -645,9 +665,9 @@ static void test_registry_table(void) {
     CHECK(j_host_builtin(s, "proc.args", 9).tag == JV_NULL);
     j_rt_free(s);
 
-    /* CORE: 148 names hit, JV_FUNCTION, arity/variadic/name, identity. */
+    /* CORE: 152 names hit, JV_FUNCTION, arity/variadic/name, identity. */
     s = new_core_state();
-    for (i = 0; i < 148; ++i) {
+    for (i = 0; i < 152; ++i) {
         JValue h = j_host_builtin(s, k_builtin_names[i],
                                   strlen(k_builtin_names[i]));
         JValue h2;
@@ -1552,7 +1572,7 @@ static void test_fs_byte_builtins(void) {
         CHECK(j_bc_save_file(s, mod2, bcpath, strlen(bcpath)) == JR_OK);
         got = file_read_raw(bcpath, &n);
         CHECK(n > 32u && memcmp(got, "JADEERBC", 8) == 0);
-        CHECK(t_rd32((const unsigned char*)got + 8) == 2u);
+        CHECK(t_rd32((const unsigned char*)got + 8) == 3u);
         free(got);
         CHECK(j_bc_load_file(s, bcpath, strlen(bcpath), &loaded) == JR_OK);
         CHECK(loaded.tag == JV_OBJECT);
@@ -2097,7 +2117,7 @@ static void test_str_builtins(void) {
             CHECK(j_vm_validate(s, fn2) == JR_OK);
             CHECK(j_bc_save(s, mod2, &bytes, &blen) == JR_OK);
             CHECK(blen > 32u && memcmp(bytes, "JADEERBC", 8) == 0);
-            CHECK(t_rd32((const unsigned char*)bytes + 8u) == 2u);
+            CHECK(t_rd32((const unsigned char*)bytes + 8u) == 3u);
             CHECK(t_count_tag((const unsigned char*)bytes, 0x0Cu) == 6u);
             s2 = new_core_state();
             CHECK(j_bc_load(s2, bytes, blen, &loaded) == JR_OK);
@@ -2415,7 +2435,7 @@ static void test_stage2_byte_bit_builtins(void) {
         CHECK(j_vm_validate(s, fn2) == JR_OK);
         CHECK(j_bc_save(s, mod2, &bytes, &blen) == JR_OK);
         CHECK(blen > 32u && memcmp(bytes, "JADEERBC", 8) == 0);
-        CHECK(t_rd32((const unsigned char*)bytes + 8u) == 2u);
+        CHECK(t_rd32((const unsigned char*)bytes + 8u) == 3u);
         CHECK(t_count_tag((const unsigned char*)bytes, 0x0Cu) == 2u);
         s2 = new_core_state();
         CHECK(j_bc_load(s2, bytes, blen, &loaded) == JR_OK);
@@ -2992,7 +3012,7 @@ static void test_stage3_byte_sequence_builtins(void) {
         CHECK(j_vm_validate(s, fn2) == JR_OK);
         CHECK(j_bc_save(s, mod2, &bytes, &blen) == JR_OK);
         CHECK(blen > 32u && memcmp(bytes, "JADEERBC", 8) == 0);
-        CHECK(t_rd32((const unsigned char*)bytes + 8u) == 2u);
+        CHECK(t_rd32((const unsigned char*)bytes + 8u) == 3u);
         CHECK(t_count_tag((const unsigned char*)bytes, 0x0Cu) == 2u);
         s2 = new_core_state();
         CHECK(j_bc_load(s2, bytes, blen, &loaded) == JR_OK);
@@ -3321,7 +3341,7 @@ static void test_vm_all_builtins(void) {
             size_t n = 0;
             char* bytes = file_read_raw(fpath2, &n);
             CHECK(n > 32 && memcmp(bytes, "JADEERBC", 8) == 0);
-            CHECK(t_rd32((const unsigned char*)bytes + 8) == 2u);
+            CHECK(t_rd32((const unsigned char*)bytes + 8) == 3u);
             free(bytes);
         }
         j_root_restore(s, mark);
@@ -3452,7 +3472,7 @@ static void test_exception_bridge(void) {
 
     rc = j_bc_save(s, mod, &bytes, &blen);
     CHECK(rc == JR_OK);
-    CHECK(t_rd32((const unsigned char*)bytes + 8) == 2u);
+    CHECK(t_rd32((const unsigned char*)bytes + 8) == 3u);
     CHECK(t_count_tag((const unsigned char*)bytes, 0x0Cu) == 1u);
     CHECK(t_count_tag((const unsigned char*)bytes, 0x0Du) == 2u);
 
@@ -3727,7 +3747,7 @@ static void test_ref_positions(void) {
     }
 
     CHECK(j_bc_save(s, mod, &bytes, &blen) == JR_OK);
-    CHECK(t_rd32((const unsigned char*)bytes + 8) == 2u);
+    CHECK(t_rd32((const unsigned char*)bytes + 8) == 3u);
     CHECK(t_count_tag((const unsigned char*)bytes, 0x0Cu) == 1u); /* dedup */
     CHECK(t_count_tag((const unsigned char*)bytes, 0x0Du) == 0u);
 
@@ -3787,7 +3807,7 @@ static void test_format_and_versions(void) {
     mod1 = build_simple_module(s, "rnj_v1", "main");
     CHECK(j_bc_save(s, mod1, &v1, &v1len) == JR_OK);
     CHECK(v1len > 40u);
-    CHECK(t_rd32((const unsigned char*)v1 + 8) == 1u);
+    CHECK(t_rd32((const unsigned char*)v1 + 8) == 3u);
     CHECK(j_bc_save(s, mod1, &v1b, &v1blen) == JR_OK);
     CHECK(v1len == v1blen && memcmp(v1, v1b, v1len) == 0);
     CHECK(t_count_tag((const unsigned char*)v1, 0x0Cu) == 0u);
@@ -3801,7 +3821,7 @@ static void test_format_and_versions(void) {
         CHECK(j_bc_load(s, v1, v1len, &m) == JR_OK);
         CHECK(j_bc_save(s, m, &c, &clen) == JR_OK);
         CHECK(clen == v1len && memcmp(c, v1, v1len) == 0);
-        CHECK(t_rd32((const unsigned char*)c + 8) == 1u);
+        CHECK(t_rd32((const unsigned char*)c + 8) == 3u);
         j_bc_free(c);
     }
     j_bc_free(v1);
@@ -3829,7 +3849,7 @@ static void test_format_and_versions(void) {
         reg_fn(s, mod2, mk_fn(s, "main", 0, 0, k, 7, code, 2));
     }
     CHECK(j_bc_save(s, mod2, &a, &alen) == JR_OK);
-    CHECK(t_rd32((const unsigned char*)a + 8) == 2u);
+    CHECK(t_rd32((const unsigned char*)a + 8) == 3u);
     CHECK(t_count_tag((const unsigned char*)a, 0x0Cu) == 2u);
     CHECK(t_count_tag((const unsigned char*)a, 0x0Du) == 2u);
     CHECK(t_count_tag((const unsigned char*)a, 0x09u) == 2u); /* throwable + module */
@@ -3909,7 +3929,7 @@ static void test_format_and_versions(void) {
 
         /* duplicate HOST_BUILTIN records load to one registry handle */
         memset(&img, 0, sizeof img);
-        make_host_image(&img, 2u, 0, "fs.read_text", 1, 0);
+        make_host_image(&img, 3u, 0, "fs.read_text", 1, 0);
         t = new_core_state();
         sentinel = j_value_bool(true);
         m = sentinel;
@@ -3930,7 +3950,7 @@ static void test_format_and_versions(void) {
 
         /* duplicate HOST_CLASS records converge to one Host class handle */
         memset(&img, 0, sizeof img);
-        make_host_image(&img, 2u, 1, "HostNotFound", 1, 0);
+        make_host_image(&img, 3u, 1, "HostNotFound", 1, 0);
         t = new_core_state();
         CHECK(j_bc_load(t, (const char*)img.p, img.len, &m) == JR_OK);
         {
@@ -3947,7 +3967,7 @@ static void test_format_and_versions(void) {
         /* unconfigured registry: valid name is missing; set(CORE) then the
          * very same image loads and the constants hold the bound handles. */
         memset(&img, 0, sizeof img);
-        make_host_image(&img, 2u, 0, "fs.read_text", 1, 0);
+        make_host_image(&img, 3u, 0, "fs.read_text", 1, 0);
         t = j_rt_new();
         CHECK(t != NULL);
         j_gc_set_auto(t, false); /* see new_core_state: handles are unrooted */
@@ -3955,7 +3975,7 @@ static void test_format_and_versions(void) {
         CHECK(j_bc_load(t, (const char*)img.p, img.len, &m) ==
               JR_ERR_MISSING_BUILTIN);
         CHECK(m.tag == sentinel.tag && m.as.b == sentinel.as.b);
-        CHECK(j_gc_object_count(t) == 0u);
+        CHECK(j_gc_object_count(t) == jadeer_v3_interned_count(t));
         j_host_builtins_set(t, J_HOST_SET_CORE);
         CHECK(j_bc_load(t, (const char*)img.p, img.len, &m) == JR_OK);
         {
@@ -3972,14 +3992,14 @@ static void test_format_and_versions(void) {
             JValue mm = keep;
             TBuf bad;
             memset(&bad, 0, sizeof bad);
-            make_host_image(&bad, 2u, 0, "no.such.builtin", 0, 0);
+            make_host_image(&bad, 3u, 0, "no.such.builtin", 0, 0);
             CHECK(j_bc_load(t2, (const char*)bad.p, bad.len, &mm) ==
                   JR_ERR_MISSING_BUILTIN);
             CHECK(mm.tag == keep.tag && mm.as.b == keep.as.b);
             CHECK(j_gc_object_count(t2) == before);
             free(bad.p);
             memset(&bad, 0, sizeof bad);
-            make_host_image(&bad, 2u, 0, "", 0, 0);
+            make_host_image(&bad, 3u, 0, "", 0, 0);
             CHECK(j_bc_load(t2, (const char*)bad.p, bad.len, &mm) ==
                   JR_ERR_MISSING_BUILTIN);
             CHECK(j_gc_object_count(t2) == before);
@@ -3991,7 +4011,7 @@ static void test_format_and_versions(void) {
 
         /* L3: name_ref not a STRING -> BAD_ENCODING; body_len != 4 -> same */
         memset(&img, 0, sizeof img);
-        make_host_image(&img, 2u, 0, "fs.read_text", 0, 1);
+        make_host_image(&img, 3u, 0, "fs.read_text", 0, 1);
         t = new_core_state();
         m = sentinel;
         CHECK(j_bc_load(t, (const char*)img.p, img.len, &m) ==
@@ -4001,7 +4021,7 @@ static void test_format_and_versions(void) {
         free(img.p);
 
         memset(&img, 0, sizeof img);
-        make_host_image(&img, 2u, 0, "fs.read_text", 0, 2);
+        make_host_image(&img, 3u, 0, "fs.read_text", 0, 2);
         t = new_core_state();
         m = sentinel;
         CHECK(j_bc_load(t, (const char*)img.p, img.len, &m) ==
@@ -4010,13 +4030,13 @@ static void test_format_and_versions(void) {
         j_rt_free(t);
         free(img.p);
 
-        /* v1 declaring a HOST record -> BAD_ENCODING (strict per version) */
+        /* VM v3: v1 images are rejected at the version gate (D-01). */
         memset(&img, 0, sizeof img);
         make_host_image(&img, 1u, 0, "fs.read_text", 0, 0);
         t = new_core_state();
         m = sentinel;
         CHECK(j_bc_load(t, (const char*)img.p, img.len, &m) ==
-              JR_ERR_BAD_ENCODING);
+              JR_ERR_BAD_VERSION);
         CHECK(m.tag == sentinel.tag);
         j_rt_free(t);
         free(img.p);
@@ -4025,13 +4045,13 @@ static void test_format_and_versions(void) {
         make_host_image(&img, 1u, 1, "HostNotFound", 0, 0);
         t = new_core_state();
         CHECK(j_bc_load(t, (const char*)img.p, img.len, &m) ==
-              JR_ERR_BAD_ENCODING);
+              JR_ERR_BAD_VERSION);
         j_rt_free(t);
         free(img.p);
 
-        /* version 3 -> BAD_VERSION */
+        /* old version 2 -> BAD_VERSION (only v3 is accepted) */
         memset(&img, 0, sizeof img);
-        make_host_image(&img, 3u, 0, "fs.read_text", 0, 0);
+        make_host_image(&img, 2u, 0, "fs.read_text", 0, 0);
         t = new_core_state();
         m = sentinel;
         CHECK(j_bc_load(t, (const char*)img.p, img.len, &m) ==
@@ -4041,7 +4061,7 @@ static void test_format_and_versions(void) {
         free(img.p);
     }
 
-    /* v2 image patched to declare v1 -> BAD_ENCODING */
+    /* v3 image patched to an old version word -> BAD_VERSION */
     {
         JState* t = new_core_state();
         unsigned char* cp = (unsigned char*)malloc(alen);
@@ -4052,12 +4072,10 @@ static void test_format_and_versions(void) {
         /* strip checksum so the header-level checksum rule does not mask it */
         t_wr32(cp + 12, 0u);
         CHECK(j_bc_load(t, (const char*)cp, alen - 8u, &mm) ==
-              JR_ERR_BAD_ENCODING);
-        CHECK(mm.tag == sentinel.tag);
-        t_wr32(cp + 8, 3u);
-        CHECK(j_bc_load(t, (const char*)cp, alen - 8u, &mm) ==
               JR_ERR_BAD_VERSION);
         CHECK(mm.tag == sentinel.tag);
+        t_wr32(cp + 8, 3u);
+        CHECK(j_bc_load(t, (const char*)cp, alen - 8u, &mm) == JR_OK);
         free(cp);
         j_rt_free(t);
     }
@@ -4123,7 +4141,7 @@ static void test_save_mixed_closure(void) {
     out_len = 0;
     CHECK(j_bc_save(s, mod, &out_bytes, &out_len) == JR_OK);
     CHECK(out_bytes != NULL && out_len > 32u);
-    CHECK(t_rd32((const unsigned char*)out_bytes + 8) == 2u);
+    CHECK(t_rd32((const unsigned char*)out_bytes + 8) == 3u);
     j_bc_free(out_bytes);
 
     j_rt_free(s);
@@ -4314,7 +4332,7 @@ static void test_bootstrap_smoke(void) {
 
     rc = j_bc_save(s, mod, &image, &image_len);
     CHECK(rc == JR_OK);
-    CHECK(t_rd32((const unsigned char*)image + 8) == 2u);
+    CHECK(t_rd32((const unsigned char*)image + 8) == 3u);
     /* exactly the three referenced builtins: fs.read_text, stdout.write,
      * bc.save_file ... plus fs.write_text used by the write step */
     CHECK(t_count_tag((const unsigned char*)image, 0x0Cu) == 4u);
@@ -4771,7 +4789,7 @@ static void test_gc_stress_all_builtins(void) {
     /* saving under stress is zero-GC-allocation and byte-identical */
     CHECK(j_bc_save(s, mod, &bytes_stress, &stress_len) == JR_OK);
     CHECK(stress_len == plain_len && memcmp(bytes_stress, bytes_plain, plain_len) == 0);
-    CHECK(t_rd32((const unsigned char*)bytes_stress + 8) == 2u);
+    CHECK(t_rd32((const unsigned char*)bytes_stress + 8) == 3u);
 
     j_root_restore(s, rmark);
     j_gc_set_stress(s, false);
@@ -4926,7 +4944,7 @@ static void test_gc_roots_and_lazy_classes(void) {
             CHECK(j_value_is_throwable(caught));
             CHECK(j_bc_save(states[0], mod, &bytes, &blen) == JR_OK);
             CHECK(blen > 32u &&
-                  t_rd32((const unsigned char*)bytes + 8) == 2u);
+                  t_rd32((const unsigned char*)bytes + 8) == 3u);
             j_bc_free(bytes);
             if ((round % 100) == 0) {
                 CHECK(j_bc_load(w, (const char*)0, 0, &m) ==
@@ -5037,7 +5055,7 @@ static void test_gc_resources(void) {
             size_t n = 0;
             char* bytes = file_read_raw(spath, &n);
             CHECK(n > 32u && memcmp(bytes, "JADEERBC", 8) == 0);
-            CHECK(t_rd32((const unsigned char*)bytes + 8) == 2u);
+            CHECK(t_rd32((const unsigned char*)bytes + 8) == 3u);
             free(bytes);
         }
         remove(spath);

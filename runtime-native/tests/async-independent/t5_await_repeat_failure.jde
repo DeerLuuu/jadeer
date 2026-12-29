@@ -1,0 +1,19 @@
+# t5 independent: a failed Task can be awaited again and rethrows the same
+# language exception each time; a completed Task returns the same result.
+from std.async import yield_now
+
+func boom() -> void:
+    await yield_now()
+    raise ValueError.new("same")
+
+func main() -> void:
+    var t: Task[void] = boom()
+    try:
+        await t
+    except ValueError as e:
+        print("first", e.message)
+    try:
+        await t
+    except ValueError as e:
+        print("second", e.message)
+    print("end")

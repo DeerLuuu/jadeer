@@ -1,0 +1,7 @@
+# t5 independent: an infinite sleep(0) loop must not drift virtual time
+# forever; the whole-program budget stops it (run with --max-steps 300).
+from std.async import sleep
+
+func main() -> void:
+    while true:
+        await sleep(0)

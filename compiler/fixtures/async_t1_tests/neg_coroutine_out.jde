@@ -1,0 +1,25 @@
+# async v1 / C-ASY-09: a coroutine declaration (body awaits, or async abstract method)
+# cannot declare out parameters -> CoroutineOutParameter (@ first out param, one per
+# function). Sync out declarations and sync out calls inside coroutines are unaffected.
+from std.async import yield_now
+
+func co(out y: int) -> int:
+    await yield_now()
+    y = 5
+    return y
+
+abstract class A:
+    async func m(out x: int) -> int
+
+func syncout(out z: int) -> int:
+    z = 7
+    return z
+
+func use_syncout() -> int:
+    await yield_now()
+    var w: int = 0
+    var r: int = syncout(out w)
+    return r + w
+
+func normal(out z: int) -> void:
+    z = 1

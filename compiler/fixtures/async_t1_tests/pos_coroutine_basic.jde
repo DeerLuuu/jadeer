@@ -1,0 +1,34 @@
+# async v1 / C-ASY-02 + C-ASY-03: implicit coroutine discovery (any reachable body
+# position), call type Task[R], await result typing, forward calls and void await.
+from std.async import yield_now
+
+func tick() -> int:
+    await yield_now()
+    return 7
+
+func forward_caller() -> int:
+    return await forward_target(3)
+
+func forward_target(x: int) -> int:
+    await yield_now()
+    return x + 1
+
+func no_await() -> int:
+    return 41
+
+# Sync function whose declared return type is Task[int]: no await in its own body.
+func calls_coroutine() -> Task[int]:
+    return tick()
+
+func void_co() -> void:
+    await yield_now()
+
+func main() -> void:
+    var t: Task[int] = tick()
+    var v: int = await t
+    var w: int = await forward_caller()
+    var s: int = await calls_coroutine()
+    var direct: int = no_await()
+    await void_co()
+    var again: int = await t
+    print(v, w, s, direct, again)

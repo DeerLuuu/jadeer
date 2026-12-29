@@ -1,0 +1,28 @@
+{
+  "manifest_version": 1,
+  "abi_version": 1,
+  "name": "jadeer-ext-smoke",
+  "version": "0.1.0",
+  "module": "std.extsmoke",
+  "library": "ext-smoke.dll",
+  "functions": [
+    {"name": "add", "signature": "i64(i64,i64)"},
+    {"name": "greet", "signature": "String(String)"},
+    {"name": "is_even", "signature": "bool(i64)"},
+    {"name": "half", "signature": "f64(f64)"},
+    {"name": "ping", "signature": "void()"},
+    {"name": "fail_bad_arg", "signature": "void()"},
+    {"name": "fail_bad_state", "signature": "void()"},
+    {"name": "fail_unsupported", "signature": "void()"},
+    {"name": "fail_engine", "signature": "void()"},
+    {"name": "fail_oom", "signature": "void()"},
+    {"name": "fail_internal", "signature": "void()"},
+    {"name": "bad_return_tag", "signature": "i64()"},
+    {"name": "bad_return_reserved", "signature": "i64()"},
+    {"name": "bad_return_string", "signature": "String()"},
+    {"name": "bad_return_utf8", "signature": "String()"},
+    {"name": "echo_string", "signature": "String(String)"},
+    {"name": "concat3", "signature": "String(String,String,String)"},
+    {"name": "sum_to", "signature": "i64(i64)"}
+  ]
+}

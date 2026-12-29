@@ -40,7 +40,8 @@ set(RT_SOURCES
     ../../src/throwable.c
     ../../src/task.c
     ../../src/vm.c
-    ../../src/lang_ops.c
+../../src/lang_ops.c
+../../src/intern.c
     ../../src/bc_format.c
     ../../src/platform.c
 ../../src/host_builtins.c

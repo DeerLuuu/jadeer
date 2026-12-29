@@ -1,0 +1,6 @@
+# async v1 / C-ASY-01: names outside std.async's frozen export list ->
+# UnresolvedImportName (module exists, export does not).
+from std.async import nope
+
+func main() -> void:
+    pass

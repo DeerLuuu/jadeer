@@ -1,0 +1,21 @@
+# async v1 / C-ASY-01: `from std.async import ...` and `as` aliases resolve to clean
+# static signatures; the four std.async names are importable and callable.
+from std.async import spawn, sleep, yield_now
+from std.async import spawn as go, sleep as nap, yield_now as give
+
+func co(x: int) -> int:
+    await nap(1)
+    await give()
+    return x * 2
+
+func main() -> void:
+    var t: Task[int] = co(21)
+    go[int](t)
+    var r: int = await t
+    var s: Task[void] = nap(0)
+    var z: Task[void] = give()
+    await s
+    await z
+    var unused_import: Task[void] = sleep(5)
+    await unused_import
+    print(r)

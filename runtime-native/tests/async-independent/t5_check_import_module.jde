@@ -1,0 +1,6 @@
+# t5 independent check negative: import std.async (qualified form) is not
+# supported; only from-import of the three names is.
+import std.async
+
+func main() -> void:
+    print(1)

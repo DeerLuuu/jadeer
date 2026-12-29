@@ -8,6 +8,14 @@
  * (run in child processes). */
 #include "runtime_internal.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 #include <float.h>
 #include <math.h>
 #include <stddef.h>
@@ -22,6 +30,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 #define CHECK(cond)                                                    \
@@ -39,7 +48,7 @@ _Static_assert(JO_NEW_ARRAY == 0x19 && JO_DIV == 0x31 &&
                    JO_NEW_OBJECT == 0x3B && JO_CALL_TUPLE == 0x46,
                "RN-I-A opcode values 0x19..0x46");
 _Static_assert(OBJ_METHOD == 15, "OBJ_METHOD appended after OBJ_THROWABLE");
-_Static_assert(sizeof(JClass) == 160, "JClass size on x64 (RN-I-A)");
+_Static_assert(sizeof(JClass) == 176, "JClass size on x64 (VM v3)");
 _Static_assert(offsetof(JClass, method_names) == 72 &&
                    offsetof(JClass, method_fns) == 80 &&
                    offsetof(JClass, method_count) == 88 &&
@@ -68,9 +77,10 @@ _Static_assert(sizeof(JBoundMethod) == 56 &&
                    offsetof(JBoundMethod, receiver) == 40,
                "JBoundMethod layout");
 _Static_assert(sizeof(JVm) == 240 && sizeof(JVmFrame) == 24 &&
-               sizeof(JTask) == 176 && sizeof(JTaskSnapshot) == 152 &&
+               sizeof(JTask) == 200 && sizeof(JTaskSnapshot) == 152 &&
                    sizeof(JValue) == 16,
-               "RN-F frozen layouts unchanged by RN-I-A");
+               "RN-F frozen layouts unchanged by RN-I-A; JTask 176 -> 200 "
+               "by async v1 append-only kind/deadline/seq");
 _Static_assert(J_VALUE_EQ_MAX_DEPTH == 256u, "VALUE_EQ depth constant");
 
 /* ---- Rooting helpers ----
@@ -3560,7 +3570,7 @@ static void test_gc_roots(void) {
         CHECK(f && os == 0);
         j_root_restore(s, rm);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* Rooted class -> method table, static slots, trait names and interface
@@ -3615,7 +3625,7 @@ static void test_gc_roots(void) {
         CHECK(j_gc_object_count(s) == stable);
         j_root_restore(s, rm);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* Rooted bound method -> fn + receiver survive. */
@@ -3658,7 +3668,7 @@ static void test_gc_roots(void) {
         }
         j_root_restore(s, rm);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     printf("gc_roots: OK\n");
@@ -3681,9 +3691,9 @@ static void test_gc_cycles(void) {
         j_root_restore(s, rm);
         g_keep_n = km;
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* Method table fn <-> its own constant pool self cycle. */
@@ -3719,7 +3729,7 @@ static void test_gc_cycles(void) {
         CHECK(j_gc_object_count(s) == stable);
         j_root_restore(s, rm);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* obj.field = bound method; bound.receiver = obj cycle. */
@@ -3744,9 +3754,9 @@ static void test_gc_cycles(void) {
         j_root_restore(s, rm);
         g_keep_n = km;
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     printf("gc_cycles: OK\n");
@@ -3792,7 +3802,7 @@ static void test_gc_churn(void) {
         j_root_restore(s, rm);
         g_keep_n = km;
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
     /* j_rt_free on a state that still holds live objects and metadata. */
     {

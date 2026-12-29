@@ -1,4 +1,4 @@
-﻿/* Shared helpers for the independent RN-I-B verification tests (.jbc image
+/* Shared helpers for the independent RN-I-B verification tests (.jbc image
  * save / load / validation / file / GC).
  *
  * Contract: docs/RUNTIME_NATIVE_BYTECODE_FORMAT_CONTRACT.md (frozen round 1).
@@ -25,6 +25,14 @@
 
 #include "jadeer_rt.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -38,6 +46,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 /* ---- Frozen public constants (contract 1.1 / 1.2 / 2.4) ---- */
@@ -306,7 +315,7 @@ static inline void rnib_expect_load(const char* img, size_t len,
     }
     rnib_untouched(out);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -391,7 +400,7 @@ typedef struct RnibHandOpts {
 
 static inline RnibHandOpts rnib_hand_opts(uint32_t root_index) {
     RnibHandOpts o;
-    o.version = J_BC_FORMAT_VERSION;
+    o.version = J_BC_FORMAT_VERSION_3;
     o.flags = 1u;
     o.reserved0 = 0;
     o.reserved1 = 0;
@@ -750,7 +759,7 @@ static inline int rnib_report(const char* name) {
 static inline void rnib_state_free_checked(JState* s, size_t mark) {
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

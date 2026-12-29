@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jadeer runtime-native 图解讲解</title>
+<style>
+:root{
+  --bg:#f4f7fb; --panel:#ffffff; --ink:#172033; --muted:#5b6b82;
+  --line:#dbe4f0; --navy:#10233f; --blue:#2c6bed; --blue2:#e8f0ff;
+  --green:#14805e; --green2:#e3f6ee; --amber:#a45b00; --amber2:#fff4dc;
+  --red:#b42338; --red2:#ffe8ec; --purple:#6446c7; --purple2:#f1ecff;
+  --code:#0f1b2d; --codeInk:#e7eefb; --codeLine:#243755;
+  --radius:16px; --mono:"Cascadia Code","Consolas","SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15px/1.7 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+}
+a{color:var(--blue)}
+code{font-family:var(--mono); background:#eef3fa; border:1px solid #e1e9f4;
+  border-radius:5px; padding:1px 5px; font-size:.92em}
+pre{margin:0}
+.hero{
+  background:linear-gradient(135deg,#0d213c 0%,#163c72 55%,#1f58b5 100%);
+  color:#fff; padding:34px 36px 30px;
+}
+.hero .wrap{max-width:1360px;margin:0 auto}
+.hero h1{margin:0 0 10px;font-size:30px;line-height:1.3;letter-spacing:.2px}
+.hero p{margin:6px 0;color:#dce8ff;max-width:980px}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.badge{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 11px;font-size:12px;color:#eef5ff}
+.dot{width:8px;height:8px;border-radius:50%;background:#62e6ad;display:inline-block}
+.layout{max-width:1360px;margin:0 auto;display:grid;grid-template-columns:242px minmax(0,1fr);gap:28px;padding:26px 24px 70px}
+nav.side{position:sticky;top:18px;align-self:start;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);padding:14px 12px;box-shadow:0 6px 20px rgba(22,45,80,.05)}
+nav.side h2{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin:4px 10px 8px}
+nav.side a{display:block;text-decoration:none;color:var(--ink);padding:7px 10px;border-radius:9px;font-size:14px}
+nav.side a:hover{background:var(--blue2);color:var(--blue)}
+nav.side .sub{padding-left:22px;color:var(--muted);font-size:13px}
+main{min-width:0}
+section{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:25px 28px 27px;margin:0 0 22px;box-shadow:0 5px 18px rgba(22,45,80,.045)}
+section h2{margin:0 0 6px;font-size:22px;color:var(--navy)}
+section h3{margin:24px 0 6px;font-size:17px;color:var(--navy)}
+section h4{margin:18px 0 4px;font-size:15px}
+.lead{color:var(--muted);margin:0 0 16px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.kpi{background:#f7faff;border:1px solid #e4edf9;border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font-size:21px;color:var(--navy)}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.callout{border-left:4px solid var(--blue);background:var(--blue2);padding:11px 14px;border-radius:0 10px 10px 0;margin:13px 0}
+.callout.warn{border-color:#c18116;background:var(--amber2)}
+.callout.good{border-color:var(--green);background:var(--green2)}
+.callout.bad{border-color:var(--red);background:var(--red2)}
+.callout b{color:var(--navy)}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.8px}
+th,td{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left}
+th{background:#eef4fc;color:#223b60;font-weight:650}
+td code{white-space:pre-wrap;word-break:break-word}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:13px 15px;background:#fbfdff}
+.card h4{margin:0 0 5px;color:var(--navy)}
+.card p{margin:4px 0;color:#34465e;font-size:13.7px}
+.tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;font-weight:650;margin-right:4px}
+.t-blue{background:var(--blue2);color:var(--blue)} .t-green{background:var(--green2);color:var(--green)}
+.t-amber{background:var(--amber2);color:var(--amber)} .t-purple{background:var(--purple2);color:var(--purple)}
+.t-red{background:var(--red2);color:var(--red)} .t-grey{background:#eef1f6;color:#516176}
+/* file map */
+.filemap{display:grid;grid-template-columns:1.05fr 1fr;gap:18px;align-items:stretch}
+.box{border:1px solid var(--line);border-radius:12px;padding:13px 15px;background:#fbfdff}
+.box b{display:block;color:var(--navy)}
+.filelist{display:flex;flex-direction:column;gap:8px}
+.fileitem{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fbfdff}
+.fileitem .ficon{font-family:var(--mono);font-size:11px;padding:3px 6px;border-radius:6px;background:#eaf1fb;color:#2a4b7c;white-space:nowrap}
+.fileitem .ftxt{font-size:13.3px;color:#33465f}
+/* pipeline */
+.pipeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0}
+.pnode{border:1px solid #cddbf0;border-radius:11px;padding:9px 12px;background:#f7faff;font-size:13px}
+.pnode b{display:block;color:var(--navy)}
+.parrow{color:#6b80a0;font-size:21px}
+/* layered diagram */
+.layers{display:grid;grid-template-columns:190px 1fr;gap:10px;margin-top:12px}
+.layer{border-radius:11px;padding:12px 14px;border:1px solid var(--line)}
+.layer h5{margin:0 0 3px;font-size:14px}
+.layer p{margin:0;font-size:12.8px;color:#576980}
+.layer-head{background:#e8f0ff;border-color:#cbdcf8}
+.layer-body{background:#f6f9ff}
+.layer-inner{background:#fbfdff}
+/* data structures */
+.ds-wrap{display:grid;grid-template-columns:1.02fr 1fr;gap:18px;margin-top:12px}
+.ds-state{border:2px solid #244b84;border-radius:12px;background:#fbfdff;overflow:hidden}
+.ds-title{background:#244b84;color:#fff;padding:7px 12px;font-family:var(--mono);font-size:13px}
+.ds-field{display:grid;grid-template-columns:155px 1fr;gap:8px;padding:7px 11px;border-top:1px dashed #d7e1ee;font-size:13px}
+.ds-field:first-of-type{border-top:0}
+.ds-field .fname{font-family:var(--mono);color:#1a3d70}
+.ds-field .fdesc{color:#4c5e76}
+.ds-note{font-size:12.5px;color:var(--muted);margin-top:7px}
+.stackbox{border:1px solid #d2dfef;border-radius:10px;background:#f8fbff;padding:10px 12px;margin:8px 0}
+.stackrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.slot{min-width:74px;text-align:center;border:1px solid #c8d8ee;border-radius:7px;padding:5px 7px;background:#fff;font-family:var(--mono);font-size:12px}
+.slot.used{border-color:#4d85de;background:#eaf2ff;color:#17458d}
+.slot.empty{color:#a7b5c8;border-style:dashed}
+.arrowline{color:#6c81a0;font-weight:700}
+/* code tabs */
+.tabbar{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0 0}
+.tab{border:1px solid #cfdcee;background:#f4f8fe;border-radius:9px 9px 0 0;padding:8px 12px;cursor:pointer;font:13px var(--mono);color:#2c466e}
+.tab.active{background:var(--code);color:#fff;border-color:var(--code)}
+.codeframe{border:1px solid #1b2d46;border-radius:0 11px 11px 11px;overflow:hidden;background:var(--code)}
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#162942;color:#cfe0f7;padding:8px 13px;font-size:12.5px}
+.codehead .fname{font-family:var(--mono);color:#fff}
+.code-scroll{max-height:500px;overflow:auto;padding:8px 0 12px}
+.code-line{display:flex;min-height:20px;font:12.6px/1.65 var(--mono);white-space:pre}
+.code-line:hover{background:#172b47}
+.code-line .ln{flex:0 0 44px;text-align:right;padding-right:12px;color:#6682a7;user-select:none}
+.code-line .lc{color:#dde9f8;padding-right:18px}
+.code-line.active{background:#284b7d}
+.code-line.active .lc{color:#fff}
+.filedesc{margin:12px 0 0;color:#43566e;font-size:13.7px}
+.filedesc b{color:var(--navy)}
+/* functions table */
+.role-now{color:#1c5e47;background:#edf9f3;border:1px solid #cbe9dc;border-radius:6px;padding:2px 6px;font-size:12px;display:inline-block}
+.role-todo{color:#8a5b05;background:#fff6e3;border:1px solid #f0dfb8;border-radius:6px;padding:2px 6px;font-size:12px;display:inline-block}
+/* flow lab */
+.lab{border:1px solid #cfdcee;border-radius:13px;background:#f9fcff;padding:15px 16px;margin-top:12px}
+.lab h3{margin:0 0 5px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+button.btn{font:13px "Segoe UI","Microsoft YaHei",sans-serif;border:1px solid #aac2e4;background:#fff;color:#1b3e70;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.btn:hover{background:#edf4ff}
+button.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+.steppill{font-size:12px;color:#51647d;margin-left:auto}
+.flowgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:15px;margin-top:10px}
+.flow-code{border:1px solid #223a5a;border-radius:10px;background:var(--code);padding:7px 0;max-height:360px;overflow:auto}
+.flow-code .code-line .lc{font-size:12px}
+.flow-code .code-line.active{background:#34598d}
+.statepanel{border:1px solid var(--line);border-radius:10px;background:#fff;padding:11px 12px}
+.statepanel h4{margin:0 0 5px;font-size:13.5px;color:var(--navy)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:5px 9px;font-size:12.8px;margin:5px 0}
+.kv .k{color:#6a7b92}
+.kv .v{font-family:var(--mono);color:#1d3c67;word-break:break-word}
+.log{font-size:12.8px;color:#344b67;background:#f4f8fe;border:1px dashed #d2dfef;border-radius:8px;padding:8px 10px;min-height:50px;margin-top:9px}
+.log b{color:var(--navy)}
+.badge-out{display:inline-block;background:#162c49;color:#cfe0f7;border-radius:6px;padding:2px 8px;font-family:var(--mono);font-size:12px}
+/* GC lab */
+.gc-wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:center}
+.gc-svg{width:100%;height:auto;background:#fbfdff;border:1px solid #dbe6f4;border-radius:11px}
+.gc-svg .edge{stroke:#5d78a0;stroke-width:2.2;fill:none;marker-end:url(#arr)}
+.gc-svg .edge.dead{opacity:.22}
+.gc-svg .node rect{fill:#ffffff;stroke:#7e9cc4;stroke-width:2}
+.gc-svg .node text{fill:#243b5c;font:13px "Segoe UI","Microsoft YaHei",sans-serif;text-anchor:middle;dominant-baseline:middle}
+.gc-svg .node.marked rect{fill:#e2f5ec;stroke:#14805e;stroke-width:2.5}
+.gc-svg .node.dead rect{fill:#fff1f2;stroke:#cf6a78;stroke-dasharray:5 4;opacity:.65}
+.gc-svg .node.dead text{opacity:.5}
+.gc-svg .rootnode rect{fill:#e8f0ff;stroke:#2c6bed;stroke-width:2.5}
+.gc-svg .rootline{stroke:#2c6bed;stroke-width:2;fill:none;stroke-dasharray:5 4;marker-end:url(#arrblue)}
+.gc-svg .note{fill:#6b7f9b;font:11.5px "Segoe UI","Microsoft YaHei",sans-serif;text-anchor:middle}
+.gc-svg .badge{fill:#fff;stroke:#b8cbe4;stroke-width:1}
+.gc-svg .badgetext{fill:#415a7d;font:11px var(--mono);text-anchor:middle;dominant-baseline:middle}
+.gc-status{font-size:13px;color:#36526f;margin:8px 0 0;min-height:40px}
+/* matrix */
+.matrix td:nth-child(2),.matrix td:nth-child(3){font-size:13px}
+.ok{color:var(--green);font-weight:700}.no{color:var(--red);font-weight:700}.half{color:var(--amber);font-weight:700}
+ul.checks{list-style:none;padding:0;margin:8px 0}
+ul.checks li{position:relative;padding-left:22px;margin:5px 0;color:#33485f;font-size:13.8px}
+ul.checks li:before{content:"▸";position:absolute;left:4px;color:var(--blue);font-weight:700}
+ul.todo li:before{content:"□";color:#b27712}
+ul.done li:before{content:"✓";color:var(--green)}
+.small{font-size:12.7px;color:var(--muted)}
+footer{max-width:1360px;margin:0 auto;padding:0 24px 40px;color:#6b7d94;font-size:12.5px}
+@media(max-width:1000px){
+  .layout{grid-template-columns:1fr;padding:16px}
+  nav.side{position:static;display:flex;flex-wrap:wrap;gap:3px;padding:9px}
+  nav.side h2{width:100%;margin:2px 6px}
+  nav.side a{padding:5px 8px;font-size:12.5px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .filemap,.ds-wrap,.two,.three,.flowgrid,.gc-wrap{grid-template-columns:1fr}
+}
+@media print{
+  .hero{background:#10233f!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  nav.side{display:none}.layout{display:block;padding:12px}
+  section{break-inside:avoid;box-shadow:none}
+  .code-scroll{max-height:none}.controls{display:none}
+  body{background:#fff}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>Jadeer runtime-native 图解讲解</h1>
+    <p>用图、状态变化和逐文件注释，讲清楚你目前写好的 C 运行时骨架到底在做什么。</p>
+    <p class="small" style="color:#b9d1f8">代码快照：2026-12-17 · <code style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff">runtime-native/</code> · 实际文件：jadeer_rt.h（81 行）、gc.c（123 行）、value.c（10 行）、test_gc.c（30 行）、CMakeLists.txt（28 行）</p>
+    <div class="badges">
+      <span class="badge"><span class="dot"></span>CMake 已配置</span>
+      <span class="badge">test_gc.exe 可运行</span>
+      <span class="badge">当前输出：objects=0</span>
+      <span class="badge">阶段：M0 骨架，真实 GC 尚待实现</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="side">
+  <h2>阅读导航</h2>
+  <a href="#overview">1 · 全局地图</a>
+  <a href="#files">2 · 文件分工</a>
+  <a href="#structures">3 · 数据结构</a>
+  <a href="#functions">4 · 函数逐个看</a>
+  <a href="#code">5 · 逐文件代码讲解</a>
+  <a href="#flow" class="sub">test_gc 单步执行</a>
+  <a href="#rootlab" class="sub">根栈可视化</a>
+  <a href="#gc-lab" class="sub">Mark-Sweep 演练</a>
+  <a href="#status">6 · 现在完成了什么</a>
+  <a href="#issues">7 · 注意点与坑</a>
+  <a href="#next">8 · 下一步路线</a>
+</nav>
+
+<main>
+
+<!-- ===================== 1 ===================== -->
+<section id="overview">
+  <h2>1 · 全局地图：你写的是“运行时的地基”</h2>
+  <p class="lead">不是一个完整语言实现，而是给未来字节码 VM 和 Jadeer 程序使用的 C 运行时基础层。现在它完成了“运行时实例 + 根栈 + GC 接口外壳”。</p>
+
+  <div class="kpis">
+    <div class="kpi"><b>JState</b><span>一个运行时实例：对象链表、计数、GC 开关、根栈</span></div>
+    <div class="kpi"><b>Root Stack</b><span>告诉 GC：这些 JValue 槽里的对象还活着</span></div>
+    <div class="kpi"><b>JGcObject</b><span>GC 对象头：next / kind / size / mark（已定义，尚未分配）</span></div>
+    <div class="kpi"><b>j_gc_collect</b><span>当前是空函数；真正的 mark/sweep 还没写</span></div>
+  </div>
+
+  <h3>整体架构图</h3>
+  <div class="pipeline">
+    <div class="pnode"><b>Jadeer 源码</b>未来的编译器前端</div>
+    <div class="parrow">→</div>
+    <div class="pnode"><b>字节码 .jbc</b>未来的编译器输出</div>
+    <div class="parrow">→</div>
+    <div class="pnode"><b>jadeer-vm（未来）</b>执行字节码，操作 JValue</div>
+    <div class="parrow">→</div>
+    <div class="pnode"><b>jadeer_rt（现在）</b>对象、GC、根、值、容器</div>
+  </div>
+
+  <div class="layers">
+    <div class="layer layer-head"><h5>公开层</h5><p>include/jadeer_rt.h<br>外部（VM/测试）只通过这里调用</p></div>
+    <div class="layer layer-body"><h5>实现层（现在只有骨架）</h5>
+      <div class="three" style="margin-top:7px">
+        <div class="layer layer-inner"><h5>src/gc.c</h5><p>JState、根栈、GC 接口</p></div>
+        <div class="layer layer-inner"><h5>src/value.c</h5><p>现在只有一个占位函数；未来放 JValue 构造/访问</p></div>
+        <div class="layer layer-inner"><h5>未来模块</h5><p>bigint.c / string.c / array.c / dict.c / vm.c</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout"><b>一句话理解现在的代码：</b>你已经在 C 里搭好了“运行时实例”和“根栈”这两个架子；真正的 GC 核心（对象分配 + 可达性标记 + 回收）还没有写进 <code>j_gc_collect</code>。</div>
+
+  <h3>“根”为什么必须有？</h3>
+  <div class="two">
+    <div class="card"><h4>问题</h4><p>C 局部变量 <code>JValue v</code> 放在 C 栈上，GC 只看自己的对象链表和根栈；它不会自动扫描 C 栈。</p></div>
+    <div class="card"><h4>解决</h4><p>在可能触发 GC 之前，把 <code>&amp;v</code> 压入根栈。<code>j_gc_collect</code> 扫描根栈时就能读到 <code>v</code> 当前指向的对象，并把它标记为存活。</p></div>
+  </div>
+  <div class="callout warn"><b>当前状态：</b><code>j_root_push</code> / <code>j_root_mark</code> / <code>j_root_restore</code> 已经真正实现（包括动态扩容）；但 <code>j_gc_collect</code> 还没有扫描根栈，所以根栈目前只是“准备好了，还没被使用”。</div>
+</section>
+
+<!-- ===================== 2 ===================== -->
+<section id="files">
+  <h2>2 · 文件分工：谁负责什么</h2>
+  <p class="lead">把 CMake 项目想成 4 个角色：公开说明书、工程实现、占位翻译单元、验收程序。</p>
+  <div class="filemap">
+    <div class="filelist">
+      <div class="fileitem"><span class="ficon">include/jadeer_rt.h</span><span class="ftxt"><b>公开 API / 数据布局</b>：JState 不透明声明、JValue、8 个函数声明。调用者只 include 它。</span></div>
+      <div class="fileitem"><span class="ficon">src/gc.c</span><span class="ftxt"><b>核心实现</b>：JRootStack、JGcObject、JState 的完整定义；运行时生命周期 + 根栈 + GC 接口。</span></div>
+      <div class="fileitem"><span class="ficon">src/value.c</span><span class="ftxt"><b>占位实现</b>：目前只有 <code>jadeer_rt_value_placeholder</code>，保证 value.c 不是空翻译单元；未来放 JValue 辅助函数。</span></div>
+      <div class="fileitem"><span class="ficon">tests/test_gc.c</span><span class="ftxt"><b>调用者示例</b>：创建 JState，做一组 mark/push/restore，调用 GC，打印对象数，释放。</span></div>
+      <div class="fileitem"><span class="ficon">CMakeLists.txt</span><span class="ftxt"><b>构建脚本</b>：把 gc.c/value.c 编成 <code>jadeer_rt.lib</code>，把 test_gc.c 链接成 <code>test_gc.exe</code>。</span></div>
+    </div>
+    <div class="box">
+      <b>编译与链接关系</b>
+      <svg viewBox="0 0 520 300" style="width:100%;height:auto" aria-label="构建关系图">
+        <defs><marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#60799f"/></marker></defs>
+        <style>.bx{fill:#f7faff;stroke:#bfd2ec;stroke-width:1.6;rx:10}.tx{font:13px "Segoe UI","Microsoft YaHei",sans-serif;fill:#233d60;text-anchor:middle}.tt{font:12px "Segoe UI","Microsoft YaHei",sans-serif;fill:#677b96;text-anchor:middle}.ln{stroke:#60799f;stroke-width:1.8;fill:none;marker-end:url(#a)}.mt{font:11.5px var(--mono);fill:#345179;text-anchor:middle}</style>
+        <rect class="bx" x="18" y="34" width="130" height="48" rx="10"/><text class="tx" x="83" y="56">src/gc.c</text><text class="tt" x="83" y="72">JState + 根栈 + GC</text>
+        <rect class="bx" x="18" y="120" width="130" height="48" rx="10"/><text class="tx" x="83" y="142">src/value.c</text><text class="tt" x="83" y="158">JValue 占位</text>
+        <rect class="bx" x="185" y="70" width="135" height="58" rx="10"/><text class="tx" x="252" y="94">jadeer_rt.lib</text><text class="tt" x="252" y="111">静态库（链接产物）</text>
+        <rect class="bx" x="18" y="220" width="130" height="48" rx="10"/><text class="tx" x="83" y="242">tests/test_gc.c</text><text class="tt" x="83" y="258">测试 main()</text>
+        <rect class="bx" x="360" y="150" width="140" height="58" rx="10"/><text class="tx" x="430" y="174">test_gc.exe</text><text class="tt" x="430" y="191">可执行文件</text>
+        <path class="ln" d="M148 58 C165 58 168 86 182 90"/>
+        <path class="ln" d="M148 144 C165 144 168 112 182 108"/>
+        <path class="ln" d="M320 99 C344 99 348 135 367 162"/>
+        <path class="ln" d="M148 244 C260 244 320 220 368 188"/>
+        <text class="mt" x="300" y="278">CMake 驱动：cl.exe 编译 .c → .obj → 链接</text>
+      </svg>
+      <div class="small">运行时库与测试分开编译：test_gc 只能看到 <code>jadeer_rt.h</code> 的声明，符号在链接阶段由 <code>jadeer_rt.lib</code> 解析。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3 ===================== -->
+<section id="structures">
+  <h2>3 · 数据结构：四张卡片看懂内存里的布局</h2>
+  <p class="lead">你当前真正定义的结构体都在 gc.c 内部（JRootStack / JGcObject / JState）；头文件只公开 JState 的名字和 JValue 的布局。</p>
+
+  <div class="ds-wrap">
+    <div>
+      <div class="ds-state">
+        <div class="ds-title">struct JState（每个运行时实例一个，堆上分配）</div>
+        <div class="ds-field"><span class="fname">JGcObject* object</span><span class="fdesc">对象链表头。现在永远是 <code>NULL</code>，因为还没有分配器把对象挂上来。</span></div>
+        <div class="ds-field"><span class="fname">size_t object_count</span><span class="fdesc">存活对象数量。现在永远是 <code>0</code>，因为还没有地方增加它。</span></div>
+        <div class="ds-field"><span class="fname">bool gc_stress</span><span class="fdesc">压力模式开关。现在由 <code>j_gc_set_stress</code> 写入，但还没有分配器读取它。</span></div>
+        <div class="ds-field"><span class="fname">JRootStack roots</span><span class="fdesc">根栈：<code>items</code> 指针数组 + <code>len</code> + <code>cap</code>。这是目前唯一已经在工作的动态结构。</span></div>
+      </div>
+      <div class="ds-note">由 <code>j_rt_new()</code> 的 <code>calloc(1, sizeof(JState))</code> 创建时，所有字节为 0：object=NULL、count=0、stress=false、roots={NULL,0,0}。</div>
+    </div>
+    <div>
+      <div class="box">
+        <b style="font-family:var(--mono);color:#1a3d70">typedef struct JRootStack</b>
+        <table style="margin:7px 0 4px">
+          <tr><th>字段</th><th>含义</th></tr>
+          <tr><td><code>JValue** items</code></td><td>指针数组，每个元素是一个 <code>JValue*</code>，也就是某个 JValue 槽的地址</td></tr>
+          <tr><td><code>size_t len</code></td><td>当前根数量，也是“新的根会插入的位置”</td></tr>
+          <tr><td><code>size_t cap</code></td><td>items 数组当前分配了多少个槽位</td></tr>
+        </table>
+        <div class="stackbox">
+          <div class="small" style="margin-bottom:5px">根栈示意（当前测试执行到 push 后）</div>
+          <div class="stackrow">
+            <span class="slot empty">items[0]</span><span class="slot empty">items[1]</span><span class="slot empty">items[2]</span><span class="slot empty">items[3]</span><span class="slot empty">…</span>
+          </div>
+          <div class="stackrow" style="margin-top:4px"><span class="slot used">len=0</span><span class="slot">cap=8</span></div>
+          <div class="small" style="margin-top:5px">restore 后 len 回到 0，但 cap=8 和 items 内存仍保留，下一次 push 可复用。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>根栈保存的是“地址”，不是值的副本</h3>
+  <div class="box">
+    <div class="stackrow" style="justify-content:center;padding:8px 0;gap:14px">
+      <div class="slot used" style="padding:10px 14px">roots.items[0]<br><span style="font-size:10.5px;color:#54739c">JValue*</span></div>
+      <span class="arrowline">→ 指向 →</span>
+      <div class="slot" style="padding:10px 16px;background:#f1f8ff;border-color:#7ba4df">JValue v<br><span style="font-size:10.5px">tag: int / as: union</span></div>
+    </div>
+    <div class="small" style="text-align:center">GC 扫根时会读 <code>*(roots.items[i])</code>；如果 <code>v</code> 后来被重新赋值，GC 看到的是新值——所以根必须存地址而不是复制值。</div>
+  </div>
+
+  <h3>JValue：带标签的联合体</h3>
+  <div class="two">
+    <div class="box">
+      <div style="font-family:var(--mono);font-size:13px;line-height:1.8">
+        struct JValue {<br>
+        &nbsp;&nbsp;int tag;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;// 标记当前是哪种类型<br>
+        &nbsp;&nbsp;union {<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;bool b;<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;double f;<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;void* ptr;<br>
+        &nbsp;&nbsp;} as;<br>
+        };
+      </div>
+    </div>
+    <div class="box">
+      <p style="margin:0 0 5px"><b style="color:var(--navy)">怎么读它：</b></p>
+      <ul class="checks">
+        <li><code>tag</code> 决定该读 <code>as</code> 的哪个成员。</li>
+        <li>三个成员共享同一块内存（联合体），不能同时使用。</li>
+        <li>指针型值（int 的 BigInt、String、Array…）把堆对象地址存在 <code>as.ptr</code>。</li>
+        <li>目前 <code>int tag</code> 只是占位；<code>value.c</code> 也还没有真正的构造器/访问器。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>JGcObject：已定义，但还没有被分配</h3>
+  <div class="box">
+    <table style="margin-top:2px">
+      <tr><th>字段</th><th>设计用途</th><th>当前状态</th></tr>
+      <tr><td><code>next</code></td><td>把所有 GC 对象串成单链表；mark/sweep 遍历链表</td><td class="half">未使用</td></tr>
+      <tr><td><code>kind</code></td><td>对象种类（未来：BigInt / String / Array / Instance…）</td><td class="half">未使用</td></tr>
+      <tr><td><code>size</code></td><td>对象负载大小，释放/分配时用</td><td class="half">未使用</td></tr>
+      <tr><td><code>mark</code></td><td>GC 标记位：1=可达，0=不可达</td><td class="half">未使用（j_gc_collect 为空）</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ===================== 4 ===================== -->
+<section id="functions">
+  <h2>4 · 函数逐个看：现在实际做什么 vs 设计意图</h2>
+  <p class="lead">这一点很重要：当前有 8 个公开函数，但其中只有一部分真正实现了行为；GC 相关的大部分还是桩（stub）。</p>
+  <div style="overflow:auto">
+  <table>
+    <tr><th style="width:23%">函数</th><th style="width:39%">现在代码实际做的事</th><th>设计目标 / 后续</th></tr>
+    <tr><td><code>j_rt_new()</code></td><td><span class="role-now">已实现</span> <code>calloc</code> 分配并清零 JState，返回指针（失败为 NULL）。</td><td>未来可增加初始对象表、阈值、根栈预留。</td></tr>
+    <tr><td><code>j_rt_free(s)</code></td><td><span class="role-now">部分实现</span> 释放 <code>roots.items</code> 和 <code>s</code>；还没有遍历并释放 JGcObject 链表。</td><td>有对象后必须先释放对象链表的所有对象；考虑 s==NULL 的保护。</td></tr>
+    <tr><td><code>j_root_mark(s)</code></td><td><span class="role-now">已实现</span> 返回 <code>s-&gt;roots.len</code>。</td><td>作为根栈检查点；必须在同一层作用域里 restore。</td></tr>
+    <tr><td><code>j_root_push(s, slot)</code></td><td><span class="role-now">已实现</span> 若 len==cap 用 <code>realloc</code> 扩容（0→8，之后 ×2）；把 <code>slot</code> 存入 <code>items[len++]</code>。</td><td>realloc 失败目前 abort；参数 s/slot 未做 NULL 检查；未来需与真实 GC 根扫描配合。</td></tr>
+    <tr><td><code>j_root_restore(s, mark)</code></td><td><span class="role-now">已实现</span> 若 mark 大于 len 则 abort；否则把 <code>len</code> 设为 mark。</td><td>只“取消根的登记”，不立即释放对象；等下一次 GC。</td></tr>
+    <tr><td><code>j_gc_collect(s)</code></td><td><span class="role-todo">空实现</span> <code>(void)s;</code>，什么都不做。</td><td>真正的 Mark-Sweep：清 mark → 扫根/子对象标记 → 扫链表释放未标记对象。</td></tr>
+    <tr><td><code>j_gc_set_stress(s, enabled)</code></td><td><span class="role-now">已实现</span> 若 s 非空，写入 <code>gc_stress</code>。</td><td>未来分配器在 stress=true 时每次分配都触发 GC；当前没有读者，所以只保存不生效。</td></tr>
+    <tr><td><code>j_gc_object_count(s)</code></td><td><span class="role-now">已实现</span> s 非空返回 <code>object_count</code>，否则 0；目前恒为 0。</td><td>分配器创建/回收对象时需维护 object_count；测试用它断言回收结果。</td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ===================== 5 ===================== -->
+<section id="code">
+  <h2>5 · 逐文件代码讲解</h2>
+  <p class="lead">点标签切换文件；代码是你当前代码（按你文件的实际内容），下方有每个文件的“重点看什么”。</p>
+  <div class="tabbar" id="tabs">
+    <button class="tab active" data-key="hdr">include/jadeer_rt.h</button>
+    <button class="tab" data-key="gc">src/gc.c</button>
+    <button class="tab" data-key="val">src/value.c</button>
+    <button class="tab" data-key="test">tests/test_gc.c</button>
+    <button class="tab" data-key="cmake">CMakeLists.txt</button>
+  </div>
+  <div class="codeframe">
+    <div class="codehead"><span class="fname" id="code-file-name">include/jadeer_rt.h</span><span id="code-meta">81 行</span></div>
+    <div class="code-scroll" id="code-view"></div>
+  </div>
+  <div class="filedesc" id="file-desc"></div>
+</section>
+
+<!-- ===================== 6 ===================== -->
+<section id="flow">
+  <h2>6 · 跟着 test_gc.c 走一遍：每一步到底改了什么</h2>
+  <p class="lead">当前可执行文件已经能运行并输出 <code>objects=0</code>。下面按代码行单步执行，右侧状态面板就是内存里 JState 的真实变化（没有写的字段保持 0/NULL）。</p>
+  <div class="lab">
+    <h3>test_gc 单步执行器</h3>
+    <div class="controls">
+      <button class="btn" id="flow-prev">← 上一步</button>
+      <button class="btn primary" id="flow-next">下一步 →</button>
+      <button class="btn" id="flow-reset">重来</button>
+      <span class="steppill" id="flow-step-label"></span>
+    </div>
+    <div class="flowgrid">
+      <div class="flow-code" id="flow-code"></div>
+      <div class="statepanel">
+        <h4>JState（s）</h4>
+        <div class="kv">
+          <span class="k">object</span><span class="v" id="st-object">NULL</span>
+          <span class="k">object_count</span><span class="v" id="st-count">0</span>
+          <span class="k">gc_stress</span><span class="v" id="st-stress">false</span>
+          <span class="k">roots.len</span><span class="v" id="st-len">0</span>
+          <span class="k">roots.cap</span><span class="v" id="st-cap">0</span>
+          <span class="k">roots.items</span><span class="v" id="st-items">NULL</span>
+          <span class="k">mark（局部）</span><span class="v" id="st-mark">—</span>
+          <span class="k">v（局部）</span><span class="v" id="st-v">未初始化</span>
+          <span class="k">stdout</span><span class="v" id="st-out">（还没有输出）</span>
+        </div>
+        <div class="rootview" style="margin-top:8px">
+          <div class="small" style="margin-bottom:4px">根栈槽位（cap 分配情况）</div>
+          <div class="stackrow" id="st-slots"><span class="small">cap=0：items 还是 NULL，没有槽位</span></div>
+        </div>
+        <div class="log" id="flow-log"></div>
+      </div>
+    </div>
+  </div>
+
+  <h3 id="rootlab">根栈 API 的独立小实验</h3>
+  <p class="lead">你也可以跳过 test_gc 的固定剧本，自己点这几个按钮体验：<code>mark</code> 记录深度，<code>push</code> 增加根，<code>restore</code> 回退深度。注意 restore 只改 len，不释放对象。</p>
+  <div class="lab">
+    <div class="controls">
+      <button class="btn" id="r-mark">j_root_mark(s)</button>
+      <button class="btn" id="r-push">j_root_push(s, &amp;v)</button>
+      <button class="btn" id="r-stress">j_gc_set_stress(s, true)</button>
+      <button class="btn" id="r-collect">j_gc_collect(s)</button>
+      <button class="btn" id="r-restore">j_root_restore(s, mark)</button>
+      <button class="btn" id="r-reset">重置</button>
+    </div>
+    <div class="two">
+      <div class="statepanel">
+        <h4>当前根栈状态</h4>
+        <div class="kv">
+          <span class="k">roots.len</span><span class="v" id="r-len">0</span>
+          <span class="k">roots.cap</span><span class="v" id="r-cap">0</span>
+          <span class="k">保存的 mark</span><span class="v" id="r-markval">—</span>
+          <span class="k">gc_stress</span><span class="v" id="r-stressval">false</span>
+          <span class="k">object_count</span><span class="v" id="r-countval">0</span>
+        </div>
+      </div>
+      <div class="statepanel">
+        <h4>items 槽位</h4>
+        <div class="stackrow" id="r-slots"><span class="small">还没有分配 items</span></div>
+        <div class="log" id="r-log">点击按钮开始实验。<br>提示：先点 <code>mark</code> 再 push，最后 restore 到 mark。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 7 ===================== -->
+<section id="gc-lab">
+  <h2>7 · 未来的 Mark-Sweep 会怎么工作（现状：还没写）</h2>
+  <p class="lead">你的代码里已经有 <code>JGcObject.mark</code>、<code>object</code> 链表头、<code>roots</code> 这些“零件”；但 <code>j_gc_collect</code> 还是空函数。下面的演练展示这些零件未来如何配合。</p>
+  <div class="lab">
+    <div class="controls">
+      <button class="btn" id="gc-prev">← 上一步</button>
+      <button class="btn primary" id="gc-next">下一步 →</button>
+      <button class="btn" id="gc-reset">重来</button>
+      <span class="steppill" id="gc-step-label"></span>
+    </div>
+    <div class="gc-wrap">
+      <div>
+        <svg class="gc-svg" viewBox="0 0 760 270" aria-label="GC 对象图与根">
+          <defs>
+            <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#5d78a0"/></marker>
+            <marker id="arrblue" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#2c6bed"/></marker>
+          </defs>
+          <!-- root -->
+          <rect x="18" y="96" width="138" height="60" rx="12" fill="#edf4ff" stroke="#2c6bed" stroke-width="2.2"/>
+          <text x="87" y="119" text-anchor="middle" font-size="13" fill="#163e77" font-family="Segoe UI,Microsoft YaHei">根栈 roots[0]</text>
+          <text x="87" y="139" text-anchor="middle" font-size="12" fill="#365c8d" font-family="Consolas,monospace">&amp;v  →  A</text>
+          <path class="rootline" d="M156 126 C190 126 188 100 222 100"/>
+          <!-- edges -->
+          <path class="edge" id="edge-ab" d="M330 96 L420 96"/>
+          <text class="note" x="375" y="83">字段引用</text>
+          <!-- nodes -->
+          <g class="node rootnode" id="node-A">
+            <rect x="230" y="64" width="100" height="64" rx="12"/>
+            <text x="280" y="91">A</text>
+            <text x="280" y="109" style="font-size:11px;font-family:Consolas,monospace">Object</text>
+          </g>
+          <g class="node" id="node-B">
+            <rect x="430" y="64" width="100" height="64" rx="12"/>
+            <text x="480" y="91">B</text>
+            <text x="480" y="109" style="font-size:11px;font-family:Consolas,monospace">Array</text>
+          </g>
+          <g class="node" id="node-C">
+            <rect x="280" y="178" width="100" height="64" rx="12"/>
+            <text x="330" y="205">C</text>
+            <text x="330" y="223" style="font-size:11px;font-family:Consolas,monospace">String</text>
+          </g>
+          <g class="node" id="node-D">
+            <rect x="500" y="178" width="100" height="64" rx="12"/>
+            <text x="550" y="205">D</text>
+            <text x="550" y="223" style="font-size:11px;font-family:Consolas,monospace">Object</text>
+          </g>
+          <!-- mark badges -->
+          <g id="badge-A"><rect class="badge" x="352" y="46" width="48" height="22" rx="11"/><text class="badgetext" x="376" y="57">mark 0</text></g>
+          <g id="badge-B"><rect class="badge" x="552" y="46" width="48" height="22" rx="11"/><text class="badgetext" x="576" y="57">mark 0</text></g>
+          <g id="badge-C"><rect class="badge" x="352" y="246" width="48" height="22" rx="11"/><text class="badgetext" x="376" y="257">mark 0</text></g>
+          <g id="badge-D"><rect class="badge" x="572" y="246" width="48" height="22" rx="11"/><text class="badgetext" x="596" y="257">mark 0</text></g>
+          <text class="note" x="650" y="145">C、D 没有任何根／引用</text>
+        </svg>
+      </div>
+      <div class="statepanel">
+        <h4>当前阶段</h4>
+        <p class="gc-status" id="gc-status"></p>
+        <div class="kv">
+          <span class="k">object_count</span><span class="v" id="gc-count">4</span>
+          <span class="k">A.mark / B.mark</span><span class="v" id="gc-abmarks">0 / 0</span>
+          <span class="k">C.mark / D.mark</span><span class="v" id="gc-cdmarks">0 / 0</span>
+        </div>
+        <div class="callout warn" style="margin:10px 0 0;font-size:12.7px"><b>提醒：</b>这是<strong>目标算法</strong>的可视化演示，不是当前 <code>gc.c</code> 已有的功能。你当前的 <code>j_gc_collect</code> 只有 <code>(void)s;</code>。</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>算法四步对应代码结构</h3>
+  <div class="three">
+    <div class="card"><h4>① clear marks</h4><p>遍历 <code>s-&gt;object</code> 链表，把每个对象的 <code>mark</code> 设为 0。</p></div>
+    <div class="card"><h4>② mark roots</h4><p>遍历 <code>s-&gt;roots.items[0..len)</code>，读 <code>*slot</code> 的 JValue，如果 <code>as.ptr</code> 指向 GC 对象，就标记它。</p></div>
+    <div class="card"><h4>③ trace</h4><p>对已标记对象，按 kind 访问它的子引用（数组元素、字典键值、对象字段…），递归/用 worklist 标记。</p></div>
+  </div>
+  <div class="three">
+    <div class="card"><h4>④ sweep</h4><p>再次遍历对象链表：<code>mark==0</code> → 从链表摘除并 free；<code>mark==1</code> → 清零 mark 保留。</p></div>
+    <div class="card"><h4>⑤ count</h4><p>sweep 时更新 <code>object_count</code>，测试才能在 <code>j_gc_collect</code> 后断言回收数量。</p></div>
+    <div class="card"><h4>⑥ stress</h4><p>未来 <code>j_gc_alloc</code> 里如果 <code>s-&gt;gc_stress==true</code>，每次分配后调用一次 <code>j_gc_collect</code>。</p></div>
+  </div>
+</section>
+
+<!-- ===================== 8 ===================== -->
+<section id="status">
+  <h2>8 · 现在完成了什么、还缺什么</h2>
+  <div class="two">
+    <div class="card">
+      <h4><span class="tag t-green">已工作</span>真实行为</h4>
+      <ul class="checks done">
+        <li><code>j_rt_new()</code>：calloc 分配并清零 JState</li>
+        <li><code>j_rt_free()</code>：释放 roots.items（数组）和 JState</li>
+        <li><code>j_root_mark()</code>：返回当前根栈 len</li>
+        <li><code>j_root_push()</code>：动态扩容 + 存 JValue* 到根栈</li>
+        <li><code>j_root_restore()</code>：len 恢复到 mark（不释放对象）</li>
+        <li><code>j_gc_set_stress()</code>：保存开关值</li>
+        <li><code>j_gc_object_count()</code>：读取计数（目前恒 0）</li>
+        <li>CMake 构建 + test_gc 运行链路（实测输出 <code>objects=0</code>）</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4><span class="tag t-amber">尚未实现</span>设计意图已有，但代码还没有</h4>
+      <ul class="checks todo">
+        <li>真正的对象分配函数（创建 <code>JGcObject</code> 并挂到 <code>s-&gt;object</code> 链表）</li>
+        <li>mark 遍历：从根栈/JValue 出发标记可达对象</li>
+        <li>sweep：释放未标记对象并更新 <code>object_count</code></li>
+        <li>分配时自动触发 GC（阈值）以及 <code>gc_stress</code> 触发逻辑</li>
+        <li>在 <code>j_rt_free</code> 中遍历并释放所有 <code>JGcObject</code></li>
+        <li><code>JValue</code> 的构造/访问辅助函数和 <code>JTag</code> 枚举</li>
+        <li>BigInt / String / Array / Dict / Object 等具体类型</li>
+        <li>VM、字节码、操作数栈、调用帧、异常、Task/signal</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout bad"><b>test_gc 的 objects=0 只能证明“链路通了”：</b>由于目前没有任何对象分配器，object_count 必然为 0；它不是“GC 正确性测试通过”。而且 <code>j_gc_collect</code> 现在是空的，不能回收任何东西。</div>
+
+  <h3>当前代码里值得知道的小细节</h3>
+  <table class="matrix">
+    <tr><th style="width:24%">位置</th><th>说明</th></tr>
+    <tr><td><code>jg.c: j_rt_free</code></td><td>注释还写着“现在只是 stub：没有对象链表、根栈”，但实际代码已经 <code>free(s-&gt;roots.items)</code>。注释应更新；等有对象后还必须先释放对象链表。</td></tr>
+    <tr><td><code>j_root_push</code></td><td>扩容用系统 <code>realloc</code> 而不是 GC 分配器，这是对的：不能因为“压根”触发 GC 递归。失败时 <code>abort()</code> 是临时处理（你自己注释了 TODO）。</td></tr>
+    <tr><td><code>j_root_restore</code></td><td>只把 <code>len</code> 改小，旧槽位里的指针仍留在数组里但不会被当作根；下次 push 会覆盖。不会立刻 free 对象。</td></tr>
+    <tr><td><code>j_root_mark</code></td><td>名字里的 mark 是“根栈检查点”，不是 GC 的标记位；容易混淆，读代码时注意区分。</td></tr>
+    <tr><td><code>test_gc.c: JValue v;</code></td><td>目前 <code>v</code> <strong>未初始化</strong>就被 push 为根，而 GC 还没扫描它所以没出错。等真正写 <code>j_gc_collect</code> 后，扫描未初始化 JValue 的 tag/ptr 是未定义行为；到时应先初始化（如 <code>JValue v; v.tag = JV_NULL;</code> 或调用构造函数）。</td></tr>
+    <tr><td><code>gc.c: JState.object/count/gc_stress</code></td><td><code>object</code> 从没被赋值、<code>object_count</code> 从没自增、<code>gc_stress</code> 没有读者——它们都是给下一阶段预留的字段。</td></tr>
+    <tr><td>源文件编码</td><td>当前 4 个源码文件是 <strong>GBK/ANSI</strong> 编码，而 CMake 里加了 <code>/utf-8</code>；建议在 VS 中“另存为 → 使用编码保存 → UTF-8 with BOM”，避免 C4819 警告/中文注释乱码。</td></tr>
+    <tr><td><code>j_rt_free(NULL)</code></td><td><code>free(NULL)</code> 合法，但 <code>s-&gt;roots.items</code> 会在 s 为 NULL 时解引用；当前测试在 new 失败时直接 return，所以没问题，正式 API 可再加 NULL 防护。</td></tr>
+  </table>
+</section>
+
+<!-- ===================== 9 ===================== -->
+<section id="next">
+  <h2>9 · 下一步路线：把空壳变成真正的 GC</h2>
+  <p class="lead">建议按下面的顺序做，每一步都要求能编译 + 有测试；不要一次同时写 GC、BigInt、容器和 VM。</p>
+  <div class="three">
+    <div class="card"><h4>Step 1 · JValue / JTag</h4><p>先把 <code>int tag</code> 换成 <code>JTag</code> 枚举（JV_NULL/JV_BOOL/JV_FLOAT/JV_INT/JV_STRING/…），并加 <code>j_value_null()</code> 等最小构造器。这样测试里可以安全初始化 <code>v</code>。</p></div>
+    <div class="card"><h4>Step 2 · 对象分配</h4><p>写内部 <code>j_gc_alloc(JState*, kind, size)</code>：分配 <code>JGcObject</code> + 负载、挂到 <code>s-&gt;object</code> 链表、<code>object_count++</code>。先用手动释放/测试确认计数正确。</p></div>
+    <div class="card"><h4>Step 3 · 真正的 collect</h4><p>在 <code>j_gc_collect</code> 中实现 clear marks → 扫描 <code>roots.items[0..len)</code> 标记 → 递归/栈标记子对象 → sweep 未标记对象。先只支持 1 种测试对象，再逐步支持更多 kind。</p></div>
+  </div>
+  <div class="three" style="margin-top:12px">
+    <div class="card"><h4>Step 4 · GC 测试</h4><p>至少四个：未 root 对象被回收；root 对象存活；循环引用（A↔B 无根）被回收；stress=true 时全部通过。断言 <code>j_gc_object_count</code> 和对象句柄是否仍可用。</p></div>
+    <div class="card"><h4>Step 5 · 具体类型</h4><p>按这个顺序：BigInt → String → Array → Dict → Object/Instance。每加一个 kind，在 <code>mark_children</code> 里写它如何报告子引用。</p></div>
+    <div class="card"><h4>Step 6 · 之后才是 VM</h4><p>VM 的 <code>JValue</code> 操作数栈、调用帧、全局表、异常状态都要加入 GC 根集合。到那时 <code>j_gc_collect</code> 扫描的不只是 roots，还包括 VM 的这些区域。</p></div>
+  </div>
+
+  <div class="callout good"><b>心法：</b>每写一个新的、可能分配对象的函数，先问自己：<strong>“在这次分配之前，所有仍然要用的 JValue 都在根栈上吗？”</strong> 如果答案是“不确定”，就先 <code>mark</code> + <code>push</code>，函数结束前 <code>restore</code>。</div>
+</section>
+
+</main>
+</div>
+
+<footer>
+  生成依据：实际读取 <code>S:\jadeer\runtime-native</code> 的 include/jadeer_rt.h、src/gc.c、src/value.c、tests/test_gc.c、CMakeLists.txt；并实际运行现有 test_gc.exe（输出 objects=0，exit=0）。图中“未来实现”的 Mark-Sweep 演练仅为教学示意，不代表当前代码已有功能。
+</footer>
+
+<!-- ===================== 原始代码（供代码标签页读取；不执行） ===================== -->
+<script type="text/plain" id="src-hdr">#ifndef JADEER_RT_H
+#define JADEER_RT_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+    typedef struct JState JState;
+
+    typedef struct JValue {
+        int tag;
+        union {
+            bool b;
+            double f;
+            void* ptr;
+        } as;
+    } JValue;
+
+    /// <summary>
+    /// 创建一个运行时实例
+    /// </summary>
+    /// <param name=""></param>
+    /// <returns></returns>
+    JState* j_rt_new(void);
+
+    /// <summary>
+    /// 销毁整个运行时实例
+    /// </summary>
+    /// <param name="s"></param>
+    void j_rt_free(JState* s);
+
+    /// <summary>
+    /// 返回当前根栈的深度
+    /// </summary>
+    /// <param name="s"></param>
+    /// <returns></returns>
+    size_t j_root_mark(JState* s);
+
+    /// <summary>
+    /// 把一个 JValue 变量的地址压入根栈。
+    /// </summary>
+    /// <param name="s"></param>
+    /// <param name="slot"></param>
+    void j_root_push(JState* s, JValue* slot);
+
+    /// <summary>
+    /// 把根栈恢复到保存 mark 时的深度：
+    /// </summary>
+    /// <param name="s"></param>
+    /// <param name="mark"></param>
+    void j_root_restore(JState* s, size_t mark);
+
+    /// <summary>
+    /// 手动触发垃圾回收
+    /// </summary>
+    /// <param name="s"></param>
+    void j_gc_collect(JState* s);
+
+    /// <summary>
+    /// 打开关闭 GC 压力模拟测试
+    /// </summary>
+    /// <param name="s"></param>
+    /// <param name="enabled"></param>
+    void j_gc_set_stress(JState* s, bool enabled);
+
+    /// <summary>
+    /// 查询当前存活的 GC 对象数量
+    /// </summary>
+    /// <param name="s"></param>
+    /// <returns></returns>
+    size_t j_gc_object_count(const JState* s);
+
+#ifdef __cplusplus
+}
+
+#endif
+
+#endif /* JADEER_RT_H */</script>
+
+<script type="text/plain" id="src-gc">#include "jadeer_rt.h"
+#include <stdlib.h>     // calloc / free 的声明
+
+/// <summary>
+/// 根栈类型
+/// </summary>
+typedef struct JRootStack {
+    JValue** items;    // 指向每个根槽的指针数组；每个元素是 JValue*
+    size_t len;        // 当前已使用的根数量
+    size_t cap;        // 已分配容量
+} JRootStack;
+
+/// <summary>
+/// 对象头类型，包含对象的链表、对象类型、内存占用，GC标记位
+/// </summary>
+typedef struct JGcObject {
+    struct JGcObject* next;   // 把所有对象串成链表，sweep 时遍历
+    uint32_t kind;            // 对象种类：字符串/大整数/数组/实例...
+    uint32_t size;            // 对象负载大小，用于释放/分配
+    uint8_t mark;             // GC 标记位：1=可达，0=不可达
+} JGcObject;
+
+/// <summary>
+/// JState 类的定义，包含GC数量、是否开启压力测试等属性
+/// </summary>
+struct JState {
+    JGcObject* object;      // 对象链表头
+    size_t object_count;    // 当前存活 GC 对象数；最小 stub 还没有对象，所以一直是 0
+    bool gc_stress;         // GC 压力模式开关；目前只保存，还没有 GC 使用它
+    JRootStack roots;       // 根栈
+};
+
+
+/// <summary>
+/// 创建一个运行时实例
+/// </summary>
+/// <returns>成功时返回 JState*</returns>
+JState* j_rt_new(void) {
+    return (JState*)calloc(1, sizeof(JState));
+}
+
+/* 销毁运行时实例。
+ * 现在只是 stub：没有对象链表、根栈，所以直接 free(s)；
+ * 真正的实现必须先把 s 里管理的所有 GC 对象和动态数组释放掉，否则会泄漏。
+ * free(NULL) 是合法的（什么都不做），所以这里不用额外检查 NULL。
+ */
+void j_rt_free(JState* s) {
+    free(s->roots.items);
+    free(s);
+}
+
+/// <summary>
+/// 返回运行时实例的根栈的根数量
+/// </summary>
+/// <param name="s"></param>
+/// <returns></returns>
+size_t j_root_mark(JState* s) {
+    return s->roots.len;
+}
+
+/// <summary>
+/// 把一个 JValue 变量的地址压入根栈。
+/// </summary>
+/// <param name="s"></param>
+/// <param name="slot"></param>
+void j_root_push(JState* s, JValue* slot) {
+    if (s->roots.len == s->roots.cap) {
+        size_t new_cap = s->roots.cap == 0 ? 8 : s->roots.cap * 2;
+        JValue** new_items = (JValue**)realloc(s->roots.items, new_cap * sizeof(JValue*));
+
+        if (new_items == NULL) {
+            // TODO 临时使用停止程序，后续改成错误码之类的
+            abort();
+        }
+        s->roots.items = new_items;
+        s->roots.cap = new_cap;
+    }
+    s->roots.items[s->roots.len++] = slot;
+}
+
+/// <summary>
+/// 把根栈恢复到保存 mark 时的深度：
+/// </summary>
+/// <param name="s"></param>
+/// <param name="mark"></param>
+void j_root_restore(JState* s, size_t mark) {
+    if (mark > s->roots.len) {
+        abort();
+    }
+    s->roots.len = mark;
+}
+
+/* 手动触发 GC。
+ * 现在是 stub，什么也不做。
+ * 参数 s 目前没用到；写 (void)s; 是为了告诉编译器“我故意不用它”，
+ * 避免 MSVC /W4 报“未使用参数”的警告。
+ */
+void j_gc_collect(JState* s) {
+    (void)s;
+    // 真正的实现以后放在这里：
+    // 1) 清除所有对象 mark
+    // 2) 从根集合开始标记可达对象
+    // 3) 遍历对象链表，释放未标记对象
+}
+
+/// <summary>
+/// 设置 GC 压力模式
+/// </summary>
+/// <param name="s">操作的运行时实例对象</param>
+/// <param name="enabled">是否开启</param>
+void j_gc_set_stress(JState* s, bool enabled) {
+    if (s != NULL) {
+        s->gc_stress = enabled;
+    }
+}
+
+/* 返回当前存活对象数。
+ * 对 NULL 做保护，返回 0；对正常状态返回 object_count。
+ * const 表示不会修改 *s。
+ */
+size_t j_gc_object_count(const JState* s) {
+    return s != NULL ? s->object_count : 0;
+}</script>
+
+<script type="text/plain" id="src-val">
+#include "jadeer_rt.h"  // 现在其实没用到任何声明，但保留以后加 JValue 辅助函数
+
+/* 占位函数：
+ * 这个文件现在是空的，MSVC 可能对“空翻译单元”给出警告；
+ * 先定义一个不会被调用的函数，让 value.c 是一个合法的编译单元。
+ * 以后真正写 JValue 构造/访问函数时，把它删掉。
+ */
+void jadeer_rt_value_placeholder(void) {
+    // 故意留空：目前还没有 JValue 操作需要实现
+}</script>
+
+<script type="text/plain" id="src-test">#include <stdio.h>         
+#include "jadeer_rt.h"      
+
+int main(void) {
+    /* 创建运行时实例；返回 NULL 表示失败，直接返回 1（进程退出码非 0）。 */
+    JState* s = j_rt_new();
+    if (s == NULL) {
+        fprintf(stderr, "j_rt_new failed\n");
+        return 1;
+    }
+
+    JValue v;
+    size_t mark = j_root_mark(s);
+    j_root_push(s, &v);
+    j_root_restore(s, mark);
+
+    j_gc_set_stress(s, true);
+
+    /* 手动触发一次 GC。现在是空操作，但接口链路能跑通。 */
+    j_gc_collect(s);
+
+    /* %zu 是打印 size_t 的标准格式；对象数现在应当是 0。 */
+    printf("objects=%zu\n", j_gc_object_count(s));
+
+    /* 释放运行时实例；之后不能再使用 s。 */
+    j_rt_free(s);
+
+    /* 0 表示测试程序正常结束。 */
+    return 0;
+}</script>
+
+<script type="text/plain" id="src-cmake">cmake_minimum_required(VERSION 3.20)
+project(jadeer_runtime C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+add_library(jadeer_rt STATIC
+    src/gc.c
+    src/value.c
+)
+
+target_include_directories(jadeer_rt
+    PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+if (MSVC)
+    target_compile_options(jadeer_rt PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(jadeer_rt PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+enable_testing()
+
+add_executable(test_gc tests/test_gc.c)
+target_link_libraries(test_gc PRIVATE jadeer_rt)
+add_test(NAME test_gc COMMAND test_gc)</script>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ---------- Utility ---------- */
+  function escapeHtml(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function getSource(id){
+    var el = document.getElementById('src-' + id);
+    return el ? el.textContent.replace(/\r/g,'') : '';
+  }
+  function renderCode(target, text, activeLine){
+    var lines = text.split('\n');
+    target.innerHTML = '';
+    for (var i=0; i<lines.length; i++){
+      var row = document.createElement('div');
+      row.className = 'code-line';
+      row.dataset.line = String(i+1);
+      if (activeLine && (i+1===activeLine)) row.className += ' active';
+      var ln = document.createElement('span'); ln.className='ln'; ln.textContent = String(i+1);
+      var lc = document.createElement('span'); lc.className='lc'; lc.textContent = lines[i];
+      row.appendChild(ln); row.appendChild(lc);
+      target.appendChild(row);
+    }
+  }
+
+  /* ---------- Tabs for code ---------- */
+  var files = {
+    hdr: { name:'include/jadeer_rt.h', lines:81, desc:'<b>公开接口。</b> 这里只放“对外承诺”的东西：不透明类型 <code>JState</code>、运行时值 <code>JValue</code>、8 个运行时/GC 函数声明。实现都在 gc.c；测试只 include 这个头文件。头文件里的注释不会生成代码，只是给调用者和 VS IntelliSense 看。' },
+    gc: { name:'src/gc.c', lines:123, desc:'<b>真正的实现所在。</b> <code>JRootStack</code>（根栈）、<code>JGcObject</code>（GC 对象头骨架）、<code>struct JState</code>（内部字段）都定义在这里，因为头文件里只做了不透明声明。<br><strong>目前真正运行的部分：</strong>运行时创建/释放、根栈 mark/push/restore、stress 开关、对象数查询。<br><strong>目前是桩的部分：</strong><code>j_gc_collect</code> 为空；<code>JGcObject</code>、<code>object</code> 链表和 <code>gc_stress</code> 都还没有被分配器使用。' },
+    val: { name:'src/value.c', lines:10, desc:'<b>占位翻译单元。</b> 目前只定义 <code>jadeer_rt_value_placeholder()</code>，它不会被任何地方调用；目的是让 value.c 不是空文件。<br>以后 <code>JTag</code> 的构造/访问函数（<code>j_value_null/bool/int/... </code>）会放在这里，或者按类型拆分到其它 .c 文件。' },
+    test: { name:'tests/test_gc.c', lines:30, desc:'<b>外部调用者/烟雾测试。</b> 它只通过 jadeer_rt.h 使用运行时：new → root mark/push/restore → 设置 stress → collect → 打印对象数 → free。<br>当前输出固定为 <code>objects=0</code>，因为还没有对象分配器；它的价值是验证 CMake→编译→链接→运行链路和根栈 API 的调用形式。' },
+    cmake: { name:'CMakeLists.txt', lines:28, desc:'<b>构建规则。</b> <code>add_library(jadeer_rt STATIC ...)</code> 把 gc.c/value.c 编成静态库；PUBLIC include 目录会自动传给链接它的 test_gc；<code>add_executable(test_gc ...)</code> + <code>target_link_libraries</code> 生成可执行文件；<code>add_test</code> 注册 CTest。' }
+  };
+  var codeView = document.getElementById('code-view');
+  var codeName = document.getElementById('code-file-name');
+  var codeMeta = document.getElementById('code-meta');
+  var fileDesc = document.getElementById('file-desc');
+  var tabs = document.querySelectorAll('#tabs .tab');
+  function showFile(key){
+    var f = files[key];
+    codeName.textContent = f.name;
+    codeMeta.textContent = f.lines + ' 行';
+    renderCode(codeView, getSource(key), 0);
+    fileDesc.innerHTML = f.desc;
+    tabs.forEach(function(b){ b.classList.toggle('active', b.dataset.key===key); });
+  }
+  tabs.forEach(function(b){ b.addEventListener('click', function(){ showFile(b.dataset.key); }); });
+  showFile('hdr');
+
+  /* ---------- Test_gc step-through flow ---------- */
+  var testText = getSource('test');
+  var flowCode = document.getElementById('flow-code');
+  var stepEls = {
+    obj: document.getElementById('st-object'), count: document.getElementById('st-count'),
+    stress: document.getElementById('st-stress'), len: document.getElementById('st-len'),
+    cap: document.getElementById('st-cap'), items: document.getElementById('st-items'),
+    mark: document.getElementById('st-mark'), v: document.getElementById('st-v'),
+    out: document.getElementById('st-out'), slots: document.getElementById('st-slots'),
+    log: document.getElementById('flow-log'), label: document.getElementById('flow-step-label')
+  };
+  var flowSteps = [
+    { line:5, title:'j_rt_new()', state:{ obj:'NULL', count:'0', stress:'false', len:0, cap:0, mark:'—', v:'未初始化', out:'（还没有输出）', freed:false }, log:'<b>j_rt_new():</b> calloc(1, sizeof(JState)) 分配 JState 并清零：object=NULL，count=0，stress=false，roots={items=NULL, len=0, cap=0}。' },
+    { line:7, title:'检查 s == NULL', state:{ obj:'NULL', count:'0', stress:'false', len:0, cap:0, mark:'—', v:'未初始化', out:'（还没有输出）', freed:false }, log:'<b>if (s == NULL):</b> 检查分配是否失败。这里不是 NULL，所以继续往下。' },
+    { line:12, title:'JValue v;', state:{ obj:'NULL', count:'0', stress:'false', len:0, cap:0, mark:'—', v:'未初始化（C 栈上的随机内容）', out:'（还没有输出）', freed:false }, log:'<b>JValue v;</b> 只是在 C 栈上划出一块内存；此时 tag/as 都未初始化。现在 GC 还没扫描它，所以不报错。' },
+    { line:13, title:'j_root_mark(s)', state:{ obj:'NULL', count:'0', stress:'false', len:0, cap:0, mark:'0', v:'未初始化（C 栈上的随机内容）', out:'（还没有输出）', freed:false }, log:'<b>j_root_mark(s):</b> 返回 roots.len = 0，存进局部变量 mark。它只是记录“这里进入作用域”，不修改根栈。' },
+    { line:14, title:'j_root_push(s, &v)', state:{ obj:'NULL', count:'0', stress:'false', len:1, cap:8, mark:'0', v:'未初始化（C 栈上的随机内容）', out:'（还没有输出）', freed:false }, log:'<b>j_root_push(s, &v):</b> cap 0→8（realloc 分配 items 数组），items[0] = &v，len 0→1。GC 以后扫根就是读 *items[0]。' },
+    { line:15, title:'j_root_restore(s, mark)', state:{ obj:'NULL', count:'0', stress:'false', len:0, cap:8, mark:'0', v:'未初始化（C 栈上的随机内容）', out:'（还没有输出）', freed:false }, log:'<b>j_root_restore(s, mark):</b> len 1→0。items 内存和 cap=8 保留；items[0] 的旧内容还在但不被扫描。此调用不释放任何对象。' },
+    { line:17, title:'j_gc_set_stress(s, true)', state:{ obj:'NULL', count:'0', stress:'true', len:0, cap:8, mark:'0', v:'未初始化（C 栈上的随机内容）', out:'（还没有输出）', freed:false }, log:'<b>j_gc_set_stress(s, true):</b> 只把 s->gc_stress 设为 true。当前没有分配器读取这个开关，所以暂时没有行为影响。' },
+    { line:20, title:'j_gc_collect(s)', state:{ obj:'NULL', count:'0', stress:'true', len:0, cap:8, mark:'0', v:'未初始化（C 栈上的随机内容）', out:'（还没有输出）', freed:false }, log:'<b>j_gc_collect(s):</b> 当前实现只有 (void)s; —— 空操作。没有任何对象遍历、标记或回收。' },
+    { line:23, title:'printf("objects=%zu\\n", ...)', state:{ obj:'NULL', count:'0', stress:'true', len:0, cap:8, mark:'0', v:'未初始化（C 栈上的随机内容）', out:'objects=0', freed:false }, log:'<b>j_gc_object_count(s):</b> 返回 s->object_count（仍为 0），所以打印 <code>objects=0</code>。' },
+    { line:26, title:'j_rt_free(s)', state:{ obj:'NULL', count:'0', stress:'true', len:0, cap:8, mark:'0', v:'未初始化（C 栈上的随机内容）', out:'objects=0', freed:true }, log:'<b>j_rt_free(s):</b> free(s->roots.items) 释放根栈数组 → free(s) 释放 JState。之后 s 不能再解引用。此示例没有对象链表要释放。' },
+    { line:29, title:'return 0', state:{ obj:'已释放', count:'—', stress:'—', len:'—', cap:'—', mark:'—', v:'—', out:'objects=0', freed:true }, log:'<b>return 0:</b> 进程退出码 0。test_gc 运行结束；GC 本身还没有真正工作。' }
+  ];
+  var flowIdx = 0;
+  function renderSlots(len, cap){
+    stepEls.slots.innerHTML = '';
+    if (!cap){ stepEls.slots.innerHTML = '<span class="small">cap=0：items 还是 NULL，没有槽位</span>'; return; }
+    for (var i=0;i<cap;i++){
+      var s = document.createElement('span');
+      s.className = 'slot ' + (i < len ? 'used' : 'empty');
+      s.textContent = i < len ? ('items['+i+']=&v') : ('items['+i+']');
+      stepEls.slots.appendChild(s);
+    }
+  }
+  function renderFlow(){
+    flowIdx = Math.max(0, Math.min(flowSteps.length-1, flowIdx));
+    var st = flowSteps[flowIdx].state;
+    renderCode(flowCode, testText, flowSteps[flowIdx].line);
+    var active = flowCode.querySelector('.code-line.active');
+    if (active) active.scrollIntoView({block:'nearest'});
+    stepEls.obj.textContent = st.obj; stepEls.count.textContent = st.count;
+    stepEls.stress.textContent = st.stress; stepEls.len.textContent = String(st.len);
+    stepEls.cap.textContent = String(st.cap); stepEls.mark.textContent = st.mark;
+    stepEls.v.textContent = st.v; stepEls.out.textContent = st.out;
+    stepEls.items.textContent = st.freed ? '已释放（悬空）' : (st.cap ? ('&items[0]（cap=' + st.cap + '）') : 'NULL');
+    stepEls.log.innerHTML = '<b>' + escapeHtml(flowSteps[flowIdx].title) + '</b><br>' + flowSteps[flowIdx].log;
+    stepEls.label.textContent = '第 ' + (flowIdx+1) + ' / ' + flowSteps.length + ' 步';
+    var atStart = (flowIdx===0), atEnd = (flowIdx===flowSteps.length-1);
+    document.getElementById('flow-prev').disabled = atStart;
+    document.getElementById('flow-next').disabled = atEnd;
+    renderSlots(st.len === '—' ? 0 : st.len, st.cap === '—' ? 0 : st.cap);
+    if (st.freed) stepEls.slots.innerHTML = '<span class="small">JState 已释放，不再访问根栈</span>';
+  }
+  document.getElementById('flow-next').addEventListener('click', function(){ flowIdx++; renderFlow(); });
+  document.getElementById('flow-prev').addEventListener('click', function(){ flowIdx--; renderFlow(); });
+  document.getElementById('flow-reset').addEventListener('click', function(){ flowIdx=0; renderFlow(); });
+  renderFlow();
+
+  /* ---------- Independent root-stack lab ---------- */
+  var rState = { len:0, cap:0, mark:null, stress:false, logs:[] };
+  var rEls = {
+    len:document.getElementById('r-len'), cap:document.getElementById('r-cap'), mark:document.getElementById('r-markval'),
+    stress:document.getElementById('r-stressval'), count:document.getElementById('r-countval'),
+    slots:document.getElementById('r-slots'), log:document.getElementById('r-log')
+  };
+  function rLog(msg){ rState.logs.push(msg); rEls.log.innerHTML = rState.logs.slice(-4).join('<br>'); }
+  function rRender(){
+    rEls.len.textContent = String(rState.len); rEls.cap.textContent = String(rState.cap);
+    rEls.mark.textContent = rState.mark === null ? '—' : String(rState.mark);
+    rEls.stress.textContent = rState.stress ? 'true' : 'false'; rEls.count.textContent = '0';
+    rEls.slots.innerHTML = '';
+    if (!rState.cap){ rEls.slots.innerHTML = '<span class="small">还没有分配 items（cap=0）</span>'; return; }
+    for (var i=0;i<rState.cap;i++){
+      var s=document.createElement('span');
+      s.className='slot ' + (i<rState.len ? 'used':'empty');
+      s.textContent = i<rState.len ? ('items['+i+']=&v') : ('items['+i+']');
+      rEls.slots.appendChild(s);
+    }
+  }
+  document.getElementById('r-mark').addEventListener('click', function(){ rState.mark = rState.len; rLog('<b>j_root_mark(s)</b> → 返回 ' + rState.len + '，保存到 mark。'); rRender(); });
+  document.getElementById('r-push').addEventListener('click', function(){
+    if (rState.len === rState.cap){ var old=rState.cap; rState.cap = rState.cap===0 ? 8 : rState.cap*2; rLog('<b>j_root_push</b> → cap ' + old + '→' + rState.cap + '（realloc 扩容）'); }
+    rState.len++; rLog('<b>j_root_push(s,&amp;v)</b> → items[' + (rState.len-1) + ']=&amp;v，len=' + rState.len + '。');
+    rRender();
+  });
+  document.getElementById('r-stress').addEventListener('click', function(){ rState.stress=true; rLog('<b>j_gc_set_stress(s,true)</b> → gc_stress=true（目前无人读取）。'); rRender(); });
+  document.getElementById('r-collect').addEventListener('click', function(){ rLog('<b>j_gc_collect(s)</b> → 当前空实现，什么都不做。'); rRender(); });
+  document.getElementById('r-restore').addEventListener('click', function(){
+    if (rState.mark === null){ rLog('<b>j_root_restore</b> → 还没保存 mark，先点 mark。'); rRender(); return; }
+    if (rState.mark > rState.len){ rLog('<b>j_root_restore</b> → mark 大于当前 len；真实代码会 abort()。'); rRender(); return; }
+    var old = rState.len; rState.len = rState.mark; rLog('<b>j_root_restore(s, ' + rState.mark + ')</b> → len ' + old + '→' + rState.len + '；不释放对象。');
+    rRender();
+  });
+  document.getElementById('r-reset').addEventListener('click', function(){ rState={len:0,cap:0,mark:null,stress:false,logs:[]}; rEls.log.innerHTML='已重置。点击按钮开始实验。<br>提示：先点 <code>mark</code> 再 push，最后 restore 到 mark。'; rRender(); });
+  rRender();
+
+  /* ---------- GC mark-sweep demo ---------- */
+  var gcSteps = [
+    { phase:'初始状态', desc:'对象链表上有 A、B、C、D 四个对象。根栈只有 roots[0] = &v，v 指向 A；A 的字段引用 B。C、D 没有被根或其它对象引用。', markA:0, markB:0, markC:0, markD:0, deadC:false, deadD:false, edgeDead:false, count:4 },
+    { phase:'① clear marks', desc:'遍历 s->object 链表，把所有对象 mark 清零。准备从根出发重新做可达性分析。', markA:0, markB:0, markC:0, markD:0, deadC:false, deadD:false, edgeDead:false, count:4 },
+    { phase:'② mark roots', desc:'扫描根栈 entries[0..len)：读 *slot 得到 JValue v，它指向 A；于是把 A.mark 设为 1。', markA:1, markB:0, markC:0, markD:0, deadC:false, deadD:false, edgeDead:false, count:4 },
+    { phase:'③ trace children', desc:'A 是 Object，它的字段引用 B → 标记 B。B 是 Array，没有更多子引用（这里只是简化 demo）。C、D 仍未被任何标记对象引用。', markA:1, markB:1, markC:0, markD:0, deadC:false, deadD:false, edgeDead:false, count:4 },
+    { phase:'④ sweep', desc:'再次遍历对象链表：A、B 的 mark=1 → 保留并把 mark 清 0；C、D 的 mark=0 → 从链表摘除并 free。object_count 从 4 变成 2。', markA:0, markB:0, markC:0, markD:0, deadC:true, deadD:true, edgeDead:false, count:2 }
+  ];
+  var gcIdx = 0;
+  function gcSetNode(id, marked, dead){
+    var n = document.getElementById('node-'+id);
+    n.classList.toggle('marked', !!marked);
+    n.classList.toggle('dead', !!dead);
+    var b = document.getElementById('badge-'+id);
+    b.querySelector('.badgetext').textContent = 'mark ' + (marked ? 1 : 0);
+    b.style.opacity = dead ? '0.45' : '1';
+  }
+  function gcRender(){
+    var s = gcSteps[gcIdx];
+    gcSetNode('A', s.markA===1, false); gcSetNode('B', s.markB===1, false);
+    gcSetNode('C', s.markC===1, s.deadC); gcSetNode('D', s.markD===1, s.deadD);
+    document.getElementById('gc-status').textContent = s.desc;
+    document.getElementById('gc-count').textContent = String(s.count);
+    document.getElementById('gc-abmarks').textContent = s.markA + ' / ' + s.markB;
+    document.getElementById('gc-cdmarks').textContent = s.markC + ' / ' + s.markD;
+    document.getElementById('gc-step-label').textContent = (gcIdx+1) + ' / ' + gcSteps.length + ' · ' + s.phase;
+    document.getElementById('gc-prev').disabled = gcIdx===0;
+    document.getElementById('gc-next').disabled = gcIdx===gcSteps.length-1;
+    document.getElementById('edge-ab').classList.toggle('dead', s.deadC && s.deadD);
+    // root pointer always goes to A (A survives in this demo)
+  }
+  document.getElementById('gc-next').addEventListener('click', function(){ gcIdx++; gcRender(); });
+  document.getElementById('gc-prev').addEventListener('click', function(){ gcIdx--; gcRender(); });
+  document.getElementById('gc-reset').addEventListener('click', function(){ gcIdx=0; gcRender(); });
+  gcRender();
+
+})();
+</script>
+</body>
+</html>

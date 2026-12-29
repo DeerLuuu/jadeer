@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
         size_t arity;
         bool variadic;
         uint32_t caps;
-    } want[148] = {
+    } want[152] = {
         {"fs.read_text", 1u, 1, false, J_HOST_CAP_FS},
         {"fs.write_text", 2u, 2, false, J_HOST_CAP_FS},
         {"fs.list_dir", 3u, 1, false, J_HOST_CAP_FS},
@@ -177,7 +177,12 @@ int main(int argc, char** argv) {
         {"random.next_float", 145u, 0, false, J_HOST_CAP_RANDOM},
         {"random.next_bool", 146u, 0, false, J_HOST_CAP_RANDOM},
         {"random.choice", 147u, 1, false, J_HOST_CAP_RANDOM},
-        {"random.shuffle", 148u, 1, false, J_HOST_CAP_RANDOM}
+        {"random.shuffle", 148u, 1, false, J_HOST_CAP_RANDOM},
+        /* async v1 append-only rows: Appendix A ids 149..152. */
+        {"async.new_task", 149u, 1, true, J_HOST_CAP_ASYNC},
+        {"async.try_start", 150u, 1, false, J_HOST_CAP_ASYNC},
+        {"async.sleep", 151u, 1, false, J_HOST_CAP_ASYNC},
+        {"async.yield_now", 152u, 0, false, J_HOST_CAP_ASYNC}
     };
     static const char* const cls_names[9] = {
         "HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange",
@@ -195,7 +200,7 @@ int main(int argc, char** argv) {
 #endif
 
     /* per-field core table anchors (strings cannot be static-asserted) */
-    for (i = 0; i < 148; ++i) {
+    for (i = 0; i < 152; ++i) {
         const JHostBuiltinDesc* d = &j_host_core_table[i];
         CHECK_C(d->name != NULL);
         CHECK_C(strlen(d->name) == strlen(want[i].name));
@@ -226,7 +231,7 @@ int main(int argc, char** argv) {
     {
         JState* other = j_rt_new();
         j_host_builtins_set(other, J_HOST_SET_CORE);
-    for (i = 0; i < 148; ++i) {
+    for (i = 0; i < 152; ++i) {
             JValue h1 = rnj_bind(s, want[i].name);
             JValue h2 = rnj_bind(s, want[i].name);
             JValue nm;

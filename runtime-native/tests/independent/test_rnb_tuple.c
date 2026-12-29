@@ -2,6 +2,15 @@
 #include "rnb_check.h"
 #include "runtime_internal.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
+
 /* RN-B-P-08: construction with n=0, n=1, n>1, container/BigInt/String items. */
 static void test_tuple_basic(void) {
     JState* s = j_rt_new();
@@ -87,7 +96,7 @@ static void test_tuple_copy_and_collect(void) {
     CHECK_C(j_gc_object_count(s) == 5);              /* big,str,arr,t,e */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -123,7 +132,7 @@ static void test_tuple_churn(void) {
     CHECK_C(j_gc_object_count(s) == 1);              /* only the string seed */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

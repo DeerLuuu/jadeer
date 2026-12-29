@@ -8,7 +8,16 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -47,7 +56,7 @@ _Static_assert(offsetof(JFunction, name) == sizeof(JGcObject),
 _Static_assert(offsetof(JCallable, fn) == sizeof(JGcObject),
                "JCallable.fn offset");
 #if defined(_WIN64)
-_Static_assert(sizeof(JClass) == 160, "JClass size on x64 (RN-I-A appended)");
+_Static_assert(sizeof(JClass) == 176, "JClass size on x64 (VM v3 appended)");
 _Static_assert(sizeof(JObject) == 48,
                "JObject size on x64 (RN-I-A 40 + appended signals pointer)");
 _Static_assert(sizeof(JFunction) == 56, "JFunction size on x64");
@@ -185,7 +194,7 @@ static void test_class_basics(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("class_basics: OK\n");
 }
@@ -305,7 +314,7 @@ static void test_class_inheritance(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("class_inheritance: OK\n");
 }
@@ -364,7 +373,7 @@ static void test_empty_class(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("empty_class: OK\n");
 }
@@ -506,7 +515,7 @@ static void test_object_fields(void) {
     j_root_restore(s, mark);
     j_gc_collect(s);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("object_fields: OK\n");
 }
@@ -625,7 +634,7 @@ static void test_identity_hash_and_containers(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("identity_hash_and_containers: OK\n");
 }

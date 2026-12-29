@@ -1,3 +1,0 @@
-from std.fs import temp_file
-func main() -> void:
-    print(temp_file(prefix="x"))

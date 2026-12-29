@@ -1,0 +1,23 @@
+# async v1 / C-ASY-11: spawn[T](task: Task[T]) -> void generic call checking:
+# missing type args, wrong argument type (incl. any), arity, keyword/spread/out.
+from std.async import spawn, sleep, yield_now
+
+func co() -> int:
+    await yield_now()
+    return 1
+
+func main() -> void:
+    var t: Task[int] = co()
+    var tv: Task[void] = sleep(1)
+    var yv: Task[void] = yield_now()
+    spawn(t)
+    spawn[int](tv)
+    spawn[String](t)
+    var a: any = 3
+    spawn[int](a)
+    spawn[int](t, t)
+    spawn[int](task = t)
+    var xs: Array[Task[int]] = [t]
+    spawn[int](*xs)
+    var outv: int = 0
+    spawn[int](out outv)

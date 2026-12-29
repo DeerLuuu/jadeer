@@ -146,8 +146,10 @@ JValue j_class_new(JState* s, JValue name, JValue base,
         j_gc_account(s, n * sizeof(JString*));
         for (size_t i = 0; i < n; ++i) {
             names[i] = (JString*)name_view[i].as.ptr;
+            names[i] = j_intern_string(s, names[i]);
         }
     }
+    name.as.ptr = j_intern_string(s, (JString*)name.as.ptr);
 
     JClass* cls = (JClass*)gc_alloc_object(s, OBJ_CLASS, sizeof(JClass));
     cls->name = (JString*)name.as.ptr;
@@ -169,6 +171,8 @@ JValue j_class_new(JState* s, JValue name, JValue base,
     cls->interface_count = 0;
     cls->is_abstract = false;
     cls->is_interface = false;
+    cls->method_index = NULL;
+    cls->method_index_cap = 0;
 
     j_root_restore(s, mark);
     free(name_view);

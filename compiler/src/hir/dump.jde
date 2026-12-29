@@ -138,6 +138,20 @@ func dump_hir_expr(expr: HirExpr, level: int) -> String:
             var emsg_obj: HirExpr = emsg.object as HirExpr
             result_emsg = result_emsg + "\n" + dump_hir_expr(emsg_obj, level + 1)
         return result_emsg
+    if expr is HirAwaitExpr:
+        var hawe_d: HirAwaitExpr = expr as HirAwaitExpr
+        var result_hawe: String = indent_text(level) + "Await(type=" + quote_text(hawe_d.type_name) + ")"
+        if hawe_d.operand != null:
+            var hawe_op_d: HirExpr = hawe_d.operand as HirExpr
+            result_hawe = result_hawe + "\n" + dump_hir_expr(hawe_op_d, level + 1)
+        return result_hawe
+    if expr is HirAsyncSpawnExpr:
+        var hasp_d: HirAsyncSpawnExpr = expr as HirAsyncSpawnExpr
+        var result_hasp: String = indent_text(level) + "AsyncSpawn(type=" + quote_text(hasp_d.type_name) + ")"
+        if hasp_d.arg != null:
+            var hasp_arg_d: HirExpr = hasp_d.arg as HirExpr
+            result_hasp = result_hasp + "\n" + dump_hir_expr(hasp_arg_d, level + 1)
+        return result_hasp
     if expr is HirSelfExpr:
         return indent_text(level) + "SelfExpr"
     if expr is HirUnaryExpr:

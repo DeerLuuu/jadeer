@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-E / RN-D interaction 鈥?uncaught -> FAILED,
+/* Independent verification: RN-E / RN-D interaction 鈥?uncaught -> FAILED,
  * in-task catches, finally-before-FAILED timing, VM internal errors,
  * native bridge, getter state discipline, await delivery/idempotence and
  * equivalence with a hand-written j_vm_run.
@@ -8,6 +8,15 @@
  * JTask/JVm layouts are inspected white-box where the contract freezes them. */
 #include "rne_check.h"
 #include "runtime_internal.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 static JValue sentinel_value(void) {
     return j_value_float(98765.25);
@@ -123,7 +132,7 @@ static void test_uncaught_failed(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -170,7 +179,7 @@ static void test_in_task_catch_completes(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -264,7 +273,7 @@ static void test_finally_before_failed(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -395,7 +404,7 @@ static void test_vm_internal_error_failure(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -499,7 +508,7 @@ static void test_native_bridge_in_task(void) {
     g_bridge_cls = j_value_null();
     g_bridge_last = j_value_null();
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -595,7 +604,7 @@ static void test_getter_state_mismatch(void) {
     CHECK_C(j_task_drive(s).tag == JV_NULL);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -756,7 +765,7 @@ static void test_equivalence_with_vm_run(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

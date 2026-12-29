@@ -1,0 +1,70 @@
+# async v1 / C-ASY-07 + C-ASY-08: legal `async` declarations (abstract class
+# body-less method, interface method), coroutine override consistency, trait method
+# copy keeps coroutine-ness, super/static coroutine calls.
+from std.async import yield_now
+
+abstract class Base:
+    async func compute(x: int) -> int
+    func sync_val() -> int
+
+class Impl:
+    extends Base
+    func compute(x: int) -> int:
+        await yield_now()
+        return x + 1
+    func sync_val() -> int:
+        return 3
+
+interface Worker:
+    async func work() -> int
+
+class WImpl:
+    implements Worker
+    func work() -> int:
+        await yield_now()
+        return 9
+
+trait AsyncTrait:
+    func tm() -> int:
+        await yield_now()
+        return 4
+
+class UsesTrait:
+    uses AsyncTrait
+
+class Base2:
+    func ping() -> int:
+        await yield_now()
+        return 1
+
+class Sub2:
+    extends Base2
+    func ping() -> int:
+        return await super.ping() + 1
+    static func sping() -> int:
+        await yield_now()
+        return 2
+
+func call_abstract(b: Base) -> void:
+    var t: Task[int] = b.compute(1)
+    var v: int = await t
+
+func call_iface(w: Worker) -> void:
+    var t: Task[int] = w.work()
+    var v: int = await t
+
+func main() -> void:
+    var i: Impl = Impl.new()
+    var t: Task[int] = i.compute(2)
+    var r: int = await t
+    var w: WImpl = WImpl.new()
+    await call_iface(w)
+    await call_abstract(i)
+    var u: UsesTrait = UsesTrait.new()
+    var ut: Task[int] = u.tm()
+    var ur: int = await ut
+    var s: Sub2 = Sub2.new()
+    var sr: int = await s.ping()
+    var sst: Task[int] = Sub2.sping()
+    var sp: int = await sst
+    print(r, ur, sr, sp)

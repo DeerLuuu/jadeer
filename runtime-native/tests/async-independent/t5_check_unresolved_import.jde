@@ -1,0 +1,5 @@
+# t5 independent check negative: a name outside the std.async import list.
+from std.async import nope
+
+func main() -> void:
+    print(1)

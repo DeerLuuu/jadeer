@@ -1,0 +1,17 @@
+# async v1 / C-ASY-10: coroutine declarations with *args/**kwargs are rejected
+# (CoroutineVariadicUnsupported); plain sync variadic functions stay clean.
+from std.async import yield_now
+
+func co3(*args: int) -> int:
+    await yield_now()
+    return len(args)
+
+func co4(**kw: int) -> int:
+    await yield_now()
+    return len(kw)
+
+func sync_var(*args: int) -> int:
+    return len(args)
+
+func sync_kw(**kw: int) -> int:
+    return len(kw)

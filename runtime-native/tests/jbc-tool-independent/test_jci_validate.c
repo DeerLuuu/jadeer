@@ -46,7 +46,7 @@ static void write_minimal(const char* path, uint32_t flags,
     JciBuf payload;
     memset(&payload, 0, sizeof payload);
     jci_minimal_payload(&payload);
-    jci_write_crafted(path, 1u, flags, 4u, 3u, 0u, 0u, &payload,
+    jci_write_crafted(path, 3u, flags, 4u, 3u, 0u, 0u, &payload,
                       append_checksum, 0);
     free(payload.data);
 }
@@ -261,9 +261,9 @@ static void test_illegal_images(void) {
         remove(path);
         free(payload.data);
     }
-    /* version = 3 (RN-J S6/S11 made version 2 an accepted format version,
-     * so the version-drift sample moves to 3) / unknown flags bit /
-     * reserved non-zero. */
+    /* version = 4 (v3 became the single accepted format version in the
+     * VM v3 batch, so the version-drift sample moves to 4) / unknown flags
+     * bit / reserved non-zero. */
     {
         const int variant[3] = {0, 1, 2};
         int vi;
@@ -274,17 +274,24 @@ static void test_illegal_images(void) {
             jci_minimal_payload(&payload);
             jci_temp_name("_l0.jbc", path, sizeof path);
             if (variant[vi] == 0) {
-                jci_write_crafted(path, 3u, 1u, 4u, 3u, 0u, 0u, &payload, 1,
+                jci_write_crafted(path, 4u, 1u, 4u, 3u, 0u, 0u, &payload, 1,
                                   0);
             } else if (variant[vi] == 1) {
-                jci_write_crafted(path, 1u, 3u, 4u, 3u, 0u, 0u, &payload, 1,
+                jci_write_crafted(path, 3u, 3u, 4u, 3u, 0u, 0u, &payload, 1,
                                   0);
             } else {
-                jci_write_crafted(path, 1u, 1u, 4u, 3u, 1u, 0u, &payload, 1,
+                jci_write_crafted(path, 3u, 1u, 4u, 3u, 1u, 0u, &payload, 1,
                                   0);
             }
             jci_run(args, 2, NULL, TIMEOUT, &r);
-            jci_expect_version_reject(&r, path);
+            if (variant[vi] == 0) {
+                /* header magic ok, version field != 3: numbered diagnostic */
+                jci_expect_version_number_reject(&r, path, 4u);
+            } else {
+                /* version field == 3 but flags/reserved are rejected by the
+                 * loader as BAD_VERSION: the generic v1/v2-era diagnostic */
+                jci_expect_version_reject(&r, path);
+            }
             jci_run_free(&r);
             remove(path);
             free(payload.data);
@@ -384,7 +391,7 @@ static void test_illegal_images(void) {
             jci_rec(&payload, 0x0A, fn, 33);
             jci_rec(&payload, 0x09, module, 21);
             jci_temp_name("_bool2.jbc", path, sizeof path);
-            jci_write_crafted(path, 1u, 1u, 5u, 4u, 0u, 0u, &payload, 1, 0);
+            jci_write_crafted(path, 3u, 1u, 5u, 4u, 0u, 0u, &payload, 1, 0);
             jci_run(args, 2, NULL, TIMEOUT, &r);
             jci_expect_invalid(&r, path);
             jci_run_free(&r);
@@ -416,7 +423,7 @@ static void test_illegal_images(void) {
             jci_rec(&payload, 0x0A, fn, 29);
             jci_rec(&payload, 0x09, module, 17);
             jci_temp_name("_utf8.jbc", path, sizeof path);
-            jci_write_crafted(path, 1u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
+            jci_write_crafted(path, 3u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
             jci_run(args, 2, NULL, TIMEOUT, &r);
             jci_expect_invalid(&r, path);
             jci_run_free(&r);
@@ -452,7 +459,7 @@ static void test_illegal_images(void) {
             jci_rec(&payload, 0x0A, fn, 29);
             jci_rec(&payload, 0x09, module, 25);
             jci_temp_name("_refrng.jbc", path, sizeof path);
-            jci_write_crafted(path, 1u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
+            jci_write_crafted(path, 3u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
             jci_run(args, 2, NULL, TIMEOUT, &r);
             jci_expect_invalid(&r, path);
             jci_run_free(&r);
@@ -488,7 +495,7 @@ static void test_illegal_images(void) {
             jci_rec(&payload, 0x0A, fn, 29);
             jci_rec(&payload, 0x09, module, 17);
             jci_temp_name("_arity.jbc", path, sizeof path);
-            jci_write_crafted(path, 1u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
+            jci_write_crafted(path, 3u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
             jci_run(args, 2, NULL, TIMEOUT, &r);
             jci_expect_invalid(&r, path);
             jci_run_free(&r);
@@ -522,7 +529,7 @@ static void test_illegal_images(void) {
             jci_rec(&payload, 0x0A, fn, 29);
             jci_rec(&payload, 0x09, module, 17);
             jci_temp_name("_root.jbc", path, sizeof path);
-            jci_write_crafted(path, 1u, 1u, 4u, 2u, 0u, 0u, &payload, 1, 0);
+            jci_write_crafted(path, 3u, 1u, 4u, 2u, 0u, 0u, &payload, 1, 0);
             jci_run(args, 2, NULL, TIMEOUT, &r);
             jci_expect_invalid(&r, path);
             jci_run_free(&r);

@@ -1,0 +1,18 @@
+# async v1 / C-ASY-04: Task[...] expression statements -> TaskDiscarded (one per site).
+from std.async import spawn, sleep, yield_now
+
+func co() -> int:
+    await yield_now()
+    return 1
+
+func main() -> void:
+    co()
+    sleep(1)
+    yield_now()
+    var t: Task[int] = co()
+    t
+    var tv: Task[void] = sleep(2)
+    tv
+    await co()
+    spawn[int](co())
+    var u: Task[int] = co()

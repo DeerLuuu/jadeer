@@ -8,6 +8,15 @@
 #include "rne_check.h"
 #include "runtime_internal.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
+
 /* ---- frozen layouts (contract 2.1 / 4.1) ---- */
 
 _Static_assert(OBJ_TASK == 10, "OBJ_TASK is the reclaimed reserved kind 10");
@@ -21,14 +30,18 @@ _Static_assert((int)JO_THROW == 0x15 && (int)JO_END_FINALLY == 0x16,
 _Static_assert(sizeof(JValue) == 16, "JValue size unchanged on x64");
 
 #if defined(_M_X64) || defined(_M_AMD64) || defined(__x86_64__)
-_Static_assert(sizeof(JTask) == 176, "JTask size on x64 (RN-F, Erratum-N1)");
+_Static_assert(sizeof(JTask) == 200,
+               "JTask size on x64 (async v1: RN-F 176 + kind/deadline/seq)");
 _Static_assert(offsetof(JTask, fn) == 24 &&
                    offsetof(JTask, args) == 32 &&
                    offsetof(JTask, argc) == 40 &&
                    offsetof(JTask, state) == 48 &&
                    offsetof(JTask, result) == 56 &&
                    offsetof(JTask, exception) == 72 &&
-                   offsetof(JTask, error) == 88,
+                   offsetof(JTask, error) == 88 &&
+                   offsetof(JTask, kind) == 176 &&
+                   offsetof(JTask, timer_deadline) == 184 &&
+                   offsetof(JTask, timer_seq) == 192,
                "JTask field offsets on x64");
 _Static_assert(sizeof(JTaskQueue) == 32, "JTaskQueue size on x64");
 _Static_assert(offsetof(JTaskQueue, items) == 0 &&
@@ -180,7 +193,7 @@ static void test_task_creation(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -252,7 +265,7 @@ static void test_state_machine(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -331,7 +344,7 @@ static void test_completed_result(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -394,7 +407,7 @@ static void test_argument_assembly(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -487,7 +500,7 @@ static void test_new_recoverable(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -574,7 +587,7 @@ static void test_state_errors(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

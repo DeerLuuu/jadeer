@@ -10,6 +10,14 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
 
 #define CHECK(cond)                                                    \
@@ -27,6 +35,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 /* ---- White-box assertions for the frozen RN-F layouts ---- */
@@ -34,8 +43,8 @@
 _Static_assert(JR_ERR_DEADLOCK == 14, "RN-F JResult value appended");
 _Static_assert(JT_PENDING == 0 && JT_READY == 1 && JT_RUNNING == 2 &&
                    JT_COMPLETED == 3 && JT_FAILED == 4 && JT_CANCELLED == 5 &&
-                   JT_WAITING == 6,
-               "JTaskState values (RN-F appends WAITING)");
+                   JT_WAITING == 6 && JT_TIMED == 7,
+               "JTaskState values (RN-F appends WAITING; async v1 appends TIMED)");
 _Static_assert(JO_AWAIT == 0x17 && JO_YIELD == 0x18,
                "RN-F opcode values appended");
 _Static_assert(JTRK_NONE == 0 && JTRK_RESULT == 1 && JTRK_THROW == 2 &&
@@ -57,7 +66,8 @@ _Static_assert(offsetof(JTaskSnapshot, stack) == 0 &&
                    offsetof(JTaskSnapshot, ex_root) == 96 &&
                    offsetof(JTaskSnapshot, ret_root) == 104,
                "JTaskSnapshot offsets");
-_Static_assert(sizeof(JTask) == 176, "JTask size on x64 (RN-F)");
+_Static_assert(sizeof(JTask) == 200,
+               "JTask size on x64 (async v1: RN-F 176 + kind/deadline/seq)");
 _Static_assert(offsetof(JTask, fn) == 24 && offsetof(JTask, args) == 32 &&
                    offsetof(JTask, argc) == 40 &&
                    offsetof(JTask, state) == 48 &&
@@ -72,8 +82,11 @@ _Static_assert(offsetof(JTask, fn) == 24 && offsetof(JTask, args) == 32 &&
                    offsetof(JTask, waiter_root) == 144 &&
                    offsetof(JTask, resume_value) == 152 &&
                    offsetof(JTask, resume_error) == 168 &&
-                   offsetof(JTask, resume_kind) == 172,
-               "JTask RN-F offsets");
+                   offsetof(JTask, resume_kind) == 172 &&
+                   offsetof(JTask, kind) == 176 &&
+                   offsetof(JTask, timer_deadline) == 184 &&
+                   offsetof(JTask, timer_seq) == 192,
+               "JTask RN-F offsets + async v1 appended fields");
 _Static_assert(sizeof(JVm) == 240, "JVm size on x64 (RN-F + Exceptions v1 E-05)");
 _Static_assert(offsetof(JVm, scan_ip) == 184 && offsetof(JVm, owner) == 192,
                "JVm.owner appended at 192");
@@ -1325,6 +1338,10 @@ static void test_p14_layout(void) {
         offsetof(JTaskSnapshot, ex_root),     offsetof(JTaskSnapshot, ret_root)};
     volatile size_t vm_owner_off = offsetof(JVm, owner);
     volatile int v_waiting = JT_WAITING;
+    volatile int v_timed = JT_TIMED;
+    volatile size_t task_kind_off = offsetof(JTask, kind);
+    volatile size_t task_deadline_off = offsetof(JTask, timer_deadline);
+    volatile size_t task_seq_off = offsetof(JTask, timer_seq);
     volatile int v_deadlock = JR_ERR_DEADLOCK;
     volatile int v_await = JO_AWAIT;
     volatile int v_yield = JO_YIELD;
@@ -1334,8 +1351,10 @@ static void test_p14_layout(void) {
     volatile int v_cancel = JR_ERR_CANCELLED;
     volatile int v_badstate = JR_ERR_BAD_STATE;
     volatile int v_jtrk[4] = {JTRK_NONE, JTRK_RESULT, JTRK_THROW, JTRK_ERROR};
-    CHECK(vs_snap == 152 && vs_task == 176 && vs_vm == 240 &&
+    CHECK(vs_snap == 152 && vs_task == 200 && vs_vm == 240 &&
           vs_frame == 24 && vs_val == 16 && vs_queue == 32);
+    CHECK(task_kind_off == 176 && task_deadline_off == 184 &&
+          task_seq_off == 192 && v_timed == 7);
     CHECK(toff[0] == 96 && toff[1] == 104 && toff[2] == 120 &&
           toff[3] == 128 && toff[4] == 136 && toff[5] == 144 &&
           toff[6] == 152 && toff[7] == 168 && toff[8] == 172);
@@ -2855,7 +2874,7 @@ static void test_gc1_snapshot_roots(void) {
               strcmp(j_string_data(s, r), "snapshot-kept") == 0);
         j_gc_set_stress(s, false);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* (b) WAITING task: local string survives while the waiter is parked on
@@ -2917,7 +2936,7 @@ static void test_gc1_snapshot_roots(void) {
               strcmp(j_string_data(s, r), "waiting-kept") == 0);
         j_gc_set_stress(s, false);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* (c) pure operand slot: a fresh string below the top at yield time. */
@@ -2958,7 +2977,7 @@ static void test_gc1_snapshot_roots(void) {
               strcmp(j_string_data(s, r), "operand-kept") == 0);
         j_gc_set_stress(s, false);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     printf("gc1_snapshot_roots: OK\n");
@@ -3020,7 +3039,7 @@ static void test_gc2_wake_outcome_roots(void) {
     CHECK(r.tag == JV_STRING &&
           strcmp(j_string_data(s, r), "gc2-payload") == 0);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("gc2_wake_outcome_roots: OK\n");
 }
@@ -3078,9 +3097,9 @@ static void test_gc3_wait_graph_cycles(void) {
     force_empty_ready_fifo(s);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("gc3_wait_graph_cycles: OK\n");
 }
@@ -3197,7 +3216,7 @@ static void test_gc4_stress_cycle(void) {
     j_gc_set_stress(s, false);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("gc4_stress_cycle: OK\n");
 }
@@ -3283,7 +3302,7 @@ static void test_gc5_churn_and_destroy(void) {
         }
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* GC destroy path with live snapshots: force parked tasks unreachable and
@@ -3323,7 +3342,7 @@ static void test_gc5_churn_and_destroy(void) {
         CHECK(j_gc_object_count(s) == base);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* Destroy path with waiters + snapshot: a WAITING task and its READY
@@ -3362,7 +3381,7 @@ static void test_gc5_churn_and_destroy(void) {
         CHECK(j_gc_object_count(s) == base);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* j_rt_free with parked yield snapshots still live. */

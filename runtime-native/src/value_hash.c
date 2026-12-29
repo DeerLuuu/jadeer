@@ -182,14 +182,10 @@ bool j_value_hash(JState* s, JValue v, uint64_t* out) {
         break;
     }
     case JV_STRING: {
-        const JString* str = (const JString*)v.as.ptr;
-        if (str == NULL) {
+        if (v.as.ptr == NULL) {
             return false;
         }
-        h = fnv1a_u64_le(h, (uint64_t)str->byte_len);
-        for (size_t i = 0; i < str->byte_len; ++i) {
-            h = fnv1a_byte(h, (unsigned char)str->data[i]);
-        }
+        h = j_string_hash(s, v);
         break;
     }
     /* NaNs were handled above; containers and the remaining tags are not

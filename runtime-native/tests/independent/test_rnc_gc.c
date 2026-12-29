@@ -1,8 +1,17 @@
-﻿/* Independent verification: GC integration for RN-C objects (RN-C contract
+/* Independent verification: GC integration for RN-C objects (RN-C contract
  * section 8.2, matrix RN-C-P-GC1..GC4). White-box assertions use the frozen
  * layouts (contract 1.1/2.1/3.1/4.1). */
 #include "rnc_check.h"
 #include "runtime_internal.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 static JResult cb_noop(JState* s, const JValue* args, size_t argc,
                        JValue* out) {
@@ -72,7 +81,7 @@ static void test_root_family(void) {
     /* Unroot everything: the whole family is reclaimed together. */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -109,9 +118,9 @@ static void test_cycles(void) {
     /* Unroot: the cycle must be fully reclaimed. */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);       /* repeated collect idempotent */
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));       /* repeated collect idempotent */
 
     /* Second pass: callable.receiver -> object cycle plus class chain. */
     size_t mark2 = j_root_mark(s);
@@ -149,7 +158,7 @@ static void test_cycles(void) {
     j_root_restore(s, mark2);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -222,7 +231,9 @@ static void test_churn_and_rt_free(void) {
     j_gc_collect(s);
     /* Only the kept family remains: keep_name k0 k1 keep_cls keep_obj
      * payload keep_fn_name keep_fn keep_cal = 9 objects. */
-    CHECK_C(j_gc_object_count(s) == 9);
+    /* VM v3: interned names ("Keep", "k0", "k1", "T", "t") are extra GC
+     * roots; 6 non-interned kept objects (+ 5 interned names) remain. */
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s) + 6);
     CHECK_C(j_object_get(s, keep_obj, 0).tag == JV_STRING);
     JValue out;
     CHECK_C(j_callable_call(s, keep_cal, NULL, 0, &out) == JR_OK);
@@ -299,7 +310,7 @@ static void test_stress_chain(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

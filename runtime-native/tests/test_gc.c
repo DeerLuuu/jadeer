@@ -4,6 +4,15 @@
 #include <string.h>
 #include "jadeer_rt.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
+
 #define CHECK(cond)                                                    \
     do {                                                               \
         if (!(cond)) {                                                 \
@@ -23,7 +32,7 @@ static void test_unrooted_collected(void) {
     CHECK(j_gc_object_count(s) == 1);
 
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("unrooted_collected: OK\n");
@@ -45,7 +54,7 @@ static void test_rooted_survives(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("rooted_survives: OK\n");
@@ -78,7 +87,7 @@ static void test_child_marked(void) {
     /* Remove the only root: now outer and inner are both unreachable. */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("child_marked: OK\n");
@@ -100,7 +109,7 @@ static void test_cycle_collected(void) {
 
     j_root_restore(s, mark); /* neither a nor b is a root now */
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("cycle_collected: OK\n");
@@ -122,7 +131,7 @@ static void test_repeated_collect(void) {
     j_root_restore(s, mark);
     j_gc_collect(s);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("repeated_collect: OK\n");
@@ -253,7 +262,7 @@ static void test_rnc_rooted_object_family(void) {
     j_root_restore(s, mark);
     j_gc_collect(s);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_gc_set_stress(s, false);
     j_rt_free(s);
@@ -333,7 +342,7 @@ static void test_rnc_rooted_callable_family(void) {
     j_root_restore(s, mark);
     j_gc_collect(s);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_gc_set_stress(s, false);
     j_rt_free(s);
@@ -390,7 +399,7 @@ static void test_rnc_rooted_class_chain(void) {
     j_root_restore(s, mark);
     j_gc_collect(s);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_gc_set_stress(s, false);
     j_rt_free(s);
@@ -422,9 +431,9 @@ static void test_rnc_cycles(void) {
 
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -453,9 +462,9 @@ static void test_rnc_cycles(void) {
 
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -489,9 +498,9 @@ static void test_rnc_cycles(void) {
 
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -534,7 +543,7 @@ static void test_rnc_churn(void) {
 
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
 
     j_rt_free(s);
@@ -670,7 +679,7 @@ static void test_rnc_stress_chain(void) {
     j_root_restore(s, mark);
     j_gc_collect(s);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("rnc_stress_chain: OK\n");

@@ -826,7 +826,7 @@ static void test_no_builtins(void) {
     {
         HbiHeader h;
         hbi_read_header(f.path, &h);
-        CHECK_C(h.version == 1u);
+        CHECK_C(h.version == 3u); /* VM v3: single accepted format */
     }
     hbi_run_fixture(&f, nb, 1, TIMEOUT, &r);
     hbi_expect_ok(&r);
@@ -899,12 +899,12 @@ static void test_version_matrix(void) {
     HbiBuf payload;
     int variant;
 
-    /* v1-compatible bytes marked version 2: the new runner loads and runs
-     * them (matrix row 1/3 crossover: no HOST records). */
+    /* v1-compatible bytes marked version 3: the v3 runner loads and runs
+     * them (no HOST records; v3 is the single accepted format). */
     memset(&payload, 0, sizeof payload);
     minimal_payload(&payload);
     hbi_temp_name("_v2plain.jbc", path, sizeof path);
-    hbi_write_crafted(path, 2u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
+    hbi_write_crafted(path, 3u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
     {
         char argv1[320];
         const char* args[] = {argv1, "--entry", "f"};
@@ -923,34 +923,34 @@ static void test_version_matrix(void) {
                        variant) >= 0);
         args[0] = name;
         switch (variant) {
-        case 0: /* v2 with an unregistered builtin name -> missing builtin */
+        case 0: /* v3 with an unregistered builtin name -> missing builtin */
             host_payload(&payload, 0x0C, "fs.nope");
-            hbi_write_crafted(name, 2u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(name, 3u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_vm(args, 1, NULL, TIMEOUT, &r);
             hbi_expect_load(&r, name, "missing builtin");
             break;
-        case 1: /* v2 with an unregistered Host class name -> same channel */
+        case 1: /* v3 with an unregistered Host class name -> same channel */
             host_payload(&payload, 0x0D, "NopeClass");
-            hbi_write_crafted(name, 2u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(name, 3u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_vm(args, 1, NULL, TIMEOUT, &r);
             hbi_expect_load(&r, name, "missing builtin");
             break;
-        case 2: /* v2 with a registered builtin name -> loads and runs */
+        case 2: /* v3 with a registered builtin name -> loads and runs */
             host_payload(&payload, 0x0C, "fs.read_text");
-            hbi_write_crafted(name, 2u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(name, 3u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
             {
                 const char* rargs[] = {name, "--entry", "f"};
                 hbi_run_vm(rargs, 3, NULL, TIMEOUT, &r);
             }
             hbi_expect_ok(&r);
             break;
-        case 3: /* v1 header declaring a 0x0C record -> BAD_ENCODING */
+        case 3: /* v1 header (old accepted format) -> v3-only version reject */
             host_payload(&payload, 0x0C, "fs.read_text");
             hbi_write_crafted(name, 1u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_vm(args, 1, NULL, TIMEOUT, &r);
-            hbi_expect_load(&r, name, "invalid bytecode image");
+            hbi_expect_version_number_reject(&r, name, 1u);
             break;
-        case 4: /* v2 HOST name_ref resolves to a non-STRING record */
+        case 4: /* v3 HOST name_ref resolves to a non-STRING record */
             {
                 unsigned char boolt[1];
                 unsigned char str_f[] = {0x01, 0x00, 0x00, 0x00, 'f'};
@@ -975,7 +975,7 @@ static void test_version_matrix(void) {
                 host[0] = 0;                            /* name_ref -> BOOL */
                 host[1] = 0; host[2] = 0; host[3] = 0;
                 hbi_rec(&payload, 0x0C, host, 4);       /* #5 HOST_BUILTIN */
-                hbi_write_crafted(name, 2u, 1u, 6u, 4u, 0u, 0u, &payload, 1,
+                hbi_write_crafted(name, 3u, 1u, 6u, 4u, 0u, 0u, &payload, 1,
                                   0);
             }
             hbi_run_vm(args, 1, NULL, TIMEOUT, &r);
@@ -988,15 +988,15 @@ static void test_version_matrix(void) {
                 memset(host, 0xAA, sizeof host);
                 hbi_rec(&payload, 0x0C, host, 5);
             }
-            hbi_write_crafted(name, 2u, 1u, 5u, 3u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(name, 3u, 1u, 5u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_vm(args, 1, NULL, TIMEOUT, &r);
             hbi_expect_load(&r, name, "invalid bytecode image");
             break;
-        default: /* version 3 -> BAD_VERSION */
+        default: /* version 4 -> BAD_VERSION (version 3 is now accepted) */
             minimal_payload(&payload);
-            hbi_write_crafted(name, 3u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(name, 4u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_vm(args, 1, NULL, TIMEOUT, &r);
-            hbi_expect_load(&r, name, "unsupported .jbc version");
+            hbi_expect_version_number_reject(&r, name, 4u);
             break;
         }
         hbi_run_free(&r);

@@ -10,8 +10,13 @@ JValue j_array_new(JState* s) {
     JArray* arr = (JArray*)gc_alloc_object(s, OBJ_ARRAY, sizeof(JArray));
 
     arr->len = 0;
+#if J_ARRAY_INLINE_SLOTS > 0
+    arr->cap = (size_t)J_ARRAY_INLINE_SLOTS;
+    arr->items = arr->inline_items;
+#else
     arr->cap = 0;
     arr->items = NULL;
+#endif
 
     JValue v;
     v.tag = JV_ARRAY;
@@ -19,28 +24,52 @@ JValue j_array_new(JState* s) {
     return v;
 }
 
-void j_array_push(JState* s, JValue array, JValue value) {
-    if (s == NULL || array.tag != JV_ARRAY || array.as.ptr == NULL) {
-        abort();
-    }
-    JArray* arr = (JArray*)array.as.ptr;
-
-    if (arr->len == arr->cap) {
-        size_t old_cap = arr->cap;
-        size_t new_cap;
-        if (arr->cap == 0) {
-            /* t11: the first growth allocates exactly one slot (16 B);
-     * larger capacities come from doubling.  Small churn arrays (the
-     * hot allocation in container-heavy loops) therefore carry one
-     * quarter of the previous first-growth payload, which directly
-     * lowers the per-GC-cycle allocation window (t1 §8.3 peak WS). */
-            new_cap = 1;
-        } else if (arr->cap <= (SIZE_MAX / sizeof(JValue)) / 2) {
-            new_cap = arr->cap * 2;
-        } else {
+/* Grow the items buffer so one more element fits (called with len == cap).
+ * Policy (t11, unchanged): a heap array with cap 0 starts at 1 slot and
+ * later capacities double.  With C1 inline storage, leaving the inline
+ * buffer allocates a heap buffer of 2x the inline capacity and copies the
+ * live slots.  Byte accounting: heap growth accounts the new capacity (or
+ * the delta); inline slots are already part of sizeof(JArray), and the GC
+ * payload estimate is 0 until the switch to heap.  Failures are j_rt_oom. */
+static void array_grow_one(JState* s, JArray* arr) {
+    size_t old_cap = arr->cap;
+    size_t new_cap;
+#if J_ARRAY_INLINE_SLOTS > 0
+    if (arr->items == arr->inline_items) {
+        JValue* grown;
+        if (old_cap == 0 || old_cap > (SIZE_MAX / sizeof(JValue)) / 2) {
             j_rt_oom();
             return;
         }
+        new_cap = old_cap * 2;
+        grown = (JValue*)malloc(new_cap * sizeof(JValue));
+        if (grown == NULL) {
+            j_rt_oom();
+            return;
+        }
+        if (arr->len > 0) {
+            memcpy(grown, arr->items, arr->len * sizeof(JValue));
+        }
+        arr->items = grown;
+        arr->cap = new_cap;
+        j_gc_account(s, new_cap * sizeof(JValue));
+        return;
+    }
+#endif
+    if (arr->cap == 0) {
+        /* t11: the first growth allocates exactly one slot (16 B);
+         * larger capacities come from doubling.  Small churn arrays (the
+         * hot allocation in container-heavy loops) therefore carry one
+         * quarter of the previous first-growth payload, which directly
+         * lowers the per-GC-cycle allocation window (t1 §8.3 peak WS). */
+        new_cap = 1;
+    } else if (arr->cap <= (SIZE_MAX / sizeof(JValue)) / 2) {
+        new_cap = arr->cap * 2;
+    } else {
+        j_rt_oom();
+        return;
+    }
+    {
         JValue* new_items =
             (JValue*)realloc(arr->items, new_cap * sizeof(JValue));
         if (new_items == NULL) {
@@ -51,6 +80,17 @@ void j_array_push(JState* s, JValue array, JValue value) {
         /* Byte accounting (contract section 4.3 / appendix B): the growth
          * of the persistent items buffer.  j_gc_account never collects. */
         j_gc_account(s, (new_cap - old_cap) * sizeof(JValue));
+    }
+}
+
+void j_array_push(JState* s, JValue array, JValue value) {
+    if (s == NULL || array.tag != JV_ARRAY || array.as.ptr == NULL) {
+        abort();
+    }
+    JArray* arr = (JArray*)array.as.ptr;
+
+    if (arr->len == arr->cap) {
+        array_grow_one(s, arr);
     }
 
     arr->items[arr->len++] = value;
@@ -90,7 +130,11 @@ JValue j_array_pop(JState* s, JValue array) {
         abort();
     }
     arr->len--;
-    return arr->items[arr->len];
+    {
+        JValue v = arr->items[arr->len];
+        arr->items[arr->len] = j_value_null();
+        return v;
+    }
 }
 
 void j_array_set(JState* s, JValue array, size_t i, JValue v) {
@@ -202,26 +246,7 @@ JResult j_array_insert(JState* s, JValue array, JValue position,
     /* Legal positions are [0, len]; check everything before modifying. */
     if (pos < 0 || (uint64_t)pos > (uint64_t)arr->len) return JR_ERR_RANGE;
     if (arr->len == arr->cap) {
-        size_t new_cap;
-        size_t old_cap = arr->cap;
-        if (arr->cap == 0) {
-            /* t11: same first-growth policy as j_array_push (above). */
-            new_cap = 1;
-        } else if (arr->cap <= (SIZE_MAX / sizeof(JValue)) / 2) {
-            new_cap = arr->cap * 2;
-        } else {
-            j_rt_oom();
-            return JR_ERR_RANGE;
-        }
-        JValue* new_items =
-            (JValue*)realloc(arr->items, new_cap * sizeof(JValue));
-        if (new_items == NULL) {
-            j_rt_oom();
-            return JR_ERR_RANGE;
-        }
-        arr->items = new_items;
-        arr->cap = new_cap;
-        j_gc_account(s, (new_cap - old_cap) * sizeof(JValue));
+        array_grow_one(s, arr);
     }
     if ((size_t)pos < arr->len) {
         memmove(&arr->items[(size_t)pos + 1], &arr->items[(size_t)pos],

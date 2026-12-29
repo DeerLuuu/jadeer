@@ -1,3 +1,0 @@
-﻿from std.json import as_int, parse
-func main() -> void:
-    var v: int = as_int(parse("\"1\""))

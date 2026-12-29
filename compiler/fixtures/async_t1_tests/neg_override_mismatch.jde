@@ -1,0 +1,49 @@
+# async v1 / C-ASY-08: coroutine-ness must match across overrides, abstract
+# implementations and interface implementations -> OverrideCoroutineMismatch.
+from std.async import yield_now
+
+class SyncBase:
+    func m() -> int:
+        return 1
+
+class BadSub:
+    extends SyncBase
+    func m() -> int:
+        await yield_now()
+        return 2
+
+class CorBase:
+    func m() -> int:
+        await yield_now()
+        return 1
+
+class BadSub2:
+    extends CorBase
+    func m() -> int:
+        return 2
+
+abstract class AbsBase:
+    func am() -> int
+
+class AbsImpl:
+    extends AbsBase
+    func am() -> int:
+        await yield_now()
+        return 1
+
+interface IAsync:
+    async func w() -> int
+
+class BadImpl:
+    implements IAsync
+    func w() -> int:
+        return 1
+
+interface ISync:
+    func w() -> int
+
+class BadImpl2:
+    implements ISync
+    func w() -> int:
+        await yield_now()
+        return 1

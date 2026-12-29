@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-I-B format units (header/trailer layout,
+/* Independent verification: RN-I-B format units (header/trailer layout,
  * per-tag record encoding, FNV-1a checksum, minimal empty module).
  *
  * Contract: docs/RUNTIME_NATIVE_BYTECODE_FORMAT_CONTRACT.md sections 2/3/4
@@ -28,7 +28,7 @@ static void test_p01_header(void) {
 
     CHECK_C(len >= 32 + 8);
     CHECK_C(memcmp(img, J_BC_MAGIC, 8) == 0);
-    CHECK_C(rnib_rd_u32((const unsigned char*)img + 8) == 1u);
+    CHECK_C(rnib_rd_u32((const unsigned char*)img + 8) == 3u);
     CHECK_C(rnib_rd_u32((const unsigned char*)img + 12) == 1u); /* bit0 */
     CHECK_C(rnib_rd_u32((const unsigned char*)img + 24) == 0u);
     CHECK_C(rnib_rd_u32((const unsigned char*)img + 28) == 0u);

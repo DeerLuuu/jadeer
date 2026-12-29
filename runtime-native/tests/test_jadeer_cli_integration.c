@@ -567,7 +567,7 @@ int main(int argc, char** argv) {
         const char* a1[] = {g_jadeer, "--version", NULL};
         cap = run_child(g_root, a1);
         check_cap_rc(&cap, 0, "A --version");
-        check_eq_str(cap.out, "jadeer 1.0.0\n", "A --version stdout");
+        check_eq_str(cap.out, "jadeer 1.0.0\nVM 0.3.0\n", "A --version stdout");
         check_eq_str(cap.err, "", "A --version stderr");
         free_cap(&cap);
 
@@ -993,18 +993,21 @@ int main(int argc, char** argv) {
             check_contains(log, "run arg=--\nrun arg=alpha\nrun arg=b c\nrun arg=--sema-root\n"
                                 "run arg=--help\nrun arg=x\n",
                            "H program args are passed verbatim in order");
-            snprintf(want, sizeof(want), "run arg=%s\nrun arg=", g_fakevm);
-            check_contains(log, want, "H run argv starts with vm and image");
+            /* 0.5.0 (B1-13): `jadeer run` always passes its step budget to the
+             * VM; the default is `unlimited`. */
+            snprintf(want, sizeof(want),
+                     "run arg=%s\nrun arg=--max-steps\nrun arg=unlimited\nrun arg=", g_fakevm);
+            check_contains(log, want, "H run argv starts with vm, --max-steps unlimited, then image");
         }
         {
-            const char* p = strstr(log, "run arg=");
+            const char* marker = "run arg=--max-steps\nrun arg=unlimited\nrun arg=";
+            const char* p = strstr(log, marker);
             const char* img = NULL;
             const char* nl;
             char imgpath[1024];
             size_t i;
-            p = p != NULL ? strstr(p, "\nrun arg=") : NULL;
             if (p != NULL) {
-                img = p + strlen("\nrun arg=");
+                img = p + strlen(marker);
             }
             nl = img != NULL ? strchr(img, '\n') : NULL;
             if (img != NULL && nl != NULL && (size_t)(nl - img) < sizeof(imgpath)) {
@@ -1032,7 +1035,32 @@ int main(int argc, char** argv) {
         check_eq_str(cap.err, "FAKE-VM-STDERR\n", "H run no-args stderr");
         free_cap(&cap);
         log = log_read();
-        check_not_contains(log, "run arg=--", "H no '--' when there are no program args");
+        /* The exact separator line is `run arg=--\n`; the new `--max-steps`
+         * option lines also start with `run arg=--` and are not a separator. */
+        check_not_contains(log, "run arg=--\n", "H no '--' separator when there are no program args");
+        free(log);
+
+        /* explicit --max-steps overrides the default and is forwarded verbatim */
+        log_reset();
+        cap = run_jadeer(g_root, "run", g_entry, "--max-steps", "12345", NULL, NULL, NULL, NULL,
+                         NULL);
+        check_cap_rc(&cap, 0, "H run explicit --max-steps 12345");
+        free_cap(&cap);
+        log = log_read();
+        check_contains(log, "run arg=--max-steps\nrun arg=12345\nrun arg=",
+                       "H explicit finite --max-steps is forwarded to the VM");
+        check_not_contains(log, "run arg=--max-steps\nrun arg=unlimited\n",
+                           "H explicit finite --max-steps replaces the default");
+        free(log);
+
+        log_reset();
+        cap = run_jadeer(g_root, "run", g_entry, "--max-steps", "unlimited", NULL, NULL, NULL,
+                         NULL, NULL);
+        check_cap_rc(&cap, 0, "H run explicit --max-steps unlimited");
+        free_cap(&cap);
+        log = log_read();
+        check_contains(log, "run arg=--max-steps\nrun arg=unlimited\nrun arg=",
+                       "H explicit unlimited is forwarded to the VM");
         free(log);
 
         /* project mode: --sema-root is forwarded to the compiler, program still gets its cwd */
@@ -1102,6 +1130,111 @@ int main(int argc, char** argv) {
             set_env("FAKE_JV_RUN", "0");
             (void)before;
         }
+    }
+
+    /* ---- L: jadeer.json automatic project mode ---------------------------- */
+    {
+        char pdir[1024];
+        char appdir[1024];
+        char entry[1024];
+        char manifest[1024];
+        char want[1400];
+        char* mlog;
+        snprintf(pdir, sizeof(pdir), "%s\\manifest proj", g_root);
+        snprintf(appdir, sizeof(appdir), "%s\\app", pdir);
+        snprintf(entry, sizeof(entry), "%s\\main.jde", appdir);
+        snprintf(manifest, sizeof(manifest), "%s\\jadeer.json", pdir);
+        ensure_dir(appdir);
+        write_text(entry, hello_text);
+
+        /* Relative semaRoot in an ancestor manifest enables project mode. */
+        write_text(manifest, "{\"semaRoot\":\"app\"}");
+        log_reset();
+        cap = run_jadeer(g_root, "check", entry, "--json", NULL, NULL, NULL, NULL, NULL);
+        check_cap_rc(&cap, 0, "L auto project check");
+        check_contains(cap.out, "\"mode\":\"project\"", "L auto project mode field");
+        free_cap(&cap);
+        mlog = log_read();
+        snprintf(want, sizeof(want), "compile arg=--sema-root\ncompile arg=%s\n", appdir);
+        check_contains(mlog, want, "L manifest semaRoot forwarded");
+        free(mlog);
+
+        /* run also uses automatic project mode. */
+        log_reset();
+        cap = run_jadeer(g_root, "run", entry, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+        check_cap_rc(&cap, 0, "L auto project run");
+        check_eq_str(cap.out, "FAKE-VM-STDOUT\n", "L auto project run stdout");
+        free_cap(&cap);
+        mlog = log_read();
+        check_contains(mlog, want, "L manifest semaRoot forwarded for run");
+        free(mlog);
+
+        /* Missing semaRoot defaults to the manifest directory; BOM accepted. */
+        write_text(manifest, "\xEF\xBB\xBF{}");
+        log_reset();
+        cap = run_jadeer(g_root, "check", entry, "--json", NULL, NULL, NULL, NULL, NULL);
+        check_cap_rc(&cap, 0, "L manifest default root BOM");
+        free_cap(&cap);
+        mlog = log_read();
+        snprintf(want, sizeof(want), "compile arg=--sema-root\ncompile arg=%s\n", pdir);
+        check_contains(mlog, want, "L manifest directory is default semaRoot");
+        free(mlog);
+
+        /* The nearest manifest wins over an ancestor manifest. */
+        write_text(manifest, "{\"semaRoot\":\"does-not-exist\"}");
+        {
+            char nested_manifest[1024];
+            snprintf(nested_manifest, sizeof(nested_manifest), "%s\\jadeer.json", appdir);
+            write_text(nested_manifest, "{\"semaRoot\":\".\"}");
+        }
+        log_reset();
+        cap = run_jadeer(g_root, "check", entry, "--json", NULL, NULL, NULL, NULL, NULL);
+        check_cap_rc(&cap, 0, "L nearest manifest wins");
+        free_cap(&cap);
+        mlog = log_read();
+        snprintf(want, sizeof(want), "compile arg=--sema-root\ncompile arg=%s\n", appdir);
+        check_contains(mlog, want, "L nearest manifest root");
+        free(mlog);
+        {
+            char nested_manifest[1024];
+            snprintf(nested_manifest, sizeof(nested_manifest), "%s\\jadeer.json", appdir);
+            del_file(nested_manifest);
+        }
+
+        /* Invalid manifest: exit 3 config error, compiler never spawned. */
+        write_text(manifest, "{broken");
+        log_reset();
+        cap = run_jadeer(g_root, "check", entry, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+        check_cap_rc(&cap, 3, "L invalid manifest exit 3");
+        check_true(cap.out != NULL && cap.out[0] == '\0', "L invalid manifest stdout empty");
+        check_contains(cap.err, "invalid jadeer.json", "L invalid manifest error");
+        free_cap(&cap);
+        mlog = log_read();
+        check_not_contains(mlog, "compile arg=", "L invalid manifest never spawns compiler");
+        free(mlog);
+
+        /* Wrong type/empty semaRoot are config errors. */
+        write_text(manifest, "{\"semaRoot\":42}");
+        cap = run_jadeer(g_root, "check", entry, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+        check_cap_rc(&cap, 3, "L non-string semaRoot exit 3");
+        check_contains(cap.err, "semaRoot must be a non-empty string", "L non-string semaRoot error");
+        free_cap(&cap);
+        write_text(manifest, "{\"semaRoot\":\"\"}");
+        cap = run_jadeer(g_root, "check", entry, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+        check_cap_rc(&cap, 3, "L empty semaRoot exit 3");
+        check_contains(cap.err, "semaRoot must be a non-empty string", "L empty semaRoot error");
+        free_cap(&cap);
+
+        /* Explicit --sema-root overrides even an invalid manifest. */
+        write_text(manifest, "{broken");
+        log_reset();
+        cap = run_jadeer(g_root, "check", entry, "--sema-root", appdir, NULL, NULL, NULL, NULL, NULL);
+        check_cap_rc(&cap, 0, "L explicit sema-root bypasses manifest");
+        free_cap(&cap);
+        mlog = log_read();
+        check_contains(mlog, want, "L explicit sema-root forwarded");
+        free(mlog);
+        remove_tree(pdir);
     }
 
     /* ---- I: environment override errors ----------------------------------- */

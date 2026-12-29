@@ -127,7 +127,7 @@ static void err_cstr(const char* text) {
 static const char k_help_text[] =
     "jadeer-jbc <subcommand> <module.jbc> [options]\n"
     "\n"
-    "Inspect a Jadeer .jbc bytecode image (format v1 or v2). The tool never\n"
+    "Inspect a Jadeer .jbc bytecode image (format v3 only). The tool never\n"
     "executes bytecode.\n"
     "\n"
     "Subcommands:\n"
@@ -150,7 +150,7 @@ static const char k_help_text[] =
     "  error; 3 file or load error; 4 invalid bytecode image; 5 tool\n"
     "  internal error (output failure or out of memory).\n";
 
-static const char k_version_text[] = "jadeer-jbc 0.2.0\n";
+static const char k_version_text[] = "jadeer-jbc 0.3.0\n";
 
 /* ======================================================================== */
 /* Usage diagnostics (contract 3.3 / 9)                                      */
@@ -1824,7 +1824,7 @@ static void emit_fn_attributes(const FnInfo* f) {
 /* Opcodes (contract 7.4)                                                    */
 /* ======================================================================== */
 
-static const char* const k_opcode_names[0x4F] = {
+static const char* const k_opcode_names[0x51] = {
     "JO_NOP",          "JO_LOAD_NULL",     "JO_LOAD_TRUE",
     "JO_LOAD_FALSE",   "JO_LOAD_CONST",    "JO_POP",
     "JO_DUP",          "JO_LOAD_LOCAL",    "JO_STORE_LOCAL",
@@ -1851,10 +1851,10 @@ static const char* const k_opcode_names[0x4F] = {
     "JO_SET_GLOBAL",   "JO_CALL_TUPLE",    "JO_CLEAR_PENDING",
     "JO_TUPLE_FROM_ARRAY", "JO_IS_TAG",    "JO_GET_PENDING",
     "JO_IS_CALLABLE",  "JO_MAKE_CLOSURE",  "JO_CALLABLE_ARITY",
-    "JO_BIND_METHOD"};
+    "JO_BIND_METHOD", "JO_CALL_METHOD", "JO_CALL_SUPER"};
 
 static void emit_mnemonic(unsigned op) {
-    if (op <= 0x4Eu) {
+    if (op <= 0x50u) {
         out_cstr(k_opcode_names[op]);
     } else {
         char buf[12];
@@ -1892,6 +1892,26 @@ static void emit_instruction_annotation(const ImageView* im, const FnInfo* f,
             return;
         }
         OUT_LIT(" ; ");
+        out_hash_ref(ref);
+        OUT_LIT(" ");
+        emit_value_view(im, ref, cli->max_depth, cli->max_items);
+        break;
+    }
+    case 0x4Fu: /* JO_CALL_METHOD */
+    case 0x50u: /* JO_CALL_SUPER */
+    {
+        uint32_t nci = operand & 0xFFFFu;
+        uint32_t ref = 0;
+        OUT_LIT(" ; argc=");
+        out_u64((uint64_t)(operand >> 16));
+        OUT_LIT(" name=");
+        if (nci >= f->const_count) {
+            g_internal = true;
+            return;
+        }
+        if (!fn_const_ref(im, f, nci, &ref)) {
+            return;
+        }
         out_hash_ref(ref);
         OUT_LIT(" ");
         emit_value_view(im, ref, cli->max_depth, cli->max_items);
@@ -2345,7 +2365,7 @@ static void emit_info(const ImageView* im, const Cli* cli) {
         OUT_LIT(" throwable="); out_u64(c_throw);
         OUT_LIT(" object="); out_u64(c_object);
         OUT_LIT(" fn="); out_u64(c_fn);
-        if (im->version == 2u) {
+        if (im->version == 3u) {
             OUT_LIT(" builtin="); out_u64(c_builtin);
             OUT_LIT(" hostclass="); out_u64(c_hostclass);
         }
@@ -2875,6 +2895,16 @@ static void diag_version(const char* path) {
     ERR_LIT("'\n");
 }
 
+static void diag_version_number(const char* path, uint32_t version) {
+    char buf[24];
+    int n = snprintf(buf, sizeof(buf), "%lu", (unsigned long)version);
+    ERR_LIT("jadeer-jbc: ");
+    err_cstr(path);
+    ERR_LIT(": unsupported .jbc version ");
+    if (n > 0) err_cstr(buf);
+    ERR_LIT(" (this tool reads .jbc v3 only)\n");
+}
+
 static void diag_invalid_image(const char* path) {
     ERR_LIT("jadeer-jbc: invalid bytecode image '");
     err_cstr(path);
@@ -2887,9 +2917,30 @@ static void diag_missing_builtin(const char* path) {
     ERR_LIT("'\n");
 }
 
+static void diag_missing_extension(const char* path, const char* name,
+                                   const char* detail) {
+    ERR_LIT("jadeer-jbc: missing extension");
+    if (name != NULL && name[0] != '\0') {
+        ERR_LIT(" '");
+        err_cstr(name);
+        ERR_LIT("'");
+    }
+    ERR_LIT(" in '");
+    err_cstr(path);
+    ERR_LIT("'");
+    if (detail != NULL && detail[0] != '\0') {
+        ERR_LIT(" (");
+        err_cstr(detail);
+        ERR_LIT(")");
+    }
+    ERR_LIT("\n");
+}
+
 static int execute_cli(const Cli* cli) {
     unsigned char* bytes = NULL;
     size_t len = 0;
+    char ext_name[192];
+    char ext_detail[512];
     ReadStatus rs = read_image_file(cli->module_path, &bytes, &len);
     JState* s;
     JValue module;
@@ -2927,18 +2978,40 @@ static int execute_cli(const Cli* cli) {
     /* RN-J 9.1: the gate injects the core registry exactly once, after
      * j_rt_new and before j_bc_load, so v2 images bind their HOST records. */
     j_host_builtins_set(s, J_HOST_SET_CORE);
+    ext_name[0] = '\0';
+    ext_detail[0] = '\0';
     module = j_value_null();
     lr = j_bc_load(s, (const char*)bytes, len, &module);
+    if (lr == JR_ERR_MISSING_EXTENSION) {
+        const char* n = j_ext_missing_name(s);
+        const char* d = j_ext_missing_detail(s);
+        if (n != NULL) snprintf(ext_name, sizeof(ext_name), "%s", n);
+        if (d != NULL) snprintf(ext_detail, sizeof(ext_detail), "%s", d);
+    }
     j_rt_free(s);
 
     if (lr != JR_OK) {
-        free(bytes);
         if (lr == JR_ERR_BAD_VERSION) {
+            if (len >= 12u &&
+                memcmp(bytes, "JADEERBC", 8) == 0) {
+                uint32_t badver = rd_u32(bytes + 8u);
+                if (badver != 3u) {
+                    free(bytes);
+                    diag_version_number(cli->module_path, badver);
+                    return 3;
+                }
+            }
+            free(bytes);
             diag_version(cli->module_path);
             return 3;
         }
+        free(bytes);
         if (lr == JR_ERR_MISSING_BUILTIN) {
             diag_missing_builtin(cli->module_path);
+            return 3;
+        }
+        if (lr == JR_ERR_MISSING_EXTENSION) {
+            diag_missing_extension(cli->module_path, ext_name, ext_detail);
             return 3;
         }
         diag_invalid_image(cli->module_path);

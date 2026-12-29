@@ -1,3 +1,0 @@
-from std.random import nope
-func main() -> void:
-    print("x")

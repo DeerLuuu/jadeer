@@ -77,11 +77,11 @@
 /* ---- compile-time anchors (append-only std.fs batch) ---- */
 
 _Static_assert(J_HOST_ABI_VERSION == 1u, "host ABI version stays 1");
-_Static_assert(J_HOST_BUILTIN_COUNT == 148u,
+_Static_assert(J_HOST_BUILTIN_COUNT == 152u,
                "Runtime Foundations t4: 100 frozen + 12 json + 2 process + "
                "9 path + 6 fs rows + 10 log + 9 random rows");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "no new Host class");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 157u, "148 builtins + 9 classes");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 161u, "152 builtins + 9 classes");
 _Static_assert(J_FS_WALK_MAX_ENTRIES == 200000, "walk entry cap 200000");
 _Static_assert(J_FS_WALK_MAX_DEPTH == 256, "walk hard depth cap 256");
 _Static_assert(JV_RANGE == 15 && OBJ_RANGE == 17, "no new JTag/JObjKind");

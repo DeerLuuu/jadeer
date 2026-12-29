@@ -1,4 +1,0 @@
-from std.fs import walk
-func main() -> void:
-    var w = walk(1)
-    print(len(w))

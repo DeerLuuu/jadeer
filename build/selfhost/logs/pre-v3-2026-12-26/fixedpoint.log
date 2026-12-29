@@ -1,0 +1,26 @@
+﻿t8 runtime foundations batch fixed-point rebuild (fresh out-of-tree Release, 2026-12-26)
+repo: S:\jadeer
+fresh build dir: S:\jadeer\build\t8-runtime-foundations\release
+compiler: cmake 3.31.6-msvc6, Visual Studio 17 2022 (MSVC 19.44.35217.0), Windows 10.0.26300 x64, 13th Gen Intel(R) Core(TM) i9-13900HX
+command: jadeer-vm <prev.jbc> --entry main --max-steps unlimited --max-depth unlimited --max-stack-slots unlimited -- compiler/src/main.jde --emit-jbc <out.jbc> --sema-root compiler/src
+cwd: repo root; JADEER_* env unset; automatic GC defaults unchanged (T_min=53000 objects, B_min=256 MiB, GF=2.0)
+previous seed: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (signal batch fixed point; old tracked stage1@33b8407)
+fresh binaries: jadeer.exe 53e18701f53035a3dad312b5a018ed0dfac1a4cfff6c51627a0577ab7f2fbc79 74752; jadeer-vm.exe e16bb2bf5a5e1a5f76c160c58a1b13c47a87f88d6a353a86f7478751a849d0e1 282624; jadeer-jbc.exe 88ed25508f9b21e53692005209afba38f7a2d670f230e59fd521560bc6dd1c30 281600
+
+file: compiler\src\main.jde
+chars: 15025 tokens: 2576 errors: 0
+comments: 20
+SEMA: diagnostics 0
+JBC: wrote build\t8-runtime-foundations\fixpoint\stage1.jbc bytes 1399284 modules 19 functions 933 classes 239 enums 10 entry main
+
+file: compiler\src\main.jde
+chars: 15025 tokens: 2576 errors: 0
+comments: 20
+SEMA: diagnostics 0
+JBC: wrote build\t8-runtime-foundations\fixpoint\stage2.jbc bytes 1399284 modules 19 functions 933 classes 239 enums 10 entry main
+
+file: compiler\src\main.jde
+chars: 15025 tokens: 2576 errors: 0
+comments: 20
+SEMA: diagnostics 0
+JBC: wrote build\t8-runtime-foundations\fixpoint\stage3.jbc bytes 1399284 modules 19 functions 933 classes 239 enums 10 entry main

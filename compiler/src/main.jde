@@ -17,6 +17,8 @@ from hir.link import link_project, HirLinkResult
 from hir.dump import dump_hir
 from bytecode.emitter import BytecodeEmitter
 from diagnostics.json import JsonDiagnostic, jd_from_lex, jd_from_parse, jd_from_sema, jd_from_message, jd_entry_outside, jd_render, jd_single_module_name
+from extension.registry import ext_set_extension_cwd
+from export.symbols import symbols_project_json, symbols_single_json
 
 func print_usage() -> void:
     print("jadeer lexer viewer")
@@ -33,6 +35,7 @@ func print_usage() -> void:
     print("  --dump     parse tokens and print full AST text dump")
     print("  --dump-view <out.html>  parse tokens and write interactive AST HTML view")
     print("  --diagnostics-json <path>  with --emit-jbc: write structured diagnostics JSON (schemaVersion 1) to <path>")
+    print("  --symbols-json <path>  export structured symbols JSON (schemaVersion 1, format jadeer-symbols) to <path>")
 
 func main() -> void:
     var argv: Array[String] = args()
@@ -48,10 +51,14 @@ func main() -> void:
     var view_out: String = ""
     var diagnostics_json: String = ""
     var diag_given: bool = false
+    var symbols_json: String = ""
     # t4：native CLI 在项目模式下附加的“源根下全部 .jde 模块名（逗号分隔）”，用于
     # trait 全局命名空间（未 import 的模块也可提供 trait）。旧编译器不认识该选项；
     # CLI 只在 stage1 镜像含有该选项名时追加，故旧种子/旧候选的 argv 不变。
     var project_modules: String = ""
+    # CLI-supplied invoking working directory (generic extension discovery
+    # resolves relative roots and <cwd>/extensions against it).
+    var extension_cwd: String = ""
     var i: int = 0
     while i < len(argv):
         var a: String = argv[i]
@@ -101,6 +108,18 @@ func main() -> void:
                 print("missing module list after --project-modules")
                 return
             project_modules = argv[i]
+        elif a == "--extension-cwd":
+            i = i + 1
+            if i >= len(argv):
+                print("missing directory after --extension-cwd")
+                return
+            extension_cwd = argv[i]
+        elif a == "--symbols-json":
+            i = i + 1
+            if i >= len(argv):
+                print("missing output path after --symbols-json")
+                return
+            symbols_json = argv[i]
         elif a.starts_with("--"):
             print("unknown option:", a)
             print_usage()
@@ -109,15 +128,21 @@ func main() -> void:
             path = a
         i = i + 1
 
-    # --diagnostics-json 只在编译请求（同一次调用给了 --emit-jbc）时生效（契约 §5.2）。
-    # 与查看模式组合且没有 --emit-jbc 时：按既有方式继续输出（其它输出不变），
+    if extension_cwd != "":
+        ext_set_extension_cwd(extension_cwd)
+
+    # 符号导出只在“没有其它动作选项”时走独立分支；与查看/发射选项组合时保持旧分派。
+    var symbols_only: bool = symbols_json != "" and not (show_values or hide_eof or show_parse or show_dump or show_sema or show_hir or emit_path != "" or view_out != "")
+
+    # --diagnostics-json 只在编译请求（同一次调用给了 --emit-jbc，或独立符号导出）时生效
+    # （契约 §5.2）。与查看模式组合且没有 --emit-jbc 时：按既有方式继续输出（其它输出不变），
     # 只额外打印这一行提示，不写任何 JSON 文件。
-    if diag_given and emit_path == "":
+    if diag_given and emit_path == "" and not symbols_only:
         print("--diagnostics-json requires --emit-jbc")
         diag_given = false
 
-    # 结构化诊断收集开关：只在 --emit-jbc + --diagnostics-json 同时给出时打开。
-    var diag_on: bool = diag_given and emit_path != ""
+    # 结构化诊断收集开关：只在 --emit-jbc 或独立符号导出 + --diagnostics-json 时打开。
+    var diag_on: bool = diag_given and (emit_path != "" or symbols_only)
     var diag_list: Array[JsonDiagnostic] = []
     # 文档级入口模块名（§6.2）：项目模式 = 入口相对 sema_root 的点分模块名（不在 root 下为 ""）；
     # 单文件模式 = 入口 basename 去掉末尾 ".jde"。
@@ -137,7 +162,7 @@ func main() -> void:
     print("file:", path)
     print("chars:", len(source), "tokens:", len(tokens), "errors:", len(lx.errors))
     print("comments:", len(lx.comments))
-    if show_parse or show_dump or view_out != "" or show_sema or show_hir or emit_path != "":
+    if show_parse or show_dump or view_out != "" or show_sema or show_hir or emit_path != "" or symbols_only:
         var psr: Parser = Parser.new(tokens)
         var module: Module = psr.parse_module()
         if len(lx.errors) > 0:
@@ -151,9 +176,9 @@ func main() -> void:
             for pe in psr.errors:
                 diag_list.append(jd_from_parse(pe, doc_module, path))
         var syntax_ok: bool = len(lx.errors) == 0 and len(psr.errors) == 0
-        if not syntax_ok and (show_sema or show_hir or emit_path != ""):
+        if not syntax_ok and (show_sema or show_hir or emit_path != "" or symbols_only):
             print("SEMA/HIR/JBC: skipped due to lex/parse errors")
-            if emit_path != "":
+            if emit_path != "" or symbols_only:
                 emit_concluded = true
         elif view_out != "":
             write_text(view_out, render_module_html(module, path))
@@ -275,6 +300,57 @@ func main() -> void:
                         print("JBC: wrote", emit_path, "bytes", len(image), "functions", len(jbc_hir.functions), "classes", len(jbc_hir.classes))
         elif show_dump:
             print(dump_module(module))
+        elif symbols_only:
+            emit_concluded = true
+            var sym_ok: bool = true
+            var sym_doc: String = ""
+            if sema_root != "":
+                var sym_entry: String = module_name_from_path(path, sema_root)
+                if sym_entry == "":
+                    print("SYMBOLS: skipped: entry file is not under --sema-root:", path)
+                    sym_ok = false
+                    if diag_on:
+                        diag_list.append(jd_entry_outside(path))
+                else:
+                    var sym_proj: HirProject = lower_project_with_modules(sema_root, sym_entry, project_modules)
+                    print("SEMA: diagnostics", len(sym_proj.diagnostics))
+                    for pe in sym_proj.diagnostics:
+                        print("  SEMA ERROR:", pe.module, pe.code, pe.message, pe.span.start_line, pe.span.start_col)
+                    if diag_on:
+                        for pe in sym_proj.diagnostics:
+                            var sym_pfile: String = ""
+                            if pe.module != "":
+                                sym_pfile = module_file_path(sema_root, pe.module)
+                            diag_list.append(jd_from_sema(pe, "", sym_pfile))
+                    if len(sym_proj.diagnostics) > 0:
+                        sym_ok = false
+                        print("SYMBOLS: skipped due to Sema diagnostics")
+                    else:
+                        sym_doc = symbols_project_json(sym_proj, sym_entry)
+            else:
+                var sym_sema: Sema = Sema.new(module)
+                var sym_diags: Array[SemaDiagnostic] = sym_sema.analyze()
+                print("SEMA: diagnostics", len(sym_diags))
+                for e in sym_diags:
+                    print("  SEMA ERROR:", e.code, e.message, e.span.start_line, e.span.start_col)
+                if diag_on:
+                    for se in sym_diags:
+                        diag_list.append(jd_from_sema(se, doc_module, path))
+                if len(sym_diags) > 0:
+                    sym_ok = false
+                    print("SYMBOLS: skipped due to Sema diagnostics")
+                else:
+                    var sym_hir: HirProgram = lower_module(module)
+                    var sym_unit: HirModuleUnit = HirModuleUnit.new()
+                    sym_unit.name = doc_module
+                    sym_unit.file_path = path
+                    sym_unit.ast = module
+                    sym_unit.program = sym_hir
+                    sym_unit.program.module_name = doc_module
+                    sym_doc = symbols_single_json(sym_unit, doc_module)
+            if sym_ok:
+                write_text(symbols_json, sym_doc)
+                print("SYMBOLS: wrote", symbols_json, "bytes", len(sym_doc))
         else:
             print("AST: imports", len(module.imports), "decls", len(module.decls), "parse_errors", len(psr.errors))
         for e in psr.errors:

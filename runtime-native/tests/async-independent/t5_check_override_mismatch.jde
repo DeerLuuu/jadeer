@@ -1,0 +1,18 @@
+# t5 independent check negative: a synchronous base method is overridden by a
+# coroutine.
+from std.async import yield_now
+
+class Base:
+    func m() -> int:
+        return 1
+
+class Sub:
+    extends Base
+    func m() -> int:
+        await yield_now()
+        return 2
+
+func main() -> void:
+    var s: Sub = Sub.new()
+    var t: Task[int] = s.m()
+    print(await t)

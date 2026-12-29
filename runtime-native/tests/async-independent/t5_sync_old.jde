@@ -1,0 +1,9 @@
+# t5 independent: a synchronous program (no await/spawn/sleep/yield_now) used
+# for old-image / old-compiler compatibility and byte-identity checks.
+func main() -> void:
+    print("old-sync-ok")
+    var xs: Array[int] = [1, 2, 3]
+    var total: int = 0
+    for x in xs:
+        total = total + x
+    print(total)

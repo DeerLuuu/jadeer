@@ -963,10 +963,8 @@ static JResult bc_save_internal(JState* s, JValue module, char** out_bytes,
         unsigned char hdr[32];
         memset(hdr, 0, sizeof hdr);
         memcpy(hdr, J_BC_MAGIC, 8);
-        /* Minimal version emission (contract 3.1): a closure with no HOST
-         * reference stays byte-identical to the RN-I-B v1 algorithm. */
-        bc_wr_u32(hdr + 8, c.has_host ? J_BC_FORMAT_VERSION_2
-                                      : J_BC_FORMAT_VERSION);
+        /* VM v3: the single accepted format; saving always writes version 3. */
+        bc_wr_u32(hdr + 8, J_BC_FORMAT_VERSION_3);
         bc_wr_u32(hdr + 12, 1u); /* flags.bit0: checksum present */
         bc_wr_u32(hdr + 16, (uint32_t)next);
         bc_wr_u32(hdr + 20, c.nodes[0].pool_index);
@@ -1140,14 +1138,14 @@ static bool bc_ref_is_host_class(const BcImage* im, uint32_t ref) {
 /* v2 class-method fn_ref: BYTECODE_FN or HOST_BUILTIN (v1: BYTECODE_FN only). */
 static bool bc_ref_is_method_fn(const BcImage* im, uint32_t ref) {
     if (bc_ref_is_fn(im, ref)) return true;
-    return im->version == J_BC_FORMAT_VERSION_2 &&
+    return im->version == J_BC_FORMAT_VERSION_3 &&
            bc_ref_is_host_builtin(im, ref);
 }
 
 /* v2 ex-table cls_const / throwable cls: class record or HOST_CLASS. */
 static bool bc_ref_is_host_or_class(const BcImage* im, uint32_t ref) {
     if (bc_ref_is_class(im, ref)) return true;
-    return im->version == J_BC_FORMAT_VERSION_2 &&
+    return im->version == J_BC_FORMAT_VERSION_3 &&
            bc_ref_is_host_class(im, ref);
 }
 
@@ -1693,6 +1691,20 @@ static bool bc_check_code(const BcImage* im, const BcFnInfo* f) {
         case 0x4E: /* BIND_METHOD */
             bad = (arg != 0);
             break;
+        case 0x4F: /* CALL_METHOD: name_ci = arg & 0xFFFF must be a STRING */
+        case 0x50: /* CALL_SUPER  */
+        {
+            uint32_t nci = arg & 0xFFFFu;
+            if ((size_t)nci >= f->const_count) {
+                bad = true;
+            } else if (!bc_ref_is_string(
+                           im, bc_ref_at(im, f->const_off, nci))) {
+                bad = true;
+            } else {
+                bad = false;
+            }
+            break;
+        }
         case 0x49: /* IS_TAG: selector 0..6 (match/case batch 4: 0..2;
                     * closures batch 6 appends int/float/bool/String) */
             bad = (arg > 6);
@@ -2070,8 +2082,7 @@ static JResult bc_scan_image(JState* s, const char* bytes, size_t len,
     if (len < 32) return JR_ERR_BAD_VERSION;
     if (memcmp(im->data, J_BC_MAGIC, 8) != 0) return JR_ERR_BAD_VERSION;
     im->version = bc_rd_u32(im->data + 8);
-    if (im->version != J_BC_FORMAT_VERSION &&
-        im->version != J_BC_FORMAT_VERSION_2) {
+    if (im->version != J_BC_FORMAT_VERSION_3) {
         return JR_ERR_BAD_VERSION;
     }
     {
@@ -2117,14 +2128,9 @@ static JResult bc_scan_image(JState* s, const char* bytes, size_t len,
             if (im->end - pos < 5) return JR_ERR_BAD_ENCODING;
             tag = im->data[pos];
             bl = bc_rd_u32(im->data + pos + 1);
-            /* Version-conditioned tag set (RN-J L2): v1 stays 0x00..0x0A,
-             * v2 additionally accepts HOST_BUILTIN (0x0C) / HOST_CLASS (0x0D).
-             * 0x0B and 0x0E..0xFF stay reserved/rejected. */
-            if (im->version == J_BC_FORMAT_VERSION_2) {
-                if (tag > 0x0D) return JR_ERR_BAD_ENCODING;
-            } else if (tag > 0x0A) {
-                return JR_ERR_BAD_ENCODING;
-            }
+            /* VM v3 tag set == the former v2 set: 0x00..0x0D with 0x0B and
+             * 0x0E..0xFF reserved/rejected (bc_value_shape rejects 0x0B). */
+            if (tag > 0x0D) return JR_ERR_BAD_ENCODING;
             pos += 5;
             if ((size_t)bl > im->end - pos) return JR_ERR_BAD_ENCODING;
             if (!bc_value_shape(im->data + pos, (size_t)bl, tag)) {
@@ -2139,7 +2145,7 @@ static JResult bc_scan_image(JState* s, const char* bytes, size_t len,
     /* RN-J B rule (v2 only, phase 1): every HOST_* record's name must be
      * present in the target JState's registry.  Miss -> MISSING_BUILTIN with
      * zero side effects; the lookup here is allocation-free. */
-    if (im->version == J_BC_FORMAT_VERSION_2 && s != NULL) {
+    if (s != NULL) {
         for (uint32_t i = 0; i < im->pool_count; ++i) {
             uint8_t tag = bc_tag(im, i);
             if (tag == 0x0C || tag == 0x0D) {
@@ -2156,10 +2162,23 @@ static JResult bc_scan_image(JState* s, const char* bytes, size_t len,
                 }
                 if (tag == 0x0C) {
                     hit = j_host_builtin_exists(s, nbytes_ptr, nbytes);
+                    /* generic native extensions: a canonical name bound by a
+                     * successfully initialised extension is in the registry
+                     * (core table first, then extensions).  A name declared
+                     * by an unavailable extension, or a "std.*"-shaped name
+                     * nobody declares, is JR_ERR_MISSING_EXTENSION; every
+                     * other unknown name keeps JR_ERR_MISSING_BUILTIN. */
+                    if (!hit) hit = j_ext_function_exists(s, nbytes_ptr, nbytes);
+                    if (!hit) {
+                        if (j_ext_claim_missing(s, nbytes_ptr, nbytes)) {
+                            return JR_ERR_MISSING_EXTENSION;
+                        }
+                        return JR_ERR_MISSING_BUILTIN;
+                    }
                 } else {
                     hit = j_host_class_exists(s, nbytes_ptr, nbytes);
+                    if (!hit) return JR_ERR_MISSING_BUILTIN;
                 }
-                if (!hit) return JR_ERR_MISSING_BUILTIN;
             }
         }
     }
@@ -2342,6 +2361,14 @@ static void bc_build_fn_shell(BcBuild* b, uint32_t idx) {
     JValue fnv;
     if (bc_is_built(b, idx)) return;
     if (!bc_parse_fn(b->im, idx, &f)) abort();
+    {
+        /* VM v3: function names are interned at load time. */
+        JValue nm = b->built[f.name_ref];
+        if (nm.tag == JV_STRING && nm.as.ptr != NULL) {
+            nm.as.ptr = j_intern_string(b->s, (JString*)nm.as.ptr);
+            b->built[f.name_ref] = nm;
+        }
+    }
     if (f.const_count > 0) {
         placeholder =
             (JValue*)malloc((size_t)f.const_count * sizeof(JValue));
@@ -2412,6 +2439,33 @@ static void bc_fill_fn(BcBuild* b, uint32_t idx) {
         j_vm_function_set_super_target(b->s, fnv, b->built[f.super_ref]);
     }
     j_vm_function_set_home(b->s, fnv, b->built[b->im->root_index]);
+    /* VM v3: intern the STRING constants referenced by name-keyed opcodes
+     * (CALL_METHOD/CALL_SUPER/LOAD_METHOD/LOAD_SUPER/HAS_TRAIT). */
+    for (size_t i = 0; i < f.code_len; ++i) {
+        uint32_t unit = bc_rd_u32(b->im->data + f.code_off + 4 * i);
+        uint32_t op = unit >> 24;
+        uint32_t nci = 0;
+        bool is_name = false;
+        if (op == 0x4Fu || op == 0x50u) {
+            nci = unit & 0xFFFFu;
+            is_name = true;
+        } else if (op == 0x42u || op == 0x43u || op == 0x3Fu) {
+            nci = unit & 0x00FFFFFFu;
+            is_name = true;
+        }
+        if (is_name && (size_t)nci < f.const_count) {
+            JValue kv = b->built[bc_ref_at(b->im, f.const_off, nci)];
+            if (kv.tag == JV_STRING && kv.as.ptr != NULL) {
+                JString* canon = j_intern_string(b->s, (JString*)kv.as.ptr);
+                if ((void*)canon != kv.as.ptr) {
+                    JValue cv;
+                    cv.tag = JV_STRING;
+                    cv.as.ptr = canon;
+                    j_vm_function_set_const(b->s, fnv, nci, cv);
+                }
+            }
+        }
+    }
     if (j_vm_validate(b->s, fnv) != JR_OK) abort();
 }
 
@@ -2574,6 +2628,11 @@ static void bc_build(JState* s, const BcImage* im, JValue* out) {
             if (tag == 0x0C) {
                 handle = j_host_bind_builtin(
                     s, j_string_data(s, name), j_string_len(s, name));
+                if (handle.tag == JV_NULL) {
+                    /* not a core builtin: must be a loaded extension */
+                    handle = j_ext_bind_function(
+                        s, j_string_data(s, name), j_string_len(s, name));
+                }
             } else {
                 handle = j_host_bind_class(
                     s, j_string_data(s, name), j_string_len(s, name));
@@ -2591,7 +2650,12 @@ static void bc_build(JState* s, const BcImage* im, JValue* out) {
         uint32_t bl = 0;
         const unsigned char* body = bc_body(im, im->root_index, &bl);
         uint32_t name_ref = bc_rd_u32(body + 1);
-        JValue mod = j_vm_module_new(s, b.built[name_ref]);
+        JValue mname = b.built[name_ref];
+        if (mname.tag == JV_STRING && mname.as.ptr != NULL) {
+            mname.as.ptr = j_intern_string(s, (JString*)mname.as.ptr);
+            b.built[name_ref] = mname;
+        }
+        JValue mod = j_vm_module_new(s, mname);
         bc_store(&b, im->root_index, mod);
     }
     /* Phase D: function shells (constants left as JV_NULL placeholders). */

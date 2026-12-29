@@ -13,6 +13,14 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
 
 #define CHECK(cond)                                                    \
@@ -30,6 +38,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 /* ---- White-box assertions for the frozen VM-0 layouts ---- */
@@ -2139,7 +2148,7 @@ static void test_unwind(void) {
 static void test_gc_buffer_root(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     JValue* buf1 = (JValue*)calloc(4, sizeof(JValue));
     JValue* buf2 = (JValue*)calloc(4, sizeof(JValue));
@@ -2175,13 +2184,13 @@ static void test_gc_buffer_root(void) {
     CHECK(j_gc_object_count(s) == 1);
     j_root_buffer_set(s, h2, 0);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     /* A second drop of the same handle is invalid (programming error) and is
      * exercised in a child process below. */
     j_root_buffer_drop(s, h2);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     /* The dropped slots are reusable and a new registration works. */
     JValue b3 = parse_big(s,
@@ -2194,7 +2203,7 @@ static void test_gc_buffer_root(void) {
     j_root_buffer_set(s, h3, 0);
     j_root_buffer_drop(s, h3);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     free(buf1);
     free(buf2);
@@ -2243,7 +2252,7 @@ static void test_gc_stress(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
 
     /* Recursive factorial under stress (self-reference in the constant pool). */
@@ -2278,7 +2287,7 @@ static void test_gc_stress(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
 
     /* Native callback allocating under stress, with a caller operand held on
@@ -2308,7 +2317,7 @@ static void test_gc_stress(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
 
     j_rt_free(s);
@@ -2354,9 +2363,9 @@ static void test_gc_roots_and_cycles(void) {
          * bigint are all reclaimed together. */
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -2387,7 +2396,7 @@ static void test_gc_roots_and_cycles(void) {
               JV_STRING);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -2404,9 +2413,9 @@ static void test_gc_roots_and_cycles(void) {
         j_vm_function_set_const(s, fn, 0, fn);
         CHECK(j_gc_object_count(s) == 2); /* fn + name string */
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -2426,9 +2435,9 @@ static void test_gc_roots_and_cycles(void) {
         CHECK(j_vm_module_add_function(s, module, fn) == JR_OK);
         CHECK(j_gc_object_count(s) == 4); /* fn, fn name, module, module name */
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -2447,9 +2456,9 @@ static void test_gc_roots_and_cycles(void) {
         j_vm_function_set_const(s, fn, 0, arr);
         CHECK(j_gc_object_count(s) == 3); /* fn, name string, array */
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -2461,7 +2470,7 @@ static void test_gc_roots_and_cycles(void) {
 static void test_gc_churn(void) {
     JState* s = j_rt_new();
     CHECK(s != NULL);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     for (int round = 0; round < 5000; ++round) {
         size_t mark = j_root_mark(s);
@@ -2492,7 +2501,7 @@ static void test_gc_churn(void) {
 
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
 
     /* j_rt_free with live objects (including a line table) must destroy all
@@ -2558,7 +2567,7 @@ static void test_gc_realloc_under_stress(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("gc_realloc_under_stress: OK\n");
 }

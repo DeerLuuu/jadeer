@@ -14,7 +14,16 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -232,7 +241,7 @@ static void test_auto_policy_interval(void) {
      * next allocation interval exactly one (contract test escape hatch). */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_gc_set_threshold(s, 1); /* every allocation collects now */
     CHECK(stats_of(s).threshold_objects == 1);
     {
@@ -251,7 +260,7 @@ static void test_auto_policy_interval(void) {
     CHECK(j_gc_object_count(s) == 1);
 
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("auto_policy_interval: OK\n");
 }
@@ -313,7 +322,7 @@ static void test_byte_accounting(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("auto_byte_accounting: OK\n");
 }
@@ -393,7 +402,7 @@ static void test_auto_disable_keep_counters(void) {
     }
     CHECK(j_gc_object_count(s) == 100);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     CHECK(stats_of(s).explicit_collections >= 1);
 
     j_rt_free(s);
@@ -422,7 +431,7 @@ static void test_reuse_roundtrip(void) {
     }
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
 #if JADEER_TEST_GC_REUSE
     /* The three nodes are parked on the OBJ_ARRAY free list. */
@@ -440,8 +449,13 @@ static void test_reuse_roundtrip(void) {
             CHECK(arr->header.kind == (uint32_t)OBJ_ARRAY);
             CHECK(arr->header.size == (uint32_t)sizeof(JArray));
             CHECK(arr->len == 0);
+#if J_ARRAY_INLINE_SLOTS > 0
+            CHECK(arr->cap == (size_t)J_ARRAY_INLINE_SLOTS);
+            CHECK(arr->items == arr->inline_items);
+#else
             CHECK(arr->cap == 0);
             CHECK(arr->items == NULL);
+#endif
         }
         /* Each fresh pointer is one of the recycled addresses, all distinct. */
         for (i = 0; i < 3; ++i) {
@@ -499,7 +513,7 @@ static void test_reuse_roundtrip(void) {
         }
         CHECK(j_gc_object_count(s) == (size_t)STRINGS + 1);
         j_gc_collect(s);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         CHECK(s->gc_free_count[OBJ_STRING] == (size_t)STRINGS);
         /* +3: the OBJ_ARRAY nodes parked by the earlier sections. */
         CHECK(s->gc_free_total == (size_t)STRINGS + 3);
@@ -534,7 +548,7 @@ static void test_reuse_roundtrip(void) {
         }
         CHECK(j_gc_object_count(s2) == (size_t)FLOOD);
         j_gc_collect(s2); /* explicit: dead = FLOOD > budget */
-        CHECK(j_gc_object_count(s2) == 0);
+        CHECK(j_gc_object_count(s2) == jadeer_v3_interned_count(s2));
         CHECK(s2->gc_free_total == (size_t)1024 + 64);
         CHECK(s2->gc_free_count[OBJ_STRING] == (size_t)1024 + 64);
         /* Parked nodes keep serving allocations. */
@@ -556,7 +570,7 @@ static void test_reuse_roundtrip(void) {
     }
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 #endif
 
     j_rt_free(s);
@@ -641,9 +655,9 @@ static void test_deep_chain(void) {
     /* Drop the root: the whole million-node chain is reclaimed. */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_gc_collect(s); /* idempotent */
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     CHECK(stats_of(s).live_objects == 0);
 
     j_rt_free(s);
@@ -734,8 +748,9 @@ static void test_stress_auto_mix(void) {
 
     j_gc_set_stress(s, false);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
-    CHECK(stats_of(s).live_objects == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
+    /* VM v3: interned name strings are permanent GC roots. */
+    CHECK(stats_of(s).live_objects == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("auto_stress_mix: OK\n");
@@ -855,7 +870,7 @@ static void test_stats_invariants(void) {
     j_root_restore(s, mark);
     j_gc_set_stress(s, false);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("auto_stats_invariants: OK (steps=%d)\n", STEPS);
@@ -1120,10 +1135,75 @@ static void run_expect_debug_line(const char* self) {
         }
         cursor = hit + strlen(tokens[i]);
     }
-    /* GC-C-2.3 invariant on the printed fields; the line ends right after
-     * the final value. */
+    /* GC-C-2.3 invariant on the printed fields. */
     CHECK(max_pause <= total_pause);
-    CHECK(cursor == nl || cursor == nl - 1);
+
+    /* VM v3 profiling (Phase 0, contract section 13.1): the line continues
+     * with freed=, reuse=hits/misses, mark_us=, sweep_us=, buckets=b0..b4,
+     * interned= and ends right after interned's value (LF). */
+    {
+        char* endp;
+        const char* p = cursor;
+        unsigned long long freed, hits, misses, mark_us, sweep_us;
+        unsigned long long bk[5];
+        unsigned long long interned;
+        int k;
+
+        (void)strtoull(p, &endp, 10); /* total_pause_ms value (already read) */
+        CHECK(endp != p);
+        p = endp;
+        CHECK(strncmp(p, " freed=", 7) == 0);
+        p += 7;
+        freed = strtoull(p, &endp, 10);
+        CHECK(endp != p);
+        p = endp;
+        CHECK(strncmp(p, " reuse=", 7) == 0);
+        p += 7;
+        hits = strtoull(p, &endp, 10);
+        CHECK(endp != p);
+        p = endp;
+        CHECK(*p == '/');
+        p++;
+        misses = strtoull(p, &endp, 10);
+        CHECK(endp != p);
+        p = endp;
+        CHECK(strncmp(p, " mark_us=", 9) == 0);
+        p += 9;
+        mark_us = strtoull(p, &endp, 10);
+        CHECK(endp != p);
+        p = endp;
+        CHECK(strncmp(p, " sweep_us=", 10) == 0);
+        p += 10;
+        sweep_us = strtoull(p, &endp, 10);
+        CHECK(endp != p);
+        p = endp;
+        CHECK(strncmp(p, " buckets=", 9) == 0);
+        p += 9;
+        for (k = 0; k < 5; ++k) {
+            bk[k] = strtoull(p, &endp, 10);
+            CHECK(endp != p);
+            p = endp;
+            if (k < 4) {
+                CHECK(*p == ',');
+                p++;
+            }
+        }
+        CHECK(strncmp(p, " interned=", 10) == 0);
+        p += 10;
+        interned = strtoull(p, &endp, 10);
+        CHECK(endp != p);
+        p = endp;
+        CHECK(*p == '\n');
+        CHECK(p == nl);
+
+        /* One rooted array survives one explicit collection. */
+        CHECK(freed == 0u);
+        CHECK(hits == 0u && misses == 1u); /* first allocation: no parked node */
+        CHECK(bk[0] + bk[1] + bk[2] + bk[3] + bk[4] == 1u);
+        CHECK(interned == 0u); /* no intern table before Commit A */
+        (void)mark_us;
+        (void)sweep_us;
+    }
 }
 
 /* ================================================================== */

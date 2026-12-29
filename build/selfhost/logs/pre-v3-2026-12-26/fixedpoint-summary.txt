@@ -1,0 +1,10 @@
+﻿t8 runtime foundations batch fixed-point rebuild (fresh out-of-tree Release, 2026-12-26)
+fresh build dir: S:\jadeer\build\t8-runtime-foundations\release
+binaries: jadeer.exe 53e18701f53035a3dad312b5a018ed0dfac1a4cfff6c51627a0577ab7f2fbc79 (74752) ; jadeer-vm.exe e16bb2bf5a5e1a5f76c160c58a1b13c47a87f88d6a353a86f7478751a849d0e1 (282624) ; jadeer-jbc.exe 88ed25508f9b21e53692005209afba38f7a2d670f230e59fd521560bc6dd1c30 (281600)
+previous seed: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (signal batch fixed point; old tracked stage1@33b8407)
+stage1: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 bytes=1399284 (from previous seed, 47.4 s)
+stage2: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 bytes=1399284 (47.2 s)
+stage3: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 bytes=1399284 (47.9 s)
+fixed_point: True (stage1 == stage2 == stage3 byte-identical)
+validate: stage1=valid stage2=valid stage3=valid previous_seed=valid (exit 0)
+candidate_anchor: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 (matches t5 attempt candidate / t6 / t7 / t13)

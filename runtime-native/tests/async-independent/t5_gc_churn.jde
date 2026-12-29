@@ -1,0 +1,38 @@
+# t5 independent: coroutine main + spawn + sleep + yield_now + finally across
+# await + repeated spawn TypeError caught + drain, with lots of short-lived
+# arrays.  Run a second time with JADEER_GC_THRESHOLD=1 / JADEER_GC_BYTES=1 to
+# force automatic GC repeatedly; output must stay identical.
+from std.async import spawn, sleep, yield_now
+
+func worker(i: int) -> void:
+    print("w", i)
+    await sleep(5)
+    var xs: Array[int] = []
+    var k: int = 0
+    while k < 40:
+        xs.append(k)
+        k = k + 1
+    await yield_now()
+    print("w-end", i, xs[39])
+
+func fin() -> int:
+    try:
+        await sleep(3)
+        return 7
+    finally:
+        var junk: Array[int] = [1, 2, 3, 4, 5]
+        await yield_now()
+        print("fin", junk[4])
+
+func main() -> void:
+    spawn[void](worker(1))
+    spawn[void](worker(2))
+    var t: Task[void] = worker(3)
+    spawn[void](t)
+    try:
+        spawn[void](t)
+    except TypeError:
+        print("dup-caught")
+    print("finv", await fin())
+    await yield_now()
+    print("main-done")

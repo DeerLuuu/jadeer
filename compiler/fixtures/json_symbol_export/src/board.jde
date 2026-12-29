@@ -1,0 +1,58 @@
+## src/board.jde — typed shared knowledge store (acceptance fixture).
+##
+## Module-level documentation paragraph.
+
+from src.state_like import StateMachineLike
+
+## Default health value used by get_int.
+const DEFAULT_HP: int = 100
+
+## Total number of boards created (module-level variable).
+var board_count: int = 0
+
+## Priority of a queued task.
+enum Priority { Low = 0, High = 2 }
+
+## Shared knowledge board contract.
+interface BoardLike:
+    ## Read an int slot.
+    func get_int(key: String) -> int
+    ## Number of writes applied so far.
+    var revision: int
+
+## A simple in-memory board.
+class Board:
+    implements BoardLike
+
+    ## Number of writes applied so far.
+    var revision: int = 0
+    var _values: Dictionary[String, int] = {}
+
+    func _init() -> void:
+        board_count += 1
+
+    ## Read an int slot, falling back to DEFAULT_HP.
+    func get_int(key: String) -> int:
+        if self._values.has(key):
+            return self._values[key]
+        return DEFAULT_HP
+
+    ## Write a slot and bump the revision counter.
+    func set_int(key: String, value: int) -> bool:
+        self._values[key] = value
+        self.revision += 1
+        return true
+
+## A board that can also be driven as a state machine.
+class FastBoard:
+    extends Board
+    implements StateMachineLike
+
+    var _state: String = ""
+
+    func start(state_name: String) -> bool:
+        self._state = state_name
+        return true
+
+    func send(event_name: String) -> bool:
+        return event_name != ""

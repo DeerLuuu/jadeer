@@ -1,3 +1,0 @@
-﻿from std.json import as_object, parse
-func main() -> void:
-    var o: Dictionary[String, any] = as_object(parse("[]"))

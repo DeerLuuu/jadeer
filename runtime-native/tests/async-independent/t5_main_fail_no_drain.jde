@@ -1,0 +1,13 @@
+# t5 independent: when the main task fails, the event loop must not drain
+# background work (the BG timer never fires).
+from std.async import spawn, sleep, yield_now
+
+func bg() -> void:
+    await sleep(1)
+    print("BG-RAN")
+
+func main() -> void:
+    spawn[void](bg())
+    await yield_now()
+    print("before-raise")
+    raise ValueError.new("main-boom")

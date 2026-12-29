@@ -1,0 +1,5 @@
+# t5 independent check negative: spawn requires exactly one type argument.
+from std.async import spawn, sleep
+
+func main() -> void:
+    spawn(sleep(1))

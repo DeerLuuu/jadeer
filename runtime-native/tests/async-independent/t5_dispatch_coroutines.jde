@@ -1,0 +1,64 @@
+# t5 independent: coroutine calls through abstract-base, interface, trait,
+# static and super dispatch (wrapper occupies every dynamic slot, not body).
+from std.async import yield_now
+
+abstract class Base:
+    async func compute(x: int) -> int
+    func sync_val() -> int
+
+class Impl:
+    extends Base
+    func compute(x: int) -> int:
+        await yield_now()
+        return x + 1
+    func sync_val() -> int:
+        return 3
+
+interface Worker:
+    async func work() -> int
+
+class WImpl:
+    implements Worker
+    func work() -> int:
+        await yield_now()
+        return 9
+
+trait AsyncTrait:
+    func tm() -> int:
+        await yield_now()
+        return 4
+
+class UsesTrait:
+    uses AsyncTrait
+
+class Base2:
+    func ping() -> int:
+        await yield_now()
+        return 1
+
+class Sub2:
+    extends Base2
+    func ping() -> int:
+        return await super.ping() + 1
+    static func sping() -> int:
+        await yield_now()
+        return 2
+
+func call_base(b: Base) -> int:
+    var v: int = await b.compute(10)
+    return v
+
+func call_iface(w: Worker) -> int:
+    return await w.work()
+
+func main() -> void:
+    var i: Impl = Impl.new()
+    var b: Base = i
+    print(await call_base(b))
+    print(await i.compute(20))
+    print(await call_iface(WImpl.new()))
+    var u: UsesTrait = UsesTrait.new()
+    print(await u.tm())
+    var s: Sub2 = Sub2.new()
+    print(await s.ping())
+    print(await Sub2.sping())

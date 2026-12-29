@@ -26,6 +26,14 @@
 
 #include "jadeer_rt.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN 1
@@ -41,6 +49,14 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #endif
 
 /* Header-defined helpers are shared by several test executables; a given
@@ -158,9 +174,15 @@ static VMRI_MAYBE_UNUSED void vmri_build_expected_text(void) {
      * --max-stack-slots (description column = 31). */
     w = snprintf(g_help_expected + n, cap - n,
                  "  --no-builtins                Run without host builtins; "
-                 "v2 images that\n"
+                 "v3 images that\n"
                  "                               reference builtins fail to "
                  "load.\n");
+    CHECK(w > 0);
+    n += (size_t)w;
+    /* Phase-0 profiling (t2): --profile text added to the frozen help. */
+    w = snprintf(g_help_expected + n, cap - n,
+                 "  --profile                    Print a one-line VM-PROFILE summary to\n"
+                 "                               stderr at exit (like JADEER_VM_PROFILE=1).\n");
     CHECK(w > 0);
     n += (size_t)w;
     w = snprintf(g_help_expected + n, cap - n, "  %-29s%s\n",
@@ -188,9 +210,9 @@ static VMRI_MAYBE_UNUSED void vmri_build_expected_text(void) {
     CHECK(w > 0);
     n += (size_t)w;
     CHECK(n < cap);
-    /* RN-J S1: version bumped to 0.2.0. */
+    /* RN-J S1: version bumped to 0.3.0. */
     CHECK(snprintf(g_version_expected, sizeof g_version_expected,
-                    "jadeer-vm 0.2.0\n") >= 0);
+                    "jadeer-vm 0.3.0\n") >= 0);
 }
 
 /* One shared scratch buffer; every builder below must be consumed
@@ -209,6 +231,18 @@ static VMRI_MAYBE_UNUSED const char* vmri_load_msg(const char* path, const char*
     CHECK(snprintf(g_msg, sizeof g_msg,
                    "jadeer-vm: cannot load module '%s': %s\n",
                    path, reason) >= 0);
+    return g_msg;
+}
+
+/* VM v3 contract 4.4: BAD_VERSION with a JADEERBC header whose version word
+ * is not 3 gets the numbered diagnostic instead of the generic reason. */
+static VMRI_MAYBE_UNUSED const char* vmri_version_number_reject_msg(
+    const char* path, uint32_t version) {
+    CHECK(snprintf(g_msg, sizeof g_msg,
+                   "jadeer-vm: %s: unsupported .jbc version %lu "
+                   "(this runtime reads .jbc v3 only; rebuild the image with "
+                   "the v3 compiler)\n",
+                   path, (unsigned long)version) >= 0);
     return g_msg;
 }
 
@@ -575,6 +609,11 @@ static VMRI_MAYBE_UNUSED void vmri_expect_load(const VmriRun* r, const char* pat
     vmri_expect_full(r, 3, NULL, vmri_load_msg(path, reason));
 }
 
+static VMRI_MAYBE_UNUSED void vmri_expect_version_number_reject(
+    const VmriRun* r, const char* path, uint32_t version) {
+    vmri_expect_full(r, 3, NULL, vmri_version_number_reject_msg(path, version));
+}
+
 /* ---- Fixture building over the public builder API ---- */
 
 static JValue VMRI_MAYBE_UNUSED vmri_str(JState* s, const char* text) {
@@ -646,7 +685,7 @@ static VMRI_MAYBE_UNUSED void vmri_fixture_end(VmriFixture* f) {
     remove(f->path);
     j_root_restore(f->s, f->mark);
     j_gc_collect(f->s);
-    CHECK(j_gc_object_count(f->s) == 0);
+    CHECK(j_gc_object_count(f->s) == jadeer_v3_interned_count(f->s));
     j_rt_free(f->s);
 }
 
@@ -680,11 +719,10 @@ static JValue VMRI_MAYBE_UNUSED vmri_write_bytes(const char* path,
 
 typedef enum VmriBadKind {
     VMRI_BAD_MAGIC = 0,      /* header magic replaced        -> BAD_VERSION */
-    /* RN-J contract 3.1 supersedes the old "version 2 rejects" sample:
-     * version 2 is an accepted format version, so the version-drift sample
-     * moves to version 3 (same migration as the authorized t2 change in
-     * tests/test_bytecode_format.c). */
-    VMRI_BAD_VERSION3,       /* version field = 3            -> BAD_VERSION */
+    /* VA3/t3 supersedes the old "version 2 rejects" sample, and t9/B2
+     * supersedes the old "version 3 rejects" sample: version 3 is now the
+     * single accepted .jbc format, so the version-drift sample moves to 4. */
+    VMRI_BAD_VERSION4,       /* version field = 4            -> BAD_VERSION */
     VMRI_BAD_FLAGS_BIT1,     /* unknown flags bit            -> BAD_VERSION */
     VMRI_BAD_RESERVED,       /* reserved header word set     -> BAD_VERSION */
     VMRI_BAD_CHECKSUM,       /* payload byte flipped         -> BAD_ENCODING */
@@ -712,8 +750,8 @@ static void VMRI_MAYBE_UNUSED vmri_write_bad_image(JState* s, JValue mod,
     case VMRI_BAD_MAGIC:
         memcpy(copy, "XXXXXXXX", 8);
         break;
-    case VMRI_BAD_VERSION3:
-        copy[8] = (char)0x03;
+    case VMRI_BAD_VERSION4:
+        copy[8] = (char)0x04;
         break;
     case VMRI_BAD_FLAGS_BIT1:
         copy[12] = (char)(copy[12] | 0x02);
@@ -749,7 +787,7 @@ static void VMRI_MAYBE_UNUSED vmri_write_bad_image(JState* s, JValue mod,
 static VMRI_MAYBE_UNUSED const char* vmri_bad_reason(VmriBadKind kind) {
     switch (kind) {
     case VMRI_BAD_MAGIC:
-    case VMRI_BAD_VERSION3:
+    case VMRI_BAD_VERSION4:
     case VMRI_BAD_FLAGS_BIT1:
     case VMRI_BAD_RESERVED:
     case VMRI_BAD_EMPTY:

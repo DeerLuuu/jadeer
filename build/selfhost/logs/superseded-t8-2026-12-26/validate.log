@@ -1,0 +1,6 @@
+﻿valid build\selfhost\stage1.jbc
+exit=0
+valid build\selfhost\stage2.jbc
+exit=0
+valid build\selfhost\stage3.jbc
+exit=0

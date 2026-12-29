@@ -18,6 +18,15 @@
  */
 #include "rnh_check.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
+
 /* RN-H-P-GC1: stress GC across all RN-H result-producing APIs. With stress
  * enabled every allocation triggers a collection, so any operand/result
  * that is not rooted at the right moment would be swept. */
@@ -103,7 +112,7 @@ static void test_all_apis_under_stress(void) {
         CHECK_C(j_gc_object_count(s) == base_count);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
     j_gc_set_stress(s, false);
     j_rt_free(s);
@@ -329,7 +338,7 @@ static void test_churn_multi_state(void) {
         if (s == s2 && (i == 2499 || i == 4999)) {
             j_root_restore(s2, m2);    /* drop the seed root */
             j_gc_collect(s2);
-            CHECK_C(j_gc_object_count(s2) == 0);
+            CHECK_C(j_gc_object_count(s2) == jadeer_v3_interned_count(s2));
             j_rt_free(s2);
             s2 = j_rt_new();
             CHECK(s2 != NULL);
@@ -352,8 +361,8 @@ static void test_churn_multi_state(void) {
     j_root_restore(s2, m2);
     j_gc_collect(s1);
     j_gc_collect(s2);
-    CHECK_C(j_gc_object_count(s1) == 0);
-    CHECK_C(j_gc_object_count(s2) == 0);
+    CHECK_C(j_gc_object_count(s1) == jadeer_v3_interned_count(s1));
+    CHECK_C(j_gc_object_count(s2) == jadeer_v3_interned_count(s2));
     j_rt_free(s1);
     j_rt_free(s2);
 }

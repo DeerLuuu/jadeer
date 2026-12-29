@@ -1,3 +1,0 @@
-from std.random import next_range
-func main() -> void:
-    print(next_range(1))

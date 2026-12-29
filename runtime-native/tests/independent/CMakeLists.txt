@@ -32,6 +32,7 @@ set(RT_SOURCES
     ../../src/task.c
     ../../src/platform.c
     ../../src/lang_ops.c
+    ../../src/intern.c
     ../../src/bc_format.c
 ../../src/host_builtins.c
 ../../src/signal.c

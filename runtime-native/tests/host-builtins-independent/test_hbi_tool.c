@@ -125,7 +125,7 @@ static void test_v1_grammar_unchanged(void) {
         HbiHeader h;
         long sz = hbi_file_size(f.path);
         hbi_read_header(f.path, &h);
-        CHECK_C(h.version == 1u);
+        CHECK_C(h.version == 3u); /* VM v3: the single accepted format */
         CHECK_C(h.pool_count == 5u);
         CHECK_C(h.root_index == 4u);
 
@@ -135,7 +135,7 @@ static void test_v1_grammar_unchanged(void) {
         CHECK(snprintf(expected, sizeof expected,
                        "image: %s\n"
                        "size: %ld bytes\n"
-                       "format: JADEERBC v1\n"
+                       "format: JADEERBC v3\n"
                        "flags: checksum\n"
                        "checksum: present\n"
                        "pool: 5 records\n"
@@ -143,7 +143,7 @@ static void test_v1_grammar_unchanged(void) {
                        "module: \"m\" functions=1 globals=0\n"
                        "counts: null=0 bool=0 float=0 bigint=1 string=2 "
                        "array=0 tuple=0 dict=0 set=0 class=0 throwable=0 "
-                       "object=0 fn=1\n"
+                       "object=0 fn=1 builtin=0 hostclass=0\n"
                        "functions:\n"
                        "  #3 \"f\" arity=0 locals=0 consts=1 code=2 ex=0 "
                        "flags=-\n"
@@ -226,7 +226,7 @@ static void test_v2_grammar(void) {
     {
         HbiHeader h;
         hbi_read_header(f.path, &h);
-        CHECK_C(h.version == 2u);
+        CHECK_C(h.version == 3u);
     }
 
     args[0] = "info";
@@ -234,7 +234,7 @@ static void test_v2_grammar(void) {
     hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
     CHECK_C(r.exit_code == 0 && r.err_len == 0);
     hbi_expect_out_prefix(&r, "image: ");
-    hbi_expect_out_contains(&r, "format: JADEERBC v2\n");
+    hbi_expect_out_contains(&r, "format: JADEERBC v3\n");
     hbi_expect_out_contains(
         &r,
         "counts: null=0 bool=0 float=0 bigint=0 string=7 array=0 tuple=0 "
@@ -297,7 +297,7 @@ static void test_crafted_v2_valid(void) {
     memset(&payload, 0, sizeof payload);
     minimal_payload(&payload);
     hbi_temp_name("_minv2.jbc", path, sizeof path);
-    hbi_write_crafted(path, 2u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
+    hbi_write_crafted(path, 3u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
     args[0] = "validate";
     args[1] = path;
     hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
@@ -306,7 +306,7 @@ static void test_crafted_v2_valid(void) {
     args[0] = "info";
     hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
     CHECK_C(r.exit_code == 0);
-    hbi_expect_out_contains(&r, "format: JADEERBC v2\n");
+    hbi_expect_out_contains(&r, "format: JADEERBC v3\n");
     hbi_expect_out_contains(
         &r, "counts: null=0 bool=0 float=0 bigint=0 string=2 array=0 tuple=0 "
             "dict=0 set=0 class=0 throwable=0 object=0 fn=1 builtin=0 "
@@ -332,6 +332,18 @@ static void expect_jbc_version(const HbiRun* r, const char* path) {
     hbi_expect_full(r, 3, NULL, expected);
 }
 
+/* VM v3 contract 4.4: numbered diagnostic when the magic is JADEERBC and the
+ * version word is not 3 (this tool reads .jbc v3 only). */
+static void expect_jbc_version_number(const HbiRun* r, const char* path,
+                                      unsigned long version) {
+    char expected[600];
+    CHECK(snprintf(expected, sizeof expected,
+                   "jadeer-jbc: %s: unsupported .jbc version %lu "
+                   "(this tool reads .jbc v3 only)\n",
+                   path, version) >= 0);
+    hbi_expect_full(r, 3, NULL, expected);
+}
+
 static void expect_jbc_invalid(const HbiRun* r, const char* path) {
     char expected[600];
     CHECK(snprintf(expected, sizeof expected,
@@ -354,13 +366,13 @@ static void test_negatives(void) {
         switch (variant) {
         case 0: /* v2 + unregistered builtin name */
             host_payload(&payload, 0x0C, "fs.nope");
-            hbi_write_crafted(path, 2u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(path, 3u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
             expect_jbc_missing_builtin(&r, path);
             break;
         case 1: /* v2 + unregistered Host class name (same S9 mapping) */
             host_payload(&payload, 0x0D, "NopeClass");
-            hbi_write_crafted(path, 2u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(path, 3u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
             expect_jbc_missing_builtin(&r, path);
             break;
@@ -388,7 +400,7 @@ static void test_negatives(void) {
             hbi_rec(&payload, 0x09, module, 17); /* #4 module */
             host[0] = 0; host[1] = 0; host[2] = 0; host[3] = 0;
             hbi_rec(&payload, 0x0C, host, 4);    /* #5 HOST -> BOOL */
-            hbi_write_crafted(path, 2u, 1u, 6u, 4u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(path, 3u, 1u, 6u, 4u, 0u, 0u, &payload, 1, 0);
             hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
             expect_jbc_invalid(&r, path);
             break;
@@ -400,15 +412,15 @@ static void test_negatives(void) {
                 memset(host, 0xAA, sizeof host);
                 hbi_rec(&payload, 0x0D, host, 5);
             }
-            hbi_write_crafted(path, 2u, 1u, 5u, 3u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(path, 3u, 1u, 5u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
             expect_jbc_invalid(&r, path);
             break;
-        case 4: /* v1 header declaring 0x0C -> BAD_ENCODING */
+        case 4: /* v1 header (the old accepted format) -> v3-only version reject */
             host_payload(&payload, 0x0C, "fs.read_text");
             hbi_write_crafted(path, 1u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
-            expect_jbc_invalid(&r, path);
+            expect_jbc_version_number(&r, path, 1ul);
             break;
         case 5: /* HOST_CLASS name_ref -> non-STRING */
         {
@@ -432,16 +444,16 @@ static void test_negatives(void) {
             hbi_rec(&payload, 0x09, module, 17); /* #4 module */
             host[0] = 0; host[1] = 0; host[2] = 0; host[3] = 0;
             hbi_rec(&payload, 0x0D, host, 4);    /* #5 HOST_CLASS -> NULL */
-            hbi_write_crafted(path, 2u, 1u, 6u, 4u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(path, 3u, 1u, 6u, 4u, 0u, 0u, &payload, 1, 0);
             hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
             expect_jbc_invalid(&r, path);
             break;
         }
-        default: /* version 3 */
+        default: /* version 4 (version 3 is now the accepted format) */
             minimal_payload(&payload);
-            hbi_write_crafted(path, 3u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
+            hbi_write_crafted(path, 4u, 1u, 4u, 3u, 0u, 0u, &payload, 1, 0);
             hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);
-            expect_jbc_version(&r, path);
+            expect_jbc_version_number(&r, path, 4ul);
             break;
         }
         hbi_run_free(&r);
@@ -455,7 +467,7 @@ static void test_negatives(void) {
         memset(&payload, 0, sizeof payload);
         host_payload(&payload, 0x0C, "fs.nope");
         hbi_temp_name("_miss3.jbc", path, sizeof path);
-        hbi_write_crafted(path, 2u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
+        hbi_write_crafted(path, 3u, 1u, 6u, 3u, 0u, 0u, &payload, 1, 0);
         args[1] = path;
         args[0] = "info";
         hbi_run_jbc(args, 2, NULL, TIMEOUT, &r);

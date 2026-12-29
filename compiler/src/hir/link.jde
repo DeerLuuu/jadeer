@@ -322,6 +322,18 @@ class ProjectLinker:
                 var emsg_obj: HirExpr = emsg.object as HirExpr
                 self.relink_expr(emsg_obj)
             return
+        if expr is HirAwaitExpr:
+            var hawe: HirAwaitExpr = expr as HirAwaitExpr
+            if hawe.operand != null:
+                var hawe_op: HirExpr = hawe.operand as HirExpr
+                self.relink_expr(hawe_op)
+            return
+        if expr is HirAsyncSpawnExpr:
+            var hasp: HirAsyncSpawnExpr = expr as HirAsyncSpawnExpr
+            if hasp.arg != null:
+                var hasp_arg: HirExpr = hasp.arg as HirExpr
+                self.relink_expr(hasp_arg)
+            return
         if expr is HirUnaryExpr:
             var ue: HirUnaryExpr = expr as HirUnaryExpr
             if ue.operand != null:

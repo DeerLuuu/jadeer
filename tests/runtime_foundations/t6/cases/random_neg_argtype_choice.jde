@@ -1,5 +1,0 @@
-from std.random import choice
-func main() -> void:
-    var xs: Array[int] = [1]
-    var v: any = choice(xs)
-    print(v)

@@ -10,7 +10,16 @@
 #include <stddef.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -119,7 +128,7 @@ static void test_si_a_representation(void) {
             j_gc_stats(s, &st1);
             CHECK(st1.objects_allocated == st0.objects_allocated);
             CHECK(st1.bytes_allocated == st0.bytes_allocated);
-            CHECK(j_gc_object_count(s) == 0);
+            CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         }
     }
     /* j_bigint_from_i64: every int64 -> JV_INT, no allocation. */
@@ -411,7 +420,7 @@ static void test_si_gc_stress(void) {
         CHECK(st1.objects_allocated == st0.objects_allocated);
         CHECK(st1.bytes_allocated == st0.bytes_allocated);
         CHECK(st1.collections == st0.collections);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
     /* Overflow promotion under stress: correct values, no dangling. */
     {

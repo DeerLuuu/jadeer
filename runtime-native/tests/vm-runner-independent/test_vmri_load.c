@@ -73,7 +73,12 @@ static void test_bad_images(void) {
                        (unsigned)k) >= 0);
         vmri_write_bad_image(f.s, f.mod, bad_path, kind);
         vmri_run(args, 1, NULL, VMRI_TIMEOUT, &r);
-        vmri_expect_load(&r, bad_path, vmri_bad_reason(kind));
+        if (kind == VMRI_BAD_VERSION4) {
+            /* v3-only numbered diagnostic naming the image's version */
+            vmri_expect_version_number_reject(&r, bad_path, 4u);
+        } else {
+            vmri_expect_load(&r, bad_path, vmri_bad_reason(kind));
+        }
         vmri_run_free(&r);
         remove(bad_path);
     }

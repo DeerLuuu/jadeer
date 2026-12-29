@@ -5,7 +5,16 @@
 #include <stdint.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -263,7 +272,7 @@ static void test_string_valid_utf8(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -434,7 +443,7 @@ static void test_string_concat(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -512,7 +521,7 @@ static void test_string_invalid_utf8(void) {
         JResult r = j_string_new(s, (const char*)cases[i].bytes,
                                  cases[i].len, &out);
         CHECK(r == JR_ERR_INVALID_UTF8);
-        CHECK(j_gc_object_count(s) == 0);
+        CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         CHECK(out.tag == JV_FLOAT && out.as.f == 3.25);
 
         /* With an existing object the count must not grow. */
@@ -537,7 +546,7 @@ static void test_string_invalid_utf8(void) {
     CHECK(j_string_new(s, (const char*)good_then_bad, sizeof good_then_bad,
                        &out) == JR_ERR_INVALID_UTF8);
     CHECK(out.tag == JV_BOOL && out.as.b == true);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -571,7 +580,7 @@ static void test_string_gc_stress_and_sweep(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     /* Unrooted results are reclaimed on the next stress allocation. */
     for (int i = 0; i < 2000; ++i) {
@@ -579,7 +588,7 @@ static void test_string_gc_stress_and_sweep(void) {
         CHECK(j_string_len(s, tmp) == sizeof U8_MIXED);
     }
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
 
@@ -594,7 +603,7 @@ static void test_string_gc_stress_and_sweep(void) {
     check_string(s2, v, "sweep me", 8, 8);
     j_root_restore(s2, mark2);
     j_gc_collect(s2);
-    CHECK(j_gc_object_count(s2) == 0);
+    CHECK(j_gc_object_count(s2) == jadeer_v3_interned_count(s2));
     j_rt_free(s2);
 
     /* j_rt_free must destroy live string objects (freeing their data). */
@@ -630,7 +639,7 @@ static void test_string_array_child_marked(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

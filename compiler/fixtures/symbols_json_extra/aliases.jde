@@ -1,0 +1,12 @@
+## aliases.jde — explicit alias imports of mixins helpers.
+
+from mixins import identity as ident, fill as set_out
+
+## Call an aliased generic helper.
+func aliased(n: int) -> int:
+    return ident[int](n)
+
+## Call an aliased out-parameter helper.
+func aliased_fill(n: int) -> int:
+    var acc: int = 0
+    return set_out(out acc, n)

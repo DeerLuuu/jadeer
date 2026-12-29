@@ -6,6 +6,8 @@
  * A1-N-08 (POSIX), plus the contract 5.2 "not executed" probes. */
 #include "vmri_check.h"
 
+
+
 #define VMRI_TIMEOUT 120000u
 
 /* Fixture: main throws (class AErr), other is clean, two same-name dup
@@ -320,7 +322,7 @@ static void test_relative_path_cwd(void) {
     remove(f.path);
     j_root_restore(f.s, f.mark);
     j_gc_collect(f.s);
-    CHECK(j_gc_object_count(f.s) == 0);
+    CHECK(j_gc_object_count(f.s) == jadeer_v3_interned_count(f.s));
     j_rt_free(f.s);
 
     /* Child runs with CWD = the temporary directory; the module argument is

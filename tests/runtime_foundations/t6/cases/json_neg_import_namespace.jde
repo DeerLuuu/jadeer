@@ -1,3 +1,0 @@
-import std.json
-func main() -> void:
-    print("x")

@@ -1,0 +1,12 @@
+# async v1 project-mode entry: imported coroutine keeps is_coroutine across the
+# Sema export clone, HIR link and emitter (visible slot stays the wrapper).
+from std.async import yield_now
+from lib import lib_double, AsyncWorker, WorkerImpl
+
+func main() -> void:
+    var t: Task[int] = lib_double(21)
+    var r: int = await t
+    var w: AsyncWorker = WorkerImpl.new()
+    var wt: Task[int] = w.work()
+    var wr: int = await wt
+    print(r, wr)

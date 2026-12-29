@@ -1059,7 +1059,7 @@ static JValue build_canonical_module(JState* s) {
 static const char k_help_text[] =
     "jadeer-jbc <subcommand> <module.jbc> [options]\n"
     "\n"
-    "Inspect a Jadeer .jbc bytecode image (format v1 or v2). The tool never\n"
+    "Inspect a Jadeer .jbc bytecode image (format v3 only). The tool never\n"
     "executes bytecode.\n"
     "\n"
     "Subcommands:\n"
@@ -1113,8 +1113,8 @@ static void expect_help(const RunResult* r) {
 
 static void expect_version(const RunResult* r) {
     expect_exit_code(r, 0);
-    expect_stdout_bytes(r, "jadeer-jbc 0.2.0\n",
-                        sizeof("jadeer-jbc 0.2.0\n") - 1u);
+    expect_stdout_bytes(r, "jadeer-jbc 0.3.0\n",
+                        sizeof("jadeer-jbc 0.3.0\n") - 1u);
     expect_stderr_text(r, "");
 }
 
@@ -1478,13 +1478,13 @@ static void test_p03_validate_valid(void) {
 
 static const char k_canonical_info_rest[] =
     "size: 1203 bytes\n"
-    "format: JADEERBC v1\n"
+    "format: JADEERBC v3\n"
     "flags: checksum\n"
     "checksum: present\n"
     "pool: 49 records\n"
     "root: #48 module \"app\"\n"
     "module: \"app\" functions=2 globals=2\n"
-    "counts: null=4 bool=3 float=1 bigint=2 string=25 array=1 tuple=1 dict=1 set=1 class=4 throwable=1 object=1 fn=3\n"
+    "counts: null=4 bool=3 float=1 bigint=2 string=25 array=1 tuple=1 dict=1 set=1 class=4 throwable=1 object=1 fn=3 builtin=0 hostclass=0\n"
     "functions:\n"
     "  #41 \"main\" arity=0 locals=2 consts=12 code=29 ex=0 flags=-\n"
     "  #45 \"helper\" arity=1 locals=2 consts=3 code=10 ex=3 flags=variadic,lines super=#30 \"Base\"\n"
@@ -2078,7 +2078,7 @@ static void bb_string(ByteBuf* b, const char* s) {
 
 static void bb_header(ByteBuf* b, uint32_t pool_count, uint32_t root_index) {
     bb_bytes(b, "JADEERBC", 8u);
-    bb_u32(b, 1u); /* version */
+    bb_u32(b, 3u); /* version: VM v3 only */
     bb_u32(b, 1u); /* flags: checksum trailer present */
     bb_u32(b, pool_count);
     bb_u32(b, root_index);
@@ -2724,6 +2724,20 @@ static void expect_version_error(const char* sub, const char* path) {
     run_result_free(&r);
 }
 
+/* VM v3 contract 4.4: a real old-version header gets the dedicated text. */
+static void expect_version_number_error(const char* sub, const char* path,
+                                        uint32_t version) {
+    RunResult r = run_cli(NULL, sub, path, NULL);
+    char want[1400];
+    int n = snprintf(want, sizeof want,
+                     "jadeer-jbc: %s: unsupported .jbc version %lu "
+                     "(this tool reads .jbc v3 only)\n",
+                     path, (unsigned long)version);
+    CHECK(n > 0 && (size_t)n < sizeof want);
+    expect_err_exit(&r, 3, want);
+    run_result_free(&r);
+}
+
 static void test_n02_file_and_load_errors(void) {
     char path[TMP_PATH_CAP];
     char dir[TMP_PATH_CAP];
@@ -2828,10 +2842,10 @@ static void test_n03_invalid_images(void) {
     expect_version_error("info", path);
 
     memcpy(work, bytes, len);
-    test_wr32(work + 8u, 3u); /* RN-J: v2 is accepted, >= 3 is rejected */
+    test_wr32(work + 8u, 2u); /* VM v3: old version 2 is rejected */
     write_file_raw(path, (const char*)work, len);
-    expect_version_error("validate", path);
-    expect_version_error("dump", path);
+    expect_version_number_error("validate", path, 2u);
+    expect_version_number_error("dump", path, 2u);
 
     memcpy(work, bytes, len);
     test_wr32(work + 12u, test_rd32(work + 12u) | 2u);
@@ -3373,7 +3387,7 @@ static void test_rnj_tool_v2_grammar(void) {
 
     CHECK(j_bc_save(s, mod, &bytes, &len) == JR_OK);
     CHECK(bytes != NULL && len > 64u);
-    CHECK(test_rd32((const unsigned char*)bytes + 8u) == 2u);
+    CHECK(test_rd32((const unsigned char*)bytes + 8u) == 3u);
     j_rt_free(s);
     temp_file_path(path, sizeof path, ".jbc");
     write_file_raw(path, bytes, len);
@@ -3389,7 +3403,7 @@ static void test_rnj_tool_v2_grammar(void) {
     r = run_cli(NULL, "info", path, NULL);
     expect_exit_code(&r, 0);
     expect_stderr_text(&r, "");
-    expect_stdout_contains(&r, "format: JADEERBC v2\n");
+    expect_stdout_contains(&r, "format: JADEERBC v3\n");
     expect_stdout_contains(
         &r,
         "counts: null=0 bool=0 float=0 bigint=0 string=8 array=0 tuple=0 "
@@ -3497,7 +3511,7 @@ static void test_rnj_str_tool_names(void) {
     register_fn(s, mod, fn);
     CHECK(j_bc_save(s, mod, &bytes, &len) == JR_OK);
     CHECK(len > 32u);
-    CHECK(test_rd32((const unsigned char*)bytes + 8u) == 2u);
+    CHECK(test_rd32((const unsigned char*)bytes + 8u) == 3u);
     j_rt_free(s);
     temp_file_path(path, sizeof path, ".jbc");
     write_file_raw(path, bytes, len);
@@ -3511,7 +3525,7 @@ static void test_rnj_str_tool_names(void) {
     r = run_cli(NULL, "info", path, NULL);
     expect_exit_code(&r, 0);
     expect_stderr_text(&r, "");
-    expect_stdout_contains(&r, "format: JADEERBC v2\n");
+    expect_stdout_contains(&r, "format: JADEERBC v3\n");
     expect_stdout_contains(&r, "builtin=6 hostclass=0\n");
     expect_output_hygiene(&r);
     run_result_free(&r);
@@ -3569,7 +3583,7 @@ static void test_rnj_stage2_tool_names(void) {
     register_fn(s, mod, fn);
     CHECK(j_bc_save(s, mod, &bytes, &len) == JR_OK);
     CHECK(len > 32u);
-    CHECK(test_rd32((const unsigned char*)bytes + 8u) == 2u);
+    CHECK(test_rd32((const unsigned char*)bytes + 8u) == 3u);
     j_rt_free(s);
     temp_file_path(path, sizeof path, ".jbc");
     write_file_raw(path, bytes, len);
@@ -3583,7 +3597,7 @@ static void test_rnj_stage2_tool_names(void) {
     r = run_cli(NULL, "info", path, NULL);
     expect_exit_code(&r, 0);
     expect_stderr_text(&r, "");
-    expect_stdout_contains(&r, "format: JADEERBC v2\n");
+    expect_stdout_contains(&r, "format: JADEERBC v3\n");
     expect_stdout_contains(&r, "builtin=2 hostclass=0\n");
     expect_output_hygiene(&r);
     run_result_free(&r);
@@ -3641,7 +3655,7 @@ static void test_rnj_stage3_tool_names(void) {
     register_fn(s, mod, fn);
     CHECK(j_bc_save(s, mod, &bytes, &len) == JR_OK);
     CHECK(len > 32u);
-    CHECK(test_rd32((const unsigned char*)bytes + 8u) == 2u);
+    CHECK(test_rd32((const unsigned char*)bytes + 8u) == 3u);
     j_rt_free(s);
     temp_file_path(path, sizeof path, ".jbc");
     write_file_raw(path, bytes, len);
@@ -3655,7 +3669,7 @@ static void test_rnj_stage3_tool_names(void) {
     r = run_cli(NULL, "info", path, NULL);
     expect_exit_code(&r, 0);
     expect_stderr_text(&r, "");
-    expect_stdout_contains(&r, "format: JADEERBC v2\n");
+    expect_stdout_contains(&r, "format: JADEERBC v3\n");
     expect_stdout_contains(&r, "builtin=2 hostclass=0\n");
     expect_output_hygiene(&r);
     run_result_free(&r);

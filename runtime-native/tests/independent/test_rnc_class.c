@@ -1,9 +1,18 @@
-﻿/* Independent verification: JClass metadata (RN-C contract section 8.2,
+/* Independent verification: JClass metadata (RN-C contract section 8.2,
  * matrix RN-C-P-01..04). White-box assertions use the frozen JClass layout
  * (contract 1.1). RN-C-N-01 abort cases are documented programming errors
  * and are intentionally not triggered here. */
 #include "rnc_check.h"
 #include "runtime_internal.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 /* RN-C-P-01: class without base: name / base(JV_NULL) / field_count / own
  * field names resolve to global indices. */
@@ -68,7 +77,7 @@ static void test_plain_class(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -121,7 +130,7 @@ static void test_single_inheritance(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -179,7 +188,7 @@ static void test_three_level_chain(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -216,7 +225,7 @@ static void test_empty_class(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

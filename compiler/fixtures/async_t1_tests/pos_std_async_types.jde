@@ -1,0 +1,24 @@
+# async v1 / C-ASY-02 + C-ASY-12: std.async return types (Task[void]), Task value
+# positions (generic args, nullable, arrays, any, identity equality) and Callable refs.
+from std.async import spawn, sleep, yield_now
+
+func produce() -> int:
+    await yield_now()
+    return 3
+
+func main() -> void:
+    var a: Task[void] = sleep(0)
+    var b: Task[void] = yield_now()
+    var c: Task[int] = produce()
+    var fs: Array[Task[void]] = [a, b]
+    var opt: Task[void]? = null
+    opt = a
+    var anyv: any = a
+    var same: bool = a == b
+    var c2: Callable = produce
+    var r: any = c2()
+    spawn[int](c)
+    await a
+    await b
+    var v: int = await c
+    print(v, same, len(fs))

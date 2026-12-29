@@ -94,7 +94,7 @@ void j_class_set_method_table(JState* s, JValue cls, const JValue* names,
     JValue* ff = (JValue*)malloc(slots * sizeof(JValue));
     if (ff == NULL) j_rt_oom();
     for (size_t i = 0; i < count; ++i) {
-        nn[i] = (JString*)names[i].as.ptr;
+        nn[i] = j_intern_string(s, (JString*)names[i].as.ptr);
         ff[i] = fns[i];
     }
     /* Byte accounting (contract section 4.3 / appendix B): slots x (8+16)
@@ -109,6 +109,37 @@ void j_class_set_method_table(JState* s, JValue cls, const JValue* names,
     c->method_names = nn;
     c->method_fns = ff;
     c->method_count = count;
+    /* VM v3: build the own-method open-addressing index once (load <= 0.5). */
+    if (count > 0) {
+        size_t need = count * 2u;
+        size_t cap = 2u;
+        uint32_t mask;
+        uint32_t* idx;
+        while (cap < need) cap *= 2u;
+        if (cap > (size_t)UINT32_MAX) j_rt_oom();
+        idx = (uint32_t*)calloc(cap, sizeof(uint32_t));
+        if (idx == NULL) j_rt_oom();
+        mask = (uint32_t)(cap - 1u);
+        for (size_t i = 0; i < count; ++i) {
+            JValue nv;
+            uint64_t h;
+            uint32_t slot;
+            nv.tag = JV_STRING;
+            nv.as.ptr = nn[i];
+            h = j_string_hash(s, nv);
+            slot = (uint32_t)((h ^ (h >> 32)) & mask);
+            while (idx[slot] != 0) {
+                slot = (slot + 1u) & mask;
+            }
+            idx[slot] = (uint32_t)(i + 1u);
+        }
+        c->method_index = idx;
+        c->method_index_cap = (uint32_t)cap;
+        j_gc_account(s, cap * sizeof(uint32_t));
+    } else {
+        c->method_index = NULL;
+        c->method_index_cap = 0;
+    }
 }
 
 void j_class_set_static_table(JState* s, JValue cls, const JValue* names,
@@ -125,7 +156,7 @@ void j_class_set_static_table(JState* s, JValue cls, const JValue* names,
     JValue* vv = (JValue*)malloc(slots * sizeof(JValue));
     if (vv == NULL) j_rt_oom();
     for (size_t i = 0; i < count; ++i) {
-        nn[i] = (JString*)names[i].as.ptr;
+        nn[i] = j_intern_string(s, (JString*)names[i].as.ptr);
         vv[i] = j_value_null();
     }
     /* Byte accounting (contract section 4.3 / appendix B): slots x (8+16)
@@ -151,7 +182,7 @@ void j_class_set_trait_names(JState* s, JValue cls, const JValue* names,
     JString** nn = (JString**)malloc(slots * sizeof(JString*));
     if (nn == NULL) j_rt_oom();
     for (size_t i = 0; i < count; ++i) {
-        nn[i] = (JString*)names[i].as.ptr;
+        nn[i] = j_intern_string(s, (JString*)names[i].as.ptr);
     }
     if (count == 0) nn[0] = NULL;
     c->trait_names = nn;
@@ -203,18 +234,61 @@ void j_class_set_interface(JState* s, JValue cls) {
 
 /* ---- JClass metadata queries ---- */
 
+bool j_class_resolve_method(JState* s, JClass* start, JString* name,
+                            JMethodSlot* out) {
+    JValue nv;
+    uint64_t h;
+    if (s == NULL || start == NULL || name == NULL || out == NULL) abort();
+    nv.tag = JV_STRING;
+    nv.as.ptr = name;
+    h = j_string_hash(s, nv);
+    JPROF_INC(s, method_lookups);
+    for (JClass* k = start; k != NULL; k = k->base) {
+        uint32_t mask;
+        uint32_t slot;
+        if (k->method_count == 0) continue;
+        mask = k->method_index_cap - 1u;
+        slot = (uint32_t)((h ^ (h >> 32)) & (uint64_t)mask);
+        for (;;) {
+            uint32_t e = k->method_index[slot];
+            size_t i;
+            if (e == 0) break; /* this class has no such name */
+            i = (size_t)(e - 1u);
+            JPROF_INC(s, method_lookup_probes);
+            if (k->method_names[i] == name) {
+                JPROF_INC(s, intern_hits);
+                out->owner = k;
+                out->own_index = i;
+                out->fn = k->method_fns[i];
+                return true;
+            }
+            {
+                JValue a;
+                JValue b;
+                a.tag = JV_STRING;
+                a.as.ptr = k->method_names[i];
+                b.tag = JV_STRING;
+                b.as.ptr = name;
+                if (j_string_equal(s, a, b)) {
+                    out->owner = k;
+                    out->own_index = i;
+                    out->fn = k->method_fns[i];
+                    return true;
+                }
+            }
+            slot = (slot + 1u) & mask;
+        }
+    }
+    JPROF_INC(s, method_lookup_misses);
+    return false;
+}
+
 JValue j_class_find_method(JState* s, JValue cls, JValue name) {
     JClass* c = lang_class_checked(s, cls);
+    JMethodSlot slot;
     if (!lang_valid_string(name)) abort();
-    for (const JClass* k = c; k != NULL; k = k->base) {
-        for (size_t i = 0; i < k->method_count; ++i) {
-            JValue mn;
-            mn.tag = JV_STRING;
-            mn.as.ptr = k->method_names[i];
-            if (j_string_equal(s, name, mn)) {
-                return k->method_fns[i];
-            }
-        }
+    if (j_class_resolve_method(s, c, (JString*)name.as.ptr, &slot)) {
+        return slot.fn;
     }
     return j_value_null();
 }
@@ -328,7 +402,7 @@ void j_vm_module_add_global(JState* s, JValue module, JValue name,
     }
     size_t slot = m->global_count;
     m->globals[slot] = j_value_null();
-    m->global_names[slot] = (JString*)name.as.ptr;
+    m->global_names[slot] = j_intern_string(s, (JString*)name.as.ptr);
     m->global_count++;
     if (out_slot != NULL) *out_slot = slot;
 }
@@ -414,6 +488,7 @@ JValue j_lang_bound_method_new(JState* s, JValue fn, JValue receiver) {
     if (s == NULL) abort();
     if (!lang_valid_function_value(fn)) abort();
     if (receiver.tag == JV_NULL) abort();
+    JPROF_INC(s, bound_methods_materialized);
     size_t mark = j_root_mark(s);
     j_root_push(s, &fn);
     j_root_push(s, &receiver);

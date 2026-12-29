@@ -4,6 +4,15 @@
 #include "rnb_check.h"
 #include "runtime_internal.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
+
 /* RN-B-P-GC1: rooted containers keep every child alive without individual
  * roots; unrooting the container reclaims the whole family. */
 static void test_root_children(void) {
@@ -69,7 +78,7 @@ static void test_root_children(void) {
     /* Unroot everything: the whole family is reclaimed together. */
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -193,7 +202,7 @@ static void test_cyclic_nesting(void) {
     j_root_restore(s, mark);
     j_gc_collect(s);
     j_gc_collect(s);                                 /* repeated: no-op */
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -227,7 +236,7 @@ static void test_dict_set_destroy(void) {
         CHECK_C(j_set_len(s, set) == 8);
         j_root_restore(s, mark);                     /* drop everything */
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);          /* entries+index freed */
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));          /* entries+index freed */
     }
     j_rt_free(s);
 }

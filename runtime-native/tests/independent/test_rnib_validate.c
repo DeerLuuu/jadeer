@@ -98,11 +98,13 @@ static void test_n01_l0(void) {
     rnib_wr_u32((unsigned char*)img + 8, 0u);
     rnib_fix_checksum(img, len);
     rnib_expect_load(img, len, JR_ERR_BAD_VERSION);
-    /* RN-J (HOST_BUILTINS_CONTRACT 3.1) widens the accepted header
-     * version set to {1, 2}; the drift sample moves to the first rejected
-     * version. */
+    /* VM v3 (D-01): only version 3 is accepted; v1/v2 are BAD_VERSION too. */
     img = rnib_img_plain_module(&len);
-    rnib_wr_u32((unsigned char*)img + 8, 3u);
+    rnib_wr_u32((unsigned char*)img + 8, 2u);
+    rnib_fix_checksum(img, len);
+    rnib_expect_load(img, len, JR_ERR_BAD_VERSION);
+    img = rnib_img_plain_module(&len);
+    rnib_wr_u32((unsigned char*)img + 8, 1u);
     rnib_fix_checksum(img, len);
     rnib_expect_load(img, len, JR_ERR_BAD_VERSION);
 
@@ -1618,7 +1620,7 @@ static void test_n13_zero_side_effects(void) {
     char* img = rnib_img_plain_module(&len);
     rnib_wr_u32((unsigned char*)img + 8, 7u);        /* version */
     rnib_expect_load(img, len, JR_ERR_BAD_VERSION);
-    rnib_wr_u32((unsigned char*)img + 8, J_BC_FORMAT_VERSION);
+    rnib_wr_u32((unsigned char*)img + 8, J_BC_FORMAT_VERSION_3);
     rnib_fix_checksum(img, len);
     rnib_wr_u32((unsigned char*)img + 16, 0xFFFFFFu); /* pool count */
     rnib_fix_checksum(img, len);

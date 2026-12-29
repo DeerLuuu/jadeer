@@ -44,12 +44,30 @@ typedef struct JGcObject {
     uint8_t mark;
 } JGcObject;
 
-/* Minimal array object used by the first GC tests. */
+/* Minimal array object used by the first GC tests.
+ *
+ * VM v3 C1 (contract section 12.4, Phase C conditional): optional inline
+ * storage for up to J_ARRAY_INLINE_SLOTS elements.  0 (the frozen default)
+ * keeps the original 48-byte JArray.  When > 0 a fresh array starts with
+ * cap == J_ARRAY_INLINE_SLOTS and items == inline_items; growing past the
+ * inline capacity moves the items to a heap buffer with the usual doubling.
+ * Invariant: items == inline_items <=> inline mode.  The inline slots live
+ * inside the (non-moving) GC object, so the pointer stays valid. */
+#ifndef J_ARRAY_INLINE_SLOTS
+/* t4: Phase C candidate enabled after the gate data (allocated_by_kind
+ * [OBJ_ARRAY] is 11.05% / 10.35% of allocated objects on Collections /
+ * compiler self-host; items-buffer malloc calls 1.20M / 1.22M).  Build with
+ * -DJ_ARRAY_INLINE_SLOTS=0 to return to the 48-byte heap-only JArray. */
+#define J_ARRAY_INLINE_SLOTS 2
+#endif
 typedef struct JArray {
     JGcObject header;   /* must be the first member */
     size_t len;
     size_t cap;
     JValue* items;
+#if J_ARRAY_INLINE_SLOTS > 0
+    JValue inline_items[J_ARRAY_INLINE_SLOTS];
+#endif
 } JArray;
 
 /* Arbitrary-precision integer (RN-A). Magnitude limbs are little-endian and
@@ -73,6 +91,9 @@ typedef struct JString {
      *                strings of at most UINT32_MAX bytes (see string.c). */
     size_t cp_count;
     uint32_t* cp_offsets;
+    /* ---- VM v3 appended (sizeof 56 -> 72 on x64) ---- */
+    uint64_t hash;        /* j_string_hash() cache; valid iff hash_valid */
+    bool     hash_valid;
 } JString;
 
 #define J_STRING_CP_UNKNOWN ((size_t)-1)
@@ -96,20 +117,28 @@ typedef struct JTuple {
 
 /* Insertion-ordered hash dictionary (RN-B). entries[0..len) are dense in
  * insertion order. index is an open-addressing bucket array of power-of-two
- * size; a slot holds an entries index or SIZE_MAX for an empty slot. */
+ * size; a slot holds an entries index or UINT32_MAX for an empty slot.
+ *
+ * VM v3 D1 (contract section 12.2): the bucket array is uint32_t instead of
+ * size_t (halves the index footprint / cache pressure).  The bucket count is
+ * capped at 2^31 entries (growth to 2^32 buckets would exceed UINT32_MAX and
+ * calls j_rt_oom), so an entry index always fits uint32_t.  sizeof(JDict) is
+ * unchanged on x64. */
 typedef struct JDictEntry {
     JValue key;
     JValue value;
     uint64_t hash;         /* cached j_value_hash of key */
 } JDictEntry;
 
+#define J_INDEX_EMPTY UINT32_MAX   /* empty bucket sentinel (u32 index) */
+
 typedef struct JDict {
     JGcObject header;      /* must be the first member; kind == OBJ_DICT */
     size_t len;            /* active entries */
     size_t cap;            /* entries capacity: 0 -> 4 -> x2 */
     JDictEntry* entries;   /* dense array in insertion order */
-    size_t* index;         /* bucket array; SIZE_MAX = empty slot */
-    size_t index_cap;      /* initial 8; always a power of two */
+    uint32_t* index;       /* bucket array; J_INDEX_EMPTY = empty slot */
+    size_t index_cap;      /* initial 4; always a power of two, <= 2^31 */
 } JDict;
 
 /* Insertion-ordered hash set (RN-B); same hashing / probing rules as JDict. */
@@ -123,8 +152,8 @@ typedef struct JSet {
     size_t len;
     size_t cap;            /* entries capacity: 0 -> 4 -> x2 */
     JSetEntry* entries;    /* dense array in insertion order */
-    size_t* index;         /* bucket array; SIZE_MAX = empty slot */
-    size_t index_cap;      /* initial 8; always a power of two */
+    uint32_t* index;       /* bucket array; J_INDEX_EMPTY = empty slot */
+    size_t index_cap;      /* initial 8; always a power of two, <= 2^31 */
 } JSet;
 
 /* ---- RN-C runtime objects ---- */
@@ -155,6 +184,9 @@ typedef struct JClass {
     size_t    interface_count;
     bool      is_abstract;     /* abstract class: NEW_OBJECT refused */
     bool      is_interface;    /* interface declaration: NEW_OBJECT refused */
+    /* ---- VM v3 appended (sizeof 160 -> 176 on x64) ---- */
+    uint32_t* method_index;     /* own-method open-addressing index; NULL if 0 methods */
+    uint32_t  method_index_cap; /* power of two, >= 2*method_count, >= 2 */
 } JClass;
 
 /* ---- signal batch v1 (t4; docs/JADEER_SIGNAL_CONTRACT.md section 6) ----
@@ -233,6 +265,7 @@ typedef struct JBytecodeFunction {
     size_t    code_len;
     uint32_t* line_table;    /* optional: code_len entries, NULL = none */
     bool      validated;     /* structural validation cache */
+    uint8_t   frame_flags;   /* VM v3: J_FN_FF_* cached by the validator (offset 89) */
     JVmExEntry* ex_table;    /* RN-D: exception table (malloc buffer) */
     size_t    ex_count;      /* RN-D: number of entries */
     /* ---- RN-I-A appended (after ex_count) ---- */
@@ -245,6 +278,9 @@ typedef struct JBytecodeFunction {
     bool      super_set;
     JValue    super_target;  /* LOAD_SUPER lookup start class or JV_NULL */
 } JBytecodeFunction;
+
+#define J_FN_FF_SLOW        0x01u   /* ex_count>0 || variadic */
+#define J_FN_FF_MAY_SUSPEND 0x02u   /* code contains JO_AWAIT / JO_YIELD */
 
 typedef struct JModule {
     JGcObject header;         /* must be first; kind == OBJ_MODULE */
@@ -339,7 +375,16 @@ typedef struct JTaskSnapshot {
     size_t    act_root;     /* buffer-root handle for act_values */
 } JTaskSnapshot;
 
-/* Cooperative task object (RN-E), extended by RN-F. */
+/* async v1: task kind (contract section 4.4 / 5.1).  The kind is a plain
+ * scalar; it is written explicitly by every creation entry point so GC node
+ * reuse can never leak a stale value into a fresh task. */
+typedef enum JTaskKind {
+    JTASK_BYTECODE  = 0,   /* j_task_new: fn != NULL, driven through VM slices */
+    JTASK_IMMEDIATE = 1,   /* yield_now helper: fn == NULL, argc == 0 */
+    JTASK_TIMER     = 2    /* sleep timer task: fn == NULL, argc == 0 */
+} JTaskKind;
+
+/* Cooperative task object (RN-E), extended by RN-F and async v1. */
 typedef struct JTask {
     JGcObject header;          /* must be first; kind == OBJ_TASK */
     JBytecodeFunction* fn;     /* entry function; never NULL */
@@ -358,6 +403,12 @@ typedef struct JTask {
     JValue    resume_value;    /* RN-F: wake delivery value/throwable */
     JResult   resume_error;    /* RN-F: wake delivery internal error code */
     JTaskResumeKind resume_kind; /* RN-F: wake delivery shape */
+    /* ---- async v1 (append-only; contract section 4.4) ----
+     * Scalars only: not GC references.  Offsets 176 / 184 / 192 on x64. */
+    JTaskKind kind;            /* @176: task kind; every factory writes it */
+    /* compiler-inserted 4-byte padding @180 */
+    uint64_t  timer_deadline;  /* @184: JTASK_TIMER virtual-ms deadline, else 0 */
+    uint64_t  timer_seq;       /* @192: JTASK_TIMER creation ordinal, else 0 */
 } JTask;
 
 /* Per-runtime ready FIFO (RN-E). */
@@ -367,6 +418,25 @@ typedef struct JTaskQueue {
     size_t  cap;     /* 0 -> 4 -> x2 */
     size_t  root;    /* buffer-root handle for items (0 = not registered) */
 } JTaskQueue;
+
+/* ---- async v1 event-loop state (append-only; contract section 4.4) ----
+ * calloc zero-init is the valid "loop never ran" state.  now_ms is the
+ * virtual monotonic clock; it only advances when the ready FIFO is empty.
+ * The three timer arrays are parallel and sorted by (deadline, seq)
+ * ascending.  timer_items is an unconditional buffer root (lazily
+ * registered; count always == timer_len). */
+typedef struct JAsyncState {
+    uint64_t  now_ms;            /* virtual monotonic clock in milliseconds */
+    uint64_t  next_seq;          /* timer creation ordinal (strictly increasing) */
+    JValue*   timer_items;       /* timer task handles; buffer-root base */
+    uint64_t* timer_deadlines;   /* parallel array: deadline per entry */
+    uint64_t* timer_seqs;        /* parallel array: creation seq per entry */
+    size_t    timer_len;
+    size_t    timer_cap;         /* 0 -> 4 -> x2 */
+    size_t    timer_root;        /* buffer-root handle for timer_items (0=unregistered) */
+    bool      loop_active;       /* inside j_async_run_main */
+    uint64_t  steps_left;        /* whole-program instruction budget while active */
+} JAsyncState;
 
 struct JVmFrame {
     size_t base;   /* index of this frame's fn slot in vm.stack */
@@ -426,6 +496,14 @@ typedef struct JRootBuffer {
     JGcObject* owner;
 } JRootBuffer;
 
+/* VM v3 name interning table (intern.c).  slots[0..cap) is an open-addressing
+ * set of canonical JString pointers; every element is a GC root. */
+typedef struct JInternTable {
+    JString** slots;
+    size_t cap;
+    size_t len;
+} JInternTable;
+
 /* ---- RN-G: per-JState stdout/stderr sink registry (frozen layout) ----
  * The contract freezes the four sink fields at byte offsets 0/8/16/24 and
  * sizeof(JPlatform) == 40 on x64. Four pointer-sized members only occupy 32
@@ -443,7 +521,7 @@ typedef struct JPlatform {
  * Zero-initialization by calloc is the valid "never configured" state.
  * slots[0..J_HOST_BUILTIN_COUNT-1] hold the lazily created JV_FUNCTION
  * bindings of the core builtin table in the final Appendix A id order
- * (J_HOST_BUILTIN_COUNT == 148):
+ * (J_HOST_BUILTIN_COUNT == 152):
  *   rows  1..38  the frozen RN-J rows plus the appended builtins of the
  *                earlier batches (raw-byte FS 15..16, string/format 17..22,
  *                UTF-8-bytes/float-bits 23..24, byte-sequence 25..26,
@@ -482,9 +560,11 @@ typedef struct JPlatform {
  *                random.seed, random.randomize, random.next_u64,
  *                random.next_int, random.next_range, random.next_float,
  *                random.next_bool, random.choice, random.shuffle.
+ *   rows 149..152 async v1 (append-only): async.new_task, async.try_start,
+ *                async.sleep, async.yield_now.
  * The slots after the builtins hold the lazily created Host class handles.
  * slots is rooted through the buffer-root registry (base == &slots). */
-#define J_HOST_BUILTIN_COUNT 148u
+#define J_HOST_BUILTIN_COUNT 152u
 #define J_HOST_CLASS_COUNT 9u
 #define J_HOST_REGISTRY_SLOTS (J_HOST_BUILTIN_COUNT + J_HOST_CLASS_COUNT)
 
@@ -557,7 +637,68 @@ struct JState {
     struct RtfLogState* rtf_log;
     uint64_t rtf_rng_state[4];
     uint8_t  rtf_rng_seeded;
+    /* ---- VM v3 profiling (Phase 0; append-only, calloc zero-init) ----
+     * vm_profile holds the always-compiled counters (contract section 13.2);
+     * vm_profile_enabled switches the one-line stderr report printed by
+     * j_rt_free (JADEER_VM_PROFILE or jadeer-vm --profile). */
+    JVmProfileStats vm_profile;
+    bool     vm_profile_enabled;
+    /* ---- VM v3 call-centric (append-only) ---- */
+    JInternTable intern;
+    bool     intern_disabled;   /* JADEER_INTERN=0 debug switch */
+    /* ---- async v1 event loop (append-only, contract section 4.4) ---- */
+    JAsyncState async;
+    /* ---- generic native extension registry (JExt ABI v1; append-only) ----
+     * ext is NULL until the host explicitly discovers/loads extensions
+     * (jadeer-vm does so after j_host_builtins_set(CORE)); a host that never
+     * asks keeps a completely empty registry.  native_ctx is the JFunction*
+     * of the innermost native callback (saved/restored around each call);
+     * the generic extension thunk resolves its registry entry from that
+     * function's canonical name. */
+    struct JExtRegistry* ext;
+    void* native_ctx;
 };
+
+/* Saturating add for profiling counters (INV-15: monotonic uint64_t).
+ * Kept inline and branch-predictable so the always-on counters stay cheap. */
+static inline void jprof_add_u64(uint64_t* slot, uint64_t amount) {
+    if (UINT64_MAX - *slot < amount) {
+        *slot = UINT64_MAX;
+    } else {
+        *slot += amount;
+    }
+}
+
+#define JPROF_INC(s, field) jprof_add_u64(&(s)->vm_profile.field, 1u)
+
+/* Print the one-line "VM-PROFILE ..." report to stderr (vm.c). */
+void j_vm_profile_report(const JState* s);
+
+/* ---- VM v3 call-centric internal helpers (intern.c / string.c / lang_ops.c) ---- */
+
+/* Cached FNV-1a 64 over (u64 LE byte_len) ++ bytes, exactly the RN-B
+ * JV_STRING formula.  Never allocates and never triggers GC. */
+uint64_t j_string_hash(JState* s, JValue v);
+
+/* Return the canonical JString with the same content as str, inserting str
+ * if absent.  Caller must keep str rooted.  Only the table itself is
+ * allocated (no GC object); a no-op returning str when interning is disabled. */
+JString* j_intern_string(JState* s, JString* str);
+
+/* Release the intern table (j_rt_free). */
+void j_intern_release(JState* s);
+
+/* A resolved own-method slot (VM v3 CALL_METHOD protocol). */
+typedef struct JMethodSlot {
+    JClass* owner;      /* class whose own method table matched */
+    size_t  own_index;  /* index into owner->method_names / method_fns */
+    JValue  fn;         /* owner->method_fns[own_index] */
+} JMethodSlot;
+
+/* Resolve name along start's base chain using the hashed method tables.
+ * Never allocates and never triggers GC. */
+bool j_class_resolve_method(JState* s, JClass* start, JString* name,
+                            JMethodSlot* out);
 
 /* Allocate an object, link it at the head of s->object, and increment
  * s->object_count. Implemented in gc.c. */
@@ -583,6 +724,26 @@ void task_waiter_append(JState* s, JValue target, JValue waiter);
 /* Execute one slice of a dequeued RUNNING task: first slice or snapshot
  * resume. Only task.c calls this. Implemented in vm.c. */
 JResult j_vm_task_slice(JState* s, JValue task, JValue* out);
+
+/* ---- async v1 event-loop helpers (task.c; contract section 4.4) ---- */
+
+/* Create a PENDING JTASK_IMMEDIATE helper task (yield_now).  Never starts. */
+JResult j_async_task_new_immediate(JState* s, JValue* out);
+
+/* Create a JTASK_TIMER task in state JT_TIMED, armed for now_ms + delay_ms
+ * (saturating) with the next timer creation ordinal, inserted in the timer
+ * queue at its (deadline, seq) position.  Never starts. */
+JResult j_async_task_new_timer(JState* s, uint64_t delay_ms, JValue* out);
+
+/* Move every TIMED timer whose deadline <= now_ms to READY at the tail of
+ * the ready FIFO, in (deadline, seq) order.  Zero VM steps. */
+void j_async_promote_timers(JState* s);
+
+/* True when the timer queue currently holds at least one entry. */
+bool j_async_has_timers(const JState* s);
+
+/* Remove t's entry from the timer queue (j_task_cancel of a TIMED task). */
+void j_async_remove_timer(JState* s, JTask* t);
 
 /* ---- RN-I-A internal helpers shared between vm.c and lang_ops.c ---- */
 
@@ -746,5 +907,17 @@ JResult j_signal_snapshot(JState* s, JValue obj, JValue name, JValue* out);
  * a NULL table).  Called only from the GC payload destructor (sweep and
  * j_rt_free); never touches any GC object. */
 void j_signal_table_destroy(JObject* obj);
+
+/* ---- generic native extension registry internal hooks (extension.c) ----
+ * j_ext_claim_missing is called by the .jbc loader phase 1 for a canonical
+ * name that is in neither the core host table nor a loaded extension:
+ * returns true when the name must be classified as
+ * JR_ERR_MISSING_EXTENSION (declared by an unavailable manifest, or a
+ * "std.*"-shaped canonical name nobody declares) and records the
+ * diagnostics; false keeps the frozen JR_ERR_MISSING_BUILTIN result.
+ * j_ext_state_release runs at j_rt_free: shutdown() once per initialised
+ * extension, then frees the registry. */
+bool j_ext_claim_missing(JState* s, const char* name, size_t len);
+void j_ext_state_release(JState* s);
 
 #endif /* JADEER_RUNTIME_INTERNAL_H */

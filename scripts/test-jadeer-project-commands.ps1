@@ -23,8 +23,9 @@ environment error (missing candidate executable, unusable scratch).
 
 .PARAMETER Jadeer
 Path to jadeer.exe.  Defaults to the same candidate order as
-scripts/test-jadeer-cli.ps1: runtime-native/out/build/x64-Debug/jadeer.exe,
-build/Release/jadeer.exe, then runtime-native/build/Release/jadeer.exe.
+scripts/test-jadeer-cli.ps1: build/Release/jadeer.exe,
+runtime-native/build/Release/jadeer.exe, then the legacy
+runtime-native/out/build/x64-Debug/jadeer.exe fallback.
 
 .PARAMETER Keep
 Keep the scratch directory and print its path.
@@ -50,9 +51,9 @@ $script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $script:Repo = Split-Path -Parent $PSScriptRoot
 if (-not $Jadeer) {
     $cands = @(
-        (Join-Path $script:Repo 'runtime-native\out\build\x64-Debug\jadeer.exe'),
         (Join-Path $script:Repo 'build\Release\jadeer.exe'),
-        (Join-Path $script:Repo 'runtime-native\build\Release\jadeer.exe')
+        (Join-Path $script:Repo 'runtime-native\build\Release\jadeer.exe'),
+        (Join-Path $script:Repo 'runtime-native\out\build\x64-Debug\jadeer.exe')
     )
     foreach ($c in $cands) {
         if (Test-Path -LiteralPath $c -PathType Leaf) { $Jadeer = (Resolve-Path -LiteralPath $c).Path; break }
@@ -496,14 +497,15 @@ $script:TBytes = Get-Utf8Bytes $script:TemplateText
 $script:TemplateSha = 'b86d0ea4b5f0c9ccb85512b9b19e536584b8a7ae374f46941399f51f0f16bc2d'
 $script:NewHelpSha = '0ac29aae27656e7bca16b160247fe6f0e9718167fdcb1f3b12720cf76b47f616'
 $script:InitHelpSha = '255f4ddfdbf023a2db205b74db23ed9390785aaf14ce2d57f485a866d8ea8013'
-# Byte-exact baseline of the unchanged build/check/run help texts (taken from
-# the pre-change build/Release/jadeer.exe and verified identical afterwards).
-$script:BuildHelpLen = 1182
-$script:BuildHelpSha = 'e23c6d61aef4c4fc61e63701bc46fc79d0a8b4449609fef487a29bd963478bfa'
-$script:CheckHelpLen = 944
-$script:CheckHelpSha = 'c07549bf02d16f09bf28e3bc39e2dfb2843094a3cded67a94328b9e54e55ce36'
-$script:RunHelpLen = 1176
-$script:RunHelpSha = '6708abfea86774e56d8ba7f41a18d56cac5968af6443610509ea02382189bd4e'
+# Byte-exact baseline of the build/Release 0.5.0 help texts.  build/check are
+# unchanged from the pre-Batch1 output; run --help gained the --max-steps
+# option documentation (B1-13), so its length/SHA were refreshed, not relaxed.
+$script:BuildHelpLen = 1377
+$script:BuildHelpSha = 'ab3269e5fb2ba29fc9d8db925d9c1adc71f6682c6b7992efffb2cc03337d77c6'
+$script:CheckHelpLen = 1108
+$script:CheckHelpSha = 'd42e7fcfbf8221994cd920edef23ab3874c760406addaa40dd0e14bd3ca069a5'
+$script:RunHelpLen = 1920
+$script:RunHelpSha = '7dac402da6f9229522c89611de623d42ef043d8d1b82e860e9cbf11cfc5a4eeb'
 
 # ===========================================================================
 # Fixture sanity: the script's own expected bytes match the contract hashes
@@ -546,7 +548,7 @@ Section 'H-02 --version is unchanged (with and without trailing tokens)' {
         $label = 'H-02 ' + ($a -join ' ')
         $r = Invoke-Jadeer -Arguments $a -Cwd $case
         Assert-Exit $r 0 $label
-        Assert-OutText $r "jadeer 1.0.0`n" $label
+        Assert-OutText $r "jadeer 1.0.0`nVM 0.3.0`n" $label
         Assert-ErrEmpty $r $label
     }
     Assert-Entries $case @() 'H-02 leaves cwd empty'
@@ -702,7 +704,7 @@ Section 'H-10 missing / unknown top-level subcommands report the new detail' {
     Assert-SameSnapshot $before $case 'H-10'
 }
 
-Section 'H-11 build/check/run help is byte-identical to the pre-change baseline' {
+Section 'H-11 build/check/run help is byte-identical to the 0.5.0 baseline' {
     $case = New-CaseDir 'H-11'
     $variants = @(
         @{ Args = @('build', '--help'); Len = $script:BuildHelpLen; Sha = $script:BuildHelpSha; Prefix = 'Usage: jadeer build' },
@@ -717,6 +719,9 @@ Section 'H-11 build/check/run help is byte-identical to the pre-change baseline'
         Assert ($r.Out.Length -eq $v.Len -and (Get-Sha256Hex $r.Out) -eq $v.Sha) ($label + ': stdout equals baseline (' + $v.Len + ' bytes, SHA-256 ' + $v.Sha + ')')
         Assert $r.OutText.StartsWith($v.Prefix) ($label + ': help starts with [' + $v.Prefix + ']')
     }
+    $runHelp = Invoke-Jadeer -Arguments @('run', '--help') -Cwd $case
+    Assert ($runHelp.OutText.Contains('--max-steps <n|unlimited>')) 'H-11 run help documents --max-steps <n|unlimited>'
+    Assert ($runHelp.OutText.Contains("unlimited VM step budget by default")) 'H-11 run help documents the unlimited default'
     Assert-Entries $case @() 'H-11 leaves cwd empty'
 }
 
@@ -1395,8 +1400,16 @@ Section 'R-01 scripts/test-jadeer-cli.ps1 passes all 847+ baseline assertions' {
 
 Section 'R-02 existing ctest targets test_jadeer_cli and test_jadeer_cli_integration pass' {
     $buildDir = Split-Path -Parent $script:JadeerPath
+    $ctestConfig = ''
     if (-not (Test-Path -LiteralPath (Join-Path $buildDir 'CMakeCache.txt') -PathType Leaf)) {
-        $buildDir = Join-Path $script:Repo 'runtime-native\out\build\x64-Debug'
+        # build/Release/jadeer.exe -> the CMake build root is its parent.
+        $parentBuild = Split-Path -Parent $buildDir
+        if ($parentBuild -and (Test-Path -LiteralPath (Join-Path $parentBuild 'CMakeCache.txt') -PathType Leaf)) {
+            $ctestConfig = Split-Path -Leaf $buildDir   # "Release" for a multi-config build
+            $buildDir = $parentBuild
+        } else {
+            $buildDir = Join-Path $script:Repo 'runtime-native\out\build\x64-Debug'
+        }
     }
     $ctest = $null
     if (Test-Path -LiteralPath (Join-Path $buildDir 'CMakeCache.txt') -PathType Leaf) {
@@ -1416,8 +1429,14 @@ Section 'R-02 existing ctest targets test_jadeer_cli and test_jadeer_cli_integra
     if ($null -eq $ctest) {
         Skip-Case 'R-02: ctest.exe could not be located from PATH or the build CMakeCache; see the t3 report for the standalone ctest run'
     } else {
-        $r = Invoke-Process -Exe $ctest -Arguments @('--test-dir', $buildDir, '-R', 'test_jadeer_cli', '--output-on-failure') -Cwd $script:Repo -ClearJadeerEnv
-        Assert-Exit $r 0 'R-02 ctest -R test_jadeer_cli'
+        # Select exactly the two pre-existing targets: the bare substring regex
+        # "test_jadeer_cli" would also pull in test_jadeer_cli_extension (which
+        # has its own suite) once build\Release is the preferred candidate.
+        $ctestArgs = @('--test-dir', $buildDir)
+        if ($ctestConfig -ne '') { $ctestArgs += @('-C', $ctestConfig) }
+        $ctestArgs += @('-R', '^(test_jadeer_cli|test_jadeer_cli_integration)$', '--output-on-failure')
+        $r = Invoke-Process -Exe $ctest -Arguments $ctestArgs -Cwd $script:Repo -ClearJadeerEnv
+        Assert-Exit $r 0 'R-02 ctest -R ^(test_jadeer_cli|test_jadeer_cli_integration)$'
         Assert ($r.OutText -match 'test_jadeer_cli\b' -and $r.OutText -match 'test_jadeer_cli_integration') 'R-02 ctest ran both test_jadeer_cli and test_jadeer_cli_integration'
         Assert ($r.OutText -match '100% tests passed, 0 tests failed out of 2') 'R-02 ctest reports 100% tests passed, 0 tests failed out of 2'
     }

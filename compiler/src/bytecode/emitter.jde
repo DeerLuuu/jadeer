@@ -15,8 +15,9 @@
 #   计算（不再在 Jadeer 里逐字节拼接/哈希），格式与旧产物逐字节一致。
 
 from ..hir.hir import *
-from ..ast.ast import BinaryOp, UnaryOp
+from ..ast.ast import BinaryOp, UnaryOp, is_host_exception_class_name
 from ..lexer.token import Radix, Span
+from ..extension.registry import ext_function_arity
 from std.text import utf8_bytes
 from std.num import float_bits
 from std.bytes import concat as bytes_concat, fnv1a64 as bytes_fnv1a64
@@ -247,6 +248,9 @@ class BytecodeEmitter:
     var builtin_names: Array[String] = []
     var builtin_refs: Array[int] = []
     var function_refs: Array[int] = []
+    # async/await 批次 v1：协程 body 的池下标（与 program.functions 下标对齐；-1 = 非协程）。
+    # body 记录追加在 function_refs 之后，不进入模块按名函数表/类方法表。
+    var coroutine_body_refs: Array[int] = []
     # 类记录（OBJECT subtype 0x01）的池下标；函数常量里的类引用、方法表 fn_ref 都用它。
     var class_refs: Array[int] = []
     # 顶层简单 enum 的合成类记录（每个 enum 一个无字段/无方法类，池下标按 program.enums 顺序）。
@@ -260,6 +264,10 @@ class BytecodeEmitter:
     # 异常特性（Exceptions v1）：仅 program.uses_exceptions 时填充。
     # 19 个内置异常类 class record 的池下标（按契约 §7.4 固定顺序）。
     var builtin_exception_refs: Array[int] = []
+    # Host exception classes (catch-only): HOST_CLASS (0x0D) pool records
+    # naming the runtime's frozen host class table entries.
+    var host_exception_names: Array[String] = []
+    var host_exception_refs: Array[int] = []
     # 当前函数的异常表项；emit_try 末尾按“完成顺序”追加（内层先于外层）。
     var ex_entries: Array[ExEntry5] = []
     # 当前发射路径上活动的 finally 帧栈（词法嵌套）。
@@ -291,6 +299,10 @@ class BytecodeEmitter:
     var cur_line: int = 1
     var instr_lines: Array[int] = []
     var line_table_needed: bool = false
+    # VM v3 call-centric: deferred method-call state carried from
+    # emit_ext_callee_prelude to the call emission in emit_ext_call.
+    var pending_method_kind: int = 0
+    var pending_method_name_ci: int = 0
 
     func _init() -> void:
         self.errors = []
@@ -348,6 +360,23 @@ class BytecodeEmitter:
         self.builtin_names.append(name)
         self.builtin_refs.append(ref)
         return ref
+
+    # HOST_CLASS (0x0D) pool record: name_ref -> STRING "<host class name>".
+    # The runtime binds it to the same cached host class handle that
+    # host_throw / extension dispatch use, so `except HostBadArg` matches.
+    func intern_host_class(name: String) -> int:
+        var hi: int = 0
+        while hi < len(self.host_exception_names):
+            if self.host_exception_names[hi] == name:
+                return self.host_exception_refs[hi]
+            hi = hi + 1
+        var hname_ref: int = self.intern_string(name)
+        var hbody: ByteBuffer = ByteBuffer.new(self.errors)
+        hbody.u32(hname_ref)
+        var href: int = self.pool.add(0x0D, hbody)
+        self.host_exception_names.append(name)
+        self.host_exception_refs.append(href)
+        return href
 
     func add_bigint_value(value: int) -> int:
         var limbs: Array[int] = []
@@ -543,6 +572,10 @@ class BytecodeEmitter:
         # print 之前被发射门禁拒绝（旧镜像不受影响，字节不变）。
         if t == "any":
             return true
+        # async/await 批次 v1：Task 值按运行期 print.render（host_render_value 的
+        # JV_TASK 分支输出 "<task>"；容器内的 Task 同样由运行期递归渲染）。
+        if t.starts_with("Task[") and t.ends_with("]"):
+            return true
         if t.ends_with("?"):
             var inner_q: String = ""
             var qi: int = 0
@@ -705,6 +738,11 @@ class BytecodeEmitter:
             return
         if tn == "bool?":
             self.emit_nullable_print_arg(arg, "bool")
+            return
+        if tn.starts_with("Task["):
+            self.load_const_ref(self.intern_builtin("print.render"))
+            self.emit_expr(arg)
+            self.emit_op(0x13, 1)
             return
         # 本批新类型（float / float? / 容器 / 容器?，可递归嵌套）：走 Host
         # print.render（§6.6）；该分支不改变上面旧类型的既有字节码。
@@ -919,6 +957,17 @@ class BytecodeEmitter:
         self.function_refs = []
         for fn in program.functions:
             self.function_refs.append(self.pool.reserve(0x0A))
+        # async/await 批次 v1：为每个协程函数预留 body 函数记录（追加在可见函数之后）。
+        # 旧程序（无协程）不预留任何记录 → 池/字节不变。
+        self.coroutine_body_refs = []
+        for fnc in program.functions:
+            self.coroutine_body_refs.append(-1)
+        var cbr_i: int = 0
+        while cbr_i < len(program.functions):
+            var cbr_fn: HirFunction = program.functions[cbr_i]
+            if cbr_fn.is_coroutine:
+                self.coroutine_body_refs[cbr_i] = self.pool.reserve(0x0A)
+            cbr_i = cbr_i + 1
         self.class_refs = []
         for cls in program.classes:
             self.class_refs.append(self.pool.reserve(0x09))
@@ -970,8 +1019,20 @@ class BytecodeEmitter:
             self.errors.append("unsupported declaration: " + decl_reason)
         var fi: int = 0
         while fi < len(program.functions):
-            self.emit_function(program.functions[fi], fi)
+            var em_fn: HirFunction = program.functions[fi]
+            if em_fn.is_coroutine:
+                self.emit_coroutine_wrapper(em_fn, fi, self.coroutine_body_refs[fi])
+            else:
+                self.emit_function(em_fn, fi, false, -1)
             fi = fi + 1
+        # 协程 body：合成名记录写入追加的池下标（不在模块函数表里，只被 wrapper 的常量引用）。
+        var fbi: int = 0
+        while fbi < len(program.functions):
+            var body_fn: HirFunction = program.functions[fbi]
+            if body_fn.is_coroutine:
+                self.emit_function(body_fn, fbi, true, self.coroutine_body_refs[fbi])
+            fbi = fbi + 1
+        # (body 函数在可见函数全部发射之后写入，保持旧函数池下标与常量池顺序不变。)
         var ci: int = 0
         while ci < len(program.classes):
             self.emit_class_record(program.classes[ci], ci)
@@ -1003,7 +1064,7 @@ class BytecodeEmitter:
         # Header + records（flags=1：末尾附 FNV-1a 64 校验和）
         var h: ByteBuffer = ByteBuffer.new(self.errors)
         h.raw_ascii("JADEERBC")
-        h.u32(2)
+        h.u32(3)
         h.u32(1)
         h.u32(len(self.pool.records))
         h.u32(root_index)
@@ -1248,7 +1309,9 @@ class BytecodeEmitter:
         body.u32(0)
         self.pool.set_body(self.enum_class_refs[ei], body)
 
-    func emit_function(fn: HirFunction, fi: int) -> void:
+    # async/await 批次 v1：as_body=true 时把 fn 作为协程 body 发射到追加的池记录 body_ref
+    # （记录名加合成后缀 `$async`；模块 main 的全局初始化随 body 而非 wrapper 发射）。
+    func emit_function(fn: HirFunction, fi: int, as_body: bool, body_ref: int) -> void:
         self.current_fn = fn
         self.constants = []
         self.const_buckets = []
@@ -1282,11 +1345,14 @@ class BytecodeEmitter:
             ph_body.u32(16777216)
             ph_body.u32(335544320)
             ph_body.u32(0)
-            self.pool.set_body(self.function_refs[fi], ph_body)
+            if as_body:
+                self.pool.set_body(body_ref, ph_body)
+            else:
+                self.pool.set_body(self.function_refs[fi], ph_body)
             return
 
         # 把顶层 global 初始化器前置到 main 开头（最小实现）。
-        if fi == self.program.main_index:
+        if fi == self.program.main_index and (as_body or not fn.is_coroutine):
             if len(self.program.init_items) > 0:
                 # Batch 1：模块初始化序列（global 与类 static var 初始化器按源码声明顺序交错）。
                 for init_item in self.program.init_items:
@@ -1335,7 +1401,10 @@ class BytecodeEmitter:
         if self.line_table_needed:
             fn_flags = fn_flags + 2
         var body: ByteBuffer = ByteBuffer.new(self.errors)
-        body.u32(self.intern_string(fn.name))
+        var record_name: String = fn.name
+        if as_body:
+            record_name = fn.name + "$async"
+        body.u32(self.intern_string(record_name))
         body.u32(fn.param_count)
         body.u32(len(fn.locals) + self.temp_count)
         body.u8(fn_flags)
@@ -1371,7 +1440,64 @@ class BytecodeEmitter:
             else:
                 self.errors.append("function '" + fn.name + "': super_target class index out of range")
             body.u32(st_ref)
-        self.pool.set_body(self.function_refs[fi], body)
+        if as_body:
+            if body_ref < 0 or body_ref >= len(self.pool.records):
+                self.errors.append("function '" + fn.name + "': invalid coroutine body pool reference")
+                return
+            self.pool.set_body(body_ref, body)
+        else:
+            self.pool.set_body(self.function_refs[fi], body)
+
+    # async/await 批次 v1：协程 wrapper（占用可见名与 fn.function_index / 方法表槽位）。
+    # 字节码：LOAD_CONST <host async.new_task>; LOAD_CONST <body fn handle>;
+    #         LOAD_LOCAL 0..A-1; JO_CALL (A+1); JO_RET
+    # 常量池只新增 [builtin handle][body fn handle]；wrapper 无局部临时/无异常表/无行表，
+    # 因此 validator 推导出的 frame_flags 不含 MAY_SUSPEND（body 含 JO_AWAIT 才置位）。
+    func emit_coroutine_wrapper(fn: HirFunction, fi: int, body_ref: int) -> void:
+        self.current_fn = fn
+        self.constants = []
+        self.const_buckets = []
+        self.const_next = []
+        var wbi: int = 0
+        while wbi < 512:
+            self.const_buckets.append(0)
+            wbi = wbi + 1
+        self.code = []
+        self.temp_count = 0
+        self.loop_stack = []
+        self.ex_entries = []
+        self.finally_frames = []
+        self.active_exc_locals = []
+        self.next_action_id = 1
+        self.finally_body_depth = 0
+        self.cur_line = 1
+        self.instr_lines = []
+        self.line_table_needed = false
+        var arity: int = fn.param_count
+        if body_ref < 0 or body_ref >= len(self.pool.records):
+            self.errors.append("coroutine '" + fn.name + "': invalid body pool reference")
+            return
+        self.load_const_ref(self.intern_builtin("async.new_task"))
+        self.load_const_ref(body_ref)
+        var lpi: int = 0
+        while lpi < arity:
+            self.emit_op(0x07, lpi)
+            lpi = lpi + 1
+        self.emit_op(0x13, arity + 1)
+        self.emit_op(0x14, 0)
+        var wbody: ByteBuffer = ByteBuffer.new(self.errors)
+        wbody.u32(self.intern_string(fn.name))
+        wbody.u32(arity)
+        wbody.u32(arity)
+        wbody.u8(0)
+        wbody.u32(len(self.constants))
+        for wcref in self.constants:
+            wbody.u32(wcref)
+        wbody.u32(len(self.code))
+        for wunit in self.code:
+            wbody.u32(wunit)
+        wbody.u32(0)
+        self.pool.set_body(self.function_refs[fi], wbody)
 
     # 模块初始化序列的一项（§4.3/§7.2.4）。
     # global：emit init → JO_SET_GLOBAL（与旧 globals 前置初始化逐指令一致）。
@@ -1532,9 +1658,7 @@ class BytecodeEmitter:
                         self.emit_expr(ipt_asg.object as HirExpr)
                         var ipt_ref: int = self.intern_string(ipt_asg.set_slot)
                         var ipt_ci: int = self.const_index_of(ipt_ref)
-                        self.emit_op(0x42, ipt_ci)
-                        self.emit_op(0x07, ipt_rhs)
-                        self.emit_op(0x13, 1)
+                        self.emit_call_method_local1(ipt_ci, ipt_rhs)
                 else:
                     self.emit_expr(ve2)
                     self.emit_store_target(atgt)
@@ -2158,7 +2282,10 @@ class BytecodeEmitter:
             else:
                 self.errors.append("except handler user class index out of range")
         else:
-            cref = self.builtin_exception_ref(h.ty_name)
+            if is_host_exception_class_name(h.ty_name):
+                cref = self.intern_host_class(h.ty_name)
+            else:
+                cref = self.builtin_exception_ref(h.ty_name)
         if cref < 0:
             self.errors.append("except handler has no resolved exception class: " + h.ty_name)
             return 0
@@ -2448,8 +2575,7 @@ class BytecodeEmitter:
         self.emit_op(0x07, t_mgr)
         var enter_ref: int = self.intern_string("_enter")
         var enter_ci: int = self.const_index_of(enter_ref)
-        self.emit_op(0x42, enter_ci)
-        self.emit_op(0x13, 0)
+        self.emit_call_method_zero(enter_ci)
         if wline > 0:
             self.cur_line = wline
         if e.binding_index >= 0:
@@ -2509,9 +2635,7 @@ class BytecodeEmitter:
         self.emit_op(0x07, t_mgr)
         var exit_ref: int = self.intern_string("_exit")
         var exit_ci: int = self.const_index_of(exit_ref)
-        self.emit_op(0x42, exit_ci)
-        self.emit_op(0x07, exc_loc)
-        self.emit_op(0x13, 1)
+        self.emit_call_method_local1(exit_ci, exc_loc)
         self.emit_op(0x08, ret_loc)
         # ret 为 false → L_not_true。
         self.emit_op(0x07, ret_loc)
@@ -2762,8 +2886,7 @@ class BytecodeEmitter:
                 self.emit_op(0x07, ia_recv)
                 var ia_get_ref: int = self.intern_string(iaug.get_slot)
                 var ia_get_ci: int = self.const_index_of(ia_get_ref)
-                self.emit_op(0x42, ia_get_ci)
-                self.emit_op(0x13, 0)
+                self.emit_call_method_zero(ia_get_ci)
                 var ia_fr: HirExpr = aug.value as HirExpr
                 self.emit_expr(ia_fr)
                 if aug.target_type == "float" and ia_fr.type_name == "int":
@@ -2780,9 +2903,7 @@ class BytecodeEmitter:
                 self.emit_op(0x07, ia_recv)
                 var ia_set_ref: int = self.intern_string(iaug.set_slot)
                 var ia_set_ci: int = self.const_index_of(ia_set_ref)
-                self.emit_op(0x42, ia_set_ci)
-                self.emit_op(0x07, ia_val)
-                self.emit_op(0x13, 1)
+                self.emit_call_method_local1(ia_set_ci, ia_val)
                 return
             if aug_target is HirStaticFieldTarget:
                 # 类句柄只求值/加载一次：cls → DUP → GET_STATIC → value → op → SET_STATIC。
@@ -3123,6 +3244,36 @@ class BytecodeEmitter:
             return
         if expr is HirExceptionMessageExpr:
             self.emit_exception_message(expr as HirExceptionMessageExpr)
+            return
+        if expr is HirAwaitExpr:
+            var hawe: HirAwaitExpr = expr as HirAwaitExpr
+            if hawe.operand == null:
+                self.errors.append("await expression has no operand in HIR")
+                self.emit_op(0x01, 0)
+                return
+            var hawe_op: HirExpr = hawe.operand as HirExpr
+            self.emit_expr(hawe_op)
+            self.emit_op(0x17, 0)
+            return
+        if expr is HirAsyncSpawnExpr:
+            var hasp: HirAsyncSpawnExpr = expr as HirAsyncSpawnExpr
+            if hasp.arg == null:
+                self.errors.append("spawn expression has no argument in HIR")
+                self.emit_op(0x01, 0)
+                return
+            var hasp_arg: HirExpr = hasp.arg as HirExpr
+            # JO_CALL 的栈约定是 [callee][args...]（callee_index = stack_len - n - 1）：
+            # 必须先把 host builtin async.try_start 压栈，再求值实参（只求值一次），
+            # 最后 JO_CALL 1。若先压实参再压 callee，CALL 1 会把 Task 当 callee →
+            # JR_ERR_BAD_TAG（契约 §3.8.4 的伪代码顺序）。
+            self.load_const_ref(self.intern_builtin("async.try_start"))
+            self.emit_expr(hasp_arg)
+            self.emit_op(0x13, 1)
+            var hsp_jtrue: int = self.emit_jump(0x0B)
+            self.emit_throw_typeerror_literal("task has already been started or is not a task")
+            self.patch_jump(hsp_jtrue, len(self.code))
+            # spawn 的 void 结果（成功路径）。
+            self.emit_op(0x01, 0)
             return
         if expr is HirCallExpr:
             self.emit_call(expr as HirCallExpr)
@@ -3667,6 +3818,12 @@ class BytecodeEmitter:
             return 2
         if name == "random.choice" or name == "random.shuffle":
             return 1
+        # async/await 批次 v1：append-only host builtin（149..152；按名绑定）。
+        # async.new_task 是 variadic（最小 arity 1），只由 wrapper 专用发射路径调用。
+        if name == "async.sleep" or name == "async.try_start" or name == "async.new_task":
+            return 1
+        if name == "async.yield_now":
+            return 0
         return -1
 
     # HOST_BUILTIN 通用发射：[LOAD callee][args...] → JO_CALL arity。
@@ -3676,6 +3833,10 @@ class BytecodeEmitter:
             self.emit_op(0x01, 0)
             return
         var arity: int = self.host_builtin_arity(call.builtin_name)
+        if arity < 0:
+            # generic native extension: the manifest is the only arity source
+            # for canonical names outside the frozen core host table
+            arity = ext_function_arity(call.builtin_name)
         if arity < 0:
             self.errors.append("host builtin not supported by the bootstrap emitter: " + call.builtin_name)
             self.emit_op(0x01, 0)
@@ -4280,7 +4441,21 @@ class BytecodeEmitter:
             self.errors.append("extended call ext_slots/ext_args length mismatch")
         if call.ext_param_count < 0:
             self.errors.append("extended call parameter count is negative")
-        self.emit_ext_callee_prelude(call)
+        var pending_kind: int = 0
+        var pending_ci: int = 0
+        var ext_fast: bool = false
+        var init_fast: bool = false
+        var init_ci: int = 0
+        self.emit_ext_callee_prelude(call, true)
+        pending_kind = self.pending_method_kind
+        pending_ci = self.pending_method_name_ci
+        ext_fast = (pending_kind == 1 or pending_kind == 2) and call.ext_param_count <= 255 and pending_ci >= 0 and pending_ci <= 65535
+        if pending_kind != 0 and not ext_fast:
+            # D-07 fallback: the LOAD_METHOD/LOAD_SUPER must precede the args.
+            if pending_kind == 2:
+                self.emit_op(0x43, pending_ci)
+            else:
+                self.emit_op(0x42, pending_ci)
         var temps: Array[int] = []
         var out_obj: Array[int] = []
         var out_idx: Array[int] = []
@@ -4414,10 +4589,12 @@ class BytecodeEmitter:
             do_init = false
         if is_new:
             if do_init:
-                self.emit_op(0x06, 0)
                 var iname_ref: int = self.intern_string("_init")
-                var iname_ci: int = self.const_index_of(iname_ref)
-                self.emit_op(0x42, iname_ci)
+                init_ci = self.const_index_of(iname_ref)
+                init_fast = call.ext_param_count <= 255 and init_ci >= 0 and init_ci <= 65535
+                self.emit_op(0x06, 0)
+                if not init_fast:
+                    self.emit_op(0x42, init_ci)
             else:
                 if call.ext_param_count > 0:
                     self.errors.append("class '" + call.callee_name + "': no _init constructor found for extended arguments")
@@ -4438,10 +4615,19 @@ class BytecodeEmitter:
             slot_i = slot_i + 1
         if is_new:
             if do_init:
-                self.emit_op(0x13, call.ext_param_count)
+                if init_fast:
+                    self.emit_op(0x4F, call.ext_param_count * 65536 + init_ci)
+                else:
+                    self.emit_op(0x13, call.ext_param_count)
                 self.emit_op(0x05, 0)
         else:
-            self.emit_op(0x13, call.ext_param_count)
+            if ext_fast:
+                if pending_kind == 2:
+                    self.emit_op(0x50, call.ext_param_count * 65536 + pending_ci)
+                else:
+                    self.emit_op(0x4F, call.ext_param_count * 65536 + pending_ci)
+            else:
+                self.emit_op(0x13, call.ext_param_count)
         var has_out: bool = false
         var oi: int = 0
         while oi < arg_count:
@@ -4458,8 +4644,10 @@ class BytecodeEmitter:
     # 扩展调用的 callee/receiver/构造对象准备（任何实参求值之前）：
     # function → LOAD_CONST fn；method/iface/super → receiver 后 LOAD_METHOD/LOAD_SUPER；
     # new → NEW_OBJECT + 字段默认初始化，新对象留在栈上。
-    func emit_ext_callee_prelude(call: HirCallExpr) -> void:
+    func emit_ext_callee_prelude(call: HirCallExpr, defer_method: bool) -> void:
         var kind: String = call.kind
+        self.pending_method_kind = 0
+        self.pending_method_name_ci = 0
         if kind == "function":
             var fi: int = call.function_index
             if fi >= 0 and fi < len(self.function_refs):
@@ -4476,7 +4664,11 @@ class BytecodeEmitter:
             self.emit_expr(call.receiver as HirExpr)
             var mname_ref: int = self.intern_string(call.method_name)
             var mname_ci: int = self.const_index_of(mname_ref)
-            self.emit_op(0x42, mname_ci)
+            if defer_method:
+                self.pending_method_kind = 1
+                self.pending_method_name_ci = mname_ci
+            else:
+                self.emit_op(0x42, mname_ci)
             return
         if kind == "super":
             if call.receiver == null or call.method_name == "":
@@ -4486,7 +4678,11 @@ class BytecodeEmitter:
             self.emit_expr(call.receiver as HirExpr)
             var sname_ref: int = self.intern_string(call.method_name)
             var sname_ci: int = self.const_index_of(sname_ref)
-            self.emit_op(0x43, sname_ci)
+            if defer_method:
+                self.pending_method_kind = 2
+                self.pending_method_name_ci = sname_ci
+            else:
+                self.emit_op(0x43, sname_ci)
             return
         if kind == "new":
             self.emit_ext_new_prelude(call)
@@ -4641,7 +4837,7 @@ class BytecodeEmitter:
                 fixed_count = fixed_count + 1
             p = p + 1
         # 冻结形状：fixed(normal/out) 槽位总在 varargs/kwargs 之前；slotv 用 0..fixed_count-1 下标。
-        self.emit_ext_callee_prelude(call)
+        self.emit_ext_callee_prelude(call, false)
         var pos: int = self.alloc_temp_local()
         self.emit_op(0x19, 0)
         self.emit_op(0x08, pos)
@@ -5048,6 +5244,56 @@ class BytecodeEmitter:
             self.emit_op(0x46, 0)
         return
 
+    # VM v3 call-centric: emit receiver + args + CALL_METHOD/CALL_SUPER.
+    # D-07 fallback (argc > 255 or name_ci > 65535) emits the old
+    # LOAD_METHOD/LOAD_SUPER + args + CALL sequence, which is semantically
+    # equivalent and materializes a bound method.
+    func emit_call_method_v3(call: HirCallExpr, name_ci: int, is_super: bool) -> void:
+        if call.receiver == null:
+            self.errors.append("call has no receiver for VM v3 method call")
+            self.emit_op(0x01, 0)
+            return
+        var argc: int = len(call.args)
+        var fast: bool = argc <= 255 and name_ci >= 0 and name_ci <= 65535
+        self.emit_expr(call.receiver as HirExpr)
+        if fast:
+            var ai: int = 0
+            while ai < argc:
+                self.emit_expr(call.args[ai])
+                ai = ai + 1
+            if is_super:
+                self.emit_op(0x50, argc * 65536 + name_ci)
+            else:
+                self.emit_op(0x4F, argc * 65536 + name_ci)
+        else:
+            if is_super:
+                self.emit_op(0x43, name_ci)
+            else:
+                self.emit_op(0x42, name_ci)
+            var bi: int = 0
+            while bi < argc:
+                self.emit_expr(call.args[bi])
+                bi = bi + 1
+            self.emit_op(0x13, argc)
+
+    # Receiver is already on the stack; no arguments.
+    func emit_call_method_zero(name_ci: int) -> void:
+        if name_ci >= 0 and name_ci <= 65535:
+            self.emit_op(0x4F, name_ci)
+        else:
+            self.emit_op(0x42, name_ci)
+            self.emit_op(0x13, 0)
+
+    # Receiver is already on the stack; one argument held in local slot `slot`.
+    func emit_call_method_local1(name_ci: int, slot: int) -> void:
+        if name_ci >= 0 and name_ci <= 65535:
+            self.emit_op(0x07, slot)
+            self.emit_op(0x4F, 65536 + name_ci)
+        else:
+            self.emit_op(0x42, name_ci)
+            self.emit_op(0x07, slot)
+            self.emit_op(0x13, 1)
+
     func emit_call(call: HirCallExpr) -> void:
         # 调用语法增强（batch 3）：扩展调用（ext_args 非空）走新发射路径；旧调用
         # ext_args 为空 → 下面的既有发射序列一条指令都不变。
@@ -5194,13 +5440,9 @@ class BytecodeEmitter:
                 self.errors.append("super call has no receiver/method name in HIR")
                 self.emit_op(0x01, 0)
                 return
-            self.emit_expr(call.receiver as HirExpr)
             var super_name_ref: int = self.intern_string(call.method_name)
             var super_name_ci: int = self.const_index_of(super_name_ref)
-            self.emit_op(0x43, super_name_ci)
-            for super_arg in call.args:
-                self.emit_expr(super_arg)
-            self.emit_op(0x13, len(call.args))
+            self.emit_call_method_v3(call, super_name_ci, true)
             return
         if call.kind == "function":
             var crs: Array[int] = self.function_refs
@@ -5305,13 +5547,18 @@ class BytecodeEmitter:
                         self.errors.append("class '" + new_cls.name + "': constructor target is not an _init method")
                     if ninit_fn.param_count - 1 != len(call.args):
                         self.errors.append("class '" + new_cls.name + "': constructor argument count mismatch in minimal emitter")
-                    self.emit_op(0x06, 0)
                     var ninit_name_ref: int = self.intern_string("_init")
                     var ninit_name_ci: int = self.const_index_of(ninit_name_ref)
-                    self.emit_op(0x42, ninit_name_ci)
+                    var ninit_fast: bool = len(call.args) <= 255 and ninit_name_ci >= 0 and ninit_name_ci <= 65535
+                    self.emit_op(0x06, 0)
+                    if not ninit_fast:
+                        self.emit_op(0x42, ninit_name_ci)
                     for narg in call.args:
                         self.emit_expr(narg)
-                    self.emit_op(0x13, len(call.args))
+                    if ninit_fast:
+                        self.emit_op(0x4F, len(call.args) * 65536 + ninit_name_ci)
+                    else:
+                        self.emit_op(0x13, len(call.args))
                     # 丢弃 _init 的返回值（void/null），恢复“构造表达式求值为新实例”。
                     self.emit_op(0x05, 0)
             else:
@@ -5324,13 +5571,9 @@ class BytecodeEmitter:
                 self.errors.append("interface method call has no receiver/slot name in HIR")
                 self.emit_op(0x01, 0)
                 return
-            self.emit_expr(call.receiver as HirExpr)
             var smname_ref: int = self.intern_string(call.method_name)
             var smname_ci: int = self.const_index_of(smname_ref)
-            self.emit_op(0x42, smname_ci)
-            for sarg in call.args:
-                self.emit_expr(sarg)
-            self.emit_op(0x13, len(call.args))
+            self.emit_call_method_v3(call, smname_ci, false)
             return
         if call.kind == "method":
             if call.receiver == null or call.method_name == "":
@@ -5357,13 +5600,9 @@ class BytecodeEmitter:
                 if len(call.args) != mfn.param_count - 1:
                     self.errors.append("method call argument count mismatch for " + call.target_class + "." + call.method_name)
             # receiver → LOAD_METHOD(name) → args → CALL argc（argc 不含绑定的 receiver）。
-            self.emit_expr(call.receiver as HirExpr)
             var mname_ref: int = self.intern_string(call.method_name)
             var mname_ci: int = self.const_index_of(mname_ref)
-            self.emit_op(0x42, mname_ci)
-            for marg in call.args:
-                self.emit_expr(marg)
-            self.emit_op(0x13, len(call.args))
+            self.emit_call_method_v3(call, mname_ci, false)
             return
         if call.kind == "builtin":
             if call.callee_name == "print":

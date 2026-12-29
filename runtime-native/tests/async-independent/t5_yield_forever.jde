@@ -1,0 +1,7 @@
+# t5 independent: the whole-program step budget terminates an infinite
+# await yield_now() loop (run with --max-steps 200).
+from std.async import yield_now
+
+func main() -> void:
+    while true:
+        await yield_now()

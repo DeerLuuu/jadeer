@@ -26,11 +26,11 @@
 /* ---- compile-time anchors (append-only std.path batch) ---- */
 
 _Static_assert(J_HOST_ABI_VERSION == 1u, "host ABI version stays 1");
-_Static_assert(J_HOST_BUILTIN_COUNT == 148u,
+_Static_assert(J_HOST_BUILTIN_COUNT == 152u,
                "Runtime Foundations t4: 100 frozen + 12 json + 2 process + "
                "9 path + 6 fs rows + 10 log + 9 random rows");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "no new Host class");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 157u, "148 builtins + 9 classes");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 161u, "152 builtins + 9 classes");
 _Static_assert(J_HOST_CAP_JSON == (1u << 9), "earlier cap bit unchanged");
 _Static_assert(J_HOST_CAP_PATH == (1u << 10), "J_HOST_CAP_PATH bit");
 _Static_assert(J_FS_WALK_MAX_ENTRIES == 200000, "walk entry cap");

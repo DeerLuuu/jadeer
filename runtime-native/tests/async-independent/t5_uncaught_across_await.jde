@@ -1,0 +1,15 @@
+# t5 independent: an uncaught language exception crosses await, runs the
+# awaiting coroutine's finally, keeps prior stdout, and exits 1.
+from std.async import yield_now
+
+func boom() -> void:
+    try:
+        await yield_now()
+        raise ValueError.new("async boom")
+    finally:
+        print("cleanup")
+
+func main() -> void:
+    print("before")
+    await boom()
+    print("after")

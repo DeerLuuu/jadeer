@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-F JO_AWAIT semantics 鈥?immediate delivery,
+/* Independent verification: RN-F JO_AWAIT semantics 鈥?immediate delivery,
  * suspend/wake/deliver, FAILED-UNCAUGHT re-injection, FAILED-internal and
  * CANCELLED delivery, fan-in order, chained awaits, per-slice step budgets
  * and continuation/operand-residue behaviour.
@@ -7,6 +7,15 @@
  * matrix rows RN-F-P-01..09. Built on the public API plus the frozen JTask
  * internals (white-box snapshots of the wake delivery context). */
 #include "rnf_check.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 /* ---- native observation callbacks ---- */
 
@@ -205,7 +214,7 @@ static void test_p01_immediate_delivery(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -273,7 +282,7 @@ static void test_p02_suspend_wake_deliver(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -368,7 +377,7 @@ static void test_p03_rethrow(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -542,7 +551,7 @@ static void test_p06_fanin_order(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -593,7 +602,7 @@ static void test_p07_chain(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -815,7 +824,7 @@ static void test_p09_continuation_and_residue(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

@@ -896,4 +896,11 @@ func dump_expr(expr: Expr, level: int) -> String:
     if expr is ErrorExpr:
         var err_e: ErrorExpr = expr as ErrorExpr
         return indent_text(level) + "ErrorExpr(message=" + quote_text(err_e.message) + ")"
+    if expr is AwaitExpr:
+        var await_e: AwaitExpr = expr as AwaitExpr
+        var result_await: String = indent_text(level) + "AwaitExpr"
+        if await_e.operand != null:
+            var await_operand: Expr = await_e.operand as Expr
+            result_await = result_await + "\n" + indent_text(level + 1) + "operand:\n" + dump_expr(await_operand, level + 2)
+        return result_await
     return indent_text(level) + "Expr"

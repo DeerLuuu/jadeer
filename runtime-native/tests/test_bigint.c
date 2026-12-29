@@ -6,7 +6,16 @@
 #include <inttypes.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -232,7 +241,7 @@ static void test_parse_invalid(void) {
     static const char with_nul[] = { '1', '2', '\0', '3' };
     CHECK(j_bigint_parse(s, with_nul, sizeof with_nul, &out) == JR_ERR_BAD_NUMBER);
     CHECK(out.tag == JV_FLOAT && out.as.f == 1.25);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     /* len bounds the input: only the prefix is inspected. */
     JValue ok = j_value_float(2.5);
@@ -815,7 +824,7 @@ static void test_gc_unrooted_and_rooted(void) {
     expect_str(s, a, BIG_A);
     expect_str(s, b, BIG_B);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     size_t mark = j_root_mark(s);
     JValue held = j_bigint_from_i64(s, INT64_MIN);
@@ -831,7 +840,7 @@ static void test_gc_unrooted_and_rooted(void) {
     expect_str(s, doubled, "-18446744073709551616");
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -856,7 +865,7 @@ static void test_gc_bigint_in_array_stress(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -912,7 +921,7 @@ static void test_gc_stress_bigint(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 
     /* j_rt_free destroys any live BigInt objects (and frees their limbs). */

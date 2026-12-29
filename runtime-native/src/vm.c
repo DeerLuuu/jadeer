@@ -1,6 +1,7 @@
 #include "runtime_internal.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,6 +22,18 @@
  * Never returned by the public j_vm_run (which runs with owner == NULL, so the
  * suspend opcodes yield JR_ERR_BAD_STATE instead). */
 #define VM_RESULT_SUSPENDED ((JResult)1000)
+
+/* VM profiling (Phase 0, contract section 13.2).  Counters live in JState and
+ * are always compiled in; only the per-instruction increment is controlled
+ * by the CMake option JADEER_VM_PROFILE_INST (default ON).  Out-of-tree
+ * builds that do not define the macro count no instructions but keep every
+ * other counter. */
+#ifndef JADEER_VM_PROFILE_INST
+#define JADEER_VM_PROFILE_INST 0
+#endif
+
+#define VM_PROF_INC(s, field) jprof_add_u64(&(s)->vm_profile.field, 1u)
+#define VM_PROF_ADD(s, field, n) jprof_add_u64(&(s)->vm_profile.field, (n))
 
 /* ---- Handle helpers ---- */
 
@@ -177,6 +190,7 @@ JResult j_vm_function_new(JState* s, JValue name, size_t arity,
     f->code_len = code_len;
     f->line_table = NULL;
     f->validated = false;
+    f->frame_flags = 0;
     f->ex_table = NULL;
     f->ex_count = 0;
     f->home = j_value_null();
@@ -265,6 +279,7 @@ JResult j_vm_validate(JState* s, JValue fn) {
     JBytecodeFunction* f = (JBytecodeFunction*)fn.as.ptr;
     if (f->validated) return JR_OK;
 
+    bool may_suspend = false;
     for (size_t i = 0; i < f->code_len; ++i) {
         uint32_t unit = f->code[i];
         uint32_t op = unit >> 24;
@@ -294,6 +309,7 @@ JResult j_vm_validate(JState* s, JValue fn) {
         case JO_GET_PENDING:
             /* V2: operand-less opcodes must encode operand == 0. */
             bad = (arg != 0);
+            if (op == JO_AWAIT || op == JO_YIELD) may_suspend = true;
             break;
         /* ---- Closures batch 6: operand-less opcodes (0x4B..0x4E) ---- */
         case JO_IS_CALLABLE:
@@ -353,6 +369,15 @@ JResult j_vm_validate(JState* s, JValue fn) {
             /* V3: constant index must exist. */
             bad = ((size_t)arg >= f->const_count);
             break;
+        case JO_CALL_METHOD:
+        case JO_CALL_SUPER: {
+            /* V3' (VM v3): name_ci = arg & 0xFFFF must exist and be a
+             * JV_STRING constant; argc = arg >> 16 is naturally <= 255. */
+            size_t name_ci = (size_t)(arg & 0xFFFFu);
+            bad = (name_ci >= f->const_count ||
+                   f->constants[name_ci].tag != JV_STRING);
+            break;
+        }
         case JO_LOAD_LOCAL:
         case JO_STORE_LOCAL:
             /* V4: local index must exist. */
@@ -433,6 +458,9 @@ JResult j_vm_validate(JState* s, JValue fn) {
         }
     }
 
+    f->frame_flags = (uint8_t)(
+        ((f->ex_count > 0 || f->variadic) ? J_FN_FF_SLOW : 0u) |
+        (may_suspend ? J_FN_FF_MAY_SUSPEND : 0u));
     f->validated = true;
     return JR_OK;
 }
@@ -560,6 +588,7 @@ static bool vm_stack_reserve(JState* s, JVm* vm, size_t need) {
         if (grown == NULL) j_rt_oom();
         vm->stack = grown;
         vm->stack_cap = cap;
+        VM_PROF_INC(s, stack_reallocs);
         /* Byte accounting (contract section 4.3 / appendix B): growth of
          * the persistent VM value stack (16 bytes per slot on x64). */
         j_gc_account(s, (cap - old_cap) * sizeof(JValue));
@@ -599,6 +628,7 @@ static void vm_frames_reserve(JState* s, JVm* vm, size_t need) {
             vm->pending_ret[i] = j_value_null();
         }
         vm->frame_cap = cap;
+        VM_PROF_INC(s, frame_reallocs);
         /* Byte accounting (contract section 4.3 / appendix B): growth of
          * the three lockstep buffers (frames + pending_ex + pending_ret),
          * i.e. growth x (sizeof(JVmFrame) + 2 x sizeof(JValue)). */
@@ -640,8 +670,10 @@ static bool vm_push(JState* s, JVm* vm, JValue v) {
 /* Keep the frame-parallel exception buffer roots' counts equal to the
  * number of live frames. */
 static void vm_frame_roots_sync(JState* s, JVm* vm) {
-    if (vm->ex_root != 0) j_root_buffer_set(s, vm->ex_root, vm->frame_len);
-    if (vm->ret_root != 0) j_root_buffer_set(s, vm->ret_root, vm->frame_len);
+    if (vm->ex_root != 0) s->buffers[vm->ex_root - 1].count = vm->frame_len;
+    if (vm->ret_root != 0) {
+        s->buffers[vm->ret_root - 1].count = vm->frame_len;
+    }
 }
 
 /* ---- Exceptions v1 errata E-05: suspended-finally activation stack ----
@@ -905,6 +937,14 @@ static JResult vm_ok(JState* s, JValue retval, JValue* out) {
     return JR_OK;
 }
 
+/* VM v3 fast/slow frame classification cache (contract section 11).
+ * The frame's function handle sits at stack[frames[fi].base]. */
+static bool vm_frame_is_slow(const JVm* vm, size_t fi) {
+    JValue fv = vm->stack[vm->frames[fi].base];
+    const JBytecodeFunction* f = (const JBytecodeFunction*)fv.as.ptr;
+    return (f->frame_flags & J_FN_FF_SLOW) != 0;
+}
+
 /* Complete a return: VM-0 vm_do_return semantics. The entry frame
  * completes the run (*finished = true); a nested frame hands the value back
  * to its caller by pushing it onto the caller's operand area. No exception
@@ -920,8 +960,16 @@ static JResult vm_complete_return(JState* s, JValue retval, JValue* out,
     }
     size_t base = vm->frames[fi].base;
     vm_act_clear_frame(s, vm, fi);
+    /* A slow frame's pending slots and ret_pending are reset when it is
+     * popped (INV-07); a fast frame never reads or writes them. */
+    if (vm_frame_is_slow(vm, fi)) {
+        vm->pending_ex[fi] = j_value_null();
+        vm->pending_ret[fi] = j_value_null();
+        vm->frames[fi].ret_pending = false;
+    }
     vm->stack_len = base;
     vm->frame_len = fi;
+    VM_PROF_INC(s, frames_popped); /* non-entry frame left by return */
     vm_frame_roots_sync(s, vm);
     if (!vm_push(s, vm, retval)) return JR_ERR_VM_STACK_OVERFLOW;
     /* Refresh mirror fields for the caller frame (it may be executing inside
@@ -1025,9 +1073,15 @@ static JResult vm_walk(JState* s, JValue exv, JValue* out) {
         /* Pop the frame and continue the walk in its caller; the covered
          * unit of the caller is its JO_CALL instruction. */
         size_t old = vm->scan_frame;
+        if (vm_frame_is_slow(vm, old)) {
+            vm->pending_ex[old] = j_value_null();
+            vm->pending_ret[old] = j_value_null();
+            vm->frames[old].ret_pending = false;
+        }
         vm->stack_len = vm->frames[old].base;
         vm_act_clear_frame(s, vm, old);
         vm->frame_len = old;
+        VM_PROF_INC(s, frames_popped);
         vm->scan_frame = old - 1;
         vm->scan_entry = 0;
         vm->scan_ip = vm->frames[old - 1].ip - 1;
@@ -1046,6 +1100,7 @@ static JResult vm_walk(JState* s, JValue exv, JValue* out) {
 static JResult vm_start_dispatch(JState* s, JValue v, JValue* out) {
     JVm* vm = &s->vm;
     size_t top = vm->frame_len - 1;
+    VM_PROF_INC(s, exceptions_dispatched);
     JValue tfn = vm->stack[vm->frames[top].base];
     JBytecodeFunction* tf = (JBytecodeFunction*)tfn.as.ptr;
     size_t cover = vm->frames[top].ip - 1;
@@ -1399,6 +1454,7 @@ static JResult vm_begin(JState* s, JValue fn, const JValue* args,
     JValue packed_tail = j_value_null();
     if (entry->variadic) {
         size_t tail_n = argc - (entry->arity - 1);
+        VM_PROF_INC(s, variadic_packs);
         const JValue* tail_items =
             (tail_n == 0) ? NULL : (const JValue*)&args[entry->arity - 1];
         /* The incoming argument buffer is not a GC root; keep the callee and
@@ -1480,33 +1536,36 @@ static double vm_to_double(JState* s, JValue v) {
     return (v.tag == JV_FLOAT) ? v.as.f : j_bigint_to_double(s, v);
 }
 
-/* Build a bytecode frame at stack slot frame_base for the callee cf.
+/* Enter the bytecode frame of cf in place at stack slot frame_base (VM v3
+ * contract sections 6.2 and 10).
  *
- * The logical argument list is prefix[0..prefix_n) followed by
- * suffix[0..suffix_n).  Plain CALL passes the stack arguments as suffix;
- * a bytecode bound method passes the receiver as the single prefix item so
- * that it lands in local slot 0.  Variadic packing, arity, validation order,
- * depth and slot limits follow contract 6.3/6.4 and VM-0 4.3 case 1.
- *
- * All inputs stay rooted by the caller: the callee handle lives in the
- * caller's stack frame, and prefix values (the receiver of a bound method)
- * are reachable through that handle until the frame is written. */
-static JResult vm_bind_bytecode_frame(JState* s, JValue caller, size_t ip,
-                                      JBytecodeFunction* cf, JValue callee,
-                                      size_t frame_base,
-                                      const JValue* prefix, size_t prefix_n,
-                                      const JValue* suffix, size_t suffix_n) {
+ * The logical argument list is prefix (when prefix_n == 1) followed by the
+ * `argc` stack items at stack[frame_base+1 .. frame_base+argc].  CALL passes
+ * prefix_n == 0; a materialized bytecode bound method and CALL_METHOD pass
+ * the receiver as the single prefix item so that it lands in local slot 0.
+ * Arguments are moved in place with memmove after vm_stack_reserve, so no
+ * per-call malloc/free and no temporary argument list exist.  The only
+ * allocation point is the variadic tail tuple, taken while every operand is
+ * already reachable from the rooted value stack. */
+static JResult vm_enter_frame(JState* s, JValue caller, size_t ip,
+                              JBytecodeFunction* cf, JValue callee,
+                              size_t frame_base, JValue prefix,
+                              size_t prefix_n, size_t argc) {
     JVm* vm = &s->vm;
+    size_t m;
+    size_t new_len;
+    size_t work_len;
     if (!cf->validated) {
         JResult vr = j_vm_validate(s, callee);
         if (vr != JR_OK) {
             return vm_error(s, caller, ip, JR_ERR_BAD_ENCODING);
         }
     }
-    if (prefix_n > SIZE_MAX - suffix_n) {
+    if (prefix_n > 1) abort();
+    if (prefix_n > SIZE_MAX - argc) {
         return vm_error(s, caller, ip, JR_ERR_VM_STACK_OVERFLOW);
     }
-    size_t m = prefix_n + suffix_n;
+    m = prefix_n + argc;
     if (cf->variadic) {
         if (cf->arity == 0 || m < cf->arity - 1) {
             return vm_error(s, caller, ip, JR_ERR_ARITY);
@@ -1520,63 +1579,65 @@ static JResult vm_bind_bytecode_frame(JState* s, JValue caller, size_t ip,
     if (cf->local_count > SIZE_MAX - frame_base - 1) {
         return vm_error(s, caller, ip, JR_ERR_VM_STACK_OVERFLOW);
     }
-    size_t new_len = frame_base + 1 + cf->local_count;
+    new_len = frame_base + 1 + cf->local_count;
     if (new_len > vm_effective_slots(vm)) {
         return vm_error(s, caller, ip, JR_ERR_VM_STACK_OVERFLOW);
     }
-    /* Copy the logical argument list out of the caller's operand area before
-     * vm_stack_reserve may reallocate that buffer: suffix points into
-     * vm->stack and must not be dereferenced after the reallocation. */
-    JValue* list = NULL;
-    if (m > 0) {
-        if (m > SIZE_MAX / sizeof(JValue)) j_rt_oom();
-        list = (JValue*)malloc(m * sizeof(JValue));
-        if (list == NULL) j_rt_oom();
-        if (prefix_n > 0) {
-            memcpy(list, prefix, prefix_n * sizeof(JValue));
-        }
-        if (suffix_n > 0) {
-            memcpy(list + prefix_n, suffix, suffix_n * sizeof(JValue));
-        }
+    /* Work high-water mark: the one-slot shift for a prefix receiver and the
+     * variadic tail operands must fit both the slot limit and the buffer. */
+    work_len = new_len;
+    if (frame_base + 1 + m > work_len) work_len = frame_base + 1 + m;
+    if (work_len > vm_effective_slots(vm)) {
+        return vm_error(s, caller, ip, JR_ERR_VM_STACK_OVERFLOW);
     }
-    if (!vm_stack_reserve(s, vm, new_len)) {
-        free(list);
+    if (!vm_stack_reserve(s, vm, work_len)) {
         return vm_error(s, caller, ip, JR_ERR_VM_STACK_OVERFLOW);
     }
     vm_frames_reserve(s, vm, vm->frame_len + 1);
 
-    JValue packed_tail = j_value_null();
+    /* vm_stack_reserve may have reallocated vm->stack: re-read every pointer
+     * through vm->stack from here on. */
+    if (prefix_n == 1 && argc > 0) {
+        memmove(&vm->stack[frame_base + 2], &vm->stack[frame_base + 1],
+                argc * sizeof(JValue));
+        VM_PROF_INC(s, arg_shifts);
+    }
+    vm->stack[frame_base] = callee;
+    if (prefix_n == 1) vm->stack[frame_base + 1] = prefix;
+
     if (cf->variadic) {
         size_t fixed = cf->arity - 1;
         size_t tail_n = m - fixed;
-        packed_tail = j_tuple_new(s, tail_n == 0 ? NULL : &list[fixed],
-                                  tail_n);
-        vm->stack[frame_base] = callee;
-        for (size_t i = 0; i < fixed; ++i) {
-            vm->stack[frame_base + 1 + i] = list[i];
+        JValue packed;
+        /* Root every operand across the (possibly collecting) tuple alloc. */
+        if (frame_base + 1 + m > vm->stack_len) {
+            vm->stack_len = frame_base + 1 + m;
+            vm_sync_stack_root(s, vm);
         }
-        vm->stack[frame_base + 1 + fixed] = packed_tail;
-        for (size_t i = cf->arity; i < cf->local_count; ++i) {
-            vm->stack[frame_base + 1 + i] = j_value_null();
-        }
-    } else {
-        vm->stack[frame_base] = callee;
-        for (size_t i = 0; i < cf->arity; ++i) {
-            vm->stack[frame_base + 1 + i] = list[i];
-        }
-        for (size_t i = cf->arity; i < cf->local_count; ++i) {
-            vm->stack[frame_base + 1 + i] = j_value_null();
-        }
+        VM_PROF_INC(s, variadic_packs);
+        packed = j_tuple_new(s, tail_n == 0 ? NULL
+                                            : &vm->stack[frame_base + 1 + fixed],
+                             tail_n);
+        vm->stack[frame_base + 1 + fixed] = packed;
     }
-    free(list);
+    for (size_t i = cf->arity; i < cf->local_count; ++i) {
+        vm->stack[frame_base + 1 + i] = j_value_null();
+    }
 
     vm->stack_len = new_len;
     vm_sync_stack_root(s, vm);
     vm->frames[vm->frame_len].base = frame_base;
     vm->frames[vm->frame_len].ip = 0;
     vm->frames[vm->frame_len].ret_pending = false;
-    vm->pending_ex[vm->frame_len] = j_value_null();
-    vm->pending_ret[vm->frame_len] = j_value_null();
+    /* Derived fast/slow classification (contract section 11.1): only a slow
+     * frame initializes its pending slots; a fast frame never writes them. */
+    if ((cf->frame_flags & J_FN_FF_SLOW) != 0) {
+        vm->pending_ex[vm->frame_len] = j_value_null();
+        vm->pending_ret[vm->frame_len] = j_value_null();
+        VM_PROF_INC(s, frames_slow_pushed);
+    } else {
+        VM_PROF_INC(s, frames_fast_pushed);
+    }
     vm->frame_len++;
     vm_frame_roots_sync(s, vm);
     return JR_OK;
@@ -1593,13 +1654,28 @@ static JResult vm_call_dispatch(JState* s, JValue caller, size_t ip,
     JValue callee = vm->stack[callee_index];
     const JValue* args = &vm->stack[callee_index + 1];
 
+    /* Phase 0 call-site census: one dispatch per JO_CALL / JO_CALL_TUPLE.
+     * The category is chosen by the callee value seen here. */
+    if (callee.tag == JV_BYTECODE_FN) {
+        VM_PROF_INC(s, calls_function);
+    } else if (callee.tag == JV_OBJECT && callee.as.ptr != NULL) {
+        uint32_t ckind = ((JGcObject*)callee.as.ptr)->kind;
+        if (ckind == OBJ_METHOD) {
+            VM_PROF_INC(s, calls_bound);
+        } else if (ckind == OBJ_CLOSURE) {
+            VM_PROF_INC(s, calls_closure);
+        }
+    } else if (callee.tag == JV_FUNCTION || callee.tag == JV_CALLABLE) {
+        VM_PROF_INC(s, calls_native);
+    }
+
     if (callee.tag == JV_BYTECODE_FN) {
         if (!vm_handle_ok(callee)) {
             return vm_error(s, caller, ip, JR_ERR_BAD_TAG);
         }
-        return vm_bind_bytecode_frame(
+        return vm_enter_frame(
             s, caller, ip, (JBytecodeFunction*)callee.as.ptr, callee,
-            callee_index, NULL, 0, args, argc_logical);
+            callee_index, j_value_null(), 0, argc_logical);
     }
 
     if (callee.tag == JV_OBJECT && callee.as.ptr != NULL &&
@@ -1610,9 +1686,9 @@ static JResult vm_call_dispatch(JState* s, JValue caller, size_t ip,
                 return vm_error(s, caller, ip, JR_ERR_BAD_TAG);
             }
             JValue recv = bm->receiver;
-            return vm_bind_bytecode_frame(
+            return vm_enter_frame(
                 s, caller, ip, (JBytecodeFunction*)bm->fn.as.ptr, bm->fn,
-                callee_index, &recv, 1, args, argc_logical);
+                callee_index, recv, 1, argc_logical);
         }
         if (bm->fn.tag == JV_FUNCTION) {
             JValue result = j_value_null();
@@ -1672,21 +1748,20 @@ static JResult vm_call_dispatch(JState* s, JValue caller, size_t ip,
             return vm_error(s, caller, ip, JR_ERR_BAD_TAG);
         }
         /* Keep the closure handle (and through it the captures array and
-         * every capture cell) rooted while vm_bind_bytecode_frame builds
-         * the new frame; the callee stack slot is overwritten with the
-         * plain fn handle by that call. */
+         * every capture cell) rooted while vm_enter_frame builds the new
+         * frame; the callee stack slot is overwritten with the plain fn
+         * handle by that call. */
         size_t root_mark = j_root_mark(s);
         JValue clo = callee;
         j_root_push(s, &clo);
-        JResult br = vm_bind_bytecode_frame(s, caller, ip, cf, fn,
-                                            callee_index, NULL, 0, args,
-                                            argc_logical);
+        JResult br = vm_enter_frame(s, caller, ip, cf, fn, callee_index,
+                                    j_value_null(), 0, argc_logical);
         if (br != JR_OK) {
             j_root_restore(s, root_mark);
             return br;
         }
-        /* vm_bind_bytecode_frame may have reallocated vm->stack: re-derive
-         * cl/caps from the rooted handle (GC objects never move). */
+        /* vm_enter_frame may have reallocated vm->stack: re-derive cl/caps
+         * from the rooted handle (GC objects never move). */
         cl = (JClosure*)clo.as.ptr;
         caps = (JArray*)cl->captures.as.ptr;
         {
@@ -1728,8 +1803,13 @@ static JResult vm_call_dispatch(JState* s, JValue caller, size_t ip,
     return vm_error(s, caller, ip, JR_ERR_BAD_TAG);
 }
 
-static JResult vm_exec(JState* s, JValue* out) {
+/* Dispatch loop.  `instructions` is a local counter owned by the vm_exec
+ * wrapper below: incrementing it costs a register add instead of a
+ * load-add-store into JState on every dispatched unit.  The wrapper folds it
+ * into the saturating JState counter once per vm_exec call. */
+static JResult vm_exec_loop(JState* s, JValue* out, uint64_t* instructions) {
     JVm* vm = &s->vm;
+    (void)instructions;
     for (;;) {
         size_t fi = vm->frame_len - 1;
         size_t base = vm->frames[fi].base;
@@ -1758,7 +1838,18 @@ static JResult vm_exec(JState* s, JValue* out) {
             return vm_error(s, cur_val, ip, JR_ERR_STEP_LIMIT);
         }
         vm->steps_left--;
+        if (s->async.loop_active) {                 /* async v1: global total budget */
+            if (s->async.steps_left == 0) {
+                return vm_error(s, cur_val, ip, JR_ERR_STEP_LIMIT);
+            }
+            s->async.steps_left--;
+        }
 
+#if JADEER_VM_PROFILE_INST
+        /* VM profiling: one executed instruction unit.  Compiled out when
+         * the JADEER_VM_PROFILE_INST option is OFF. */
+        (*instructions)++;
+#endif
         uint32_t unit = cur->code[ip];
         uint32_t op = unit >> 24;
         uint32_t arg = unit & 0x00FFFFFFu;
@@ -1958,6 +2049,90 @@ static JResult vm_exec(JState* s, JValue* out) {
             break;
         }
 
+        /* ---- VM v3 call-centric: CALL_METHOD / CALL_SUPER (0x4F / 0x50) ---- */
+        case JO_CALL_METHOD:
+        case JO_CALL_SUPER: {
+            size_t m_argc = (size_t)(arg >> 16);
+            uint32_t m_name_ci = arg & 0xFFFFu;
+            JValue m_name;
+            JValue m_recv;
+            JClass* m_start;
+            JMethodSlot m_slot;
+            JValue m_fn;
+            size_t m_callee_index;
+            if (op == JO_CALL_METHOD) {
+                VM_PROF_INC(s, calls_method);
+            } else {
+                VM_PROF_INC(s, calls_super);
+            }
+            if (!vm_operands_at_least(vm, op_base, m_argc + 1)) {
+                return vm_error(s, cur_val, ip, JR_ERR_VM_STACK_OVERFLOW);
+            }
+            if ((size_t)m_name_ci >= cur->const_count) {
+                return vm_error(s, cur_val, ip, JR_ERR_BAD_ENCODING);
+            }
+            m_name = cur->constants[m_name_ci];
+            if (m_name.tag != JV_STRING || m_name.as.ptr == NULL) {
+                return vm_error(s, cur_val, ip, JR_ERR_BAD_ENCODING);
+            }
+            m_callee_index = vm->stack_len - m_argc - 1;
+            m_recv = vm->stack[m_callee_index];
+            if (m_recv.tag != JV_OBJECT || m_recv.as.ptr == NULL ||
+                ((JGcObject*)m_recv.as.ptr)->kind != OBJ_OBJECT) {
+                return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+            }
+            if (op == JO_CALL_METHOD) {
+                m_start = ((JObject*)m_recv.as.ptr)->class;
+            } else {
+                if (cur->super_target.tag != JV_OBJECT ||
+                    cur->super_target.as.ptr == NULL ||
+                    ((JGcObject*)cur->super_target.as.ptr)->kind !=
+                        OBJ_CLASS) {
+                    return vm_error(s, cur_val, ip, JR_ERR_BAD_STATE);
+                }
+                m_start = (JClass*)cur->super_target.as.ptr;
+            }
+            if (!j_class_resolve_method(s, m_start,
+                                        (JString*)m_name.as.ptr, &m_slot)) {
+                return vm_error(s, cur_val, ip, JR_ERR_NOT_FOUND);
+            }
+            m_fn = m_slot.fn;
+            if (m_fn.tag == JV_BYTECODE_FN && vm_handle_ok(m_fn)) {
+                JResult er = vm_enter_frame(
+                    s, cur_val, ip, (JBytecodeFunction*)m_fn.as.ptr, m_fn,
+                    m_callee_index, m_recv, 1, m_argc);
+                if (er != JR_OK) return er;
+                break;
+            }
+            if (m_fn.tag == JV_FUNCTION) {
+                /* Native method: only the declared args are passed; the
+                 * receiver is consumed and never injected. */
+                JValue result = j_value_null();
+                const JValue* nargs =
+                    (m_argc == 0) ? NULL : &vm->stack[m_callee_index + 1];
+                JResult rc = j_function_call(s, m_fn, nargs, m_argc,
+                                             &result);
+                if (rc != JR_OK) {
+                    if (rc == JR_ERR_THROWN) {
+                        if (!j_value_is_throwable(result)) {
+                            return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+                        }
+                        {
+                            JResult dr = vm_start_dispatch(s, result, out);
+                            if (dr != JR_OK) return dr;
+                        }
+                        break;
+                    }
+                    return vm_error(s, cur_val, ip, rc);
+                }
+                vm->stack[m_callee_index] = result;
+                vm->stack_len = m_callee_index + 1;
+                vm_sync_stack_root(s, vm);
+                break;
+            }
+            return vm_error(s, cur_val, ip, JR_ERR_BAD_TAG);
+        }
+
         /* ---- RN-I-A container / value opcodes ---- */
 
         case JO_NEW_ARRAY: {
@@ -1997,6 +2172,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             }
             a->len--;
             vm->stack[vm->stack_len - 1] = a->items[a->len];
+            a->items[a->len] = j_value_null();
             break;
         }
 
@@ -2959,6 +3135,7 @@ static JResult vm_exec(JState* s, JValue* out) {
                 task_waiter_append(s, targetv, selfv);
                 self->wait_target = targetv;
             }
+            VM_PROF_INC(s, task_suspensions);
             vm_snapshot_take(s, self);
             self->state = JT_WAITING;
             return VM_RESULT_SUSPENDED;
@@ -2972,6 +3149,7 @@ static JResult vm_exec(JState* s, JValue* out) {
             JValue selfv;
             selfv.tag = JV_TASK;
             selfv.as.ptr = self;
+            VM_PROF_INC(s, task_suspensions);
             vm_snapshot_take(s, self);
             task_enqueue_ready(s, selfv);
             self->state = JT_READY;
@@ -3176,6 +3354,20 @@ static JResult vm_exec(JState* s, JValue* out) {
     }
 }
 
+/* Fold this run's local instruction count into the JState counter with a
+ * saturating add (INV-15).  The local counter can only wrap after 2^64
+ * dispatched units inside a single vm_exec call, which is unreachable. */
+static JResult vm_exec(JState* s, JValue* out) {
+    uint64_t instructions = 0;
+    JResult rc = vm_exec_loop(s, out, &instructions);
+#if JADEER_VM_PROFILE_INST
+    jprof_add_u64(&s->vm_profile.instructions, instructions);
+#else
+    (void)instructions;
+#endif
+    return rc;
+}
+
 JResult j_vm_task_slice(JState* s, JValue task, JValue* out) {
     if (s == NULL || out == NULL) abort();
     if (task.tag != JV_TASK || task.as.ptr == NULL) abort();
@@ -3235,4 +3427,59 @@ void j_vm_set_limits(JState* s, uint64_t max_steps, size_t max_depth,
 void j_vm_last_error(const JState* s, JVmErrorInfo* out) {
     if (s == NULL || out == NULL) abort();
     *out = s->vm.last_error;
+}
+
+/* ---- VM profiling (Phase 0, contract section 13.2) ---------------------- */
+
+void j_vm_profile_stats(const JState* s, JVmProfileStats* out) {
+    if (s == NULL || out == NULL) abort();
+    *out = s->vm_profile;
+}
+
+void j_vm_profile_set_enabled(JState* s, bool enabled) {
+    if (s == NULL) abort();
+    s->vm_profile_enabled = enabled;
+}
+
+/* One line on stderr, fields in JVmProfileStats order.  The values are read
+ * straight from the always-compiled JState counters; printing happens only
+ * at teardown (j_rt_free) and only when explicitly enabled. */
+void j_vm_profile_report(const JState* s) {
+    const JVmProfileStats* p;
+    if (s == NULL) abort();
+    p = &s->vm_profile;
+    fprintf(stderr,
+            "VM-PROFILE instructions=%llu calls_method=%llu calls_super=%llu "
+            "calls_function=%llu calls_bound=%llu calls_closure=%llu "
+            "calls_native=%llu bound_methods_materialized=%llu "
+            "frames_fast_pushed=%llu frames_slow_pushed=%llu "
+            "frames_popped=%llu method_lookups=%llu "
+            "method_lookup_probes=%llu method_lookup_misses=%llu "
+            "intern_hits=%llu arg_shifts=%llu variadic_packs=%llu "
+            "stack_reallocs=%llu frame_reallocs=%llu "
+            "exceptions_dispatched=%llu task_suspensions=%llu "
+            "frame_bind_mallocs=%llu frame_bind_malloc_bytes=%llu\n",
+            (unsigned long long)p->instructions,
+            (unsigned long long)p->calls_method,
+            (unsigned long long)p->calls_super,
+            (unsigned long long)p->calls_function,
+            (unsigned long long)p->calls_bound,
+            (unsigned long long)p->calls_closure,
+            (unsigned long long)p->calls_native,
+            (unsigned long long)p->bound_methods_materialized,
+            (unsigned long long)p->frames_fast_pushed,
+            (unsigned long long)p->frames_slow_pushed,
+            (unsigned long long)p->frames_popped,
+            (unsigned long long)p->method_lookups,
+            (unsigned long long)p->method_lookup_probes,
+            (unsigned long long)p->method_lookup_misses,
+            (unsigned long long)p->intern_hits,
+            (unsigned long long)p->arg_shifts,
+            (unsigned long long)p->variadic_packs,
+            (unsigned long long)p->stack_reallocs,
+            (unsigned long long)p->frame_reallocs,
+            (unsigned long long)p->exceptions_dispatched,
+            (unsigned long long)p->task_suspensions,
+            (unsigned long long)p->frame_bind_mallocs,
+            (unsigned long long)p->frame_bind_malloc_bytes);
 }

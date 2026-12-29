@@ -1,0 +1,15 @@
+# async v1 project-mode library: exported coroutine function and async interface.
+from std.async import yield_now
+
+func lib_double(x: int) -> int:
+    await yield_now()
+    return x * 2
+
+interface AsyncWorker:
+    async func work() -> int
+
+class WorkerImpl:
+    implements AsyncWorker
+    func work() -> int:
+        await yield_now()
+        return 11

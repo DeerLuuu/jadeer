@@ -1097,6 +1097,13 @@ class AstView:
         if expr is ErrorExpr:
             var err_e: ErrorExpr = expr as ErrorExpr
             return self.node("ErrorExpr", "expr", err_e.message, expr.span, field_row("message", err_e.message), "")
+        if expr is AwaitExpr:
+            var await_v: AwaitExpr = expr as AwaitExpr
+            var children_await: String = ""
+            if await_v.operand != null:
+                var await_operand_v: Expr = await_v.operand as Expr
+                children_await = self.expr_node(await_operand_v)
+            return self.node("AwaitExpr", "expr", "", expr.span, "", children_await)
         return self.node("Expr", "expr", "", expr.span, "", "")
 
 # ---------------------------------------------------------------------------

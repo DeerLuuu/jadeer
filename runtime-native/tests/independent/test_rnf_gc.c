@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-F GC integration 鈥?snapshot roots under
+/* Independent verification: RN-F GC integration 鈥?snapshot roots under
  * stress (GC1), wake-outcome rooting after the target dies (GC2), wait
  * graph / container cycles sweeping as a unit (GC3), the full suspend
  * lifecycle under stress collections (GC4), and churn plus destroy-time
@@ -7,6 +7,15 @@
  * Contract: docs/RUNTIME_NATIVE_SUSPEND_CONTRACT.md section 11 and matrix
  * rows RN-F-P-GC1..GC5. */
 #include "rnf_check.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 /* Runtime string factory: fresh allocations reachable only through task
  * snapshots/locals (never through a constant pool). */
@@ -140,7 +149,7 @@ static void test_gc1_snapshot_roots(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* (b) WAITING task: local string survives while parked on a target. */
@@ -200,7 +209,7 @@ static void test_gc1_snapshot_roots(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* (c) pure operand slot below the top at yield time. */
@@ -240,7 +249,7 @@ static void test_gc1_snapshot_roots(void) {
         j_gc_set_stress(s, false);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 }
@@ -300,7 +309,7 @@ static void test_gc2_wake_outcome_roots(void) {
             strcmp(j_string_data(s, r), "gc2-payload") == 0);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -355,9 +364,9 @@ static void test_gc3_wait_graph_cycles(void) {
     rnf_force_empty_ready_fifo(s);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -491,7 +500,7 @@ static void test_gc4_stress_cycle(void) {
     j_gc_set_stress(s, false);
     j_root_restore(s, 0);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -573,7 +582,7 @@ static void test_gc5_churn_and_destroy(void) {
         }
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* Destroy path with live snapshots: parked tasks become unreachable and
@@ -608,7 +617,7 @@ static void test_gc5_churn_and_destroy(void) {
         CHECK_C(j_gc_object_count(s) == base);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
     /* Destroy path with waiters + snapshot: WAITING task and READY target
@@ -636,7 +645,7 @@ static void test_gc5_churn_and_destroy(void) {
         rnf_force_empty_ready_fifo(s);
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         /* Only the FIFO root may survive, and it is inactive now. */
         CHECK_C(rnf_used_buffers(s) == 1);
         CHECK_C(s->buffers[s->tasks.root - 1].base == &s->tasks.items);

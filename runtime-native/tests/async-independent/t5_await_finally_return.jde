@@ -1,0 +1,16 @@
+# t5 independent: a return value captured before an await in finally is
+# preserved; the finally body itself awaits and resumes.
+from std.async import yield_now, sleep
+
+func compute() -> int:
+    try:
+        await sleep(5)
+        return 41
+    finally:
+        print("fin1")
+        await yield_now()
+        print("fin2")
+
+func main() -> void:
+    var v: int = await compute()
+    print("v", v)

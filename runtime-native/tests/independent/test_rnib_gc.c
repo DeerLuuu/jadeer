@@ -1,9 +1,11 @@
-﻿/* Independent verification: RN-I-B GC integration (stress load, save
+/* Independent verification: RN-I-B GC integration (stress load, save
  * without GC activity, rooted-product churn, loader rooting obligation).
  *
  * Contract: docs/RUNTIME_NATIVE_BYTECODE_FORMAT_CONTRACT.md section 10 and
  * matrix rows RN-I-B-P-GC1..GC4. */
 #include "rnib_check.h"
+
+
 /* Build a rich module graph: classes, functions, globals, containers with
  * cycles and a shared instance (identity topology).
  * Host rooting discipline (JADEER_AUTO_GC_CONTRACT GC-S-1/S-3): every
@@ -266,7 +268,7 @@ static void test_gc3_churn(void) {
         JValue mod = rnib_load_ok(s, img, len);
         (void)mod;                               /* never rooted */
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -283,9 +285,9 @@ static void test_gc3_churn(void) {
         CHECK_C(j_gc_object_count(s) > 0);       /* rooted family alive */
         j_root_restore(s, mark);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);                         /* idempotent */
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_set_stress(s, false);
         j_rt_free(s);
     }
@@ -351,7 +353,7 @@ static void test_gc4_loader_rooting(void) {
     j_gc_set_stress(s2, false);
     j_root_restore(s2, mark2);
     j_gc_collect(s2);
-    CHECK_C(j_gc_object_count(s2) == 0);
+    CHECK_C(j_gc_object_count(s2) == jadeer_v3_interned_count(s2));
 
     j_bc_free(img);
     j_rt_free(s2);

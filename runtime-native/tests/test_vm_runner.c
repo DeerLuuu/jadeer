@@ -694,8 +694,10 @@ static const char k_expected_help[] =
     "  --max-depth <n|unlimited>    VM call depth limit; 0 = default (256).\n"
     "  --max-stack-slots <n|unlimited>\n"
     "                               VM stack slot limit; 0 = default (1048576).\n"
-    "  --no-builtins                Run without host builtins; v2 images that\n"
+    "  --no-builtins                Run without host builtins; v3 images that\n"
     "                               reference builtins fail to load.\n"
+    "  --profile                    Print a one-line VM-PROFILE summary to\n"
+    "                               stderr at exit (like JADEER_VM_PROFILE=1).\n"
     "  --help                       Print this help and exit 0.\n"
     "  --version                    Print the version and exit 0.\n"
     "\n"
@@ -753,8 +755,8 @@ static void test_p01_help(void) {
 
 static void expect_version_out(const RunResult* r) {
     expect_exit_code(r, 0);
-    expect_stdout_bytes(r, "jadeer-vm 0.2.0\n",
-                        sizeof("jadeer-vm 0.2.0\n") - 1u);
+    expect_stdout_bytes(r, "jadeer-vm 0.3.0\n",
+                        sizeof("jadeer-vm 0.3.0\n") - 1u);
     expect_stderr_text(r, "");
 }
 
@@ -1465,6 +1467,64 @@ static void test_p13_exception_table_catch(void) {
 }
 
 /* ======================================================================== */
+/* A1-P-14: --profile (VM v3 Phase 0 profiling report)                       */
+/* ======================================================================== */
+
+static void test_p14_profile_option(void) {
+    JState* s = new_state();
+    JValue mod = new_module(s, "p14");
+    uint32_t code[2];
+    JValue fn;
+    char path[TMP_PATH_CAP];
+    RunResult r;
+
+    code[0] = U(JO_LOAD_NULL, 0);
+    code[1] = U(JO_RET, 0);
+    fn = mk_fn(s, "main", 0, 0, NULL, 0, code, 2);
+    register_fn(s, mod, fn);
+    temp_file_path(path, sizeof path, ".jbc");
+    save_mod_file(s, mod, path);
+    j_rt_free(s);
+
+    /* Default: profiling is off, stderr stays empty (unchanged behavior). */
+    r = run_cli(NULL, path, NULL);
+    expect_ok(&r);
+    run_result_free(&r);
+
+    /* --profile: exit 0, stdout identical (empty), exactly one VM-PROFILE
+     * line on stderr with the frozen field order and the two executed units. */
+    r = run_cli(NULL, path, "--profile", NULL);
+    expect_exit_code(&r, 0);
+    expect_stdout_bytes(&r, "", 0);
+    CHECK(r.err_len > 0);
+    {
+        /* The two executed units are LOAD_NULL and RET.  The entry frame's
+         * first stack/frame reserves are the only two reallocs. */
+        static const char* const want =
+            "VM-PROFILE instructions=2 calls_method=0 calls_super=0 "
+            "calls_function=0 calls_bound=0 calls_closure=0 calls_native=0 "
+            "bound_methods_materialized=0 frames_fast_pushed=0 "
+            "frames_slow_pushed=0 frames_popped=0 method_lookups=0 "
+            "method_lookup_probes=0 method_lookup_misses=0 intern_hits=0 "
+            "arg_shifts=0 variadic_packs=0 stack_reallocs=1 frame_reallocs=1 "
+            "exceptions_dispatched=0 task_suspensions=0 frame_bind_mallocs=0 "
+            "frame_bind_malloc_bytes=0\n";
+        CHECK(r.err_len == strlen(want));
+        CHECK(memcmp(r.err, want, r.err_len) == 0);
+    }
+    run_result_free(&r);
+
+    /* The option also works before the module path. */
+    r = run_cli(NULL, "--profile", path, NULL);
+    expect_exit_code(&r, 0);
+    expect_stdout_bytes(&r, "", 0);
+    CHECK(r.err_len > 0 && strncmp(r.err, "VM-PROFILE ", 11) == 0);
+    run_result_free(&r);
+
+    printf("A1-P-14 --profile: OK\n");
+}
+
+/* ======================================================================== */
 /* A1-N-01: usage errors                                                     */
 /* ======================================================================== */
 
@@ -1587,6 +1647,20 @@ static void expect_load_failure(const char* path, const char* reason) {
     run_result_free(&r);
 }
 
+/* VM v3 contract 4.4: an old-version header gets the dedicated diagnostic. */
+static void expect_version_number_failure(const char* path, uint32_t version) {
+    RunResult r = run_cli(NULL, path, NULL);
+    char want[2048];
+    int n = snprintf(want, sizeof want,
+                     "jadeer-vm: %s: unsupported .jbc version %lu "
+                     "(this runtime reads .jbc v3 only; rebuild the image "
+                     "with the v3 compiler)\n",
+                     path, (unsigned long)version);
+    CHECK(n > 0 && (size_t)n < sizeof want);
+    expect_err_exit(&r, 3, want);
+    run_result_free(&r);
+}
+
 static void test_n02_load_errors(void) {
     JState* s = new_state();
     JValue mod = new_module(s, "n02");
@@ -1631,10 +1705,9 @@ static void test_n02_load_errors(void) {
     expect_load_failure(path, "unsupported .jbc version");
 
     memcpy(patched, bytes, len);
-    wr32le(patched + 8, 3u); /* RN-J: version 2 is accepted; >= 3 is the
-                              * only unsupported-version sample left */
+    wr32le(patched + 8, 2u); /* VM v3: old version 2 is rejected */
     write_file_raw(path, (const char*)patched, len);
-    expect_load_failure(path, "unsupported .jbc version");
+    expect_version_number_failure(path, 2u);
 
     memcpy(patched, bytes, len);
     wr32le(patched + 12, rd32le(patched + 12) | 2u);
@@ -1902,7 +1975,10 @@ static void test_n04_runtime_errors(void) {
     expect_err_exit(&r, 5, "jadeer-vm: runtime error step-limit at loop:500\n");
     run_result_free(&r);
 
-    /* (e) JO_AWAIT in a direct run (no task owner) -> bad-state at ip 1. */
+    /* (e) async v1 migration: the runner now always enters through
+     * j_async_run_main, so the entry runs as a task.  AWAIT of a non-task
+     * value (JV_NULL here) is therefore bad-tag at ip 1, not the old direct
+     * j_vm_run bad-state (contract section 9.2 item 4 mechanical update). */
     s = new_state();
     {
         JValue mod = new_module(s, "n04e");
@@ -1924,7 +2000,7 @@ static void test_n04_runtime_errors(void) {
     j_rt_free(s);
     r = run_cli(NULL, path, "--entry", "awaiter", NULL);
     expect_err_exit(&r, 5,
-                    "jadeer-vm: runtime error bad-state at awaiter:41\n");
+                    "jadeer-vm: runtime error bad-tag at awaiter:41\n");
     run_result_free(&r);
 
     /* (f) NaN dict key -> unhashable at DICT_PUT (ip 3, line 53). */
@@ -2613,10 +2689,13 @@ static void test_gc03_deep_within_defaults(void) {
 }
 
 /* ======================================================================== */
-/* A1-GC-04: no stress / no task drive -- JO_YIELD is bad-state              */
+/* A1-GC-04 (async v1 migration): the runner entry now runs as a task, so
+ * JO_YIELD is a legal cooperative yield.  The old direct j_vm_run semantics
+ * (no task owner -> bad-state) no longer describe the CLI entry; the program
+ * yields once and completes normally. */
 /* ======================================================================== */
 
-static void test_gc04_yield_bad_state(void) {
+static void test_gc04_yield_in_task(void) {
     JState* s = new_state();
     JValue mod = new_module(s, "gc04");
     uint32_t code[3];
@@ -2639,11 +2718,10 @@ static void test_gc04_yield_bad_state(void) {
     j_rt_free(s);
 
     r = run_cli(NULL, path, NULL);
-    expect_err_exit(&r, 5,
-                    "jadeer-vm: runtime error bad-state at main:77\n");
+    expect_ok(&r);
     run_result_free(&r);
 
-    printf("A1-GC-04 yield / no task drive: OK\n");
+    printf("A1-GC-04 yield in task: OK\n");
 }
 
 /* ======================================================================== */
@@ -2901,7 +2979,7 @@ static void test_rnj_runner_errors_and_versions(void) {
         run_result_free(&r);
     }
 
-    /* Version matrix: version 3 -> unsupported; v1 declaring HOST -> invalid */
+    /* Version matrix: VM v3 accepts only version 3; old v2/v1 -> BAD_VERSION */
     mod = rnj_build_v2_program(s, missing_path, missing_path);
     CHECK(j_bc_save(s, mod, &bytes, &len) == JR_OK);
     j_rt_free(s);
@@ -2909,17 +2987,17 @@ static void test_rnj_runner_errors_and_versions(void) {
     CHECK(work != NULL);
     memcpy(work, bytes, len);
     up = (unsigned char*)work;
-    wr32le(up + 8u, 3u);
+    wr32le(up + 8u, 2u);
     write_file_raw(patch_path, work, len);
-    expect_load_failure(patch_path, "unsupported .jbc version");
+    expect_version_number_failure(patch_path, 2u);
 
-    /* v1 declaration + HOST record: strip checksum and clear the flag. */
+    /* v1 declaration (+ HOST record): version gate rejects it first. */
     memcpy(work, bytes, len);
     up = (unsigned char*)work;
     wr32le(up + 8u, 1u);
     wr32le(up + 12u, 0u);
     write_file_raw(patch_path, work, len - 8u);
-    expect_load_failure(patch_path, "invalid bytecode image");
+    expect_version_number_failure(patch_path, 1u);
 
     free(work);
     j_bc_free(bytes);
@@ -2960,6 +3038,7 @@ int main(int argc, char** argv) {
     test_p11_stdout_ownership();
     test_p12_relative_path_and_cwd();
     test_p13_exception_table_catch();
+    test_p14_profile_option();
     test_n01_usage_errors();
     test_n02_load_errors();
     test_n03_entry_errors();
@@ -2975,7 +3054,7 @@ int main(int argc, char** argv) {
     test_gc01_cycles_and_shared_topology();
     test_gc02_unlimited_limits();
     test_gc03_deep_within_defaults();
-    test_gc04_yield_bad_state();
+    test_gc04_yield_in_task();
 
     test_rnj_runner_v2_program();
     test_rnj_runner_no_builtins();

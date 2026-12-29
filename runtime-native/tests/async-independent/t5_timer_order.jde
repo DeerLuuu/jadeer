@@ -1,0 +1,32 @@
+# t5 independent: virtual timer ordering (deadline, then creation order),
+# sleep(0) promotion at the loop top, and ready FIFO behavior.
+from std.async import spawn, sleep, yield_now
+
+func late() -> void:
+    print("L1")
+    await sleep(30)
+    print("L2")
+
+func early() -> void:
+    print("E1")
+    await sleep(10)
+    print("E2")
+
+func tied() -> void:
+    print("X1")
+    await sleep(10)
+    print("X2")
+
+func zero() -> void:
+    print("Z1")
+    await sleep(0)
+    print("Z2")
+
+func main() -> void:
+    spawn[void](late())
+    spawn[void](early())
+    spawn[void](tied())
+    spawn[void](zero())
+    print("M0")
+    await yield_now()
+    print("M1")

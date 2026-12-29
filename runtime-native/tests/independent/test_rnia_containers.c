@@ -9,7 +9,9 @@
  * builder channel is exercised in test_rnia_global.c. */
 #include "rnia_check.h"
 
+
 #include <signal.h>
+
 
 /* Trivial native for the VALUE_EQ identity probes. */
 static JResult rnia_veq_null_cb(JState* s, const JValue* args, size_t argc,
@@ -256,7 +258,7 @@ static void test_p02_get_set(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

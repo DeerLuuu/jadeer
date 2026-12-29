@@ -59,9 +59,18 @@ typedef enum JResult {
     JR_ERR_UNSERIALIZABLE = 21,   /* RN-I-B: save met a value/structure outside the
                                    * serializable set (native fn, callable, bound
                                    * method, task, foreign-module fn, ...) */
-    JR_ERR_MISSING_BUILTIN = 22   /* RN-J: image references a host builtin or
+    JR_ERR_MISSING_BUILTIN = 22,  /* RN-J: image references a host builtin or
                                    * host class name not present in this
                                    * JState's registry (load-time binding) */
+    /* ---- generic native extension ABI v1 (append-only; contract 7.2) ---- */
+    JR_ERR_MISSING_EXTENSION = 23, /* .jbc load: name bound by neither the
+                                   * core table nor a loaded extension */
+    JR_ERR_EXTENSION_LOAD = 24,    /* explicit loader: manifest library could
+                                   * not be loaded (missing / LoadLibrary /
+                                   * GetProcAddress failure) */
+    JR_ERR_EXTENSION_ABI = 25,     /* explicit loader: manifest / descriptor
+                                   * ABI mismatch, duplicate module, ... */
+    JR_ERR_EXTENSION_INIT = 26     /* explicit loader: init() returned non-0 */
 } JResult;
 
 typedef struct JState JState;
@@ -115,10 +124,25 @@ size_t j_gc_object_count(const JState* s);
  * stays T = max(floor, 2 * last-live).  53,000 keeps every t1 §8.3
  * collection-count gate satisfiable (pure-BigInt reference <= 38 cycles,
  * string <= 20) while cutting the per-cycle allocation window enough for
- * the default peak WS gates. */
-#define J_GC_DEFAULT_MIN_THRESHOLD ((size_t)53000)
+ * the default peak WS gates.
+ * Errata (t5, measured; docs/JADEER_VM_V3_T5_GC_TUNING_REPORT_2026-12-26.md):
+ * raised from 53,000 to 98,304 after the v3 call-centric + t4 representation
+ * changes shrank the per-cycle allocation set.  Frozen candidate matrix
+ * {53,000, 65,536, 98,304, 131,072}: 98,304 is the largest T_min passing the
+ * gates -- Collections GC cycles 50 -> 31, total_pause_ms mean 611 -> 570,
+ * peak WS 165.37 -> 161.32 MiB (0.976x of the 53,000 baseline), self-host
+ * stage1->stage2 wall 30.59 -> 30.49 s and fixed point SHA unchanged,
+ * reference collection-count gates BigInt 2 <= 38 / string 10 <= 20,
+ * GC-P-7 39.2 ns/obj <= 120.  65,536 and 131,072 fail the peak-WS <= 1.05x
+ * gate (1.149x / 1.272x) and show a larger low-live GC-P-6 pause.
+ * Floor semantics (GC-B-6, GC-C-2.2) unchanged: T = max(floor, 2*last-live). */
+#define J_GC_DEFAULT_MIN_THRESHOLD ((size_t)98304)
 #define J_GC_DEFAULT_MIN_BYTES     ((size_t)1 << 28)   /* 256 MiB */
 #define J_GC_GROWTH_FACTOR         2.0                 /* fixed in v1 */
+
+/* Number of GC object kinds tracked per kind.  Must equal the internal
+ * J_GC_KIND_MAX (static assert in gc.c). */
+#define J_GC_STATS_KINDS 18u
 
 typedef struct JGcStats {
     uint64_t collections;         /* every completed collection: auto + stress + explicit */
@@ -137,6 +161,16 @@ typedef struct JGcStats {
     size_t   threshold_bytes;     /* current automatic trigger (bytes) */
     bool     auto_enabled;        /* automatic policy on */
     bool     stress;              /* stress option on */
+    /* ---- VM v3 profiling (Phase 0; append-only) -------------------------
+     * Contract: docs/JADEER_VM_V3_CALL_CENTRIC_CONTRACT_2026-12-26.md
+     * section 13.1.  Every field is monotonic and saturates. */
+    uint64_t freed_objects;                  /* objects reclaimed by sweep */
+    uint64_t reuse_hits, reuse_misses;       /* gc_heap_take: parked node hit / allocator path */
+    uint64_t mark_us, sweep_us;              /* accumulated mark / sweep time (j_time_monotonic_us) */
+    uint32_t pause_buckets[5];               /* per collection pause_us: <=1ms, <=5ms, <=20ms, <=100ms, >100ms */
+    uint64_t allocated_by_kind[J_GC_STATS_KINDS]; /* gc_alloc_object calls per kind */
+    size_t   live_by_kind[J_GC_STATS_KINDS];      /* survivors of the last collection per kind */
+    size_t   interned_strings;               /* intern table size (0 until the table exists) */
 } JGcStats;
 
 /* Enable/disable the automatic policy. Counters and thresholds are kept. */
@@ -409,7 +443,9 @@ typedef enum JTaskState {
     JT_COMPLETED = 3,   /* finished normally; result is valid */
     JT_FAILED    = 4,   /* failed; error is valid */
     JT_CANCELLED = 5,   /* cancelled; never executed */
-    JT_WAITING   = 6    /* RN-F: await-suspended, registered on a target */
+    JT_WAITING   = 6,   /* RN-F: await-suspended, registered on a target */
+    JT_TIMED     = 7    /* async v1: timer task armed in the timer queue;
+                           not in the ready FIFO; not language-cancellable */
 } JTaskState;
 
 /* Create a PENDING task. Recoverable failures leave *out untouched and the
@@ -420,9 +456,11 @@ JResult j_task_new(JState* s, JValue fn, const JValue* args, size_t argc,
 /* PENDING -> READY (append to the ready FIFO tail). */
 JResult j_task_start(JState* s, JValue task);
 
-/* PENDING, READY or WAITING -> CANCELLED; a READY task is removed from the
- * FIFO, a WAITING task leaves its target's waiter list. Any snapshot held by
- * the cancelled task is discarded (RN-F). */
+/* PENDING, READY, TIMED or WAITING -> CANCELLED; a READY task is removed
+ * from the FIFO, a TIMED task leaves the timer queue, a WAITING task leaves
+ * its target's waiter list. Any snapshot held by the cancelled task is
+ * discarded (RN-F).  A TIMED task is removed from the timer queue before its
+ * state changes, so it can never be promoted afterwards. */
 JResult j_task_cancel(JState* s, JValue task);
 
 JTaskState j_task_state(JState* s, JValue task);
@@ -435,14 +473,32 @@ JResult j_task_exception(JState* s, JValue task, JValue* out);
 
 /* Dequeue and run one slice of the head of the ready FIFO; returns the task
  * handle (the task may be READY/WAITING again after a yield/await), or
- * JV_NULL when the FIFO is empty. Aborts during an active VM run. */
+ * JV_NULL when the FIFO is empty.  A non-bytecode helper task (IMMEDIATE /
+ * TIMER) is completed in zero VM steps with result JV_NULL instead of
+ * invoking the VM.  Never advances timers or the virtual clock.  Aborts
+ * during an active VM run. */
 JValue j_task_drive(JState* s);
 
 /* Start a PENDING task, then drive the FIFO until the target reaches a
- * terminal state and deliver its outcome. Returns JR_ERR_DEADLOCK (without
- * touching last_error) when the FIFO is empty while the target is still
- * non-terminal. Aborts during an active VM run. */
+ * terminal state and deliver its outcome.  Between slices it promotes due
+ * timers and, when the ready FIFO is empty but timers remain, advances the
+ * virtual clock to the earliest deadline (async v1).  Without timers the
+ * behaviour is the RN-F one verbatim.  Returns JR_ERR_DEADLOCK (without
+ * touching last_error) when neither a ready task nor a timer remains while
+ * the target is still non-terminal. Aborts during an active VM run. */
 JResult j_task_await(JState* s, JValue task, JValue* out);
+
+/* ---- async v1 event loop entry (append-only; contract section 6) ----
+ * Run `fn(args...)` as a task and drive the single-threaded event loop until
+ * the entry outcome is decided, then drain background work.  The entry
+ * result is adopted once when it is a Task; the adopted task decides the
+ * program outcome.  main success drains the ready FIFO and timer queue;
+ * main failure stops without draining.  max_steps is read once and applied
+ * as a whole-program instruction budget while this loop is active.
+ * *out follows j_vm_run conventions (JR_OK / JR_ERR_UNCAUGHT).
+ * Aborts if called while s->vm.running or s->async.loop_active. */
+JResult j_async_run_main(JState* s, JValue fn, const JValue* args,
+                         size_t argc, JValue* out);
 
 /* ---- Bytecode VM core (VM-0) ---- */
 
@@ -563,7 +619,19 @@ typedef enum JOp {
     JO_CALLABLE_ARITY = 0x4D,
     /* [receiver][fn] -> [bound method]: bind a statically resolved bytecode
      * function handle to a non-null receiver (no runtime class lookup). */
-    JO_BIND_METHOD = 0x4E
+    JO_BIND_METHOD = 0x4E,
+    /* ---- VM v3 call-centric (append-only 0x4F..0x50) ----
+     * [receiver][arg0..arg(argc-1)] -> [result]
+     * operand = (argc << 16) | name_ci ; argc in 0..255 ; name_ci < const_count
+     * and constants[name_ci] must be a JV_STRING (validated).  Resolves the
+     * name on the receiver's runtime class (base chain, hashed method tables),
+     * enters the bytecode frame in place (no JBoundMethod, no malloc) or calls
+     * a native method with the declared args only (receiver never injected). */
+    JO_CALL_METHOD = 0x4F,
+    /* Same shape; lookup starts at the current function's super_target class
+     * (inclusive) instead of the receiver's class.  BAD_STATE when
+     * super_target is unset. */
+    JO_CALL_SUPER = 0x50
 } JOp;
 
 typedef struct JVmErrorInfo {
@@ -638,6 +706,49 @@ void j_vm_set_limits(JState* s, uint64_t max_steps, size_t max_depth,
                      size_t max_stack_slots);
 void j_vm_last_error(const JState* s, JVmErrorInfo* out);
 
+/* ---- VM profiling (Phase 0; append-only) --------------------------------
+ * Contract: docs/JADEER_VM_V3_CALL_CENTRIC_CONTRACT_2026-12-26.md
+ * section 13.2.  Counters live in JState and are always compiled in (cheap
+ * saturating increments); only the per-instruction increment is controlled
+ * by the JADEER_VM_PROFILE_INST build option (CMake default ON).  The
+ * one-line stderr report is OFF by default and is switched on by
+ * JADEER_VM_PROFILE=1|true|on|yes or by jadeer-vm --profile; enabling the
+ * report never changes stdout, exit codes or VM behaviour.
+ *
+ * Field order is the report order.  The trailing frame_bind_* fields are
+ * Phase 0 baseline-only counters for the pre-v3 vm_bind_bytecode_frame
+ * malloc path (Commit A removes that path; they then stay 0). */
+typedef struct JVmProfileStats {
+    uint64_t instructions;               /* executed instruction units (JADEER_VM_PROFILE_INST) */
+    uint64_t calls_method, calls_super;  /* CALL_METHOD / CALL_SUPER (0 before Commit B) */
+    uint64_t calls_function;             /* CALL/CALL_TUPLE whose callee is JV_BYTECODE_FN */
+    uint64_t calls_bound;                /* callee is OBJ_METHOD (materialized bound method) */
+    uint64_t calls_closure, calls_native;
+    uint64_t bound_methods_materialized; /* j_lang_bound_method_new calls */
+    uint64_t frames_fast_pushed;         /* non-entry bytecode frames: ex_count==0 && !variadic */
+    uint64_t frames_slow_pushed;         /* non-entry bytecode frames: ex_count>0 || variadic */
+    uint64_t frames_popped;              /* non-entry frames left by return or exception unwind */
+    uint64_t method_lookups;             /* j_class_find_method calls */
+    uint64_t method_lookup_probes;       /* method-name entries examined by j_class_find_method */
+    uint64_t method_lookup_misses;       /* j_class_find_method calls returning JV_NULL */
+    uint64_t intern_hits;                /* intern-table hits (0 until intern exists) */
+    uint64_t arg_shifts;                 /* argument shifts in vm_enter_frame (0 before Commit A) */
+    uint64_t variadic_packs;             /* variadic JTuple packs while entering a frame */
+    uint64_t stack_reallocs;             /* successful vm stack buffer reallocs */
+    uint64_t frame_reallocs;             /* successful frame buffer reallocs */
+    uint64_t exceptions_dispatched;      /* vm_start_dispatch entries (language exceptions) */
+    uint64_t task_suspensions;           /* task snapshots taken at AWAIT/YIELD */
+    /* ---- Phase 0 baseline-only (appended after the frozen v3 layout) ---- */
+    uint64_t frame_bind_mallocs;         /* malloc calls in vm_bind_bytecode_frame (m > 0) */
+    uint64_t frame_bind_malloc_bytes;    /* bytes requested by those malloc calls */
+} JVmProfileStats;
+
+/* Copy the VM profiling counters.  s == NULL or out == NULL aborts. */
+void j_vm_profile_stats(const JState* s, JVmProfileStats* out);
+/* Enable (true) or disable (false) the one-line "VM-PROFILE ..." report
+ * written to stderr by j_rt_free.  s == NULL aborts. */
+void j_vm_profile_set_enabled(JState* s, bool enabled);
+
 /* Buffer roots: base points at a host buffer pointer variable (two-level
  * indirection) so marking follows reallocations. */
 size_t j_root_buffer(JState* s, JValue** base, size_t count);
@@ -710,6 +821,7 @@ JResult j_process_env(JState* s, const char* name, size_t name_len,
 /* ---- Platform layer (RN-G): clocks (no JState: cannot fail or allocate) */
 
 uint64_t j_time_monotonic_ms(void);  /* non-decreasing; arbitrary origin */
+uint64_t j_time_monotonic_us(void);  /* non-decreasing, microsecond resolution, arbitrary origin */
 int64_t  j_time_unix_ms(void);       /* wall clock, Unix epoch milliseconds */
 
 /* ---- t6: std.fs mutations / std.env existence / std.io (append-only) ----
@@ -886,9 +998,17 @@ JResult j_bc_load_file(JState* s, const char* path, size_t path_len,
  * mechanism).  Every earlier cap bit and J_HOST_ABI_VERSION stay
  * unchanged. */
 #define J_HOST_CAP_LOG (1u << 12)
+/* async v1 (append-only metadata bit): the four async.* host builtin rows
+ * ids 149..152 (async.new_task / async.try_start / async.sleep /
+ * async.yield_now; descriptive only, not an enforcement mechanism).  Every
+ * earlier cap bit and J_HOST_ABI_VERSION stay unchanged. */
+#define J_HOST_CAP_ASYNC (1u << 13)
 
 /* Second accepted .jbc format version (v1 stays J_BC_FORMAT_VERSION). */
 #define J_BC_FORMAT_VERSION_2 2u
+/* VM v3: the only accepted .jbc format version. */
+#define J_BC_FORMAT_VERSION_3 3u
+#define J_BC_CURRENT_FORMAT_VERSION J_BC_FORMAT_VERSION_3
 
 /* Configure the host builtin registry for this JState, exactly once.
  * J_HOST_SET_CORE installs the core table (38 builtins of
@@ -969,6 +1089,54 @@ void j_host_builtins_set(JState* s, JHostBuiltinSet set);
  * invalid UTF-8).  Never fails; allocates only on the first lookup hit
  * (creates and caches the binding, stress-safe). */
 JValue j_host_builtin(JState* s, const char* name, size_t name_len);
+
+/* ---- Generic native extension registry (JExt ABI v1, extension.c) --------
+ * Product-agnostic: this section knows only manifests, the JExt* ABI from
+ * jadeer_ext.h and canonical "module.function" names.  Every JState owns its
+ * own registry; nothing is loaded unless a host asks for it.
+ *
+ * Discovery reads JADEER_EXTENSION_PATH (';' separated, in order) and then
+ * <cwd>/extensions; a manifest is <root>/<dir>/jadeer-extension.json for
+ * direct child directories of a root, sorted by directory name. */
+
+/* Discover and validate manifests only (no DLL is loaded).  Idempotent;
+ * invalid manifests are recorded as soft failures.  Returns JR_OK. */
+JResult j_ext_discover(JState* s);
+
+/* Discover (if needed) and then load every valid, not yet attempted manifest:
+ * LoadLibraryExW -> "jadeer_extension_v1" -> descriptor validation ->
+ * init().  Failures are per-extension and soft (recorded, never fatal).
+ * Returns JR_OK; per-extension results are visible through the accessors
+ * below and through j_bc_load's JR_ERR_MISSING_EXTENSION.  Idempotent. */
+JResult j_ext_load_all(JState* s);
+
+/* Explicit loader for ONE manifest file (absolute or cwd-relative path).
+ * Validates the manifest and loads its library; returns JR_OK or
+ * JR_ERR_EXTENSION_LOAD (24) / JR_ERR_EXTENSION_ABI (25) /
+ * JR_ERR_EXTENSION_INIT (26).  A failed extension stays recorded as
+ * unavailable.  Calling it twice for the same manifest is a no-op returning
+ * the recorded result. */
+JResult j_ext_load_manifest(JState* s, const char* manifest_path);
+
+/* Registry hooks for the .jbc loader (allocation-free existence test, and
+ * lazy handle creation for phase 2).  Names are canonical "module.function"
+ * of a loaded extension. */
+bool j_ext_function_exists(const JState* s, const char* name, size_t len);
+JValue j_ext_bind_function(JState* s, const char* name, size_t len);
+/* Manifest-declared arity of a loaded extension function (false if none). */
+bool j_ext_function_arity_for(const JState* s, const char* name, size_t len,
+                              uint32_t* out_arity);
+
+/* Number of extensions whose init() succeeded on this JState. */
+size_t j_ext_loaded_count(const JState* s);
+
+/* Diagnostics for the most recent JR_ERR_MISSING_EXTENSION returned by
+ * j_bc_load: the missing canonical name and a human-readable detail line
+ * (unavailable reason such as "library not found: ...", "ABI mismatch: ...",
+ * "init failed: ...", or "no manifest declares ...").  NUL-terminated,
+ * owned by the JState; "" when nothing is recorded. */
+const char* j_ext_missing_name(const JState* s);
+const char* j_ext_missing_detail(const JState* s);
 
 #ifdef __cplusplus
 }

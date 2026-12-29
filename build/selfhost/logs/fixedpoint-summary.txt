@@ -1,10 +1,19 @@
-﻿t8 runtime foundations batch fixed-point rebuild (fresh out-of-tree Release, 2026-12-26)
-fresh build dir: S:\jadeer\build\t8-runtime-foundations\release
-binaries: jadeer.exe 53e18701f53035a3dad312b5a018ed0dfac1a4cfff6c51627a0577ab7f2fbc79 (74752) ; jadeer-vm.exe e16bb2bf5a5e1a5f76c160c58a1b13c47a87f88d6a353a86f7478751a849d0e1 (282624) ; jadeer-jbc.exe 88ed25508f9b21e53692005209afba38f7a2d670f230e59fd521560bc6dd1c30 (281600)
-previous seed: 225e678e81fe6ba4a57aad63a0a34aab6abde37e8ceb16062cb2a0e8c215e301 bytes=1378183 (signal batch fixed point; old tracked stage1@33b8407)
-stage1: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 bytes=1399284 (from previous seed, 47.4 s)
-stage2: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 bytes=1399284 (47.2 s)
-stage3: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 bytes=1399284 (47.9 s)
-fixed_point: True (stage1 == stage2 == stage3 byte-identical)
-validate: stage1=valid stage2=valid stage3=valid previous_seed=valid (exit 0)
-candidate_anchor: 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479 (matches t5 attempt candidate / t6 / t7 / t13)
+Jadeer native async/await + single-threaded event loop v1 — FINAL fixed point (t7 integration, 2026-12-26)
+==========================================================================================================
+fresh bootstrap command (exit 0, elapsed 103.4 s):
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/selfhost-bootstrap.ps1 -OutDir build/t7-integration/selfhost -Stage0Jbc build/async-t2-stage0.jbc -Vm build/Release/jadeer-vm.exe
+  full log: build/t7-integration/selfhost-bootstrap.log (copy: logs/fixedpoint.log)
+
+toolchain: jadeer-vm 0.3.0 / jadeer-jbc 0.3.0 / jadeer 1.0.0 (VM 0.3.0); .jbc v3 only; J_HOST_ABI_VERSION=1; J_HOST_BUILTIN_COUNT=152 / J_HOST_CLASS_COUNT=9 / J_HOST_REGISTRY_SLOTS=161; JTask sizeof 200; JT_TIMED=7
+seed (stage0) compiler image (pre-async v1 v3 image, unchanged): build/async-t2-stage0.jbc  1,372,098 B / 0e0d659e99bd2a0e8353605cefc29206a5d72cdb54068dd580a4ceb0389c0880
+stage1 (stage0 -> current compiler/src): 1,398,364 B / 6fe0ef68ff9ac6ac9ee006cad35b0d6efa7b692c7478c82e9f0f788bdded0304
+stage2 (stage1 -> current compiler/src): 1,398,364 B / 6fe0ef68ff9ac6ac9ee006cad35b0d6efa7b692c7478c82e9f0f788bdded0304
+stage3 (stage2 -> current compiler/src): 1,398,364 B / 6fe0ef68ff9ac6ac9ee006cad35b0d6efa7b692c7478c82e9f0f788bdded0304
+fixed_point: TRUE (stage1 == stage2 == stage3 byte-identical)
+validate: stage1=valid, stage2=valid, stage3=valid (build/Release/jadeer-jbc.exe, exit 0 each; see logs/validate.log)
+
+history:
+  * Superseded fixed point (pre-async v1, VM v3 final): 1,372,098 B / 0e0d659e99bd2a0e8353605cefc29206a5d72cdb54068dd580a4ceb0389c0880 — superseded by the async v1 batch (t2/t3/t4/t8) to 1,398,364 B / 6FE0EF68…DED0304.
+  * Previous (same) async fixed point: 1,398,364 B / 6FE0EF68…DED0304 — confirmed again by the t7 fresh replay above.
+  * Previous logs (t8-final boot, pre-async) archived at logs/superseded-t8-2026-12-26/ ; pre-v3 logs archived at logs/pre-v3-2026-12-26/.
+  * Logs in this directory (fixedpoint.log / stage{1,2,3}.build.log / validate.log / this summary) are from the t7 run above.

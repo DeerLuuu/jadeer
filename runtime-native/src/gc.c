@@ -4,6 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* VM v3 profiling (Phase 0): the public per-kind arrays are sized
+ * J_GC_STATS_KINDS and indexed by the internal JObjKind. */
+_Static_assert(J_GC_STATS_KINDS == (unsigned)J_GC_KIND_MAX,
+               "J_GC_STATS_KINDS must equal J_GC_KIND_MAX");
+
 /* ====================================================================== */
 /* Automatic garbage collection — JADEER_AUTO_GC_CONTRACT v1              */
 /*                                                                        */
@@ -514,6 +519,16 @@ static void gc_drain(JState* s, size_t* live_bytes) {
 static void gc_mark_roots(JState* s, size_t* live_bytes) {
     size_t i;
     size_t pass;
+    /* VM v3: every interned name string is a GC root (contract INV-10). */
+    for (i = 0; i < s->intern.cap; ++i) {
+        JString* str = s->intern.slots[i];
+        if (str != NULL) {
+            JValue sv;
+            sv.tag = JV_STRING;
+            sv.as.ptr = str;
+            gc_push_value(s, sv);
+        }
+    }
     /* GC-R-1: explicit root stack slots. */
     for (i = 0; i < s->roots.len; ++i) {
         JValue* slot = s->roots.items[i];
@@ -571,6 +586,13 @@ static size_t gc_payload_estimate(const JGcObject* obj) {
     switch ((JObjKind)obj->kind) {
     case OBJ_ARRAY: {
         const JArray* a = (const JArray*)obj;
+#if J_ARRAY_INLINE_SLOTS > 0
+        /* C1: inline slots are part of sizeof(JArray); only a heap items
+         * buffer is separate payload. */
+        if (a->items == a->inline_items) {
+            return 0;
+        }
+#endif
         return gc_sat_mul(a->cap, sizeof(JValue));
     }
     case OBJ_TUPLE:
@@ -579,12 +601,12 @@ static size_t gc_payload_estimate(const JGcObject* obj) {
     case OBJ_DICT: {
         const JDict* d = (const JDict*)obj;
         return gc_sat_add(gc_sat_mul(d->cap, sizeof(JDictEntry)),
-                          gc_sat_mul(d->index_cap, sizeof(size_t)));
+                          gc_sat_mul(d->index_cap, sizeof(uint32_t)));
     }
     case OBJ_SET: {
         const JSet* set = (const JSet*)obj;
         return gc_sat_add(gc_sat_mul(set->cap, sizeof(JSetEntry)),
-                          gc_sat_mul(set->index_cap, sizeof(size_t)));
+                          gc_sat_mul(set->index_cap, sizeof(uint32_t)));
     }
     case OBJ_STRING: {
         const JString* str = (const JString*)obj;
@@ -618,6 +640,8 @@ static size_t gc_payload_estimate(const JGcObject* obj) {
     case OBJ_CLASS: {
         const JClass* cls = (const JClass*)obj;
         size_t bytes = gc_sat_mul(cls->own_field_count, sizeof(JString*));
+        bytes = gc_sat_add(
+            bytes, gc_sat_mul((size_t)cls->method_index_cap, sizeof(uint32_t)));
         bytes = gc_sat_add(bytes,
                            gc_sat_mul(cls->method_count,
                                       sizeof(JString*) + sizeof(JValue)));
@@ -689,7 +713,14 @@ static void gc_destroy_payload(JState* s, JGcObject* obj) {
     switch ((JObjKind)obj->kind) {
     case OBJ_ARRAY: {
         JArray* arr = (JArray*)obj;
+#if J_ARRAY_INLINE_SLOTS > 0
+        /* C1: an inline items buffer is part of the object itself. */
+        if (arr->items != arr->inline_items) {
+            free(arr->items);
+        }
+#else
         free(arr->items);
+#endif
         break;
     }
     case OBJ_BIGINT: {
@@ -730,6 +761,7 @@ static void gc_destroy_payload(JState* s, JGcObject* obj) {
         free(cls->static_values);
         free(cls->trait_names);
         free(cls->interfaces);
+        free(cls->method_index);
         break;
     }
     case OBJ_OBJECT: {
@@ -887,6 +919,8 @@ void j_root_buffer_drop(JState* s, size_t handle) {
  * allocator.  Only nodes already swept by this collection enter a free
  * list (GC-R-11), so live object addresses never change (GC-S-5). */
 static void gc_reclaim_node(JState* s, JGcObject* obj) {
+    s->gc_stats.freed_objects =
+        gc_sat_add_u64(s->gc_stats.freed_objects, 1);
     gc_destroy_payload(s, obj);
 #if GC_REUSE
     if ((JObjKind)obj->kind != OBJ_TUPLE && obj->kind < J_GC_KIND_MAX) {
@@ -909,12 +943,21 @@ static void gc_reclaim_node(JState* s, JGcObject* obj) {
 static void gc_sweep(JState* s) {
     JGcObject* pre = NULL;
     JGcObject* obj = s->object;
+    size_t live_kind[J_GC_STATS_KINDS];
+    uint32_t k;
+
+    for (k = 0; k < J_GC_STATS_KINDS; ++k) {
+        live_kind[k] = 0;
+    }
 
     while (obj != NULL) {
         JGcObject* next = obj->next;
 
         if (obj->mark == s->gc_epoch) {
             pre = obj;
+            if (obj->kind < (uint32_t)J_GC_STATS_KINDS) {
+                live_kind[obj->kind]++;
+            }
         } else {
             if (pre != NULL) {
                 pre->next = next;
@@ -927,6 +970,10 @@ static void gc_sweep(JState* s) {
             }
         }
         obj = next;
+    }
+    /* Survivors of THIS collection, by kind (contract section 13.1). */
+    for (k = 0; k < J_GC_STATS_KINDS; ++k) {
+        s->gc_stats.live_by_kind[k] = live_kind[k];
     }
 }
 
@@ -949,6 +996,8 @@ static JGcObject* gc_heap_take(JState* s, uint32_t kind, size_t size) {
         GC_UNPOISON(node);
         if (node->size == (uint32_t)size) {
             memset(node, 0, size);
+            s->gc_stats.reuse_hits =
+                gc_sat_add_u64(s->gc_stats.reuse_hits, 1);
             return node;
         }
         /* Unreachable for fixed-size kinds (each call site passes the
@@ -961,6 +1010,8 @@ static JGcObject* gc_heap_take(JState* s, uint32_t kind, size_t size) {
         if (obj == NULL) {
             j_rt_oom();
         }
+        s->gc_stats.reuse_misses =
+            gc_sat_add_u64(s->gc_stats.reuse_misses, 1);
         return obj;
     }
 }
@@ -1005,6 +1056,10 @@ JGcObject* gc_alloc_object(JState* s, JObjKind kind, size_t size) {
         gc_sat_add_u64(s->gc_stats.objects_allocated, 1);
     s->gc_stats.bytes_allocated =
         gc_sat_add_u64(s->gc_stats.bytes_allocated, size);
+    if ((uint32_t)kind < (uint32_t)J_GC_STATS_KINDS) {
+        s->gc_stats.allocated_by_kind[(uint32_t)kind] =
+            gc_sat_add_u64(s->gc_stats.allocated_by_kind[(uint32_t)kind], 1);
+    }
     return obj;
 }
 
@@ -1029,6 +1084,9 @@ static void gc_collect_internal(JState* s, int reason) {
     uint64_t start_ms;
     uint64_t end_ms;
     uint64_t pause_ms;
+    uint64_t start_us;
+    uint64_t mark_end_us;
+    uint64_t end_us;
     size_t live;
     size_t live_bytes = 0;
     JGcStats* st;
@@ -1038,17 +1096,44 @@ static void gc_collect_internal(JState* s, int reason) {
     }
     s->gc_active = true;
     start_ms = j_time_monotonic_ms();
+    start_us = j_time_monotonic_us();
 
     /* R-MARK-1: advance the epoch, skipping 0 so freshly allocated nodes
      * (mark == 0) can never look marked; the wrap keeps epoch in 1..255. */
     s->gc_epoch = (uint8_t)((s->gc_epoch >= 255u) ? 1u : s->gc_epoch + 1u);
     s->gc_work_len = 0;
     gc_mark_roots(s, &live_bytes);
+    mark_end_us = j_time_monotonic_us();
     gc_sweep(s);
 
     end_ms = j_time_monotonic_ms();
+    end_us = j_time_monotonic_us();
     live = s->object_count;
     st = &s->gc_stats;
+
+    /* Phase 0 (contract section 13.1): mark/sweep microsecond breakdown and
+     * the per-collection pause histogram.  A clock that steps backwards is
+     * clamped to 0 so the counters stay monotonic. */
+    st->mark_us = gc_sat_add_u64(
+        st->mark_us, (mark_end_us >= start_us) ? (mark_end_us - start_us) : 0);
+    st->sweep_us = gc_sat_add_u64(
+        st->sweep_us, (end_us >= mark_end_us) ? (end_us - mark_end_us) : 0);
+    {
+        uint64_t pause_us = (end_us >= start_us) ? (end_us - start_us) : 0;
+        uint32_t bucket = 4u;
+        if (pause_us <= 1000u) {
+            bucket = 0u; /* <= 1 ms */
+        } else if (pause_us <= 5000u) {
+            bucket = 1u; /* <= 5 ms */
+        } else if (pause_us <= 20000u) {
+            bucket = 2u; /* <= 20 ms */
+        } else if (pause_us <= 100000u) {
+            bucket = 3u; /* <= 100 ms */
+        }
+        if (st->pause_buckets[bucket] != UINT32_MAX) {
+            st->pause_buckets[bucket]++;
+        }
+    }
 
     s->gc_threshold_objects = gc_adapt_threshold(live, s->gc_min_objects);
     s->gc_threshold_bytes = gc_adapt_threshold(live_bytes, s->gc_min_bytes);
@@ -1071,6 +1156,7 @@ static void gc_collect_internal(JState* s, int reason) {
     }
     st->live_objects = live;
     st->live_bytes = live_bytes;
+    st->interned_strings = s->intern.len;
     if (live > st->peak_live_objects) st->peak_live_objects = live;
     if (live_bytes > st->peak_live_bytes) st->peak_live_bytes = live_bytes;
     pause_ms = (end_ms >= start_ms) ? (end_ms - start_ms) : 0;
@@ -1129,6 +1215,7 @@ void j_gc_set_byte_threshold(JState* s, size_t min_bytes) {
 void j_gc_stats(const JState* s, JGcStats* out) {
     if (s == NULL || out == NULL) abort();
     *out = s->gc_stats;
+    out->interned_strings = s->intern.len;
     out->auto_enabled = s->gc_auto;
     out->stress = s->gc_stress;
     out->threshold_objects = s->gc_threshold_objects;
@@ -1200,6 +1287,21 @@ JState* j_rt_new(void) {
         (strcmp(value, "1") == 0 || strcmp(value, "stats") == 0)) {
         s->gc_debug_stats = true;
     }
+    /* VM v3 profiling (Phase 0, contract section 13.2): the one-line
+     * VM-PROFILE report is off unless JADEER_VM_PROFILE is exactly one of
+     * 1/true/on/yes (any other value is ignored). */
+    value = getenv("JADEER_VM_PROFILE");
+    if (value != NULL &&
+        (strcmp(value, "1") == 0 || strcmp(value, "true") == 0 ||
+         strcmp(value, "on") == 0 || strcmp(value, "yes") == 0)) {
+        s->vm_profile_enabled = true;
+    }
+    /* VM v3 intern debugging switch (contract section 8.2): JADEER_INTERN=0
+     * disables interning; the index still resolves by content. */
+    value = getenv("JADEER_INTERN");
+    if (value != NULL && strcmp(value, "0") == 0) {
+        s->intern_disabled = true;
+    }
     gc_update_reuse_budget(s);
 #if defined(_MSC_VER)
 #pragma warning(pop)
@@ -1220,16 +1322,25 @@ void j_rt_free(JState* s) {
      * ignored at teardown) and free the per-JState logger table. */
     rtf_log_state_release(s);
 
+    /* Generic native extension registry: shutdown() exactly once for every
+     * successfully initialised extension (load order), then free the
+     * registry.  Runs before any runtime data structure is released, as the
+     * JExt ABI requires. */
+    j_ext_state_release(s);
+
     /* GC-F-10 / GC-C-1: the JADEER_GC_DEBUG statistics line (one per
      * JState) is printed before anything is released. */
     if (s->gc_debug_stats) {
         const JGcStats* st = &s->gc_stats;
+        s->gc_stats.interned_strings = s->intern.len;
         fprintf(stderr,
                 "jadeer_rt: gc collections=%llu auto=%llu stress=%llu "
                 "explicit=%llu objects=%llu bytes=%llu live=%zu "
                 "live_bytes=%zu peak_live=%zu peak_live_bytes=%zu "
                 "threshold=%zu threshold_bytes=%zu max_pause_ms=%llu "
-                "total_pause_ms=%llu\n",
+                "total_pause_ms=%llu freed=%llu reuse=%llu/%llu "
+                "mark_us=%llu sweep_us=%llu buckets=%u,%u,%u,%u,%u "
+                "interned=%zu\n",
                 (unsigned long long)st->collections,
                 (unsigned long long)st->auto_collections,
                 (unsigned long long)st->stress_collections,
@@ -1243,7 +1354,25 @@ void j_rt_free(JState* s) {
                 s->gc_threshold_objects,
                 s->gc_threshold_bytes,
                 (unsigned long long)st->max_pause_ms,
-                (unsigned long long)st->total_pause_ms);
+                (unsigned long long)st->total_pause_ms,
+                (unsigned long long)st->freed_objects,
+                (unsigned long long)st->reuse_hits,
+                (unsigned long long)st->reuse_misses,
+                (unsigned long long)st->mark_us,
+                (unsigned long long)st->sweep_us,
+                (unsigned)st->pause_buckets[0],
+                (unsigned)st->pause_buckets[1],
+                (unsigned)st->pause_buckets[2],
+                (unsigned)st->pause_buckets[3],
+                (unsigned)st->pause_buckets[4],
+                st->interned_strings);
+    }
+
+    /* VM v3 profiling (Phase 0): the one-line VM-PROFILE report, printed
+     * only when JADEER_VM_PROFILE or jadeer-vm --profile enabled it.  It goes
+     * to stderr and never affects stdout or the exit status (INV-15). */
+    if (s->vm_profile_enabled) {
+        j_vm_profile_report(s);
     }
 
     obj = s->object;
@@ -1254,6 +1383,7 @@ void j_rt_free(JState* s) {
     }
     s->object = NULL;
     s->object_count = 0;
+    j_intern_release(s);
 
 #if GC_REUSE
     {
@@ -1288,5 +1418,8 @@ void j_rt_free(JState* s) {
     free(s->buffers);
     free(s->roots.items);
     free(s->tasks.items);
+    free(s->async.timer_items);
+    free(s->async.timer_deadlines);
+    free(s->async.timer_seqs);
     free(s);
 }

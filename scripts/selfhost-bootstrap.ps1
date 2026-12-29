@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Jadeer 第三阶段自举驱动：编译 compiler/src/main.jde 得到 stage1.jbc，
     用 jadeer-vm 运行 stage1 得到 stage2.jbc，再得到 stage3.jbc，并比较 stage2/stage3 固定点。
@@ -84,6 +84,8 @@ param(
     [string]$Stage1Jbc = '',
     [string]$Jadeer = '',
     [string]$Vm = '',
+    [string]$BridgeVm = '',
+    [string]$BridgeSeed = '',
     [long]$OracleMaxSteps = 100000000000,
     [long]$OracleMaxHeapObjects = 20000000,
     [long]$OracleMaxHeapArrays = 20000000,
@@ -125,6 +127,71 @@ function Resolve-ToolPath {
 function Get-FileSha256Hex {
     param([string]$Path)
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+# VM v3 bridge: the old (v2) compiler emits the new compiler source as a v2
+# image (the .jbc v3 record layer is byte-identical to v2; only the version
+# word and the trailing FNV-1a checksum differ).  Re-stamping the header turns
+# that bridge image into the first v3 seed.  Every produced stage is asserted
+# to be "JADEERBC" + version 3 before it is used.
+$script:JbcStampTypeLoaded = $false
+function Convert-JbcBridgeImageToV3 {
+    param([string]$Path)
+    if (-not $script:JbcStampTypeLoaded) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+public static class JadeerJbcV3BridgeStamp {
+    public static bool Stamp(string path) {
+        byte[] b = File.ReadAllBytes(path);
+        if (b.Length < 32) throw new Exception("image too short: " + path);
+        if (System.Text.Encoding.ASCII.GetString(b, 0, 8) != "JADEERBC")
+            throw new Exception("bad .jbc magic: " + path);
+        uint ver = BitConverter.ToUInt32(b, 8);
+        if (ver == 3) return false;
+        if (ver != 2)
+            throw new Exception("bridge expected a v2 image, got v" + ver + ": " + path);
+        Array.Copy(BitConverter.GetBytes((uint)3), 0, b, 8, 4);
+        uint flags = BitConverter.ToUInt32(b, 12);
+        if ((flags & 1u) != 0u) {
+            int end = b.Length - 8;
+            ulong h = 14695981039346656037UL;
+            unchecked {
+                for (int i = 0; i < end; i++) {
+                    h ^= (ulong)b[i];
+                    h *= 1099511628211UL;
+                }
+            }
+            Array.Copy(BitConverter.GetBytes(h), 0, b, end, 8);
+        }
+        File.WriteAllBytes(path, b);
+        return true;
+    }
+}
+'@
+        $script:JbcStampTypeLoaded = $true
+    }
+    $stamped = [JadeerJbcV3BridgeStamp]::Stamp($Path)
+    if ($stamped) {
+        Write-Host "  bridge: re-stamped v2 -> v3 (version word + FNV-1a checksum): $Path"
+    }
+}
+
+function Assert-JbcV3 {
+    param([string]$Path, [string]$Label)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "$Label missing: $Path"
+    }
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 32) {
+        throw "$Label is not a .jbc image (too short): $Path"
+    }
+    $magic = [System.Text.Encoding]::ASCII.GetString($bytes, 0, 8)
+    $ver = [BitConverter]::ToUInt32($bytes, 8)
+    if ($magic -ne 'JADEERBC' -or $ver -ne 3) {
+        throw "$Label header is not .jbc v3 (magic=$magic version=$ver): $Path"
+    }
+    Write-Host "  header OK: JADEERBC v3 ($($bytes.Length) bytes) $Path"
 }
 
 function Show-LogText {
@@ -313,7 +380,7 @@ try {
     }
 
     $needVm = ($StopAfter -ne 'Stage1') -or ($Stage0Jbc -ne '')
-    $needOracle = ($Stage1Jbc -eq '') -and ($Stage0Jbc -eq '')
+    $needOracle = ($Stage1Jbc -eq '') -and ($Stage0Jbc -eq '') -and ($BridgeVm -eq '') -and ($BridgeSeed -eq '')
     $vmPath = ''
     $jadeerPath = ''
 
@@ -346,7 +413,23 @@ try {
         Write-Host "reusing stage1: $stage1Path ($stage1Size bytes)"
     }
     else {
-        if ($Stage0Jbc -ne '') {
+        if ($BridgeVm -ne '' -or $BridgeSeed -ne '') {
+            if ($BridgeVm -eq '' -or $BridgeSeed -eq '') {
+                throw "-BridgeVm and -BridgeSeed must be given together"
+            }
+            if (-not (Test-Path -LiteralPath $BridgeVm -PathType Leaf)) {
+                throw "-BridgeVm not found: $BridgeVm"
+            }
+            if (-not (Test-Path -LiteralPath $BridgeSeed -PathType Leaf)) {
+                throw "-BridgeSeed not found: $BridgeSeed"
+            }
+            $bridgeVmFull = (Resolve-Path -LiteralPath $BridgeVm).Path
+            $bridgeSeedFull = (Resolve-Path -LiteralPath $BridgeSeed).Path
+            $bridgeArgs = Get-VmArguments -InputJbc $bridgeSeedFull -OutputJbc $stage1Path
+            Invoke-EmitStep -Label 'stage0 -> stage1 (bridge: old jadeer-vm runs the old v2 seed compiler)' -Exe $bridgeVmFull -Arguments $bridgeArgs -TargetPath $stage1Path -LogPath (Join-Path $outPath 'stage1.build.log')
+            Convert-JbcBridgeImageToV3 -Path $stage1Path
+        }
+        elseif ($Stage0Jbc -ne '') {
             if (-not (Test-Path -LiteralPath $Stage0Jbc -PathType Leaf)) {
                 throw "-Stage0Jbc not found: $Stage0Jbc"
             }
@@ -369,6 +452,8 @@ try {
         }
     }
 
+    Assert-JbcV3 -Path $stage1Path -Label 'stage1'
+
     if ($StopAfter -eq 'Stage1') {
         Write-Host "done: $stage1Path"
         exit 0
@@ -377,6 +462,7 @@ try {
     # ---- stage1 -> stage2 --------------------------------------------------
     $stage1To2Args = Get-VmArguments -InputJbc $stage1Path -OutputJbc $stage2Path
     Invoke-EmitStep -Label 'stage1 -> stage2 (jadeer-vm runs stage1.jbc)' -Exe $vmPath -Arguments $stage1To2Args -TargetPath $stage2Path -LogPath (Join-Path $outPath 'stage2.build.log')
+    Assert-JbcV3 -Path $stage2Path -Label 'stage2'
 
     if ($StopAfter -eq 'Stage2') {
         Write-Host "done: $stage2Path"
@@ -386,6 +472,7 @@ try {
     # ---- stage2 -> stage3 --------------------------------------------------
     $stage2To3Args = Get-VmArguments -InputJbc $stage2Path -OutputJbc $stage3Path
     Invoke-EmitStep -Label 'stage2 -> stage3 (jadeer-vm runs stage2.jbc)' -Exe $vmPath -Arguments $stage2To3Args -TargetPath $stage3Path -LogPath (Join-Path $outPath 'stage3.build.log')
+    Assert-JbcV3 -Path $stage3Path -Label 'stage3'
 
     if ($SkipCompare) {
         Write-Host "done (comparison skipped): $stage3Path"

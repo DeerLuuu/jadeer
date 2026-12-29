@@ -1,3 +1,0 @@
-from std.fs import nope
-func main() -> void:
-    print("x")

@@ -1,4 +1,4 @@
-﻿/* Independent verification: VM-0 garbage collection 鈥?stress safety, root
+/* Independent verification: VM-0 garbage collection 鈥?stress safety, root
  * coverage (constant pool / module / stack), cycles, churn/destructors and
  * buffer-root follow-realloc.
  *
@@ -11,6 +11,15 @@
  * rooted immediately after creation (RN-A frozen root rules). */
 #include "vm0_check.h"
 #include "runtime_internal.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 static JResult cb_alloc_null(JState* s, const JValue* args, size_t argc,
                              JValue* out) {
@@ -176,7 +185,7 @@ static void test_stress_runs(void) {
     j_gc_set_stress(s, false);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -250,10 +259,10 @@ static void test_roots_coverage(void) {
 
     /* With no roots at all the whole family is collected. */
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     /* Idempotent. */
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_root_restore(s, mark);
     j_rt_free(s);
@@ -275,9 +284,9 @@ static void test_cycles(void) {
         size_t before = j_gc_object_count(s);   /* name + fn = 2 */
         CHECK_C(before == 2);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);                        /* idempotent */
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
 
     /* fn <-> module mutual cycle (module -> fn via registry, fn -> module
@@ -294,9 +303,9 @@ static void test_cycles(void) {
         size_t before = j_gc_object_count(s);   /* m + m-name + f + f-name */
         CHECK_C(before == 4);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
 
     /* Self cycle reachable only through a dying container chain. */
@@ -311,7 +320,7 @@ static void test_cycles(void) {
         size_t before = j_gc_object_count(s);
         CHECK_C(before == 3);                   /* arr + fn + fn name */
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     }
 
     j_rt_free(s);
@@ -352,7 +361,7 @@ static void test_churn_and_free(void) {
         }
 
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);      /* nothing leaked */
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));      /* nothing leaked */
     }
 
     /* j_rt_free with live (rooted) objects: no double-free, no crash. */
@@ -476,7 +485,7 @@ static void test_buffer_root_realloc(void) {
     j_gc_set_stress(s, false);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

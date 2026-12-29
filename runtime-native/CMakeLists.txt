@@ -22,6 +22,7 @@ add_library(jadeer_rt STATIC
     src/task.c
     src/vm.c
     src/lang_ops.c
+    src/intern.c
     src/bc_format.c
     src/platform.c
     src/host_builtins.c
@@ -31,6 +32,7 @@ add_library(jadeer_rt STATIC
     src/rtf_fs_ext.c
     src/rtf_log.c
     src/rtf_random.c
+    src/extension.c
 )
 
 target_include_directories(jadeer_rt
@@ -53,6 +55,21 @@ else()
     set(JADEER_GC_REUSE_DEF 0)
 endif()
 target_compile_definitions(jadeer_rt PRIVATE JADEER_GC_REUSE=${JADEER_GC_REUSE_DEF})
+
+# ---- VM v3 profiling (Phase 0): per-instruction counter switch ------------
+# The profiling counters live in JState and are always compiled in; only the
+# per-instruction increment in the dispatch loop follows this option.  ON by
+# default (contract section 13.2).  -DJADEER_VM_PROFILE_INST=OFF builds a
+# comparison variant with the instruction counter compiled out.
+option(JADEER_VM_PROFILE_INST
+    "VM profiling: count executed instruction units in the dispatch loop (default ON)."
+    ON)
+if(JADEER_VM_PROFILE_INST)
+    set(JADEER_VM_PROFILE_INST_DEF 1)
+else()
+    set(JADEER_VM_PROFILE_INST_DEF 0)
+endif()
+target_compile_definitions(jadeer_rt PRIVATE JADEER_VM_PROFILE_INST=${JADEER_VM_PROFILE_INST_DEF})
 
 if (MSVC)
     target_compile_options(jadeer_rt PRIVATE /W4 /permissive- /utf-8)
@@ -115,6 +132,17 @@ target_link_libraries(test_vm PRIVATE jadeer_rt)
 target_include_directories(test_vm PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_test(NAME test_vm COMMAND test_vm)
 
+add_executable(test_vm_profile tests/test_vm_profile.c)
+target_link_libraries(test_vm_profile PRIVATE jadeer_rt)
+target_include_directories(test_vm_profile PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_definitions(test_vm_profile PRIVATE JADEER_TEST_VM_PROFILE_INST=${JADEER_VM_PROFILE_INST_DEF})
+add_test(NAME test_vm_profile COMMAND test_vm_profile)
+
+add_executable(test_vm_v3_call tests/test_vm_v3_call.c)
+target_link_libraries(test_vm_v3_call PRIVATE jadeer_rt)
+target_include_directories(test_vm_v3_call PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_vm_v3_call COMMAND test_vm_v3_call)
+
 add_executable(test_exceptions tests/test_exceptions.c)
 target_link_libraries(test_exceptions PRIVATE jadeer_rt)
 target_include_directories(test_exceptions PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -134,6 +162,11 @@ add_executable(test_suspend tests/test_suspend.c)
 target_link_libraries(test_suspend PRIVATE jadeer_rt)
 target_include_directories(test_suspend PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_test(NAME test_suspend COMMAND test_suspend)
+
+add_executable(test_async_event_loop tests/test_async_event_loop.c)
+target_link_libraries(test_async_event_loop PRIVATE jadeer_rt)
+target_include_directories(test_async_event_loop PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME test_async_event_loop COMMAND test_async_event_loop)
 
 add_executable(test_platform tests/test_platform.c)
 target_link_libraries(test_platform PRIVATE jadeer_rt)
@@ -217,6 +250,7 @@ if (MSVC)
     target_compile_options(test_exceptions_v1 PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_tasks PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_suspend PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_async_event_loop PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_platform PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_vm_language PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_bytecode_format PRIVATE /W4 /permissive- /utf-8)
@@ -243,6 +277,7 @@ else()
     target_compile_options(test_exceptions_v1 PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_tasks PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_suspend PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_async_event_loop PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_platform PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_vm_language PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_bytecode_format PRIVATE -Wall -Wextra -Wpedantic)
@@ -347,21 +382,39 @@ add_executable(test_jadeer_fake_vm tests/fake_vm_for_cli.c)
 add_executable(test_jadeer_cli_integration tests/test_jadeer_cli_integration.c)
 add_test(NAME test_jadeer_cli_integration COMMAND test_jadeer_cli_integration $<TARGET_FILE:jadeer> $<TARGET_FILE:test_jadeer_fake_vm>)
 
+# ---- async v1 end-to-end CLI (t4): real jadeer + real jadeer-vm -----------
+# Compiles small .jde programs with the actual jadeer CLI and runs them on
+# the actual jadeer-vm event-loop entry; output is captured through files.
+add_executable(test_async_cli_e2e tests/test_async_cli_e2e.c)
+add_test(NAME test_async_cli_e2e COMMAND test_async_cli_e2e $<TARGET_FILE:jadeer> $<TARGET_FILE:jadeer-vm>)
+set_tests_properties(test_async_cli_e2e PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
 # ---- project creation command white-box tests (rollback fault injection) -----
 # Separate from the existing CLI tests, which stay untouched.
 add_executable(test_jadeer_project_commands ${CMAKE_CURRENT_SOURCE_DIR}/../tests/test_jadeer_project_commands.c)
 add_test(NAME test_jadeer_project_commands COMMAND test_jadeer_project_commands)
 
+# ---- generic CLI command extension tests (fake extension executable only) ---
+add_executable(test_jadeer_cli_extension_foo tests/cli_extension_foo.c)
+add_executable(test_jadeer_cli_extension tests/test_jadeer_cli_extension.c)
+add_test(NAME test_jadeer_cli_extension COMMAND test_jadeer_cli_extension $<TARGET_FILE:jadeer> $<TARGET_FILE:test_jadeer_cli_extension_foo>)
+
 if (MSVC)
     target_compile_options(test_jadeer_cli PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_jadeer_fake_vm PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_jadeer_cli_integration PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_async_cli_e2e PRIVATE /W4 /permissive- /utf-8)
     target_compile_options(test_jadeer_project_commands PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_jadeer_cli_extension_foo PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(test_jadeer_cli_extension PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(test_jadeer_cli PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_jadeer_fake_vm PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_jadeer_cli_integration PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_async_cli_e2e PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(test_jadeer_project_commands PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_jadeer_cli_extension_foo PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(test_jadeer_cli_extension PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # ---- t4 Range runtime tests (append-only target) ---------------------------
@@ -544,4 +597,52 @@ if (MSVC)
     target_compile_options(test_rtf_random PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(test_rtf_random PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- generic native extension ABI v1: product-neutral smoke fixture + test --
+# The fixture is a plain test DLL (not an adapter, never installed): it exports
+# jadeer_extension_v1 and is loaded only by the generic loader in extension.c.
+
+add_library(ext_fixture_smoke SHARED tests/ext_fixture/ext_smoke.c)
+target_include_directories(ext_fixture_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set_target_properties(ext_fixture_smoke PROPERTIES
+    OUTPUT_NAME "ext-smoke"
+    PREFIX ""
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ext_fixture_smoke"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ext_fixture_smoke"
+    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ext_fixture_smoke")
+if (MSVC)
+    target_compile_options(ext_fixture_smoke PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(ext_fixture_smoke PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+add_executable(test_extension tests/test_extension.c)
+target_link_libraries(test_extension PRIVATE jadeer_rt)
+if (NOT MSVC)
+    target_link_libraries(test_extension PRIVATE m)
+endif()
+target_compile_definitions(test_extension PRIVATE _CRT_SECURE_NO_WARNINGS=1)
+target_include_directories(test_extension PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_dependencies(test_extension ext_fixture_smoke)
+add_test(NAME test_extension COMMAND test_extension $<TARGET_FILE:ext_fixture_smoke>)
+if (MSVC)
+    target_compile_options(test_extension PRIVATE /W4 /permissive- /utf-8)
+else()
+    target_compile_options(test_extension PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---- generic native extension ABI v1: CLI end-to-end (Windows) -------------
+# Drives the real jadeer.exe (stage1 compiler) and jadeer-vm.exe from fresh
+# temp working directories; needs the self-hosted build/selfhost/stage1.jbc in
+# the repository root (set up by scripts/selfhost-bootstrap.ps1).
+if (WIN32)
+    add_test(NAME test_extension_e2e COMMAND powershell -NoProfile -ExecutionPolicy Bypass
+        -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_extension_e2e.ps1"
+        -Jadeer $<TARGET_FILE:jadeer>
+        -Vm $<TARGET_FILE:jadeer-vm>
+        -Jbc $<TARGET_FILE:jadeer-jbc>
+        -FixtureDll $<TARGET_FILE:ext_fixture_smoke>
+        -RepoRoot "${CMAKE_CURRENT_SOURCE_DIR}/..")
+    set_tests_properties(test_extension_e2e PROPERTIES TIMEOUT 900)
 endif()

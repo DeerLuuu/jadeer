@@ -1,0 +1,22 @@
+# async v1 / C-ASY-07: `async` on a body-bearing function/method, on a plain class
+# body-less method and on a trait member -> AsyncModifierNotAllowed (@ async token).
+# Legal: abstract class body-less method and interface body-less method (no diagnostic).
+from std.async import yield_now
+
+async func top() -> int:
+    return 1
+
+class Plain:
+    async func with_body() -> int:
+        return 1
+    async func no_body() -> int
+
+abstract class Abs:
+    async func ok_abs(x: int) -> int
+
+interface I:
+    async func ok_iface() -> int
+
+trait T:
+    async func tm() -> int:
+        return 1

@@ -1,8 +1,17 @@
-﻿/* Independent verification: JFunction native callbacks (RN-C contract
+/* Independent verification: JFunction native callbacks (RN-C contract
  * section 8.2, matrix RN-C-P-08..10, RN-C-N-03). White-box assertions use
  * the frozen JFunction layout (contract 3.1). */
 #include "rnc_check.h"
 #include "runtime_internal.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
 
 /* Callbacks used across the suite. */
 
@@ -76,7 +85,7 @@ static void test_accessors(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -130,7 +139,7 @@ static void test_call_success(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 
@@ -191,7 +200,7 @@ static void test_errors(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

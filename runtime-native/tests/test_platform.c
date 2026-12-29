@@ -17,6 +17,14 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "../src/runtime_internal.h"
 #include "../src/platform.h"
 
@@ -36,6 +44,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
 #endif
 
 /* ---- Test macro ---- */
@@ -89,9 +98,9 @@ _Static_assert(offsetof(JPlatform, stdout_fn) == 0 &&
 _Static_assert(offsetof(JState, platform) >=
                    offsetof(JState, tasks) + sizeof(JTaskQueue),
                "JPlatform appended at the tail of JState");
-_Static_assert(sizeof(JValue) == 16 && sizeof(JTask) == 176 &&
+_Static_assert(sizeof(JValue) == 16 && sizeof(JTask) == 200 &&
                    sizeof(JTaskQueue) == 32 && sizeof(JVm) == 240,
-               "RN-A..RN-F layouts unchanged");
+               "RN-A..RN-F layouts unchanged; JTask 176 -> 200 by async v1");
 #if defined(_WIN32)
 _Static_assert(JPL_PLATFORM_FAMILY == JPL_PLATFORM_WINDOWS,
                "RN-G validation platform family");
@@ -1507,7 +1516,7 @@ static void test_gc_read_stress(void) {
     plen = strlen(path);
     CHECK_RESULT(j_fs_write_file(s, path, plen, payload,
                                  sizeof(payload) - 1), JR_OK);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     CHECK_RESULT(j_fs_read_string(s, path, plen, &out), JR_OK);
     CHECK(j_gc_object_count(s) == 1);
@@ -1522,7 +1531,7 @@ static void test_gc_read_stress(void) {
     check_jstring(s, out, payload, sizeof(payload) - 1);
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("gc_read_stress: OK\n");
@@ -1563,7 +1572,7 @@ static void test_gc_list_stress(void) {
     CHECK(array_has_name(s, arr, g_utf8_name));
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("gc_list_stress: OK\n");
@@ -1686,7 +1695,7 @@ static void test_gc_mixed_stress(void) {
     CHECK(j_root_mark(s) == mark);
     CHECK(s->buffer_len == buflen);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
 
     j_rt_free(s);
     printf("gc_mixed_stress: OK\n");

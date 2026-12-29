@@ -1,0 +1,40 @@
+# t5 independent: duplicate spawn, spawn after completion, spawn of a TIMED
+# sleep task and a second spawn of an IMMEDIATE task all raise catchable
+# TypeError; the task state is unaffected.
+from std.async import spawn, sleep, yield_now
+
+func worker() -> void:
+    print("worker-start")
+    await yield_now()
+    print("worker-end")
+
+func main() -> void:
+    var t: Task[void] = worker()
+    spawn[void](t)
+    try:
+        spawn[void](t)
+        print("BAD-dup")
+    except TypeError:
+        print("dup")
+    await t
+    try:
+        spawn[void](t)
+        print("BAD-done")
+    except TypeError:
+        print("after-done")
+    var sl: Task[void] = sleep(5)
+    try:
+        spawn[void](sl)
+        print("BAD-timed")
+    except TypeError:
+        print("timed")
+    await sl
+    var y: Task[void] = yield_now()
+    spawn[void](y)
+    try:
+        spawn[void](y)
+        print("BAD-immediate-twice")
+    except TypeError:
+        print("immediate-twice")
+    await y
+    print("end")

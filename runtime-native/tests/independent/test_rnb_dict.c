@@ -4,6 +4,15 @@
 #include "rnb_check.h"
 #include "runtime_internal.h"
 
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
+
+
 static JValue make_dict(JState* s) {
     JValue d = j_dict_new(s);
     CHECK(j_value_tag(d) == JV_DICT);
@@ -315,10 +324,10 @@ static void test_collisions(void) {
     CHECK_C(dd->len == 3);
     CHECK_C(j_value_hash(s, c1, &h));
     size_t bucket = (size_t)(h % 4);
-    CHECK_C(dd->index[bucket] != (size_t)-1);
+    CHECK_C(dd->index[bucket] != (uint32_t)J_INDEX_EMPTY);
     size_t occupied = 0;
     for (size_t i = 0; i < dd->index_cap; i++) {
-        if (dd->index[i] != (size_t)-1) occupied++;
+        if (dd->index[i] != (uint32_t)J_INDEX_EMPTY) occupied++;
     }
     CHECK_C(occupied == 3);
 
@@ -461,7 +470,7 @@ static void test_dict_gc_children(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK_C(j_gc_object_count(s) == 0);
+    CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
 }
 

@@ -231,9 +231,9 @@ static void test_registry(void) {
     JState* s = new_state();
     int i;
     CHECK(J_HOST_ABI_VERSION == 1u);
-    CHECK(J_HOST_BUILTIN_COUNT == 148u);
+    CHECK(J_HOST_BUILTIN_COUNT == 152u);
     CHECK(J_HOST_CLASS_COUNT == 9u);
-    CHECK(J_HOST_REGISTRY_SLOTS == 157u);
+    CHECK(J_HOST_REGISTRY_SLOTS == 161u);
     for (i = 0; i < 19; ++i) {
         JValue h = bind_name(s, rows[i].name);
         const JHostBuiltinDesc* d = &j_host_core_table[70 + i];

@@ -1,0 +1,22 @@
+stage1.jbc provenance note (t8 integration, 2026-12-26)
+=====================================================================
+build/selfhost/stage1.jbc is the v3 bootstrap SEED: 1,372,098 B / sha256
+0e0d659e99bd2a0e8353605cefc29206a5d72cdb54068dd580a4ceb0389c0880.
+
+It was produced by the one-time t3 bridge boot (old v2 seed + old jadeer-vm -> bridge stage1
+1,401,590 B / ac6d9c2d09b72886c05cef376bdee6b38f4c29c239dcb64fa14782142b69ad6f -> stage2
+1,372,098 B, which is this seed). Its build log is the t3 bridge boot stage2 log:
+  build/v3-bridge/boot-test/stage2.build.log   (stage2.jbc bytes 1372098)
+  build/v3-bridge/boot-test/stage1.build.log   (bridge stage1.jbc bytes 1401590)
+  build/v3-bridge/boot-test/stage3.build.log   (stage3.jbc bytes 1372098)
+  build/v3-bridge/boot-test/fixpoint.txt       (fixed_point TRUE; stage2 == stage3 0e0d...c0880)
+The bridge artifacts are preserved (build/v3-bridge/stage1.jbc, boot-test/, seed-v2.jbc).
+See docs/JADEER_VM_V3_CALL_CENTRIC_CONTRACT_2026-12-26.md section 21.3 (t3) and section 25.1 (t8).
+
+The t8 fresh bootstrap re-derived stage2 and stage3 from this seed with the final build/Release VM:
+  exit 0, fixed_point TRUE, stage1 = stage2 = stage3 (same sha256), validate 3/3 exit 0.
+  -> build/selfhost/logs/fixedpoint.log (full t8 bootstrap output)
+  -> build/selfhost/logs/stage2.build.log, stage3.build.log (fresh t8 outputs)
+  -> build/selfhost/logs/validate.log
+The previous (pre-v3) stage1.build.log and other pre-v3 logs are archived at
+build/selfhost/logs/pre-v3-2026-12-26/ (old v2 fixed point 513a...).

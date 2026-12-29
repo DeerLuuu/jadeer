@@ -1,3 +1,0 @@
-﻿from std.json import as_float
-func main() -> void:
-    var f: float = as_float("x")

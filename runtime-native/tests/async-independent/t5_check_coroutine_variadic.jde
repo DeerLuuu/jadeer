@@ -1,0 +1,9 @@
+# t5 independent check negative: a coroutine declares *args.
+from std.async import yield_now
+
+func f(*args: int) -> int:
+    await yield_now()
+    return 1
+
+func main() -> void:
+    print(f(1, 2))

@@ -75,12 +75,12 @@
 /* ---- compile-time anchors (append-only std.process batch) ---- */
 
 _Static_assert(J_HOST_ABI_VERSION == 1u, "host ABI version stays 1");
-_Static_assert(J_HOST_BUILTIN_COUNT == 148u,
+_Static_assert(J_HOST_BUILTIN_COUNT == 152u,
                "Runtime Foundations t3: 100 frozen + 12 json + 2 std.process"
                " rows + 9 std.path rows + 6 std.fs rows + 10 std.log rows"
                " + 9 std.random rows");
 _Static_assert(J_HOST_CLASS_COUNT == 9u, "no new Host class");
-_Static_assert(J_HOST_REGISTRY_SLOTS == 157u, "148 builtins + 9 classes");
+_Static_assert(J_HOST_REGISTRY_SLOTS == 161u, "152 builtins + 9 classes");
 _Static_assert(J_HOST_CAP_PROC == (1u << 2), "existing J_HOST_CAP_PROC bit");
 _Static_assert(J_HOST_CAP_JSON == (1u << 9), "earlier cap bit unchanged");
 _Static_assert(J_PROC_MAX_ARGS == 4096, "J_PROC_MAX_ARGS");

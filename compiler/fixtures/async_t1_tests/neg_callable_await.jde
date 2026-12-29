@@ -1,0 +1,11 @@
+# async v1 / C-ASY-12: dynamic Callable call has static type any; `await c()` is
+# InvalidAwaitTarget (a Callable reference to a coroutine still yields a Task at run time).
+from std.async import yield_now
+
+func co(x: int) -> int:
+    await yield_now()
+    return x
+
+func main() -> void:
+    var c: Callable = co
+    await c()

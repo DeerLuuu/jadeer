@@ -1,0 +1,22 @@
+## main.jde — entry point of the JSON symbol export acceptance fixture.
+
+from src.board import Board, FastBoard, Priority, DEFAULT_HP
+from src.state_like import StateMachineLike
+
+## Render a human readable priority label.
+func describe(p: Priority) -> String:
+    if p == Priority.High:
+        return "high"
+    return "low"
+
+## Create a board, mutate it and drive it through the interface.
+func main() -> void:
+    var b: Board = Board.new()
+    print(b.get_int("hp"))
+    b.set_int("hp", DEFAULT_HP)
+    var fb: FastBoard = FastBoard.new()
+    print(fb.get_int("mp"))
+    var m: StateMachineLike = fb
+    print(m.start("idle"))
+    print(m.send("tick"))
+    print(describe(Priority.High))

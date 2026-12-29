@@ -1,0 +1,44 @@
+# async v1 / C-ASY-03: await priority and result-type flow through every expression
+# position: arguments, returns, containers, conditions, unary/binary operands.
+from std.async import yield_now
+
+func val(x: int) -> int:
+    await yield_now()
+    return x
+
+func flag() -> bool:
+    await yield_now()
+    return true
+
+# Sync function returning a Task value (no await in this body).
+func make(x: int) -> Task[int]:
+    return val(x)
+
+# Coroutine whose declared return type is Task[int] -> call type Task[Task[int]].
+func nest(x: int) -> Task[int]:
+    await yield_now()
+    return make(x)
+
+func consume(a: int, b: int) -> void:
+    print(a, b)
+
+func main() -> void:
+    var t: Task[int] = make(5)
+    var arr: Array[int] = [await t, await make(6), (await make(7)) + 1]
+    consume(await t, await make(8))
+    var xs: Array[Task[int]] = [make(1), make(2)]
+    var first: int = await xs[0]
+    var sq: int = await t ** 2
+    var neg: int = -await t
+    var sum: int = await t + 1
+    var cond: int = 10 if await flag() else 20
+    if await flag():
+        sum = sum + 1
+    while await flag():
+        break
+    var d: Dictionary[String, int] = {"a": await t}
+    var tup: Tuple[int, int] = (await t, await make(2))
+    var nested: int = await await nest(1)
+    var wrapped: Task[int] = await nest(2)
+    var wrapped_v: int = await wrapped
+    print(arr, first, sq, neg, sum, cond, d, tup, nested, wrapped_v)

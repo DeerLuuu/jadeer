@@ -1,0 +1,12 @@
+Jadeer VM v3 final fixed point (t8 integration, 2026-12-26)
+fresh bootstrap: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/selfhost-bootstrap.ps1 -OutDir build/t8-final/boot -Vm build/Release/jadeer-vm.exe -Stage1Jbc build/selfhost/stage1.jbc  (exit 0; fixed_point TRUE)
+toolchain: jadeer-vm 0.3.0 / jadeer-jbc 0.3.0 / jadeer 1.0.0 (VM 0.3.0); .jbc v3 only; J_HOST_ABI_VERSION=1; J_GC_DEFAULT_MIN_THRESHOLD=98304; J_ARRAY_INLINE_SLOTS=2
+previous seed (pre-v3 v2, preserved): build/v3-bridge/seed-v2.jbc 1,399,284 B / 513a739da9e6dc3c861e75cd10d3f0f44004f07d1932f3f00cd24cf66fa57479
+bridge stage1 (v2 record layer re-stamped to v3, preserved): build/v3-bridge/stage1-bridge.jbc 1,401,590 B / ac6d9c2d09b72886c05cef376bdee6b38f4c29c239dcb64fa14782142b69ad6f
+stage1: 1,372,098 B / 0e0d659e99bd2a0e8353605cefc29206a5d72cdb54068dd580a4ceb0389c0880
+stage2: 1,372,098 B / 0e0d659e99bd2a0e8353605cefc29206a5d72cdb54068dd580a4ceb0389c0880 (fresh from stage1)
+stage3: 1,372,098 B / 0e0d659e99bd2a0e8353605cefc29206a5d72cdb54068dd580a4ceb0389c0880 (fresh from stage2)
+fixed_point: TRUE (stage1 == stage2 == stage3 byte-identical)
+validate: stage1=valid stage2=valid stage3=valid (build/Release/jadeer-jbc.exe, exit 0)
+logs: fixedpoint.log = full bootstrap output; stage2.build.log / stage3.build.log from the fresh boot dir; validate.log = three validate results
+old pre-v3 logs archived under logs/pre-v3-2026-12-26/

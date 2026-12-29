@@ -1,0 +1,39 @@
+# async v1 / C-ASY-13: bytecode-shape probe. The runner builds this file and checks
+# (without executing): wrappers occupy the visible function slots, synthetic bodies
+# contain JO_AWAIT, wrappers contain async.new_task + CALL arity+1 + RET and no AWAIT.
+from std.async import spawn, sleep, yield_now
+
+func co(x: int) -> int:
+    await yield_now()
+    return x + 1
+
+class Box:
+    var v: int = 0
+    func _init(v: int) -> void:
+        self.v = v
+    func get(x: int) -> int:
+        await sleep(1)
+        return self.v + x
+    static func sm() -> int:
+        await yield_now()
+        return 3
+
+trait Tr:
+    func tm() -> int:
+        await yield_now()
+        return 4
+
+class UsesTr:
+    uses Tr
+
+func main() -> void:
+    var c: Task[int] = co(1)
+    var r: int = await c
+    var b: Box = Box.new(2)
+    var br: int = await b.get(3)
+    var sr: int = await Box.sm()
+    var u: UsesTr = UsesTr.new()
+    var ut: Task[int] = u.tm()
+    var ur: int = await ut
+    spawn[int](co(5))
+    print(r)

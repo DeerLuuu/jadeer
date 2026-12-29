@@ -1,0 +1,12 @@
+# t5 independent: two coroutines yielding to each other forever must still
+# hit the whole-program budget (run with --max-steps 500).
+from std.async import spawn, yield_now
+
+func p() -> void:
+    while true:
+        await yield_now()
+
+func main() -> void:
+    spawn[void](p())
+    while true:
+        await yield_now()

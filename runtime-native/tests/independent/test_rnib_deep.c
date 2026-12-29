@@ -1,4 +1,4 @@
-﻿/* Independent verification: RN-I-B deep-chain load regression (t8 H1).
+/* Independent verification: RN-I-B deep-chain load regression (t8 H1).
  *
  * The .jbc loader must handle >100k-deep LEGAL chains (tuples, throwable
  * cause chains, class base chains) and their cycle negatives without
@@ -11,6 +11,8 @@
  * Contract: docs/RUNTIME_NATIVE_BYTECODE_FORMAT_CONTRACT.md sections 3/4,
  * L10/L11 rules; H1 regression per t8 review. */
 #include "rnib_check.h"
+
+
 
 #define RNIB_DEEP_TUPLES   120000u
 #define RNIB_DEEP_THROWN   120000u
@@ -174,7 +176,7 @@ static void test_deep_tuple_chain(void) {
         CHECK_C(mod.tag == JV_OBJECT);
         /* The chain is unrooted garbage after load: reclaim check. */
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -224,7 +226,7 @@ static void test_deep_throwable_chain(void) {
         JValue mod = rnib_sentinel();
         CHECK_C(j_bc_load(s, img, len, &mod) == JR_OK);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 
@@ -282,7 +284,7 @@ static void test_deep_class_chain(void) {
         JValue mod = rnib_sentinel();
         CHECK_C(j_bc_load(s, img, len, &mod) == JR_OK);
         j_gc_collect(s);
-        CHECK_C(j_gc_object_count(s) == 0);
+        CHECK_C(j_gc_object_count(s) == jadeer_v3_interned_count(s));
         j_rt_free(s);
     }
 

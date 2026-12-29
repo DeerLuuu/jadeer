@@ -25,7 +25,16 @@
 #include <string.h>
 
 #include "jadeer_rt.h"
+
+/* VM v3: interned name strings are GC roots and intentionally outlive the
+ * dropped caller roots; only those objects may remain after collection. */
+static size_t jadeer_v3_interned_count(JState* s) {
+    JGcStats v3_stats;
+    j_gc_stats(s, &v3_stats);
+    return v3_stats.interned_strings;
+}
 #include "runtime_internal.h"
+
 
 #define CHECK(cond)                                                    \
     do {                                                               \
@@ -211,7 +220,7 @@ static void test_vm_default_auto_loop(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("vm_default_auto_loop: OK\n");
 }
@@ -307,7 +316,7 @@ static void test_vm_aggressive_container_churn(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("vm_aggressive_container_churn: OK (auto=%llu)\n",
            (unsigned long long)st.auto_collections);
@@ -420,7 +429,7 @@ static void test_vm_aggressive_closure_churn(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("vm_aggressive_closure_churn: OK\n");
 }
@@ -531,7 +540,7 @@ static void test_vm_aggressive_task_churn(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("vm_aggressive_task_churn: OK\n");
 }
@@ -657,7 +666,7 @@ static void test_vm_aggressive_exception_churn(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("vm_aggressive_exception_churn: OK\n");
 }
@@ -729,7 +738,7 @@ static void test_vm_stress_auto_mix(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("vm_stress_auto_mix: OK (auto=%llu stress=%llu explicit=%llu)\n",
            (unsigned long long)st.auto_collections,
@@ -808,7 +817,7 @@ static void test_vm_byte_accounting(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("vm_byte_accounting: OK (payload >= %llu bytes)\n",
            (unsigned long long)((uint64_t)PUSHES * sizeof(JValue)));
@@ -887,7 +896,7 @@ static void test_vm_disabled_baseline(void) {
 
     j_root_restore(s, mark);
     j_gc_collect(s);
-    CHECK(j_gc_object_count(s) == 0);
+    CHECK(j_gc_object_count(s) == jadeer_v3_interned_count(s));
     j_rt_free(s);
     printf("vm_disabled_baseline: OK\n");
 }

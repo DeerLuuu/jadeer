@@ -20,6 +20,8 @@
 from ..lexer.token import Span, Radix
 from ..ast.ast import *
 from .tuple_index import TupleIndexResult, TupleIndexEnv, eval_tuple_index_expr
+from ..extension.registry import ext_registry_ensure, ext_registry_has_errors, ext_registry_errors_text, ext_registry_roots_text, ext_find_module, ext_find_function
+from ..extension.registry import ExtManifest, ExtFunction
 
 enum SymbolKind {
     Variable, Constant, Function, Parameter, Class, Interface, Enum, EnumVariant,
@@ -91,6 +93,9 @@ class SemaType:
     # 函数/方法类型携带的“自有类型参数”声明（显式类型实参调用检查用）。
     var own_type_param_names: Array[String] = []
     var own_type_param_bounds: Array[SemaType] = []
+    # async/await 批次：仅 kind == Function 的签名读取。协程性属于签名契约（调用类型
+    # Task[R]、覆写/接口协程性一致性），但不参与 same_nonnull / is_assignable 比较。
+    var is_coroutine: bool = false
 
 class Symbol:
     var name: String = ""
@@ -451,6 +456,10 @@ class Sema:
     # 只在实例方法（含 _init）体内为 true：未限定名先找实例成员，再落到模块作用域；
     # 字段初始化器 / static 方法 / 顶层函数为 false（字段初始化器里的 self 必须报 InvalidSelfUse）。
     var in_instance_method: bool = false
+    # async/await 批次 v1：当前是否位于函数/方法体（允许 await 的上下文）、以及是否
+    # 位于构造器 _init 体内（永不协程、await 非法）。lambda 体内另外由 lambda_stack 判定。
+    var in_function_body: bool = false
+    var in_init_body: bool = false
     var loop_depth: int = 0
     # 类成员初始化器分析上下文（§4.3 同类 static 前向引用）：当前正在分析的成员序号。
     var in_member_initializer: bool = false
@@ -622,6 +631,26 @@ class Sema:
             esym.members.append(msg_sym)
             self.top_scope.symbols.append(esym)
             i = i + 1
+        # Host exception classes (runtime host-builtin bridge): catch-only
+        # type names that mirror the frozen runtime host class table.  They
+        # are NOT part of the 19 emitted builtin exception class records; the
+        # emitter references them as HOST_CLASS pool records instead.
+        var host_ex_names: Array[String] = ["HostError", "HostNotFound", "HostIO", "HostBadArg", "HostRange", "HostInvalidUtf8", "HostBadState", "HostUnserializable"]
+        var hi2: int = 0
+        while hi2 < len(host_ex_names):
+            var hname: String = host_ex_names[hi2]
+            var hspan: Span = Span.new(0, 0, 1, 1, 1, 1)
+            var hty: SemaType = self.make_type(TypeKind.Class, hname)
+            var hsym: Symbol = self.make_symbol(hname, SymbolKind.Class, hty, hspan)
+            hsym.is_builtin_exception = true
+            hsym.exception_root = hname
+            hsym.base_name = host_exception_class_parent(hname)
+            var hmsg_sym: Symbol = self.make_symbol("message", SymbolKind.Field, self.type_string, hspan)
+            hmsg_sym.is_static = false
+            hmsg_sym.owner_class = hname
+            hsym.members.append(hmsg_sym)
+            self.top_scope.symbols.append(hsym)
+            hi2 = hi2 + 1
 
     # ---------------------------------------------------------------- 异常类型工具
 
@@ -960,6 +989,7 @@ class Sema:
         c.rejects_out = t.rejects_out
         c.is_builtin_method = t.is_builtin_method
         c.is_exception_ctor = t.is_exception_ctor
+        c.is_coroutine = t.is_coroutine
         if t.element != null:
             c.element = self.subst_type(t.element as SemaType, names, args)
         if t.key_type != null:
@@ -1722,6 +1752,7 @@ class Sema:
         c.rejects_out = t.rejects_out
         c.is_builtin_method = t.is_builtin_method
         c.is_exception_ctor = t.is_exception_ctor
+        c.is_coroutine = t.is_coroutine
         for ta in t.type_args:
             c.type_args.append(ta)
         for on in t.own_type_param_names:
@@ -1971,6 +2002,9 @@ class Sema:
             # 保留既有 native 的宽松 any 规则。
             if dst.kind == TypeKind.Callable:
                 return false
+            # async v1（§2.1/§2.4）：any → Task[T] 不隐式（spawn 形参为 Task[T]，any 不可传）。
+            if dst.kind == TypeKind.Task:
+                return false
             # 保留既有 native 的宽松 any 规则（any → 具体类型的旧行为不变）；
             # any → TypeParam 已在上方拒绝。
             return true
@@ -2053,6 +2087,13 @@ class Sema:
         tt.kind = TypeKind.Tuple
         tt.tuple_elements = elements
         tt.tuple_variadic = variadic
+        return tt
+
+    # async v1：Task[T] 类型构造（协程调用的结果类型、std.async 的 Task[void]）。
+    func make_task_type(elem: SemaType) -> SemaType:
+        var tt: SemaType = SemaType.new()
+        tt.kind = TypeKind.Task
+        tt.element = elem
         return tt
 
     # oracle hashable：Int/Float/Bool/String/Enum/Class/Interface/Any 可哈希；Tuple 当且仅当
@@ -2828,6 +2869,44 @@ class Sema:
         ft.return_type = rt
         return ft
 
+    # ---------------------------------------------------------------- async/await 批次 v1
+
+    # 协程性属于签名：由 AST 体内是否存在 AwaitExpr（不进入嵌套 lambda 体）发现；
+    # async 修饰符只在 abstract class 的无体方法与 interface 无体方法上合法。
+    # kind_tag: 0 = 模块级函数, 1 = 类方法, 2 = 接口方法, 3 = trait 方法。
+    # 同时写回 fn.is_coroutine（Lower 读取）并校验协程形参限制。
+    func apply_coroutine_signature(fn: FuncDecl, ft: SemaType, kind_tag: int, enclosing_abstract: bool) -> void:
+        var async_legal: bool = false
+        if fn.is_async:
+            if kind_tag == 1:
+                async_legal = enclosing_abstract and fn.body == null and not fn.is_static and fn.name.name != "_init"
+            elif kind_tag == 2:
+                async_legal = fn.body == null
+            if not async_legal:
+                self.add_error("AsyncModifierNotAllowed", "'async' is only allowed on body-less abstract class methods and body-less interface methods", fn.async_span)
+        var body_is_coroutine: bool = false
+        if fn.body != null and fn.name.name != "_init":
+            var cor_body: Block = fn.body as Block
+            body_is_coroutine = async_body_has_await(cor_body)
+        if body_is_coroutine or (fn.is_async and async_legal):
+            ft.is_coroutine = true
+            fn.is_coroutine = true
+        if ft.is_coroutine:
+            self.validate_coroutine_params(fn, ft)
+
+    # 协程声明限制：out 形参（每函数一条，@ 第一个 out 形参）、*args/**kwargs（native v1 不支持）。
+    func validate_coroutine_params(fn: FuncDecl, ft: SemaType) -> void:
+        var first_out: Param? = null
+        for p in fn.params:
+            if p.is_out and first_out == null:
+                first_out = p
+        if first_out != null:
+            var fop: Param = first_out as Param
+            self.add_error("CoroutineOutParameter", "coroutine '" + fn.name.name + "' cannot declare 'out' parameters", fop.span)
+        for p2 in fn.params:
+            if p2.kind == ParamKind.VarArgs or p2.kind == ParamKind.KwArgs:
+                self.add_error("CoroutineVariadicUnsupported", "coroutine '" + fn.name.name + "' cannot declare variadic parameters in native v1", p2.span)
+
     # ------------------------------------------------------------------ 默认参数表达式分析（batch 3）
     func has_code_since(code: String, start_idx: int) -> bool:
         var i: int = start_idx
@@ -3353,6 +3432,22 @@ class Sema:
                 params.append(self.array_type(self.type_any))
             else:
                 return null
+        elif module_name == "std.async":
+            # async/await 批次 v1：std.async 最小 API（spawn/sleep/yield_now）。
+            # spawn 是泛型标准函数，必须显式写 spawn[T](task)；sleep/yield_now 返回 Task[void]。
+            if original == "spawn":
+                var spawn_t: SemaType = SemaType.new()
+                spawn_t.kind = TypeKind.TypeParam
+                spawn_t.name = "T"
+                params.append(self.make_task_type(spawn_t))
+                ret = self.type_void
+            elif original == "sleep":
+                params.append(self.type_int)
+                ret = self.make_task_type(self.type_void)
+            elif original == "yield_now":
+                ret = self.make_task_type(self.type_void)
+            else:
+                return null
         else:
             return null
         var ft: SemaType = SemaType.new()
@@ -3363,10 +3458,38 @@ class Sema:
         ft.required_params = required
         ft.return_type = ret
         ft.rejects_out = true
+        if module_name == "std.async" and original == "spawn":
+            ft.own_type_param_names = ["T"]
         return ft
 
     func is_standard_signature_module(name: String) -> bool:
-        return name == "std.fs" or name == "std.env" or name == "std.text" or name == "std.num" or name == "std.bytes" or name == "std.io" or name == "std.time" or name == "std.json" or name == "std.process" or name == "std.path" or name == "std.log" or name == "std.random"
+        return name == "std.fs" or name == "std.env" or name == "std.text" or name == "std.num" or name == "std.bytes" or name == "std.io" or name == "std.time" or name == "std.json" or name == "std.process" or name == "std.path" or name == "std.log" or name == "std.random" or name == "std.async"
+
+    # 通用 Native Extension：把清单签名里的类型名映射为 SemaType。
+    # 清单签名来自 compiler/src/extension/registry.jde（唯一类型来源）。
+    func extension_type_from_name(type_text: String) -> SemaType:
+        if type_text == "void":
+            return self.type_void
+        if type_text == "bool":
+            return self.type_bool
+        if type_text == "i64":
+            return self.type_int
+        if type_text == "f64":
+            return self.type_float
+        return self.type_string
+
+    # 扩展函数按清单签名建模为固定的位置参数函数类型（无默认值/关键字/out）。
+    func extension_function_type(fn: ExtFunction) -> SemaType:
+        var ext_params: Array[SemaType] = []
+        for ext_p in fn.params:
+            ext_params.append(self.extension_type_from_name(ext_p))
+        var ext_ft: SemaType = SemaType.new()
+        ext_ft.kind = TypeKind.Function
+        ext_ft.params = ext_params
+        ext_ft.required_params = len(ext_params)
+        ext_ft.return_type = self.extension_type_from_name(fn.ret)
+        ext_ft.rejects_out = true
+        return ext_ft
 
     # t7 (contract §10.2): the only element types accepted by Array.sort().
     # Type parameters and nullable element types never qualify.
@@ -3666,6 +3789,11 @@ class Sema:
                     # （std.fs/std.env/std.text/std.num）明确拒绝，避免未支持名字被误认/漏报。
                     self.add_error("UnresolvedImportName", "wildcard import from standard module '" + target + "' is not supported", imp.span)
                     continue
+                if target.starts_with("std."):
+                    # 通用 Native Extension 模块同样拒绝通配导入（模块名是数据，
+                    # 这里不认识任何具体扩展名）。
+                    self.add_error("UnresolvedImportName", "wildcard import from extension module '" + target + "' is not supported", imp.span)
+                    continue
                 if resolved:
                     var ex: ModuleExports = exports_opt as ModuleExports
                     for sym in ex.symbols:
@@ -3703,6 +3831,31 @@ class Sema:
                         self.add_error("UnresolvedImportName", "module '" + target + "' does not export '" + original + "'", item.span)
                         var unknown_sym_fs: Symbol = self.make_symbol(name, SymbolKind.Unknown, self.type_unknown, item.span)
                         self.insert_symbol(self.top_scope, unknown_sym_fs)
+                elif target.starts_with("std."):
+                    # 通用 Native Extension 导入（仅 from std.<x> import ...）。
+                    # 发现是惰性的：只有走到这里才读取清单；“模块是否存在”只由清单声明，
+                    # 编译器从不加载 DLL。清单非法优先于缺模块诊断。
+                    ext_registry_ensure()
+                    if ext_registry_has_errors():
+                        self.add_error("InvalidExtensionManifest", "invalid extension manifest: " + ext_registry_errors_text(), item.span)
+                        var unknown_ext_bad: Symbol = self.make_symbol(name, SymbolKind.Unknown, self.type_unknown, item.span)
+                        self.insert_symbol(self.top_scope, unknown_ext_bad)
+                    else:
+                        var ext_fn_opt: ExtFunction? = ext_find_function(target, original)
+                        var ext_mod_opt: ExtManifest? = ext_find_module(target)
+                        if ext_mod_opt != null and ext_fn_opt != null:
+                            var ext_fn: ExtFunction = ext_fn_opt as ExtFunction
+                            var ext_ft2: SemaType = self.extension_function_type(ext_fn)
+                            var ext_sym: Symbol = self.make_symbol(name, SymbolKind.Function, ext_ft2, item.span)
+                            self.insert_symbol(self.top_scope, ext_sym)
+                        elif ext_mod_opt != null:
+                            self.add_error("UnresolvedImportName", "module '" + target + "' does not export '" + original + "'", item.span)
+                            var unknown_ext_nf: Symbol = self.make_symbol(name, SymbolKind.Unknown, self.type_unknown, item.span)
+                            self.insert_symbol(self.top_scope, unknown_ext_nf)
+                        else:
+                            self.add_error("MissingExtension", "extension module '" + target + "' is not available: no installed extension manifest declares it (searched: " + ext_registry_roots_text() + ")", item.span)
+                            var unknown_ext_missing: Symbol = self.make_symbol(name, SymbolKind.Unknown, self.type_unknown, item.span)
+                            self.insert_symbol(self.top_scope, unknown_ext_missing)
                 else:
                     if self.has_project_context and not external and resolved:
                         self.add_error("UnresolvedImportName", "module '" + target + "' does not export '" + original + "'", item.span)
@@ -3900,6 +4053,7 @@ class Sema:
                 self.validate_param_list(fn.params)
                 fty.own_type_param_names = fn_own_names
                 fty.own_type_param_bounds = fn_own_bounds
+                self.apply_coroutine_signature(fn, fty, 0, false)
                 self.set_active_type_params(prev_active, prev_bounds)
                 var fsym: Symbol = self.make_symbol(fn.name.name, SymbolKind.Function, fty, fn.name.span)
                 fsym.own_type_param_names = fn_own_names
@@ -4302,6 +4456,7 @@ class Sema:
                     self.set_active_type_params(own_names, own_bounds)
                 var fmty: SemaType = self.make_function_type(fd.params, fd.ret_ty)
                 self.validate_param_list(fd.params)
+                self.apply_coroutine_signature(fd, fmty, 3, false)
                 self.in_static_member = false
                 self.static_class_params = []
                 self.set_active_type_params([], [])
@@ -4350,6 +4505,8 @@ class Sema:
             var own_opt: Symbol? = self.find_symbol_in_list(own_syms, cand.name)
             if own_opt != null:
                 var own_trait_sym: Symbol = own_opt as Symbol
+                if cand.kind == SymbolKind.Method and own_trait_sym.kind == SymbolKind.Method and cand.type.is_coroutine != own_trait_sym.type.is_coroutine:
+                    self.add_generic_error("OverrideCoroutineMismatch", "trait method '" + own_trait_sym.name + "' changes the coroutine (async) contract of an inherited trait method", own_trait_sym.span)
                 if self.const_compat_deferred(cand, own_trait_sym):
                     # t16：trait 间 const 值在成员体求值后才确定，延迟到 analyze 末尾复核。
                     self.defer_trait_const_check(tsym.name, true, cand)
@@ -4577,6 +4734,8 @@ class Sema:
             var own_opt: Symbol? = self.find_member(class_sym, cand.name)
             if own_opt != null:
                 var own_cls_sym: Symbol = own_opt as Symbol
+                if cand.kind == SymbolKind.Method and own_cls_sym.kind == SymbolKind.Method and cand.type.is_coroutine != own_cls_sym.type.is_coroutine:
+                    self.add_generic_error("OverrideCoroutineMismatch", "method '" + own_cls_sym.name + "' changes the coroutine (async) contract of a used trait method", own_cls_sym.span)
                 if self.const_compat_deferred(cand, own_cls_sym):
                     # t16：类 const 的值在 analyze_decls 才求值；合并阶段先记录待复核，
                     # 同值→兼容跳过 trait 成员；异值→analyze 末尾 TraitMemberConflict。
@@ -4606,6 +4765,8 @@ class Sema:
                     continue
                 if cand.kind == SymbolKind.Method and bm.kind == SymbolKind.Method:
                     var base_eff: SemaType = self.member_type_for_receiver(class_sym.type, bm)
+                    if cand.type.is_coroutine != base_eff.is_coroutine:
+                        self.add_generic_error("OverrideCoroutineMismatch", "trait method '" + cand.name + "' changes the coroutine (async) contract of the inherited method", cand.span)
                     if self.trait_signature_compatible_ex(cand.type, base_eff, bm.is_abstract and not cand.is_abstract):
                         accepted.append(cand)
                     else:
@@ -4839,6 +5000,8 @@ class Sema:
                 old_eff_type = self.member_type_for_receiver(class_sym.base_type as SemaType, old)
             else:
                 old_eff_type = self.member_type_for_receiver(class_sym.type, old)
+            if member.type.is_coroutine != old_eff_type.is_coroutine:
+                self.add_generic_error("OverrideCoroutineMismatch", "method '" + member.name + "' changes the coroutine (async) contract of the overridden method", member.span)
             if not self.override_signature_compatible_ex(member.type, old_eff_type, old.is_abstract):
                 # §4.5.2：静态方法覆写签名不兼容（L1）；实例方法沿同一文案。
                 self.add_error("OverrideSignatureMismatch", "method '" + member.name + "' is not signature-compatible with the overridden method", member.span)
@@ -5135,6 +5298,8 @@ class Sema:
             var iinst: SemaType = inst_opt as SemaType
             var iargs: Array[SemaType] = self.iface_args_filled(isym, iinst.type_args)
             var req_ft: SemaType = self.subst_type(imem.type, isym.type_param_names, iargs)
+            if req_ft.is_coroutine != ex.type.is_coroutine:
+                self.add_generic_error("OverrideCoroutineMismatch", "explicit implementation of '" + qname + "." + ex.name + "' changes the coroutine (async) contract of the interface method", ex.span)
             if not self.iface_method_signature_compatible(req_ft, ex.type):
                 self.add_generic_error("InterfaceImplementationMismatch", "explicit implementation of '" + qname + "." + ex.name + "' has an incompatible signature", ex.span)
 
@@ -5174,6 +5339,8 @@ class Sema:
                                 if not is_abs:
                                     self.add_generic_error("InterfaceNotSatisfied", "class '" + class_sym.name + "' does not satisfy an interface method requirement", class_sym.span)
                                 continue
+                            if req_ty.is_coroutine != cand.type.is_coroutine:
+                                self.add_generic_error("OverrideCoroutineMismatch", "implementation of '" + inst.name + "." + imem.name + "' changes the coroutine (async) contract of the interface method", cand.span)
                             if not self.iface_method_signature_compatible(req_ty, cand.type):
                                 if not is_abs:
                                     self.add_generic_error("InterfaceImplementationMismatch", "implementation of '" + inst.name + "." + imem.name + "' has an incompatible signature", cand.span)
@@ -5552,6 +5719,7 @@ class Sema:
                         self.validate_param_list(fm.decl.params)
                         fmty.own_type_param_names = m_own_names
                         fmty.own_type_param_bounds = m_own_bounds
+                        self.apply_coroutine_signature(fm.decl, fmty, 1, cls.is_abstract)
                         # `_init` 构造器声明约束（§3.3 / x01 / x02）。
                         if fm.decl.name.name == "_init":
                             if fm.decl.is_static:
@@ -5655,6 +5823,7 @@ class Sema:
                         self.set_active_type_params(isym.type_param_names, isym.type_param_bounds)
                         var imty: SemaType = self.make_function_type(im.decl.params, im.decl.ret_ty)
                         self.validate_param_list(im.decl.params)
+                        self.apply_coroutine_signature(im.decl, imty, 2, true)
                         var imsym: Symbol = self.make_symbol(im.decl.name.name, SymbolKind.Method, imty, im.decl.name.span)
                         imsym.owner_class = isym.name
                         imsym.member_pos = ipos
@@ -6094,6 +6263,35 @@ class Sema:
         self.lambda_expr_body = old_expr_body
         return self.type_callable
 
+    # async/await 批次 v1：await 操作数必须静态为非空 Task[T]；结果类型 = T
+    # （void 合法）。可空 Task 未收窄走既有 NullableAccess；any/非 Task/signal 标记 →
+    # InvalidAwaitTarget（@ 操作数 span）。非法位置（_init / lambda / 初始化器 /
+    # 默认值 / 顶层表达式）→ InvalidAwaitPlacement（@ await span）。
+    func check_await_expr(ae: AwaitExpr) -> SemaType:
+        var operand_t: SemaType = self.type_unknown
+        var operand_span: Span = ae.span
+        if ae.operand != null:
+            var aop: Expr = ae.operand as Expr
+            operand_span = aop.span
+            # signal 标记类型在 await 操作数位置不是“值使用”：不让包装层报
+            # InvalidSignalUse，而是由下面按 InvalidAwaitTarget 报（§2.3/§3.5.4）。
+            self.signal_chain_depth = self.signal_chain_depth + 1
+            operand_t = self.check_expr(aop)
+            self.signal_chain_depth = self.signal_chain_depth - 1
+        var placement_ok: bool = self.in_function_body and not self.in_init_body and not self.lambda_stack_active()
+        if not placement_ok:
+            self.add_error("InvalidAwaitPlacement", "'await' is not allowed in this position", ae.span)
+            return self.type_error
+        if self.is_errorish(operand_t):
+            return self.type_error
+        if operand_t.kind == TypeKind.Task and operand_t.is_nullable:
+            self.add_error("NullableAccess", "nullable value must be narrowed before awaiting", operand_span)
+            return self.type_error
+        if operand_t.kind != TypeKind.Task or operand_t.element == null:
+            self.add_error("InvalidAwaitTarget", "'await' requires a Task[T] operand", operand_span)
+            return self.type_error
+        return operand_t.element as SemaType
+
     func check_expr(expr: Expr) -> SemaType:
         return self.check_expr_expected(expr, null)
 
@@ -6140,6 +6338,8 @@ class Sema:
 
     func check_expr_expected_inner(expr: Expr, expected: SemaType?) -> SemaType:
         var node_is_callee: bool = self.callee_current
+        if expr is AwaitExpr:
+            return self.check_await_expr(expr as AwaitExpr)
         if expr is TypeApplyExpr:
             return self.check_type_apply(expr as TypeApplyExpr, expected)
         if expr is LambdaExpr:
@@ -6734,9 +6934,12 @@ class Sema:
         if not super_args_ok:
             return self.type_error
         var target_ft: SemaType = super_eff_ft
+        var super_ret: SemaType = self.type_void
         if target_ft.return_type != null:
-            return target_ft.return_type as SemaType
-        return self.type_void
+            super_ret = target_ft.return_type as SemaType
+        if target_ft.is_coroutine:
+            return self.make_task_type(super_ret)
+        return super_ret
 
     func check_call(call: CallExpr) -> SemaType:
         call.is_dynamic_callable = false
@@ -6810,9 +7013,13 @@ class Sema:
             if not call_args_ok:
                 # oracle：实参检查失败时调用表达式的类型为 Error（避免后续再报级联的 TypeMismatch）。
                 return self.type_error
+            var callee_ret: SemaType = self.type_void
             if callee_t.return_type != null:
-                return callee_t.return_type as SemaType
-            return self.type_void
+                callee_ret = callee_t.return_type as SemaType
+            if callee_t.is_coroutine:
+                # 调用协程函数/方法得到 Task[声明的返回类型]（void 也包成 Task[void]）。
+                return self.make_task_type(callee_ret)
+            return callee_ret
         if callee_t.kind == TypeKind.Any or self.is_errorish(callee_t):
             var builtin_name: String = self.builtin_callee_name(call)
             var builtin_arg_types: Array[SemaType] = []
@@ -10523,7 +10730,10 @@ class Sema:
             var es: ExprStmt = stmt as ExprStmt
             if es.expr != null:
                 var ee: Expr = es.expr as Expr
-                self.check_expr(ee)
+                var es_t: SemaType = self.check_expr(ee)
+                # TaskDiscarded：静态类型为 Task[...] 的表达式不得作为表达式语句丢弃。
+                if es_t.kind == TypeKind.Task:
+                    self.add_error("TaskDiscarded", "task result is discarded; await or spawn it explicitly", ee.span)
             return
         if stmt is IfStmt:
             var ifs: IfStmt = stmt as IfStmt
@@ -10923,11 +11133,15 @@ class Sema:
         var old_member_pos: int = self.current_member_pos
         var old_handler_depth: int = self.handler_depth
         var old_in_dead: bool = self.in_dead_stmt
+        var old_in_function_body: bool = self.in_function_body
+        var old_in_init_body: bool = self.in_init_body
         var old_out_returns: Array[FlowState] = self.outcome_returns
         var old_out_raises: Array[FlowState] = self.outcome_raises
         var old_try_assign: Array[TryAssignFrame] = self.try_assign_stack
         self.current_function = fn
         self.current_class = owner
+        self.in_function_body = fn.body != null
+        self.in_init_body = fn.name.name == "_init"
         self.in_instance_method = owner != null and not fn.is_static
         self.loop_depth = 0
         self.in_member_initializer = false
@@ -11091,6 +11305,8 @@ class Sema:
         self.current_member_pos = old_member_pos
         self.handler_depth = old_handler_depth
         self.in_dead_stmt = old_in_dead
+        self.in_function_body = old_in_function_body
+        self.in_init_body = old_in_init_body
         self.outcome_returns = old_out_returns
         self.outcome_raises = old_out_raises
         self.try_assign_stack = old_try_assign
@@ -11860,6 +12076,167 @@ class Sema:
         if op == AugOp.ShiftRight:
             return BinaryOp.ShiftRight
         return BinaryOp.Add
+
+# ---------------------------------------------------------------------------
+# async/await 批次 v1：协程发现 AST 扫描（只读；不进入嵌套 lambda 体）
+# ---------------------------------------------------------------------------
+
+func async_expr_has_await(expr: Expr?) -> bool:
+    if expr == null:
+        return false
+    var e: Expr = expr as Expr
+    if e is AwaitExpr:
+        return true
+    if e is LambdaExpr:
+        # 协程体里的 lambda 永远是同步 lambda；其体内 await 非法且不触发外层协程判定。
+        return false
+    if e is UnaryExpr:
+        var ue: UnaryExpr = e as UnaryExpr
+        return async_expr_has_await(ue.operand)
+    if e is BinaryExpr:
+        var be: BinaryExpr = e as BinaryExpr
+        if async_expr_has_await(be.left):
+            return true
+        return async_expr_has_await(be.right)
+    if e is ConditionalExpr:
+        var ce: ConditionalExpr = e as ConditionalExpr
+        if async_expr_has_await(ce.then_branch):
+            return true
+        if async_expr_has_await(ce.condition):
+            return true
+        return async_expr_has_await(ce.else_branch)
+    if e is IsExpr:
+        var ise: IsExpr = e as IsExpr
+        return async_expr_has_await(ise.expr)
+    if e is AsExpr:
+        var ase: AsExpr = e as AsExpr
+        return async_expr_has_await(ase.expr)
+    if e is CallExpr:
+        var calle: CallExpr = e as CallExpr
+        if async_expr_has_await(calle.callee):
+            return true
+        for carg in calle.args:
+            if async_expr_has_await(carg.value):
+                return true
+        return false
+    if e is MemberExpr:
+        var me: MemberExpr = e as MemberExpr
+        return async_expr_has_await(me.object)
+    if e is TypeApplyExpr:
+        var tae: TypeApplyExpr = e as TypeApplyExpr
+        return async_expr_has_await(tae.base)
+    if e is IndexExpr:
+        var ixe: IndexExpr = e as IndexExpr
+        if async_expr_has_await(ixe.object):
+            return true
+        return async_expr_has_await(ixe.index)
+    if e is ArrayExpr:
+        var are: ArrayExpr = e as ArrayExpr
+        for ael in are.elements:
+            if async_expr_has_await(ael):
+                return true
+        return false
+    if e is TupleExpr:
+        var tue: TupleExpr = e as TupleExpr
+        for tel in tue.elements:
+            if async_expr_has_await(tel):
+                return true
+        return false
+    if e is BraceExpr:
+        var bre: BraceExpr = e as BraceExpr
+        for bent in bre.entries:
+            if async_expr_has_await(bent.key):
+                return true
+            if async_expr_has_await(bent.value):
+                return true
+        return false
+    return false
+
+func async_block_has_await(block: Block?) -> bool:
+    if block == null:
+        return false
+    var b: Block = block as Block
+    for st in b.stmts:
+        if async_stmt_has_await(st):
+            return true
+    return false
+
+func async_stmt_has_await(st: Stmt) -> bool:
+    if st is VarStmt:
+        var vs: VarStmt = st as VarStmt
+        return async_expr_has_await(vs.decl.init)
+    if st is ConstStmt:
+        var cs: ConstStmt = st as ConstStmt
+        return async_expr_has_await(cs.decl.init)
+    if st is AssignStmt:
+        var asg: AssignStmt = st as AssignStmt
+        if async_expr_has_await(asg.value):
+            return true
+        return async_expr_has_await(asg.target)
+    if st is AugAssignStmt:
+        var aug: AugAssignStmt = st as AugAssignStmt
+        if async_expr_has_await(aug.value):
+            return true
+        return async_expr_has_await(aug.target)
+    if st is ExprStmt:
+        var es: ExprStmt = st as ExprStmt
+        return async_expr_has_await(es.expr)
+    if st is IfStmt:
+        var ifs: IfStmt = st as IfStmt
+        for br in ifs.branches:
+            if async_expr_has_await(br.cond):
+                return true
+            if async_block_has_await(br.body):
+                return true
+        return async_block_has_await(ifs.else_body)
+    if st is WhileStmt:
+        var ws: WhileStmt = st as WhileStmt
+        if async_expr_has_await(ws.cond):
+            return true
+        return async_block_has_await(ws.body)
+    if st is ForStmt:
+        var fs: ForStmt = st as ForStmt
+        if async_expr_has_await(fs.iterable):
+            return true
+        return async_block_has_await(fs.body)
+    if st is ReturnStmt:
+        var rs: ReturnStmt = st as ReturnStmt
+        return async_expr_has_await(rs.value)
+    if st is TryStmt:
+        var ts: TryStmt = st as TryStmt
+        if async_block_has_await(ts.body):
+            return true
+        for h in ts.handlers:
+            if async_block_has_await(h.body):
+                return true
+        if async_block_has_await(ts.else_body):
+            return true
+        return async_block_has_await(ts.finally_body)
+    if st is RaiseStmt:
+        var ras: RaiseStmt = st as RaiseStmt
+        if async_expr_has_await(ras.value):
+            return true
+        return async_expr_has_await(ras.cause)
+    if st is MatchStmt:
+        var ms: MatchStmt = st as MatchStmt
+        if async_expr_has_await(ms.subject):
+            return true
+        for arm in ms.arms:
+            if async_expr_has_await(arm.guard):
+                return true
+            if async_block_has_await(arm.body):
+                return true
+        return false
+    if st is WithStmt:
+        var wst: WithStmt = st as WithStmt
+        for wi in wst.items:
+            if async_expr_has_await(wi.context):
+                return true
+        return async_block_has_await(wst.body)
+    return false
+
+func async_body_has_await(block: Block) -> bool:
+    return async_block_has_await(block)
 
 # 便捷入口：分析一个 Module，返回诊断列表。
 func analyze_module(module: Module) -> Array[SemaDiagnostic]:

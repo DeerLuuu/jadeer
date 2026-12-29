@@ -1,0 +1,18 @@
+# t5 independent: contract section 6.7 sample A (yield_now round trip).
+from std.async import spawn, yield_now
+
+func a() -> void:
+    print("A1")
+    await yield_now()
+    print("A2")
+
+func b() -> void:
+    print("B1")
+    await yield_now()
+    print("B2")
+
+func main() -> void:
+    spawn[void](a())
+    spawn[void](b())
+    await yield_now()
+    print("M")

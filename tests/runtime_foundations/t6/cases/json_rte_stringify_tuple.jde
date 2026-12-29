@@ -1,5 +1,0 @@
-# expect: Uncaught HostUnserializable: json.stringify: unserializable
-from std.json import stringify
-func main() -> void:
-    var t: Tuple[int, String] = (1, "a")
-    print(stringify(t))

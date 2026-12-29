@@ -629,6 +629,24 @@ uint64_t jpl_monotonic_ms(void) {
     return (uint64_t)GetTickCount64();
 }
 
+/* Microsecond monotonic clock for GC / VM profiling (Phase 0).  Win32
+ * GetTickCount64 is millisecond-resolution, so this uses the performance
+ * counter.  Split seconds/remainder so the microsecond result cannot
+ * overflow for realistic uptimes. */
+uint64_t jpl_monotonic_us(void) {
+    LARGE_INTEGER freq;
+    LARGE_INTEGER counter;
+    if (!QueryPerformanceFrequency(&freq) || freq.QuadPart <= 0 ||
+        !QueryPerformanceCounter(&counter) || counter.QuadPart < 0) {
+        return (uint64_t)GetTickCount64() * 1000u;
+    }
+    {
+        uint64_t f = (uint64_t)freq.QuadPart;
+        uint64_t c = (uint64_t)counter.QuadPart;
+        return (c / f) * 1000000u + (c % f) * 1000000u / f;
+    }
+}
+
 int64_t jpl_unix_ms(void) {
     FILETIME ft;
     uint64_t ticks;
@@ -965,6 +983,14 @@ uint64_t jpl_monotonic_ms(void) {
         abort();
     }
     return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000L);
+}
+
+uint64_t jpl_monotonic_us(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
+        abort();
+    }
+    return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)(ts.tv_nsec / 1000L);
 }
 
 int64_t jpl_unix_ms(void) {
@@ -1335,6 +1361,10 @@ JResult j_process_env(JState* s, const char* name, size_t name_len,
 
 uint64_t j_time_monotonic_ms(void) {
     return jpl_monotonic_ms();
+}
+
+uint64_t j_time_monotonic_us(void) {
+    return jpl_monotonic_us();
 }
 
 int64_t j_time_unix_ms(void) {
