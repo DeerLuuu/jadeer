@@ -2024,20 +2024,61 @@ static bool jv_is_string(const JsonValue* v) {
     return v != NULL && v->type == JSON_STRING;
 }
 
-/* Resolve the optional jadeer.json project manifest for automatic project
- * mode.  The nearest manifest at or above the entry directory wins.
- *
- * Returns 1 and sets *out_sema_abs to the resolved source root when a valid
- * manifest is found; returns 0 when no manifest exists; returns -1 after
- * printing an error (exit 3) for an unreadable or invalid manifest.
- *
- * Manifest schema (v1):
- *   { "semaRoot": "relative/or/absolute/path" }
- * `semaRoot` is optional: when absent/null the manifest directory itself is
- * the source root. Non-string/empty values and malformed JSON are config
- * errors. Unknown fields are ignored for forward compatibility.
- */
-static int resolve_manifest_sema_root(const char* entry_abs, char** out_sema_abs) {
+/* Parsed project manifest (`jadeer.json`).  The nearest manifest at or above
+ * a starting directory wins.  Optional fields:
+ *   $schema, name, description, semaRoot, entry,
+ *   build.outDir, build.artifactName, run.maxSteps
+ * Unknown fields are ignored for forward compatibility. */
+typedef struct ProjectManifest {
+    bool found;
+    char* dir;                   /* manifest directory, absolute */
+    char* sema_abs;              /* resolved semaRoot (default: dir) */
+    char* entry_raw;             /* raw entry string, NULL when absent */
+    char* entry_abs;             /* resolved entry path, NULL when absent */
+    char* build_out_dir_abs;     /* resolved build.outDir, or NULL */
+    char* build_artifact_name;   /* build.artifactName, or NULL */
+    char* run_max_steps;         /* canonical run.maxSteps, or NULL */
+} ProjectManifest;
+
+static void manifest_init(ProjectManifest* m) {
+    memset(m, 0, sizeof(*m));
+}
+
+static void manifest_free(ProjectManifest* m) {
+    free(m->dir);
+    free(m->sema_abs);
+    free(m->entry_raw);
+    free(m->entry_abs);
+    free(m->build_out_dir_abs);
+    free(m->build_artifact_name);
+    free(m->run_max_steps);
+    memset(m, 0, sizeof(*m));
+}
+
+/* Copy a JSON string (no embedded NULs) to a fresh C string.  NULL on wrong
+ * type, embedded NUL or allocation failure. */
+static char* jv_string_copy(const JsonValue* v) {
+    const JStr* s;
+    char* p;
+    if (v == NULL || v->type != JSON_STRING) {
+        return NULL;
+    }
+    s = &v->as.string;
+    if (memchr(s->data, '\0', s->len) != NULL) {
+        return NULL;
+    }
+    p = (char*)malloc(s->len + 1u);
+    if (p == NULL) {
+        return NULL;
+    }
+    if (s->len > 0) {
+        memcpy(p, s->data, s->len);
+    }
+    p[s->len] = '\0';
+    return p;
+}
+
+static int load_project_manifest(const char* start_dir, ProjectManifest* out) {
     char* dir = NULL;
     char* manifest = NULL;
     char* manifest_dir = NULL;
@@ -2045,11 +2086,12 @@ static int resolve_manifest_sema_root(const char* entry_abs, char** out_sema_abs
     size_t data_len = 0;
     JsonValue* root = NULL;
     char jerr[256];
-    char* result = NULL;
     int status = 0;
+    const JsonValue* v;
+    char* parsed = NULL;
 
-    *out_sema_abs = NULL;
-    dir = path_dirname(entry_abs);
+    manifest_init(out);
+    dir = xstrdup(start_dir);
     if (dir == NULL) {
         err_printf("out of memory");
         return -1;
@@ -2107,51 +2149,192 @@ static int resolve_manifest_sema_root(const char* entry_abs, char** out_sema_abs
         status = -1;
         goto done;
     }
-    {
-        const JsonValue* sr = obj_get(root, "semaRoot");
-        if (sr == NULL || sr->type == JSON_NULL) {
-            result = xstrdup(manifest_dir);
-            manifest_dir = NULL;
-            if (result == NULL) {
-                err_printf("out of memory");
-                status = -1;
-                goto done;
-            }
-        } else if (sr->type != JSON_STRING) {
-            err_printf("invalid jadeer.json: %s: semaRoot must be a non-empty string", manifest);
+    out->dir = manifest_dir;
+    manifest_dir = NULL;
+
+    /* $schema / name / description: accepted and type-checked.  They are
+     * metadata/tooling hints; the native CLI does not otherwise consume them. */
+    v = obj_get(root, "$schema");
+    if (v != NULL) {
+        parsed = (v->type == JSON_STRING && v->as.string.len > 0 && memchr(v->as.string.data, '\0', v->as.string.len) == NULL)
+                     ? jv_string_copy(v) : NULL;
+        if (parsed == NULL) {
+            err_printf("invalid jadeer.json: %s: $schema must be a non-empty string", manifest);
             status = -1;
             goto done;
-        } else {
-            const JStr* s = &sr->as.string;
-            char* raw;
-            if (s->len == 0 || memchr(s->data, '\0', s->len) != NULL) {
-                err_printf("invalid jadeer.json: %s: semaRoot must be a non-empty string", manifest);
-                status = -1;
-                goto done;
+        }
+        free(parsed);
+        parsed = NULL;
+    }
+    v = obj_get(root, "name");
+    if (v != NULL) {
+        parsed = (v->type == JSON_STRING && v->as.string.len > 0 && memchr(v->as.string.data, '\0', v->as.string.len) == NULL)
+                     ? jv_string_copy(v) : NULL;
+        if (parsed == NULL) {
+            err_printf("invalid jadeer.json: %s: name must be a non-empty string", manifest);
+            status = -1;
+            goto done;
+        }
+        free(parsed);
+        parsed = NULL;
+    }
+    v = obj_get(root, "description");
+    if (v != NULL) {
+        parsed = jv_string_copy(v);
+        if (v->type != JSON_STRING || parsed == NULL) {
+            err_printf("invalid jadeer.json: %s: description must be a string", manifest);
+            status = -1;
+            goto done;
+        }
+        free(parsed);
+        parsed = NULL;
+    }
+
+    /* semaRoot: omitted/null means the manifest directory itself. */
+    v = obj_get(root, "semaRoot");
+    if (v == NULL || v->type == JSON_NULL) {
+        out->sema_abs = xstrdup(out->dir);
+        if (out->sema_abs == NULL) {
+            err_printf("out of memory");
+            status = -1;
+            goto done;
+        }
+    } else {
+        parsed = jv_string_copy(v);
+        if (parsed == NULL || parsed[0] == '\0') {
+            err_printf("invalid jadeer.json: %s: semaRoot must be a non-empty string", manifest);
+            free(parsed);
+            parsed = NULL;
+            status = -1;
+            goto done;
+        }
+        out->sema_abs = normalize_abs(out->dir, parsed);
+        free(parsed);
+        parsed = NULL;
+        if (out->sema_abs == NULL) {
+            err_printf("out of memory");
+            status = -1;
+            goto done;
+        }
+    }
+
+    /* entry: optional default entry, relative to the manifest directory. */
+    v = obj_get(root, "entry");
+    if (v != NULL) {
+        parsed = jv_string_copy(v);
+        if (parsed == NULL || parsed[0] == '\0') {
+            err_printf("invalid jadeer.json: %s: entry must be a non-empty string", manifest);
+            free(parsed);
+            parsed = NULL;
+            status = -1;
+            goto done;
+        }
+        out->entry_raw = parsed;
+        parsed = NULL;
+        out->entry_abs = normalize_abs(out->dir, out->entry_raw);
+        if (out->entry_abs == NULL) {
+            err_printf("out of memory");
+            status = -1;
+            goto done;
+        }
+    }
+
+    /* build: optional object with outDir and artifactName. */
+    v = obj_get(root, "build");
+    if (v != NULL) {
+        if (v->type != JSON_OBJECT) {
+            err_printf("invalid jadeer.json: %s: build must be an object", manifest);
+            status = -1;
+            goto done;
+        }
+        {
+            const JsonValue* od = obj_get(v, "outDir");
+            if (od != NULL) {
+                parsed = jv_string_copy(od);
+                if (parsed == NULL || parsed[0] == '\0') {
+                    err_printf("invalid jadeer.json: %s: build.outDir must be a non-empty string", manifest);
+                    free(parsed);
+                    parsed = NULL;
+                    status = -1;
+                    goto done;
+                }
+                out->build_out_dir_abs = normalize_abs(out->dir, parsed);
+                free(parsed);
+                parsed = NULL;
+                if (out->build_out_dir_abs == NULL) {
+                    err_printf("out of memory");
+                    status = -1;
+                    goto done;
+                }
             }
-            raw = (char*)malloc(s->len + 1u);
-            if (raw == NULL) {
-                err_printf("out of memory");
-                status = -1;
-                goto done;
-            }
-            memcpy(raw, s->data, s->len);
-            raw[s->len] = '\0';
-            result = normalize_abs(manifest_dir, raw);
-            free(raw);
-            if (result == NULL) {
-                err_printf("out of memory");
-                status = -1;
-                goto done;
+            {
+                const JsonValue* an = obj_get(v, "artifactName");
+                if (an != NULL) {
+                    parsed = jv_string_copy(an);
+                    if (parsed == NULL || parsed[0] == '\0' ||
+                        strchr(parsed, '/') != NULL || strchr(parsed, '\\') != NULL ||
+                        strcmp(parsed, ".") == 0 || strcmp(parsed, "..") == 0) {
+                        err_printf("invalid jadeer.json: %s: build.artifactName must be a non-empty file name without path separators", manifest);
+                        free(parsed);
+                        parsed = NULL;
+                        status = -1;
+                        goto done;
+                    }
+                    out->build_artifact_name = parsed;
+                    parsed = NULL;
+                }
             }
         }
     }
-    *out_sema_abs = result;
-    result = NULL;
+
+    /* run: optional object with maxSteps ("unlimited" or a non-negative integer). */
+    v = obj_get(root, "run");
+    if (v != NULL) {
+        if (v->type != JSON_OBJECT) {
+            err_printf("invalid jadeer.json: %s: run must be an object", manifest);
+            status = -1;
+            goto done;
+        }
+        {
+            const JsonValue* ms = obj_get(v, "maxSteps");
+            if (ms != NULL) {
+                if (ms->type == JSON_STRING) {
+                    parsed = jv_string_copy(ms);
+                    if (parsed == NULL || strcmp(parsed, "unlimited") != 0) {
+                        err_printf("invalid jadeer.json: %s: run.maxSteps must be 'unlimited' or a non-negative integer", manifest);
+                        free(parsed);
+                        parsed = NULL;
+                        status = -1;
+                        goto done;
+                    }
+                    out->run_max_steps = parsed;
+                    parsed = NULL;
+                } else if (ms->type == JSON_NUMBER && ms->as.number.is_int && ms->as.number.integer >= 0) {
+                    char buf[64];
+                    (void)snprintf(buf, sizeof(buf), "%lld", ms->as.number.integer);
+                    out->run_max_steps = xstrdup(buf);
+                    if (out->run_max_steps == NULL) {
+                        err_printf("out of memory");
+                        status = -1;
+                        goto done;
+                    }
+                } else {
+                    err_printf("invalid jadeer.json: %s: run.maxSteps must be 'unlimited' or a non-negative integer", manifest);
+                    status = -1;
+                    goto done;
+                }
+            }
+        }
+    }
+
+    out->found = true;
     status = 1;
 
 done:
-    free(result);
+    free(parsed);
+    if (status != 1) {
+        manifest_free(out);
+    }
     if (root != NULL) {
         json_free(root);
     }
@@ -2159,6 +2342,58 @@ done:
     free(manifest);
     free(manifest_dir);
     return status;
+}
+
+/* Make sure an absolute directory exists, creating missing ancestors.  Used
+ * only for manifest-provided build.outDir.  Returns false and sets g_os_error
+ * (or a reason string via the caller) on failure. */
+static bool ensure_project_directory(const char* abs_dir) {
+    StrList missing;
+    char* cur = NULL;
+    size_t i;
+    bool ok = true;
+    sl_init(&missing);
+    if (plat_is_directory(abs_dir)) {
+        sl_free(&missing);
+        return true;
+    }
+    cur = xstrdup(abs_dir);
+    if (cur == NULL) {
+        sl_free(&missing);
+        g_os_error = 5u;
+        return false;
+    }
+    while (cur != NULL && !plat_is_directory(cur)) {
+        if (plat_path_exists(cur)) {
+            free(cur);
+            cur = NULL;
+            ok = false;
+            break;
+        }
+        sl_push(&missing, cur);
+        if (missing.oom) {
+            cur = NULL;
+            ok = false;
+            break;
+        }
+        cur = path_parent_new(cur);
+    }
+    free(cur);
+    if (ok) {
+        i = missing.count;
+        while (i > 0) {
+            i--;
+            if (!plat_mkdir(missing.items[i]) && !plat_is_directory(missing.items[i])) {
+                ok = false;
+                break;
+            }
+        }
+    }
+    sl_free(&missing);
+    if (!ok) {
+        g_os_error = 5u;
+    }
+    return ok;
 }
 
 static bool jv_is_int(const JsonValue* v, long long* out) {
@@ -2752,9 +2987,6 @@ static void parse_sub(Command cmd, char* const* toks, int n, CliOptions* o) {
     if (o->usage_error) {
         return;
     }
-    if (o->entry == NULL) {
-        set_usage_error(o, "missing entry file");
-    }
     if (cmd == CMD_SYMBOLS && !o->usage_error) {
         if (o->out_seen == o->stdout_seen) {
             set_usage_error(o, "exactly one of '-o <path>' or '--stdout' is required");
@@ -2811,11 +3043,11 @@ static const char* k_top_help =
     "Usage:\n"
     "  jadeer new <path>\n"
     "  jadeer init [path]\n"
-    "  jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
-    "  jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]\n"
-    "  jadeer run   <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>]\n"
+    "  jadeer build [<entry.jde>] [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
+    "  jadeer check [<entry.jde>] [--sema-root <dir>] [--json] [--diagnostics-json <path>]\n"
+    "  jadeer run   [<entry.jde>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
     "               [--max-steps <n|unlimited>] [-- <program args>...]\n"
-    "  jadeer symbols <entry.jde> [--sema-root <dir>] (-o <out.json> | --stdout)\n"
+    "  jadeer symbols [<entry.jde>] [--sema-root <dir>] (-o <out.json> | --stdout)\n"
     "  jadeer --help | -h\n"
     "  jadeer --version\n"
     "\n"
@@ -2841,6 +3073,10 @@ static const char* k_top_help =
     "  The manifest is a JSON object; optional string field semaRoot is resolved\n"
     "  relative to the manifest directory and defaults to that directory.\n"
     "  An explicit --sema-root overrides jadeer.json.\n"
+    "  Optional manifest fields: name, description, $schema, entry; build.outDir,\n"
+    "  build.artifactName; run.maxSteps. entry supplies the default when no entry\n"
+    "  argument is given; build.outDir/artifactName choose the default build\n"
+    "  output; run.maxSteps sets the default run budget (--max-steps overrides).\n"
     "\n"
     "Toolchain discovery:\n"
     "  jadeer drives the native jadeer-vm with the self-hosted compiler image stage1.jbc.\n"
@@ -2860,7 +3096,7 @@ static const char* k_top_help =
     "  5  runtime failure while running the program (run only)\n";
 
 static const char* k_build_help =
-    "Usage: jadeer build <entry.jde> [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
+    "Usage: jadeer build [<entry.jde>] [-o <out.jbc>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
     "\n"
     "Compile one entry file (single-file mode), or the import graph rooted at the\n"
     "entry (project mode: --sema-root, or automatic jadeer.json discovery), through\n"
@@ -2881,12 +3117,17 @@ static const char* k_build_help =
     "as a separate argument ('--opt value'; '--opt=value' is not supported).\n"
     "With --diagnostics-json the document is published before the image; on any\n"
     "failure a previously existing output image is left untouched.\n"
+    "When jadeer.json is discovered, its optional entry field supplies the entry\n"
+    "if none is given; build.outDir and build.artifactName choose the default\n"
+    "output when -o is absent (outDir is created if missing). An explicit -o\n"
+    "overrides manifest build defaults. An explicit --sema-root with an entry\n"
+    "bypasses manifest discovery.\n"
     "\n"
     "Exit codes: 0 success, 2 usage error, 3 environment/toolchain/input error,\n"
     "            4 compilation failed.\n";
 
 static const char* k_check_help =
-    "Usage: jadeer check <entry.jde> [--sema-root <dir>] [--json] [--diagnostics-json <path>]\n"
+    "Usage: jadeer check [<entry.jde>] [--sema-root <dir>] [--json] [--diagnostics-json <path>]\n"
     "\n"
     "Run the complete compile pipeline (lex, parse, sema, HIR lowering, link and\n"
     "bytecode emission) and report its diagnostics. No .jbc image is published.\n"
@@ -2902,12 +3143,13 @@ static const char* k_check_help =
     "\n"
     "Options may appear before or after the entry file. Option values must be passed\n"
     "as a separate argument ('--opt value'; '--opt=value' is not supported).\n"
+    "When no entry is given, the nearest jadeer.json entry field is used.\n"
     "\n"
     "Exit codes: 0 compilation succeeded, 2 usage error,\n"
     "            3 environment/toolchain/input error, 4 compilation failed.\n";
 
 static const char* k_run_help =
-    "Usage: jadeer run <entry.jde> [--sema-root <dir>] [--diagnostics-json <path>]\n"
+    "Usage: jadeer run [<entry.jde>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
     "                  [--max-steps <n|unlimited>] [-- <program args>...]\n"
     "\n"
     "Compile the entry to a private temporary .jbc image and, when compilation\n"
@@ -2933,13 +3175,16 @@ static const char* k_run_help =
     "Options may appear before or after the entry file. Option values must be passed\n"
     "as a separate argument ('--opt value'; '--opt=value' is not supported).\n"
     "The program's stdout/stderr are passed through byte for byte; jadeer adds no text.\n"
+    "When no entry is given, the nearest jadeer.json entry field is used. Its\n"
+    "optional run.maxSteps ('unlimited' or a non-negative integer) is the default\n"
+    "step budget; an explicit --max-steps overrides it.\n"
     "\n"
     "Exit codes: 0 program exited normally, 1 uncaught throwable, 2 usage error,\n"
     "            3 environment/toolchain/input error, 4 compilation failed,\n"
     "            5 runtime failure.\n";
 
 static const char* k_symbols_help =
-    "Usage: jadeer symbols <entry.jde> [--sema-root <dir>] (-o <out.json> | --stdout)\n"
+    "Usage: jadeer symbols [<entry.jde>] [--sema-root <dir>] (-o <out.json> | --stdout)\n"
     "\n"
     "Run the compiler front end (lex, parse, sema, HIR lowering) for one entry file or a\n"
     "project and export a deterministic structured symbols JSON document (schemaVersion 1,\n"
@@ -2960,6 +3205,8 @@ static const char* k_symbols_help =
     "Options may appear before or after the entry file. Option values must be passed\n"
     "as a separate argument ('--opt value'; '--opt=value' is not supported).\n"
     "On failure the -o target is left untouched and no temporary file is left behind.\n"
+    "When no entry is given, the nearest jadeer.json entry field is used; explicit\n"
+    "--sema-root with an explicit entry bypasses manifest discovery.\n"
     "\n"
     "Exit codes: 0 export succeeded, 2 usage error,\n"
     "            3 environment/toolchain/input/output error, 4 compilation failed.\n";
@@ -4007,6 +4254,7 @@ typedef struct RunCtx {
     char* out_abs;
     const char* out_display;
     char* derived_out;
+    char* out_dir_abs;            /* manifest build.outDir to create on publish */
     char* exe_path;
     char* exe_dir;
     char* stage1;
@@ -4304,6 +4552,20 @@ static char* derive_default_output(const char* entry_raw) {
     return buf_take(&b);
 }
 
+/* Basename of entry_abs with the same `.jde` -> `.jbc` default naming rule as
+ * derive_default_output, used when build.outDir is configured without
+ * build.artifactName. */
+static char* derive_default_artifact_name(const char* entry_abs) {
+    const char* base = entry_abs;
+    const char* p;
+    for (p = entry_abs; *p != '\0'; ++p) {
+        if (*p == '/' || *p == '\\') {
+            base = p + 1;
+        }
+    }
+    return derive_default_output(base);
+}
+
 static void cleanup_ctx(RunCtx* c) {
     size_t i;
     if (c->tmp_diag_publish != NULL) {
@@ -4343,6 +4605,7 @@ static void cleanup_ctx(RunCtx* c) {
     free(c->diag_abs);
     free(c->out_abs);
     free(c->derived_out);
+    free(c->out_dir_abs);
     free(c->exe_path);
     free(c->exe_dir);
     free(c->stage1);
@@ -4768,8 +5031,14 @@ static bool compiler_stderr_lacks_unicode_table(const char* path) {
     return found;
 }
 
-static int run_command(const CliOptions* o) {
+static int run_command(const CliOptions* input) {
+    CliOptions eff = *input;
+    const CliOptions* o = &eff;
     RunCtx c;
+    ProjectManifest mf;
+    char* manifest_start = NULL;
+    bool entry_given = (input->entry != NULL);
+    bool entry_from_manifest = false;
     int rc = 3;
     unsigned char* doc = NULL;
     size_t doc_len = 0;
@@ -4781,6 +5050,7 @@ static int run_command(const CliOptions* o) {
     char jerr[256];
 
     memset(&c, 0, sizeof(c));
+    manifest_init(&mf);
     c.o = o;
     c.pid = plat_pid();
     c.counter = 0;
@@ -4790,13 +5060,54 @@ static int run_command(const CliOptions* o) {
         err_printf("cannot determine the current directory");
         goto done;
     }
-    c.entry_abs = normalize_abs(c.cwd, o->entry);
-    if (o->sema_seen) {
-        c.sema_abs = normalize_abs(c.cwd, o->sema_root);
-    } else if (c.entry_abs != NULL) {
-        int manifest = resolve_manifest_sema_root(c.entry_abs, &c.sema_abs);
-        if (manifest < 0) {
+    if (entry_given) {
+        c.entry_abs = normalize_abs(c.cwd, input->entry);
+        if (c.entry_abs != NULL) {
+            manifest_start = path_dirname(c.entry_abs);
+        }
+    } else {
+        manifest_start = xstrdup(c.cwd);
+    }
+    if (manifest_start == NULL) {
+        err_printf("out of memory");
+        goto done;
+    }
+    /* Existing contract: an explicit --sema-root with an explicit entry
+     * bypasses manifest discovery entirely.  With no entry argument we still
+     * need jadeer.json to supply the default entry. */
+    if (!o->sema_seen || !entry_given) {
+        int manifest_rc = load_project_manifest(manifest_start, &mf);
+        if (manifest_rc < 0) {
             rc = 3;
+            goto done;
+        }
+    }
+    if (mf.found) {
+        if (o->sema_seen) {
+            c.sema_abs = normalize_abs(c.cwd, o->sema_root);
+        } else {
+            c.sema_abs = xstrdup(mf.sema_abs);
+        }
+        if (!entry_given) {
+            if (mf.entry_raw == NULL) {
+                print_usage_error("missing entry file (no 'entry' in jadeer.json)");
+                rc = 2;
+                goto done;
+            }
+            eff.entry = mf.entry_raw;
+            c.entry_abs = xstrdup(mf.entry_abs);
+            entry_from_manifest = true;
+        }
+        if (o->cmd == CMD_RUN && !o->max_steps_seen && mf.run_max_steps != NULL) {
+            eff.max_steps = mf.run_max_steps;
+        }
+    } else {
+        if (o->sema_seen) {
+            c.sema_abs = normalize_abs(c.cwd, o->sema_root);
+        }
+        if (!entry_given) {
+            print_usage_error("missing entry file");
+            rc = 2;
             goto done;
         }
     }
@@ -4807,8 +5118,27 @@ static int run_command(const CliOptions* o) {
         if (o->out_seen) {
             c.out_display = o->out;
             c.out_abs = normalize_abs(c.cwd, o->out);
+        } else if (mf.found && (mf.build_out_dir_abs != NULL || mf.build_artifact_name != NULL)) {
+            const char* out_dir = mf.build_out_dir_abs != NULL ? mf.build_out_dir_abs : mf.dir;
+            char* name = mf.build_artifact_name != NULL
+                             ? xstrdup(mf.build_artifact_name)
+                             : derive_default_artifact_name(c.entry_abs);
+            char* joined = NULL;
+            if (name != NULL) {
+                joined = path_join(out_dir, name);
+            }
+            if (joined != NULL) {
+                c.out_abs = normalize_abs(c.cwd, joined);
+                c.derived_out = xstrdup(c.out_abs);
+                c.out_display = c.derived_out;
+            }
+            if (mf.build_out_dir_abs != NULL) {
+                c.out_dir_abs = xstrdup(mf.build_out_dir_abs);
+            }
+            free(name);
+            free(joined);
         } else {
-            c.derived_out = derive_default_output(o->entry);
+            c.derived_out = derive_default_output(entry_from_manifest ? c.entry_abs : o->entry);
             c.out_display = c.derived_out;
             if (c.derived_out != NULL) {
                 c.out_abs = normalize_abs(c.cwd, c.derived_out);
@@ -4820,7 +5150,7 @@ static int run_command(const CliOptions* o) {
     }
     if (c.entry_abs == NULL || (o->diag_seen && c.diag_abs == NULL) ||
         (o->sema_seen && c.sema_abs == NULL) ||
-        (o->cmd == CMD_BUILD && c.out_abs == NULL) ||
+        (o->cmd == CMD_BUILD && (c.out_abs == NULL || c.out_display == NULL)) ||
         (o->cmd == CMD_SYMBOLS && o->out_seen && c.out_abs == NULL)) {
         err_printf("out of memory");
         goto done;
@@ -4876,6 +5206,11 @@ static int run_command(const CliOptions* o) {
             err_printf("sema root is not a readable directory: %s", o->sema_seen ? o->sema_root : c.sema_abs);
             goto done;
         }
+    }
+    if (o->cmd == CMD_BUILD && c.out_dir_abs != NULL &&
+        !ensure_project_directory(c.out_dir_abs)) {
+        err_printf("cannot create build.outDir: %s: %s", c.out_dir_abs, os_error_text());
+        goto done;
     }
     if (o->cmd == CMD_BUILD || (o->cmd == CMD_SYMBOLS && o->out_seen)) {
         char* parent = path_dirname(c.out_abs);
@@ -5125,6 +5460,8 @@ done:
     }
     free(doc);
     cleanup_ctx(&c);
+    manifest_free(&mf);
+    free(manifest_start);
     return rc;
 }
 

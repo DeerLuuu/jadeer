@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Smoke / acceptance checks for the Jadeer structured symbols export
     (`jadeer symbols`, JSON symbol export contract (jadeer-docs) v1.0).
@@ -311,12 +311,12 @@ Write-Host '--- 1. help, version and compatibility sanity ---'
 
 $r = Invoke-Jadeer -Arguments @('--help')
 Check ($r.ExitCode -eq 0 -and $r.Err.Length -eq 0) ('jadeer --help exit=0, stderr empty (exit=' + $r.ExitCode + ')')
-Check ($r.OutText -match 'jadeer symbols <entry\.jde> \[--sema-root <dir>\] \(-o <out\.json> \| --stdout\)') 'top-level help lists the symbols usage line'
+Check ($r.OutText -match 'jadeer symbols \[<entry\.jde>\] \[--sema-root <dir>\] \(-o <out\.json> \| --stdout\)') 'top-level help lists the symbols usage line'
 Check ($r.OutText -match '(?m)^\s+symbols\s+Export structured symbols JSON') 'top-level help lists the symbols command'
 
 $r = Invoke-Jadeer -Arguments @('symbols', '--help')
 Check ($r.ExitCode -eq 0 -and $r.Err.Length -eq 0) ('jadeer symbols --help exit=0, stderr empty (exit=' + $r.ExitCode + ')')
-Check ($r.OutText -match 'Usage: jadeer symbols <entry\.jde>') 'symbols help shows the public usage line'
+Check ($r.OutText -match 'Usage: jadeer symbols \[<entry\.jde>\]') 'symbols help shows the public usage line'
 Check ($r.OutText -match '-o <out\.json>' -and $r.OutText -match '--stdout' -and $r.OutText -match '--sema-root') 'symbols help documents -o, --stdout and --sema-root'
 
 $r = Invoke-Jadeer -Arguments @('--version')

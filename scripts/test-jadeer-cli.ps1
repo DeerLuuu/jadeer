@@ -437,7 +437,7 @@ Section 'A-03 subcommand help' {
     foreach ($sc in @('build', 'check', 'run')) {
         $r = J -Arguments @($sc, '--help')
         Assert ($r.ExitCode -eq 0) "$sc --help exit 0"
-        Assert ($r.Out -match [regex]::Escape("jadeer $sc <entry.jde>")) "$sc help shows syntax"
+        Assert ($r.Out -match [regex]::Escape("jadeer $sc [<entry.jde>]")) "$sc help shows syntax"
         Assert ($r.Out -match '--sema-root' -and $r.Out -match '--diagnostics-json') "$sc help lists --sema-root and --diagnostics-json"
         Assert ($r.Err -eq '') "$sc --help stderr empty"
     }

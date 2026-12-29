@@ -85,10 +85,10 @@ $script:Failures = 0
 # help gained the `jadeer symbols ...` usage line and its `symbols` command line;
 # all pre-existing lines are unchanged.  The clean-help length/SHA baseline was
 # refreshed to the new output, not relaxed.
-$script:BaselineHelpSha = 'ed8c97cec10dc25581b690e02ce2216510a571dc52726c74229f584a2c797f6d'
-$script:BaselineHelpLen = 2598
-$script:BaselineBuildHelpSha = 'ab3269e5fb2ba29fc9d8db925d9c1adc71f6682c6b7992efffb2cc03337d77c6'
-$script:BaselineBuildHelpLen = 1377
+$script:BaselineHelpSha = '3719c47eafd0833e086679020d2d2bd0553617b02ecc97ed8b9a35ab3e934271'
+$script:BaselineHelpLen = 2908
+$script:BaselineBuildHelpSha = 'c65d57dc72dfefdbe315ab280bab393e171252ca8c17c2a0bd1f28d1b9ff9eb2'
+$script:BaselineBuildHelpLen = 1702
 
 function Get-Sha256Hex {
     param([byte[]]$Bytes)

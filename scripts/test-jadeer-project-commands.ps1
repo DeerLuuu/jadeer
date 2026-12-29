@@ -520,12 +520,12 @@ $script:InitHelpSha = 'dd025310080ba706dca9fe5624399879b456638f69af7aa4496db5aaf
 # Byte-exact baseline of the build/Release 0.5.0 help texts.  build/check are
 # unchanged from the pre-Batch1 output; run --help gained the --max-steps
 # option documentation (B1-13), so its length/SHA were refreshed, not relaxed.
-$script:BuildHelpLen = 1377
-$script:BuildHelpSha = 'ab3269e5fb2ba29fc9d8db925d9c1adc71f6682c6b7992efffb2cc03337d77c6'
-$script:CheckHelpLen = 1108
-$script:CheckHelpSha = 'd42e7fcfbf8221994cd920edef23ab3874c760406addaa40dd0e14bd3ca069a5'
-$script:RunHelpLen = 1920
-$script:RunHelpSha = '7dac402da6f9229522c89611de623d42ef043d8d1b82e860e9cbf11cfc5a4eeb'
+$script:BuildHelpLen = 1702
+$script:BuildHelpSha = 'c65d57dc72dfefdbe315ab280bab393e171252ca8c17c2a0bd1f28d1b9ff9eb2'
+$script:CheckHelpLen = 1179
+$script:CheckHelpSha = 'e50994aa6bed3c17eee9b1352b1962ba3e79165ecb7e8f5c521f0ad5bc0d3490'
+$script:RunHelpLen = 2123
+$script:RunHelpSha = '8e1ef2965b6b88f2503f4c5b8855b2f065d2a2bd5d7fdb64942a195e4c7552cf'
 
 # ===========================================================================
 # Fixture sanity: the script's own expected bytes match the contract hashes

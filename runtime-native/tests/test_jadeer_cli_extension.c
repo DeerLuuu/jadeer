@@ -1423,8 +1423,8 @@ static void test_g01_clean_help(void) {
      * JSON symbol export: it also gained the `jadeer symbols ...` usage line and
      * the `symbols` command line (all pre-existing lines unchanged); the
      * length/FNV baseline was refreshed, not relaxed. */
-    CHECK_U64("clean --help stdout len", r.out_len, 2598);
-    CHECK_U64("clean --help FNV-1a", fnv1a64(r.out, r.out_len), 15556371585307385324ULL);
+    CHECK_U64("clean --help stdout len", r.out_len, 2908);
+    CHECK_U64("clean --help FNV-1a", fnv1a64(r.out, r.out_len), 7765892634582623546ULL);
     CHECK(bytes_find(r.out, r.out_len, "Extension commands:") == NULL);
     run_result_free(&r);
 
@@ -2075,8 +2075,8 @@ static void test_g12_builtin_shadow(void) {
     CHECK(run_jadeer(&r, cwd, NULL, 0, (const char* const[]){"build", "--help"}, 2, "", 0));
     CHECK_U64("g12 build --help exit", r.exit_code, 0);
     CHECK_U64("g12 build --help stderr len", r.err_len, 0);
-    CHECK_U64("g12 build --help len", r.out_len, 1377);
-    CHECK_U64("g12 build --help FNV", fnv1a64(r.out, r.out_len), 12046998708140877837ULL);
+    CHECK_U64("g12 build --help len", r.out_len, 1702);
+    CHECK_U64("g12 build --help FNV", fnv1a64(r.out, r.out_len), 6243338758530346289ULL);
     CHECK(bytes_find(r.out, r.out_len, "Extension commands:") == NULL);
     run_result_free(&r);
 
@@ -2714,23 +2714,23 @@ static void test_g18_builtins_skip_discovery(void) {
     CHECK(run_jadeer(&r, cwd, NULL, 0, (const char* const[]){"build", "--help"}, 2, "", 0));
     CHECK_U64("g18 build --help exit", r.exit_code, 0);
     CHECK_U64("g18 build --help stderr len", r.err_len, 0);
-    CHECK_U64("g18 build --help len", r.out_len, 1377);
-    CHECK_U64("g18 build --help FNV", fnv1a64(r.out, r.out_len), 12046998708140877837ULL);
+    CHECK_U64("g18 build --help len", r.out_len, 1702);
+    CHECK_U64("g18 build --help FNV", fnv1a64(r.out, r.out_len), 6243338758530346289ULL);
     run_result_free(&r);
 
     CHECK(run_jadeer(&r, cwd, NULL, 0, (const char* const[]){"check", "--help"}, 2, "", 0));
     CHECK_U64("g18 check --help exit", r.exit_code, 0);
     CHECK_U64("g18 check --help stderr len", r.err_len, 0);
-    CHECK_U64("g18 check --help len", r.out_len, 1108);
-    CHECK_U64("g18 check --help FNV", fnv1a64(r.out, r.out_len), 5946272406778073073ULL);
+    CHECK_U64("g18 check --help len", r.out_len, 1179);
+    CHECK_U64("g18 check --help FNV", fnv1a64(r.out, r.out_len), 3914898334719264440ULL);
     run_result_free(&r);
 
     CHECK(run_jadeer(&r, cwd, NULL, 0, (const char* const[]){"run", "--help"}, 2, "", 0));
     CHECK_U64("g18 run --help exit", r.exit_code, 0);
     CHECK_U64("g18 run --help stderr len", r.err_len, 0);
     /* 0.5.0 (B1-13): run --help now documents --max-steps and the unlimited default. */
-    CHECK_U64("g18 run --help len", r.out_len, 1920);
-    CHECK_U64("g18 run --help FNV", fnv1a64(r.out, r.out_len), 3226678507690348181ULL);
+    CHECK_U64("g18 run --help len", r.out_len, 2123);
+    CHECK_U64("g18 run --help FNV", fnv1a64(r.out, r.out_len), 8748034838545053706ULL);
     run_result_free(&r);
 
     /* help DOES discover, so the broken manifest produces a warning */
@@ -2882,7 +2882,7 @@ int main(int argc, char** argv) {
         }
         run_result_free(&r);
     }
-    CHECK(g_clean_help != NULL && g_clean_help_len == 2598);
+    CHECK(g_clean_help != NULL && g_clean_help_len == 2908);
 
     test_g01_clean_help();
     test_g17_unknown();

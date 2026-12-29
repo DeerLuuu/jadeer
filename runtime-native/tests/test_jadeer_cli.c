@@ -1,4 +1,4 @@
-/* test_jadeer_cli.c - white-box unit tests for tools/jadeer.c.
+﻿/* test_jadeer_cli.c - white-box unit tests for tools/jadeer.c.
  *
  * The tool is a single self-contained translation unit.  This test includes
  * it with JADEER_CLI_TESTING defined (entry points omitted) so that the pure
@@ -168,7 +168,7 @@ static void test_help_and_version(void) {
         char* err = NULL;
         int rc = call_cli(a, 3, &out, &err);
         CHECK(rc == 0);
-        CHECK(contains(out, "jadeer build <entry.jde>"));
+        CHECK(contains(out, "jadeer build [<entry.jde>]"));
         CHECK(contains(out, "-o <out.jbc>"));
         CHECK(contains(out, "--sema-root"));
         CHECK(contains(out, "--diagnostics-json"));
@@ -181,7 +181,7 @@ static void test_help_and_version(void) {
         char* err = NULL;
         int rc = call_cli(a, 3, &out, &err);
         CHECK(rc == 0);
-        CHECK(contains(out, "jadeer check <entry.jde>"));
+        CHECK(contains(out, "jadeer check [<entry.jde>]"));
         CHECK(contains(out, "--json"));
         CHECK(contains(out, "--sema-root"));
         CHECK(contains(out, "--diagnostics-json"));
@@ -194,7 +194,7 @@ static void test_help_and_version(void) {
         char* err = NULL;
         int rc = call_cli(a, 3, &out, &err);
         CHECK(rc == 0);
-        CHECK(contains(out, "jadeer run <entry.jde>"));
+        CHECK(contains(out, "jadeer run [<entry.jde>]"));
         CHECK(contains(out, "--sema-root"));
         CHECK(contains(out, "--diagnostics-json"));
         CHECK(contains(out, "-- <program args>"));

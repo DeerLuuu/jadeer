@@ -1,4 +1,4 @@
-﻿# Scripts
+# Scripts
 
 本目录只保留可复现的运行时构建与验证脚本；历史 evidence / 报告已移出公开运行时仓库。
 
@@ -8,6 +8,7 @@
 | `test-jadeer-cli.ps1` | 统一 `jadeer` CLI 回归测试 |
 | `test-jadeer-cli-extension.ps1` | CLI 扩展机制测试 |
 | `test-jadeer-project-commands.ps1` | 项目命令测试 |
+| `test-jadeer-project-manifest.ps1` | 扩展 `jadeer.json` 字段（entry / build / run / 校验）测试 |
 | `jadeer_symbols_json_smoke.ps1` | `jadeer symbols` JSON 导出 smoke（235 assertions） |
 | `t5-async-independent-verify.ps1` / `.py` | async/await 事件循环独立验证 |
 | `t6-semantic-fixtures.txt` | t6 语义夹具列表 |

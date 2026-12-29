@@ -81,6 +81,18 @@ cd demo
 - 输出 UTF-8 无 BOM、确定性排序；`-o` 原子发布
 - 退出码：`0` 成功，`2` 用法错误，`3` 环境/输入/输出错误，`4` 编译失败
 
+## jadeer.json 项目配置
+
+`jadeer new` / `init` 会生成 `jadeer.json`。当前支持字段：
+
+- `$schema`、`name`、`description`：元数据 / 编辑器提示
+- `semaRoot`：源码根（默认清单所在目录）
+- `entry`：默认入口；`jadeer build` / `check` / `run` / `symbols` 省略入口参数时使用
+- `build.outDir`、`build.artifactName`：`jadeer build` 未给 `-o` 时的默认输出目录与文件名（`outDir` 自动创建）
+- `run.maxSteps`：`jadeer run` 未给 `--max-steps` 时的默认步数预算（`"unlimited"` 或非负整数）
+
+显式入口参数、`-o`、`--max-steps` 优先于清单配置；显式入口加 `--sema-root` 仍绕过清单。字段类型/取值错误会以退出码 3 报 `invalid jadeer.json`，未知字段被忽略。完整字段、优先级与校验规则见 [jadeer-docs 项目结构](https://deerluuu.github.io/jadeer-docs/docs/project-structure/#项目清单-jadeerjson)。
+
 ## 验证
 
 ```powershell
