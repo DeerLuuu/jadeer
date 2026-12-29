@@ -6,6 +6,7 @@
  * Only under that macro does jadeer.c compile the two test hooks used here:
  *   g_project_test_fail_mkdir_at - fail the Nth directory creation attempt
  *   g_project_test_fail_write    - make the exclusive main.jde write fail
+ *   g_project_test_fail_json_write - make the exclusive jadeer.json write fail
  * They let the test prove that:
  *   - a failed write removes every directory this call created,
  *   - a failed mid-chain mkdir removes the directories already created,
@@ -95,6 +96,7 @@ static void tb_reset_hooks(void) {
     g_project_test_fail_mkdir_at = -1;
     g_project_test_mkdir_attempts = 0;
     g_project_test_fail_write = 0;
+    g_project_test_fail_json_write = 0;
 }
 
 static bool tb_has_prefix(const char* s, const char* prefix) {
@@ -254,12 +256,65 @@ int main(void) {
         TB_CHECK(plat_read_file("ok" TB_SEP "sub" TB_SEP "main.jde", &data, &len));
         TB_CHECK(data != NULL && len == 90u && memcmp(data, k_project_template, 90u) == 0);
         free(data);
+        TB_CHECK(plat_read_file("ok" TB_SEP "sub" TB_SEP "jadeer.json", &data, &len));
+        TB_CHECK(data != NULL && len == PROJECT_JSON_TEMPLATE_LEN &&
+                 memcmp(data, k_project_json_template, len) == 0);
+        free(data);
         TB_CHECK(project_scan_dir("ok" TB_SEP "sub") == 2);
         plat_remove_file("ok" TB_SEP "sub" TB_SEP "main.jde");
+        plat_remove_file("ok" TB_SEP "sub" TB_SEP "jadeer.json");
         plat_remove_dir("ok" TB_SEP "sub");
         plat_remove_dir("ok");
         free(out);
         free(err);
+    }
+
+    /* ---- 6: failed jadeer.json write rolls back main and new dirs -------- */
+    {
+        char* argv[] = {"jadeer", "new", "jf" TB_SEP "sub"};
+        char* out = NULL;
+        char* err = NULL;
+        int rc;
+        tb_reset_hooks();
+        g_project_test_fail_json_write = 1;
+        rc = tb_run(3, argv, &out, &err);
+        TB_CHECK(rc == 3);
+        TB_CHECK(out != NULL && out[0] == '\0');
+        TB_CHECK(tb_has_prefix(err, "jadeer: error: cannot write jadeer.json: jf" TB_SEP "sub" TB_SEP "jadeer.json: "));
+        TB_CHECK(tb_is_single_line(err));
+        TB_CHECK(!plat_path_exists("jf"));
+        TB_CHECK(project_scan_dir(root) == 1);
+        free(out);
+        free(err);
+        tb_reset_hooks();
+    }
+
+    /* ---- 7: init manifest write failure removes only the new main.jde ---- */
+    {
+        char* argv[] = {"jadeer", "init", "ij"};
+        char* out = NULL;
+        char* err = NULL;
+        int rc;
+        const unsigned char keep[] = "KEEP";
+        tb_reset_hooks();
+        TB_CHECK(plat_mkdir("ij"));
+        TB_CHECK(plat_write_new_file("ij" TB_SEP "keep.txt", keep, 4u));
+        g_project_test_fail_json_write = 1;
+        rc = tb_run(3, argv, &out, &err);
+        TB_CHECK(rc == 3);
+        TB_CHECK(out != NULL && out[0] == '\0');
+        TB_CHECK(tb_has_prefix(err, "jadeer: error: cannot write jadeer.json: ij" TB_SEP "jadeer.json: "));
+        TB_CHECK(tb_is_single_line(err));
+        TB_CHECK(plat_is_directory("ij"));
+        TB_CHECK(!plat_path_exists("ij" TB_SEP "main.jde"));
+        TB_CHECK(!plat_path_exists("ij" TB_SEP "jadeer.json"));
+        TB_CHECK(plat_is_regular_file("ij" TB_SEP "keep.txt"));
+        TB_CHECK(project_scan_dir("ij") == 2);
+        plat_remove_file("ij" TB_SEP "keep.txt");
+        plat_remove_dir("ij");
+        free(out);
+        free(err);
+        tb_reset_hooks();
     }
 
     (void)TB_CHDIR(saved);

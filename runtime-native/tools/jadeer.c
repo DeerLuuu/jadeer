@@ -2820,8 +2820,8 @@ static const char* k_top_help =
     "  jadeer --version\n"
     "\n"
     "Commands:\n"
-    "  new     Create a new project directory with a main.jde template\n"
-    "  init    Add the main.jde template to an existing directory\n"
+    "  new     Create a new project directory with main.jde and jadeer.json templates\n"
+    "  init    Add main.jde and jadeer.json templates to an existing directory\n"
     "  build   Compile an entry file (or a project in project mode) and atomically publish a .jbc image\n"
     "  run     Compile, then run the program on jadeer-vm; tokens after -- are program arguments\n"
     "  check   Run the complete compile pipeline (through bytecode emission) without publishing a .jbc\n"
@@ -2967,11 +2967,13 @@ static const char* k_symbols_help =
 static const char* k_new_help =
     "Usage: jadeer new <path>\n"
     "\n"
-    "Create a new Jadeer project at <path> and write a minimal main.jde template.\n"
+    "Create a new Jadeer project at <path> and write minimal main.jde and\n"
+    "jadeer.json templates.\n"
     "<path> may be relative or absolute. Missing parent directories are created.\n"
     "The target directory must either not exist or be an existing empty directory;\n"
     "an existing non-directory, a non-empty directory, or a filesystem root is\n"
-    "rejected. No version control repository and no project manifest are created.\n"
+    "rejected. No version control repository is created. The project manifest\n"
+    "jadeer.json is created with {\"semaRoot\": \".\"}.\n"
     "\n"
     "Options:\n"
     "  -h, --help   Show this help and exit.\n"
@@ -2982,9 +2984,10 @@ static const char* k_init_help =
     "Usage: jadeer init [path]\n"
     "\n"
     "Initialize an existing directory (default: the current directory) by writing\n"
-    "the same main.jde template as 'jadeer new'. init never creates the directory\n"
-    "and never modifies other files. An existing main.jde is left untouched: init\n"
-    "succeeds when its bytes already match the template and fails otherwise.\n"
+    "the same main.jde and jadeer.json templates as 'jadeer new'. init never\n"
+    "creates the directory and never modifies existing files. An existing main.jde\n"
+    "is left untouched: init succeeds when its bytes already match the template\n"
+    "and fails otherwise. A missing jadeer.json is added; an existing one is kept.\n"
     "\n"
     "Options:\n"
     "  -h, --help   Show this help and exit.\n"
@@ -3027,6 +3030,14 @@ static const char k_project_template[] =
 
 #define PROJECT_TEMPLATE_LEN (sizeof(k_project_template) - 1u)
 
+/* The project manifest template written next to main.jde by new/init. */
+static const char k_project_json_template[] =
+    "{\n"
+    "  \"semaRoot\": \".\"\n"
+    "}\n";
+
+#define PROJECT_JSON_TEMPLATE_LEN (sizeof(k_project_json_template) - 1u)
+
 #if defined(_WIN32)
 #define PROJECT_NATIVE_SEP '\\'
 #else
@@ -3039,6 +3050,7 @@ static const char k_project_template[] =
 static int g_project_test_fail_mkdir_at = -1; /* 1-based mkdir attempt that fails */
 static int g_project_test_mkdir_attempts = 0;
 static int g_project_test_fail_write = 0;
+static int g_project_test_fail_json_write = 0;
 #endif
 
 /* A short, non-empty OS reason for the last failed platform call. */
@@ -3060,6 +3072,22 @@ static char* project_main_display(const char* display) {
         buf_putc(&b, PROJECT_NATIVE_SEP);
     }
     buf_puts(&b, "main.jde");
+    if (b.oom || b.data == NULL) {
+        buf_free(&b);
+        return NULL;
+    }
+    return buf_take(&b);
+}
+
+/* The same <D> + native separator + leaf spelling for jadeer.json. */
+static char* project_json_display(const char* display) {
+    Buf b;
+    buf_init(&b);
+    buf_puts(&b, display);
+    if (b.len > 0 && b.data[b.len - 1u] != '/' && b.data[b.len - 1u] != '\\') {
+        buf_putc(&b, PROJECT_NATIVE_SEP);
+    }
+    buf_puts(&b, "jadeer.json");
     if (b.oom || b.data == NULL) {
         buf_free(&b);
         return NULL;
@@ -3187,6 +3215,20 @@ static bool project_write_main(const char* main_abs) {
                                PROJECT_TEMPLATE_LEN);
 }
 
+/* Exclusive creation of jadeer.json.  Never overwrites; plat_write_new_file
+ * removes a partial file it created when writing fails. */
+static bool project_write_json(const char* json_abs) {
+#if defined(JADEER_CLI_TESTING)
+    if (g_project_test_fail_json_write) {
+        g_os_error = 5u;
+        return false;
+    }
+#endif
+    g_os_error = 0;
+    return plat_write_new_file(json_abs, (const unsigned char*)k_project_json_template,
+                               PROJECT_JSON_TEMPLATE_LEN);
+}
+
 /* stdout success block shared by `new` and a first-time `init`. */
 static void project_print_created(const char* lead, const char* display) {
     out_puts("jadeer: ");
@@ -3205,6 +3247,8 @@ static int project_command_new(const char* display) {
     char* abs = NULL;
     char* main_abs = NULL;
     char* main_display = NULL;
+    char* json_abs = NULL;
+    char* json_display = NULL;
     StrList missing; /* directories to create, deepest first */
     size_t i;
     int rc = 3;
@@ -3227,6 +3271,11 @@ static int project_command_new(const char* display) {
     }
     main_display = project_main_display(display);
     if (main_display == NULL) {
+        err_printf("out of memory while resolving the project path");
+        goto done;
+    }
+    json_display = project_json_display(display);
+    if (json_display == NULL) {
         err_printf("out of memory while resolving the project path");
         goto done;
     }
@@ -3312,7 +3361,8 @@ static int project_command_new(const char* display) {
         }
     }
     main_abs = path_join(abs, "main.jde");
-    if (main_abs == NULL) {
+    json_abs = path_join(abs, "jadeer.json");
+    if (main_abs == NULL || json_abs == NULL) {
         for (i = 0; i < missing.count; ++i) {
             plat_remove_dir(missing.items[i]);
         }
@@ -3330,11 +3380,25 @@ static int project_command_new(const char* display) {
         err_printf("cannot write main.jde: %s: %s", main_display, reason);
         goto done;
     }
+    if (!project_write_json(json_abs)) {
+        char reason[640];
+        project_os_reason(reason, sizeof(reason));
+        /* main.jde was created by this call; remove it before rolling back
+         * directories.  An existing empty target directory is never removed. */
+        plat_remove_file(main_abs);
+        for (i = 0; i < missing.count; ++i) {
+            plat_remove_dir(missing.items[i]);
+        }
+        err_printf("cannot write jadeer.json: %s: %s", json_display, reason);
+        goto done;
+    }
     project_print_created("created project: ", display);
     rc = 0;
 
 done:
     sl_free(&missing);
+    free(json_display);
+    free(json_abs);
     free(main_display);
     free(main_abs);
     free(abs);
@@ -3348,6 +3412,8 @@ static int project_command_init(const char* display) {
     char* abs = NULL;
     char* main_abs = NULL;
     char* main_display = NULL;
+    char* json_abs = NULL;
+    char* json_display = NULL;
     int rc = 3;
 
     cwd = plat_get_cwd();
@@ -3370,6 +3436,11 @@ static int project_command_init(const char* display) {
         err_printf("out of memory while resolving the project path");
         goto done;
     }
+    json_display = project_json_display(display);
+    if (json_display == NULL) {
+        err_printf("out of memory while resolving the project path");
+        goto done;
+    }
     if (!plat_is_directory(abs)) {
         if (plat_path_exists(abs)) {
             err_printf("project path is not a directory: %s", display);
@@ -3379,7 +3450,8 @@ static int project_command_init(const char* display) {
         goto done;
     }
     main_abs = path_join(abs, "main.jde");
-    if (main_abs == NULL) {
+    json_abs = path_join(abs, "jadeer.json");
+    if (main_abs == NULL || json_abs == NULL) {
         err_printf("out of memory while resolving the project path");
         goto done;
     }
@@ -3395,6 +3467,14 @@ static int project_command_init(const char* display) {
         }
         if (len == PROJECT_TEMPLATE_LEN && memcmp(data, k_project_template, len) == 0) {
             free(data);
+            if (!project_entry_exists(json_abs)) {
+                if (!project_write_json(json_abs)) {
+                    char reason[640];
+                    project_os_reason(reason, sizeof(reason));
+                    err_printf("cannot write jadeer.json: %s: %s", json_display, reason);
+                    goto done;
+                }
+            }
             out_puts("jadeer: project already initialized: ");
             out_puts(display);
             out_puts("\n");
@@ -3412,10 +3492,23 @@ static int project_command_init(const char* display) {
         err_printf("cannot write main.jde: %s: %s", main_display, reason);
         goto done;
     }
+    if (!project_entry_exists(json_abs)) {
+        if (!project_write_json(json_abs)) {
+            char reason[640];
+            project_os_reason(reason, sizeof(reason));
+            /* Only roll back the main.jde created by this call.  Any existing
+             * jadeer.json was never touched. */
+            plat_remove_file(main_abs);
+            err_printf("cannot write jadeer.json: %s: %s", json_display, reason);
+            goto done;
+        }
+    }
     project_print_created("initialized project: ", display);
     rc = 0;
 
 done:
+    free(json_display);
+    free(json_abs);
     free(main_display);
     free(main_abs);
     free(abs);

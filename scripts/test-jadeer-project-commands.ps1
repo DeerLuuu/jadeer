@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 End-to-end verification of the unified native `jadeer new` / `jadeer init`
 project creation commands against docs/JADEER_PROJECT_COMMANDS_CONTRACT.md
@@ -440,6 +440,15 @@ function Assert-FileIsTemplate {
     Assert-Bytes $bytes $script:TBytes ($Label + ': bytes equal the frozen 90-byte template')
 }
 
+function Assert-FileIsJsonTemplate {
+    param([string]$Path, [string]$Label)
+    $exists = Test-Path -LiteralPath $Path -PathType Leaf
+    Assert $exists ($Label + ': file exists: ' + $Path)
+    if (-not $exists) { return }
+    $bytes = Read-FileBytes $Path
+    Assert-Bytes $bytes $script:JBytes ($Label + ': bytes equal the jadeer.json template')
+}
+
 function Assert-NewRejectsNonEmpty {
     param([string]$Case, [string]$D, [string]$Label)
     $before = @(Get-TreeSnapshot $Case)
@@ -455,11 +464,13 @@ function Assert-NewRejectsNonEmpty {
 $script:NewHelpText = (@(
     'Usage: jadeer new <path>',
     '',
-    'Create a new Jadeer project at <path> and write a minimal main.jde template.',
+    'Create a new Jadeer project at <path> and write minimal main.jde and',
+    'jadeer.json templates.',
     '<path> may be relative or absolute. Missing parent directories are created.',
     'The target directory must either not exist or be an existing empty directory;',
     'an existing non-directory, a non-empty directory, or a filesystem root is',
-    'rejected. No version control repository and no project manifest are created.',
+    'rejected. No version control repository is created. The project manifest',
+    'jadeer.json is created with {"semaRoot": "."}.',
     '',
     'Options:',
     '  -h, --help   Show this help and exit.',
@@ -473,9 +484,10 @@ $script:InitHelpText = (@(
     'Usage: jadeer init [path]',
     '',
     'Initialize an existing directory (default: the current directory) by writing',
-    'the same main.jde template as ''jadeer new''. init never creates the directory',
-    'and never modifies other files. An existing main.jde is left untouched: init',
-    'succeeds when its bytes already match the template and fails otherwise.',
+    'the same main.jde and jadeer.json templates as ''jadeer new''. init never',
+    'creates the directory and never modifies existing files. An existing main.jde',
+    'is left untouched: init succeeds when its bytes already match the template',
+    'and fails otherwise. A missing jadeer.json is added; an existing one is kept.',
     '',
     'Options:',
     '  -h, --help   Show this help and exit.',
@@ -495,8 +507,16 @@ $script:TemplateText = (@(
 ) -join "`n")
 $script:TBytes = Get-Utf8Bytes $script:TemplateText
 $script:TemplateSha = 'b86d0ea4b5f0c9ccb85512b9b19e536584b8a7ae374f46941399f51f0f16bc2d'
-$script:NewHelpSha = '0ac29aae27656e7bca16b160247fe6f0e9718167fdcb1f3b12720cf76b47f616'
-$script:InitHelpSha = '255f4ddfdbf023a2db205b74db23ed9390785aaf14ce2d57f485a866d8ea8013'
+$script:JsonTemplateText = (@(
+    '{',
+    '  "semaRoot": "."',
+    '}',
+    ''
+) -join "`n")
+$script:JBytes = Get-Utf8Bytes $script:JsonTemplateText
+$script:JsonTemplateSha = '5a79723455b02171cdca6d38ed489da417271977b8c75703a2d43f6a8d38c7c2'
+$script:NewHelpSha = '02da75869b25977a236ef3e652813327af393b496a834b2a5a5ccf928c3604c3'
+$script:InitHelpSha = 'dd025310080ba706dca9fe5624399879b456638f69af7aa4496db5aaf0a8bfb1'
 # Byte-exact baseline of the build/Release 0.5.0 help texts.  build/check are
 # unchanged from the pre-Batch1 output; run --help gained the --max-steps
 # option documentation (B1-13), so its length/SHA were refreshed, not relaxed.
@@ -512,8 +532,8 @@ $script:RunHelpSha = '7dac402da6f9229522c89611de623d42ef043d8d1b82e860e9cbf11cfc
 # ===========================================================================
 Section 'Fixtures: template and help constants match the frozen hashes' {
     Assert ($script:TBytes.Length -eq 90 -and (Get-Sha256Hex $script:TBytes) -eq $script:TemplateSha) ('template constant is 90 bytes with SHA-256 ' + $script:TemplateSha)
-    Assert ($script:NewHelpBytes.Length -eq 532 -and (Get-Sha256Hex $script:NewHelpBytes) -eq $script:NewHelpSha) ('new help constant is 532 bytes with SHA-256 ' + $script:NewHelpSha)
-    Assert ($script:InitHelpBytes.Length -eq 493 -and (Get-Sha256Hex $script:InitHelpBytes) -eq $script:InitHelpSha) ('init help constant is 493 bytes with SHA-256 ' + $script:InitHelpSha)
+    Assert ($script:NewHelpBytes.Length -eq 590 -and (Get-Sha256Hex $script:NewHelpBytes) -eq $script:NewHelpSha) ('new help constant is 532 bytes with SHA-256 ' + $script:NewHelpSha)
+    Assert ($script:InitHelpBytes.Length -eq 570 -and (Get-Sha256Hex $script:InitHelpBytes) -eq $script:InitHelpSha) ('init help constant is 493 bytes with SHA-256 ' + $script:InitHelpSha)
 }
 
 # ===========================================================================
@@ -529,8 +549,8 @@ Section 'H-01 top-level help lists new/init and keeps the existing commands' {
         $needles = @(
             '  jadeer new <path>',
             '  jadeer init [path]',
-            '  new     Create a new project directory with a main.jde template',
-            '  init    Add the main.jde template to an existing directory',
+            '  new     Create a new project directory with main.jde and jadeer.json templates',
+            '  init    Add main.jde and jadeer.json templates to an existing directory',
             "'jadeer new --help'",
             "'jadeer init --help'",
             'build', 'run', 'check', '--help', '--version'
@@ -739,7 +759,7 @@ Section 'H-12 a dash-prefixed path needs a non-option spelling' {
     Assert-OutText $r2 (Get-CreatedBlock $d) 'H-12 new .\-myproj'
     Assert-ErrEmpty $r2 'H-12 new .\-myproj'
     Assert-Entries $case @('-myproj') 'H-12 cwd now contains only -myproj'
-    Assert-Entries (Join-Path $case '-myproj') @('main.jde') 'H-12 -myproj contains only main.jde'
+    Assert-Entries (Join-Path $case '-myproj') @('jadeer.json','main.jde') 'H-12 -myproj contains only main.jde'
     Assert-FileIsTemplate (Join-Path $case '-myproj\main.jde') 'H-12 -myproj main.jde'
 }
 
@@ -754,9 +774,10 @@ Section 'N-01 new proj creates exactly main.jde and the template runs' {
     Assert-ErrEmpty $r 'N-01 new proj'
     $proj = Join-Path $case 'proj'
     Assert-Entries $case @('proj') 'N-01 cwd only gained proj'
-    Assert-Entries $proj @('main.jde') 'N-01 proj contains exactly main.jde'
+    Assert-Entries $proj @('jadeer.json','main.jde') 'N-01 proj contains exactly main.jde'
     $mainPath = Join-Path $proj 'main.jde'
     Assert-FileIsTemplate $mainPath 'N-01 main.jde'
+    Assert-FileIsJsonTemplate (Join-Path $proj 'jadeer.json') 'N-01 jadeer.json'
     $t = Read-FileBytes $mainPath
     Assert ($t.Length -eq 90 -and (Get-Sha256Hex $t) -eq $script:TemplateSha) 'N-01 main.jde is 90 bytes with the frozen SHA-256'
     $snap = @(Get-TreeSnapshot $proj)
@@ -791,7 +812,7 @@ Section 'N-02 new works for an absolute nested path with spaces and Unicode' {
     Assert-ErrEmpty $r 'N-02 new'
     Assert-Entries $case @($lvl1Name) 'N-02 cwd only gained the first missing parent'
     Assert-Entries $lvl1 @($lvl2Name) 'N-02 first parent only contains the target'
-    Assert-Entries $target @('main.jde') 'N-02 target only contains main.jde'
+    Assert-Entries $target @('jadeer.json','main.jde') 'N-02 target only contains main.jde'
     Assert-FileIsTemplate (Join-Path $target 'main.jde') 'N-02 main.jde'
     $rr = Invoke-Jadeer -Arguments @('run', 'main.jde') -Cwd $target
     Assert-Exit $rr 0 'N-02 run main.jde'
@@ -817,7 +838,7 @@ Section 'N-03 new a\b\c creates the whole chain (backslash and slash spellings)'
         Assert-Entries $case @('a') ($label + ': cwd only contains a')
         Assert-Entries $a @('b') ($label + ': a only contains b')
         Assert-Entries $b @('c') ($label + ': a\b only contains c')
-        Assert-Entries $c @('main.jde') ($label + ': a\b\c only contains main.jde')
+        Assert-Entries $c @('jadeer.json','main.jde') ($label + ': a\b\c only contains main.jde')
         Assert-FileIsTemplate (Join-Path $c 'main.jde') ($label + ': main.jde')
     }
 }
@@ -828,7 +849,7 @@ Section 'N-04 new . accepts an existing empty directory' {
     Assert-Exit $r 0 'N-04 new .'
     Assert-OutText $r (Get-CreatedBlock '.') 'N-04 new .'
     Assert-ErrEmpty $r 'N-04 new .'
-    Assert-Entries $case @('main.jde') 'N-04 cwd now contains exactly main.jde'
+    Assert-Entries $case @('jadeer.json','main.jde') 'N-04 cwd now contains exactly main.jde'
     Assert-FileIsTemplate (Join-Path $case 'main.jde') 'N-04 main.jde'
     $rr = Invoke-Jadeer -Arguments @('run', 'main.jde') -Cwd $case
     Assert-Exit $rr 0 'N-04 run main.jde'
@@ -847,7 +868,7 @@ Section 'N-05 new accepts an existing empty directory and does not recreate it' 
     Assert-OutText $r (Get-CreatedBlock 'empty') 'N-05 new empty'
     Assert-ErrEmpty $r 'N-05 new empty'
     Assert-Entries $case @('empty') 'N-05 cwd still only contains empty'
-    Assert-Entries $empty @('main.jde') 'N-05 empty now contains exactly main.jde'
+    Assert-Entries $empty @('jadeer.json','main.jde') 'N-05 empty now contains exactly main.jde'
     Assert-FileIsTemplate (Join-Path $empty 'main.jde') 'N-05 main.jde'
     Assert ([System.IO.Directory]::GetCreationTimeUtc($empty) -eq $created) 'N-05 the existing directory itself was not deleted and recreated (creation time unchanged)'
 }
@@ -953,7 +974,7 @@ Section 'N-10 new accepts a trailing separator and echoes it verbatim' {
     Assert-OutText $r (Get-CreatedBlock $d) 'N-10 new proj\'
     Assert-ErrEmpty $r 'N-10 new proj\'
     Assert-Entries $case @('proj') 'N-10 cwd only contains proj'
-    Assert-Entries (Join-Path $case 'proj') @('main.jde') 'N-10 proj only contains main.jde'
+    Assert-Entries (Join-Path $case 'proj') @('jadeer.json','main.jde') 'N-10 proj only contains main.jde'
     Assert-FileIsTemplate (Join-Path $case 'proj\main.jde') 'N-10 proj\main.jde'
 }
 
@@ -968,7 +989,7 @@ Section 'N-11 relative .. path is resolved against the caller cwd' {
     Assert-OutText $r (Get-CreatedBlock '..\sibling') 'N-11 new ..\sibling'
     Assert-ErrEmpty $r 'N-11 new ..\sibling'
     $sibling = Join-Path $parent 'sibling'
-    Assert-Entries $sibling @('main.jde') 'N-11 parent\sibling only contains main.jde'
+    Assert-Entries $sibling @('jadeer.json','main.jde') 'N-11 parent\sibling only contains main.jde'
     Assert-FileIsTemplate (Join-Path $sibling 'main.jde') 'N-11 parent\sibling\main.jde'
     Assert-Entries $parent @('here', 'sibling') 'N-11 parent contains here and sibling'
     Assert-SameSnapshot $hereBefore $here 'N-11 parent\here is not modified'
@@ -983,8 +1004,9 @@ Section 'I-01 bare init in an empty directory creates main.jde and the template 
     Assert-Exit $r 0 'I-01 init'
     Assert-OutText $r (Get-InitializedBlock '.') 'I-01 init'
     Assert-ErrEmpty $r 'I-01 init'
-    Assert-Entries $case @('main.jde') 'I-01 cwd contains exactly main.jde'
+    Assert-Entries $case @('jadeer.json','main.jde') 'I-01 cwd contains exactly main.jde'
     Assert-FileIsTemplate (Join-Path $case 'main.jde') 'I-01 main.jde'
+    Assert-FileIsJsonTemplate (Join-Path $case 'jadeer.json') 'I-01 jadeer.json'
     $snap = @(Get-TreeSnapshot $case)
     $rr = Invoke-Jadeer -Arguments @('run', 'main.jde') -Cwd $case
     Assert-Exit $rr 0 'I-01 run main.jde'
@@ -1003,7 +1025,7 @@ Section 'I-02 init <existing empty dir> (plain and trailing-separator spellings)
     Assert-OutText $r1 (Get-InitializedBlock 'empty') 'I-02 init empty'
     Assert-ErrEmpty $r1 'I-02 init empty'
     Assert-Entries $case1 @('empty') 'I-02 cwd only contains empty'
-    Assert-Entries $empty1 @('main.jde') 'I-02 empty only contains main.jde'
+    Assert-Entries $empty1 @('jadeer.json','main.jde') 'I-02 empty only contains main.jde'
     Assert-FileIsTemplate (Join-Path $empty1 'main.jde') 'I-02 empty\main.jde'
 
     $case2 = New-CaseDir 'I-02-trailing'
@@ -1013,7 +1035,7 @@ Section 'I-02 init <existing empty dir> (plain and trailing-separator spellings)
     Assert-Exit $r2 0 'I-02 init empty\'
     Assert-OutText $r2 (Get-InitializedBlock 'empty\') 'I-02 init empty\'
     Assert-ErrEmpty $r2 'I-02 init empty\'
-    Assert-Entries $empty2 @('main.jde') 'I-02 empty\ trailing form only contains main.jde'
+    Assert-Entries $empty2 @('jadeer.json','main.jde') 'I-02 empty\ trailing form only contains main.jde'
     Assert-FileIsTemplate (Join-Path $empty2 'main.jde') 'I-02 empty\main.jde'
 }
 
@@ -1034,7 +1056,7 @@ Section 'I-03 init adds main.jde to a busy directory without modifying anything 
     Assert-OutText $r (Get-InitializedBlock 'busy') 'I-03 init busy'
     Assert-ErrEmpty $r 'I-03 init busy'
     Assert-FileIsTemplate (Join-Path $busy 'main.jde') 'I-03 busy\main.jde'
-    $expected = @((@($before) + @('F|main.jde|90|' + $script:TemplateSha)) | Sort-Object)
+    $expected = @((@($before) + @('F|main.jde|90|' + $script:TemplateSha) + @('F|jadeer.json|22|' + $script:JsonTemplateSha)) | Sort-Object)
     $after = @(Get-TreeSnapshot $busy)
     Assert (Test-SnapshotEqual $expected $after) ('I-03 busy recursive snapshot equals the old snapshot plus main.jde only; got [' + ($after -join ' ; ') + ']')
     Assert-Entries (Join-Path $busy '.git') @('config') 'I-03 .git contains only the pre-existing config (no git init, no added files)'
@@ -1057,7 +1079,7 @@ Section 'I-04 init works for an absolute Unicode directory that already contains
     Assert-Bytes $r.Out (Get-Utf8Bytes (Get-InitializedBlock $target)) 'I-04 stdout echoes the absolute path verbatim'
     Assert-ErrEmpty $r 'I-04 init'
     Assert-FileIsTemplate (Join-Path $target 'main.jde') 'I-04 main.jde'
-    $expected = @((@($before) + @('F|main.jde|90|' + $script:TemplateSha)) | Sort-Object)
+    $expected = @((@($before) + @('F|main.jde|90|' + $script:TemplateSha) + @('F|jadeer.json|22|' + $script:JsonTemplateSha)) | Sort-Object)
     Assert (Test-SnapshotEqual $expected @(Get-TreeSnapshot $target)) 'I-04 only main.jde was added; notes.txt is byte-identical'
     $rr = Invoke-Jadeer -Arguments @('run', 'main.jde') -Cwd $target
     Assert-Exit $rr 0 'I-04 run main.jde'
@@ -1130,12 +1152,13 @@ Section 'I-07 repeated init is an exact no-op (fresh, made, cwd and Windows case
     $cased = Join-Path $case 'cased'
     New-Dir $cased
     Write-BytesFile (Join-Path $cased 'MAIN.JDE') $script:TBytes
+    Write-BytesFile (Join-Path $cased 'jadeer.json') $script:JBytes
     $snapCased = @(Get-TreeSnapshot $cased)
     $r6 = Invoke-Jadeer -Arguments @('init', 'cased') -Cwd $case
     Assert-Exit $r6 0 'I-07 case-insensitive MAIN.JDE equality / no-op'
     Assert-OutText $r6 (Get-AlreadyLine 'cased') 'I-07 case-insensitive MAIN.JDE equality / no-op'
     Assert-ErrEmpty $r6 'I-07 case-insensitive MAIN.JDE equality / no-op'
-    Assert-Entries $cased @('MAIN.JDE') 'I-07 existing MAIN.JDE keeps its name and is not renamed'
+    Assert-Entries $cased @('jadeer.json','MAIN.JDE') 'I-07 existing MAIN.JDE keeps its name and is not renamed'
     Assert-SameSnapshot $snapCased $cased 'I-07 case-insensitive MAIN.JDE is left untouched'
 }
 
@@ -1475,14 +1498,14 @@ Section 'R-05 new/init need only jadeer.exe and ignore JADEER_* overrides' {
     Assert-Exit $r 0 'R-05 isolated jadeer.exe new'
     Assert-OutText $r (Get-CreatedBlock $projA) 'R-05 isolated jadeer.exe new'
     Assert-ErrEmpty $r 'R-05 isolated jadeer.exe new'
-    Assert-Entries $projA @('main.jde') 'R-05 proj only contains main.jde'
+    Assert-Entries $projA @('jadeer.json','main.jde') 'R-05 proj only contains main.jde'
     Assert-FileIsTemplate (Join-Path $projA 'main.jde') 'R-05 new template'
 
     $r2 = Invoke-Process -Exe $isoExe -Arguments @('init', $projB) -Cwd $iso -ClearJadeerEnv
     Assert-Exit $r2 0 'R-05 isolated jadeer.exe init'
     Assert-OutText $r2 (Get-InitializedBlock $projB) 'R-05 isolated jadeer.exe init'
     Assert-ErrEmpty $r2 'R-05 isolated jadeer.exe init'
-    Assert-Entries $projB @('main.jde') 'R-05 proj2 only contains main.jde'
+    Assert-Entries $projB @('jadeer.json','main.jde') 'R-05 proj2 only contains main.jde'
     Assert-FileIsTemplate (Join-Path $projB 'main.jde') 'R-05 init template'
 
     $bogus = @{

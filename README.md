@@ -1,4 +1,4 @@
-﻿# Jadeer Runtime
+# Jadeer Runtime
 
 Jadeer 是一门面向本地软件的静态类型编程语言：`.jde` 源码编译为 `.jbc` 字节码，由 C11 编写的高性能 native VM 执行。
 
@@ -55,7 +55,7 @@ build\Release\jadeer-jbc.exe  字节码工具
 ## 快速开始
 
 ```powershell
-.\build\Release\jadeer.exe new demo
+.\build\Release\jadeer.exe new demo   # 生成 main.jde + jadeer.json
 cd demo
 ..\build\Release\jadeer.exe run main.jde
 ```

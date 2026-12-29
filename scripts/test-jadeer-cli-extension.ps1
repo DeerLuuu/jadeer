@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 End-to-end checks for the generic Jadeer CLI command extension mechanism
 (jadeer-cli-extension.json v1): discovery, help, dispatch, stdio and exit codes.
@@ -85,8 +85,8 @@ $script:Failures = 0
 # help gained the `jadeer symbols ...` usage line and its `symbols` command line;
 # all pre-existing lines are unchanged.  The clean-help length/SHA baseline was
 # refreshed to the new output, not relaxed.
-$script:BaselineHelpSha = 'b9d828b0eb947e333b2ae7e4f90c0fd10ecda3b414e30b50a7f53a110a068f95'
-$script:BaselineHelpLen = 2570
+$script:BaselineHelpSha = 'ed8c97cec10dc25581b690e02ce2216510a571dc52726c74229f584a2c797f6d'
+$script:BaselineHelpLen = 2598
 $script:BaselineBuildHelpSha = 'ab3269e5fb2ba29fc9d8db925d9c1adc71f6682c6b7992efffb2cc03337d77c6'
 $script:BaselineBuildHelpLen = 1377
 

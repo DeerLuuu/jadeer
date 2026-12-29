@@ -1,4 +1,4 @@
-/* test_jadeer_cli_extension.c - process-level tests for the generic
+﻿/* test_jadeer_cli_extension.c - process-level tests for the generic
  * jadeer-cli-extension.json discovery / help / dispatch mechanism.
  *
  * Usage: test_jadeer_cli_extension <path-to-jadeer> <path-to-fake-extension-exe>
@@ -1423,8 +1423,8 @@ static void test_g01_clean_help(void) {
      * JSON symbol export: it also gained the `jadeer symbols ...` usage line and
      * the `symbols` command line (all pre-existing lines unchanged); the
      * length/FNV baseline was refreshed, not relaxed. */
-    CHECK_U64("clean --help stdout len", r.out_len, 2570);
-    CHECK_U64("clean --help FNV-1a", fnv1a64(r.out, r.out_len), 7046369497779289932ULL);
+    CHECK_U64("clean --help stdout len", r.out_len, 2598);
+    CHECK_U64("clean --help FNV-1a", fnv1a64(r.out, r.out_len), 15556371585307385324ULL);
     CHECK(bytes_find(r.out, r.out_len, "Extension commands:") == NULL);
     run_result_free(&r);
 
@@ -2882,7 +2882,7 @@ int main(int argc, char** argv) {
         }
         run_result_free(&r);
     }
-    CHECK(g_clean_help != NULL && g_clean_help_len == 2570);
+    CHECK(g_clean_help != NULL && g_clean_help_len == 2598);
 
     test_g01_clean_help();
     test_g17_unknown();
