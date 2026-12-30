@@ -380,14 +380,37 @@ func sema_int_text(n: int) -> String:
 func is_external_module(name: String) -> bool:
     return name == "std" or name == "py" or name.starts_with("std.") or name.starts_with("py.")
 
+var package_namespaces: Array[String] = []
+
+func register_package_namespace(name: String) -> void:
+    if not package_namespaces.has(name):
+        package_namespaces.append(name)
+
+func remap_package_import(module_name: String, target: String) -> String:
+    if target == "" or len(package_namespaces) == 0:
+        return target
+    var module_parts: Array[String] = split_dot(module_name)
+    if len(module_parts) == 0 or not package_namespaces.has(module_parts[0]):
+        return target
+    var target_parts: Array[String] = split_dot(target)
+    if len(target_parts) == 0:
+        return target
+    # Imports that are already package-qualified or standard/external stay as-is.
+    if package_namespaces.has(target_parts[0]) or target_parts[0] == "std" or target_parts[0] == "py":
+        return target
+    # Legacy libraries use imports relative to their own root (for example
+    # `from src.graph import Graph`). Inside a vendored package, make those
+    # resolve within the current package namespace without rewriting source.
+    return module_parts[0] + "." + target
+
 func import_target_name(module_name: String, imp: ImportDecl) -> String:
     if imp.kind == ImportKind.Module:
-        return name_path_dotted(imp.path)
+        return remap_package_import(module_name, name_path_dotted(imp.path))
     if imp.kind != ImportKind.From:
         return ""
     var path_text: String = name_path_dotted(imp.path)
     if imp.level == 0:
-        return path_text
+        return remap_package_import(module_name, path_text)
     var current_parts: Array[String] = split_dot(module_name)
     if len(current_parts) == 0:
         return path_text
@@ -402,7 +425,7 @@ func import_target_name(module_name: String, imp: ImportDecl) -> String:
         i = i + 1
     for seg in imp.path.segments:
         target_parts.append(seg.name)
-    return join_dot(target_parts)
+    return remap_package_import(module_name, join_dot(target_parts))
 
 # ---------------------------------------------------------------------------
 # Sema 实现

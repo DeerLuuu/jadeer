@@ -24,16 +24,17 @@ benchmark/             运行时基准
 ## 当前状态
 
 - 自举固定点：`stage1.jbc == stage2.jbc == stage3.jbc`
-  - 大小：`1,491,999 B`
-  - SHA-256：`eda6e46775639d856dbeb243fe7046c7b887078f4f8d4363310c81a283c2a2bc`
+  - 大小：`1,494,794 B`
+  - SHA-256：`96029079b4a3a0203a33a0aff11e56aa5a76ba26fb190759bfd774fcb35efb46`
   - 验证：`jadeer-jbc validate` 通过，`fixpoint.txt` 记录 `fixed_point TRUE`
 - 已包含的运行时能力（不限于）：
   - 自举编译器、HIR/字节码生成、结构化诊断 JSON
   - 自动 GC、闭包/Callable、泛型/抽象类型、异常、signal
   - native async/await 事件循环与 VM v3 性能改进
   - `std.fs`、`std.json`、`std.process`、`std.path`、`std.log`、`std.random`、`std.io` 等标准库
-  - 统一 `jadeer` CLI：`new` / `init` / `build` / `run` / `check` / `symbols`，以及 CLI 扩展机制
+  - 统一 `jadeer` CLI：`new` / `init` / `build` / `run` / `check` / `symbols` / `deps`，以及 CLI 扩展机制
   - `jadeer symbols`：将单文件或项目导出为确定性 UTF-8 JSON 符号文档（`schemaVersion: 1`、`format: "jadeer-symbols"`）
+  - 离线 vendored 包管理：`jadeer deps install/check/tree/list/why`，自动生成 `jadeer.lock.json` 与 `.jadeer/modules.json`，编译器按 module map 解析包命名空间
 
 ## 构建（Windows x64，Visual Studio 2022）
 
@@ -92,6 +93,33 @@ cd demo
 - `run.maxSteps`：`jadeer run` 未给 `--max-steps` 时的默认步数预算（`"unlimited"` 或非负整数）
 
 显式入口参数、`-o`、`--max-steps` 优先于清单配置；显式入口加 `--sema-root` 仍绕过清单。字段类型/取值错误会以退出码 3 报 `invalid jadeer.json`，未知字段被忽略。完整字段、优先级与校验规则见 [jadeer-docs 项目结构](https://deerluuu.github.io/jadeer-docs/docs/project-structure/#项目清单-jadeerjson)。
+
+## 离线包管理
+
+Jadeer 提供离线、vendored-first 的源码包管理，不访问网络、不自动下载：
+
+```text
+project/
+├── jadeer.json                 # dependencies: { "<name>": { "version": "..." } }
+├── jadeer.lock.json            # 相对路径与内容 hash
+├── .jadeer/modules.json        # 生成文件（不提交）
+└── vendor/
+    └── <name>/
+        ├── jadeer.json         # 可选 name/version/sourceRoot/exports
+        └── src/...
+```
+
+```powershell
+jadeer deps install
+jadeer deps check --locked
+jadeer deps tree
+jadeer deps list
+jadeer deps why <package>
+```
+
+包内 `sourceRoot` 下所有 `.jde` 自动暴露到包命名空间，例如 `jadeer-collections` 的 `sourceRoot: "src"` 允许 `from jadeer_collections.graph import Graph`。已有库保持旧式 `from src.graph` 导入也可以直接使用：编译器会在包上下文自动重映射；包清单中的 `name`、`version`、`sourceRoot`、`exports` 均可按 vendor 目录与依赖声明推断。
+
+完整说明见 [jadeer-docs 离线包管理](https://deerluuu.github.io/jadeer-docs/docs/package-management/)。
 
 ## 验证
 

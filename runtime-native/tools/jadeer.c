@@ -3048,6 +3048,7 @@ static const char* k_top_help =
     "  jadeer run   [<entry.jde>] [--sema-root <dir>] [--diagnostics-json <path>]\n"
     "               [--max-steps <n|unlimited>] [-- <program args>...]\n"
     "  jadeer symbols [<entry.jde>] [--sema-root <dir>] (-o <out.json> | --stdout)\n"
+    "  jadeer deps <install|check|tree|list|why> [--project <dir>]\n"
     "  jadeer --help | -h\n"
     "  jadeer --version\n"
     "\n"
@@ -3058,13 +3059,15 @@ static const char* k_top_help =
     "  run     Compile, then run the program on jadeer-vm; tokens after -- are program arguments\n"
     "  check   Run the complete compile pipeline (through bytecode emission) without publishing a .jbc\n"
     "  symbols Export structured symbols JSON (schemaVersion 1) for an entry file or project\n"
+    "  deps    Resolve vendored packages and manage jadeer.lock.json / .jadeer/modules.json (offline)\n"
     "\n"
     "Top-level options:\n"
     "  -h, --help   Show this help and exit (use 'jadeer <command> --help' for command help)\n"
     "  --version    Print 'jadeer 1.0.0' and exit\n"
     "\n"
     "Run 'jadeer new --help', 'jadeer init --help', 'jadeer build --help',\n"
-    "'jadeer check --help', 'jadeer run --help' or 'jadeer symbols --help' for the\n"
+    "'jadeer check --help', 'jadeer run --help', 'jadeer symbols --help' or\n"
+    "'jadeer deps --help' for the\n"
     "options of a command.\n"
     "\n"
     "Project mode:\n"
@@ -3077,6 +3080,8 @@ static const char* k_top_help =
     "  build.artifactName; run.maxSteps. entry supplies the default when no entry\n"
     "  argument is given; build.outDir/artifactName choose the default build\n"
     "  output; run.maxSteps sets the default run budget (--max-steps overrides).\n"
+    "  Local packages live under vendor/<name>/ with their own jadeer.json;\n"
+    "  `jadeer deps install` writes jadeer.lock.json and .jadeer/modules.json.\n"
     "\n"
     "Toolchain discovery:\n"
     "  jadeer drives the native jadeer-vm with the self-hosted compiler image stage1.jbc.\n"
@@ -4878,15 +4883,17 @@ static void collect_project_modules_rec(const char* abs_dir, const char* dotted_
         child = path_join(abs_dir, nm);
         if (child != NULL) {
             if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
-                Buf pref;
-                buf_init(&pref);
-                buf_puts(&pref, dotted_prefix);
-                buf_puts(&pref, nm);
-                buf_putc(&pref, '.');
-                if (!pref.oom) {
-                    collect_project_modules_rec(child, pref.data, out);
+                if (strcmp(nm, "vendor") != 0 && strcmp(nm, ".jadeer") != 0) {
+                    Buf pref;
+                    buf_init(&pref);
+                    buf_puts(&pref, dotted_prefix);
+                    buf_puts(&pref, nm);
+                    buf_putc(&pref, '.');
+                    if (!pref.oom) {
+                        collect_project_modules_rec(child, pref.data, out);
+                    }
+                    buf_free(&pref);
                 }
-                buf_free(&pref);
             } else {
                 size_t n = strlen(nm);
                 if (n > 4u && strcmp(nm + n - 4u, ".jde") == 0) {
@@ -4925,15 +4932,17 @@ static void collect_project_modules_rec(const char* abs_dir, const char* dotted_
         }
         if (stat(child, &st) == 0) {
             if (S_ISDIR(st.st_mode)) {
-                Buf pref;
-                buf_init(&pref);
-                buf_puts(&pref, dotted_prefix);
-                buf_puts(&pref, nm);
-                buf_putc(&pref, '.');
-                if (!pref.oom) {
-                    collect_project_modules_rec(child, pref.data, out);
+                if (strcmp(nm, "vendor") != 0 && strcmp(nm, ".jadeer") != 0) {
+                    Buf pref;
+                    buf_init(&pref);
+                    buf_puts(&pref, dotted_prefix);
+                    buf_puts(&pref, nm);
+                    buf_putc(&pref, '.');
+                    if (!pref.oom) {
+                        collect_project_modules_rec(child, pref.data, out);
+                    }
+                    buf_free(&pref);
                 }
-                buf_free(&pref);
             } else if (S_ISREG(st.st_mode)) {
                 size_t n = strlen(nm);
                 if (n > 4u && strcmp(nm + n - 4u, ".jde") == 0) {
@@ -5551,6 +5560,7 @@ done:
  * Entry point
  * ========================================================================== */
 
+#include "jadeer_deps.c"
 #include "jadeer_cli_ext.c"
 
 static int jcli_run(int argc, char** argv) {
@@ -5576,6 +5586,9 @@ static int jcli_run(int argc, char** argv) {
         out_puts("jadeer 1.0.0\nVM 0.3.0\n");
         (void)fflush(g_out);
         return 0;
+    }
+    if (strcmp(sub, "deps") == 0) {
+        return deps_run_command(argc - 2, argv + 2);
     }
     if (strcmp(sub, "build") == 0) {
         cmd = CMD_BUILD;
